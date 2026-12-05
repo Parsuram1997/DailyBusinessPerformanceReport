@@ -8420,16 +8420,50 @@ async function initDailyTxn() {
         try {
             const qPending = query(
                 collection(db, 'daily_transactions'),
-                where('type', '==', 'PENDING_ADD')
+                where('type', 'in', ['PENDING_ADD', 'PENDING_REMOVE'])
             );
             onSnapshot(qPending, (snapshot) => {
-                const list = [];
+                const byCustomer = new Map();
                 snapshot.forEach(docSnap => {
                     const data = docSnap.data();
-                    if (data.resolved !== true) {
-                        list.push({ id: docSnap.id, ...data });
+                    const rawName = (data.customerName || data.note || 'Unnamed').trim() || 'Unnamed';
+                    const key = rawName.toLowerCase();
+                    if (!byCustomer.has(key)) {
+                        byCustomer.set(key, {
+                            key,
+                            name: rawName,
+                            totalAdded: 0,
+                            totalRemoved: 0,
+                            latestAdd: null,
+                            latestTime: 0
+                        });
+                    }
+                    const g = byCustomer.get(key);
+                    const amt = parseFloat(data.amount || 0);
+                    const ts = data.timestamp?.seconds || (data.date ? new Date(data.date).getTime() / 1000 : 0);
+                    if (data.type === 'PENDING_ADD') {
+                        g.totalAdded += amt;
+                        if (!g.latestAdd || ts >= g.latestTime) {
+                            g.latestAdd = { id: docSnap.id, ...data };
+                            g.latestTime = ts;
+                        }
+                    } else if (data.type === 'PENDING_REMOVE') {
+                        g.totalRemoved += amt;
                     }
                 });
+
+                const list = [];
+                byCustomer.forEach(g => {
+                    const remaining = Math.round((g.totalAdded - g.totalRemoved) * 100) / 100;
+                    if (remaining > 0.01 && g.latestAdd) {
+                        list.push({
+                            ...g.latestAdd,
+                            customerName: g.name,
+                            amount: remaining
+                        });
+                    }
+                });
+
                 list.sort((a, b) => {
                     const timeA = a.timestamp?.seconds || (a.date ? new Date(a.date).getTime() / 1000 : 0);
                     const timeB = b.timestamp?.seconds || (b.date ? new Date(b.date).getTime() / 1000 : 0);
@@ -10360,19 +10394,22 @@ if (submitBtn) {
                 await syncDepositCustomerFromDailyTxn(newTxn);
             }
 
-            // If this is PENDING_REMOVE and has an originalPendingId, mark original doc as resolved
+            // If this is PENDING_REMOVE and has an originalPendingId, mark original doc resolved only when full balance is cleared
             if (newTxn.type === 'PENDING_REMOVE' && newTxn.originalPendingId) {
                 try {
+                    const activeMatch = _activePendingList.find(p => p.id === newTxn.originalPendingId);
+                    const remBefore = activeMatch ? parseFloat(activeMatch.amount || 0) : parseFloat(newTxn.amount || 0);
+                    const isFullClear = parseFloat(newTxn.amount || 0) >= remBefore - 0.01;
                     await updateDoc(doc(db, 'daily_transactions', newTxn.originalPendingId), {
-                        resolved: true,
-                        resolvedDate: newTxn.date,
-                        resolvedAccount: newTxn.depositBy,
-                        resolutionType: 'Daily Txn Settlement',
-                        resolutionRemarks: newTxn.remark || 'Cleared via Daily Txn'
+                        resolved: isFullClear,
+                        resolvedDate: isFullClear ? newTxn.date : null,
+                        resolvedAccount: isFullClear ? newTxn.depositBy : null,
+                        resolutionType: isFullClear ? 'Daily Txn Settlement' : 'Partial Settlement',
+                        resolutionRemarks: newTxn.remark || (isFullClear ? 'Cleared via Daily Txn' : 'Partially cleared via Daily Txn')
                     });
-                    console.log(`[DailyTxn] Successfully marked original pending ${newTxn.originalPendingId} as resolved`);
+                    console.log(`[DailyTxn] Updated original pending ${newTxn.originalPendingId} resolved=${isFullClear}`);
                 } catch(err) {
-                    console.error(`[DailyTxn] Failed to mark original pending ${newTxn.originalPendingId} as resolved:`, err);
+                    console.error(`[DailyTxn] Failed to update original pending ${newTxn.originalPendingId}:`, err);
                 }
             }
 

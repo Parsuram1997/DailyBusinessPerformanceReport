@@ -256,9 +256,9 @@
                     </div>
                     <div class="flex items-baseline gap-1">
                         <span id="summary-active-count" class="text-xl md:text-2xl font-black text-orange-600 dark:text-orange-400 font-mono tracking-tight">0</span>
-                        <span class="text-xs text-slate-400 font-bold">records</span>
+                        <span id="summary-active-count-unit" class="text-xs text-slate-400 font-bold">customers</span>
                     </div>
-                    <span class="text-[10px] font-bold text-slate-400 mt-1">All recorded transactions</span>
+                    <span id="summary-records-sub" class="text-[10px] font-bold text-slate-400 mt-1">All recorded customers</span>
                 </div>
 
                 <!-- Total Added -->
@@ -299,10 +299,10 @@
                             All (<span id="count-status-all">0</span>)
                         </button>
                         <button onclick="setFilterStatus('ACTIVE')" id="tab-status-active" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-white transition-all">
-                            Pending Added (<span id="count-status-active">0</span>)
+                            Active Pending (<span id="count-status-active">0</span>)
                         </button>
                         <button onclick="setFilterStatus('CLEARED')" id="tab-status-cleared" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-white transition-all">
-                            Pending Removed / Cleared (<span id="count-status-cleared">0</span>)
+                            Settled / Cleared (<span id="count-status-cleared">0</span>)
                         </button>
                     </div>
 
@@ -335,31 +335,71 @@
 
             <!-- Table Container (Full Width) -->
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col w-full">
-                <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                    <div class="flex items-center gap-2">
+                <!-- Default Main Ledger Header -->
+                <div id="ledger-main-header" class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
                         <span class="material-symbols-outlined text-amber-500">list_alt</span>
                         <h2 class="text-sm md:text-base font-extrabold text-slate-800 dark:text-white">Pending Transactions Ledger</h2>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">Customer Wise • Click Customer for Txns</span>
                     </div>
                     <span id="showing-entries-label" class="text-xs font-bold text-slate-400">Loading records...</span>
                 </div>
 
+                <!-- Selected Customer Detail Header (Hidden in Main View) -->
+                <div id="ledger-customer-header" class="hidden p-4 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-amber-500/5 via-transparent to-transparent flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <button onclick="backToCustomerList()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-amber-500 hover:text-white dark:bg-slate-800 dark:hover:bg-amber-500 text-slate-700 dark:text-slate-200 text-xs font-extrabold transition-all shadow-sm active:scale-95">
+                            <span class="material-symbols-outlined text-base">arrow_back</span>
+                            <span>Back</span>
+                        </button>
+                        <div class="size-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center font-black text-base shrink-0" id="detail-cust-avatar">?</div>
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h2 id="detail-cust-name" class="text-base md:text-lg font-black text-slate-900 dark:text-white">Customer Name</h2>
+                                <span id="detail-cust-count" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0 txns</span>
+                            </div>
+                            <p id="detail-cust-meta" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">-</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <div class="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs">
+                            <span class="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400 block">Pending Added</span>
+                            <span id="detail-cust-added" class="font-black font-mono text-amber-600 dark:text-amber-400">₹ 0</span>
+                        </div>
+                        <div class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs">
+                            <span class="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400 block">Removed / Cleared</span>
+                            <span id="detail-cust-removed" class="font-black font-mono text-emerald-600 dark:text-emerald-400">₹ 0</span>
+                        </div>
+                        <div class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                            <span class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">Net Pending</span>
+                            <span id="detail-cust-net" class="font-black font-mono text-slate-900 dark:text-white">₹ 0</span>
+                        </div>
+                        <button id="detail-resolve-btn" class="hidden px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition-all flex items-center gap-1.5 active:scale-95">
+                            <span class="material-symbols-outlined text-sm">done_all</span>
+                            <span>Resolve Pending</span>
+                        </button>
+                    </div>
+                </div>
+
                 <div class="overflow-x-auto flex-1 w-full">
                     <table class="w-full text-left border-collapse">
-                        <thead class="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-black uppercase text-slate-500 dark:text-slate-400 tracking-wider">
+                        <thead id="pending-table-head" class="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-black uppercase text-slate-500 dark:text-slate-400 tracking-wider">
                             <tr>
                                 <th class="px-4 py-3.5 w-12 text-center">#</th>
-                                <th class="px-4 py-3.5 whitespace-nowrap">Date & Time</th>
+                                <th class="px-4 py-3.5 whitespace-nowrap">Last Activity</th>
                                 <th class="px-4 py-3.5 whitespace-nowrap">Customer / Party</th>
-                                <th class="px-4 py-3.5 whitespace-nowrap">Bank / Reference / UTR</th>
-                                <th class="px-4 py-3.5 whitespace-nowrap">Debited / Credited Account</th>
-                                <th class="px-4 py-3.5 text-right whitespace-nowrap">Amount</th>
-                                <th class="px-4 py-3.5 text-center whitespace-nowrap">Type / Status</th>
+                                <th class="px-4 py-3.5 whitespace-nowrap">Bank / Account</th>
+                                <th class="px-4 py-3.5 text-right whitespace-nowrap">Added (+)</th>
+                                <th class="px-4 py-3.5 text-right whitespace-nowrap">Removed (-)</th>
+                                <th class="px-4 py-3.5 text-right whitespace-nowrap">Net Pending</th>
+                                <th class="px-4 py-3.5 text-center whitespace-nowrap">Status</th>
                                 <th id="action-th" class="px-4 py-3.5 text-center whitespace-nowrap">Action</th>
                             </tr>
                         </thead>
                         <tbody id="pending-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs font-semibold">
                             <tr>
-                                <td colspan="8" class="px-6 py-12 text-center text-slate-400 font-bold">
+                                <td colspan="9" class="px-6 py-12 text-center text-slate-400 font-bold">
                                     <div class="inline-flex items-center gap-2">
                                         <div class="size-4 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
                                         <span>Loading pending transactions...</span>
@@ -494,6 +534,7 @@
             <input type="hidden" id="resolve-item-id"/>
             <input type="hidden" id="resolve-original-amount"/>
             <input type="hidden" id="resolve-customer-name"/>
+            <input type="hidden" id="resolve-customer-key"/>
             <input type="hidden" id="resolve-bank-name"/>
 
             <!-- Item Details Card -->
@@ -503,13 +544,18 @@
                     <span id="resolve-disp-customer" class="text-xs font-black text-slate-800 dark:text-white">-</span>
                 </div>
                 <div class="flex items-center justify-between">
-                    <span class="text-xs text-slate-400 font-bold uppercase">Pending Amount</span>
+                    <span class="text-xs text-slate-400 font-bold uppercase">Remaining Pending</span>
                     <span id="resolve-disp-amount" class="text-sm font-black text-amber-600 dark:text-amber-400 font-mono">₹ 0</span>
                 </div>
                 <div class="flex items-center justify-between">
                     <span class="text-xs text-slate-400 font-bold uppercase">Bank / Ref</span>
                     <span id="resolve-disp-bank" class="text-xs font-bold text-slate-600 dark:text-slate-300">-</span>
                 </div>
+            </div>
+
+            <div class="space-y-1">
+                <label class="text-[11px] font-black uppercase text-slate-500 dark:text-slate-400">Amount to Resolve (₹) *</label>
+                <input type="number" step="0.01" min="0.01" id="resolve-amount" required class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-black font-mono p-2.5 text-emerald-600 dark:text-emerald-400 focus:ring-2 focus:ring-emerald-500/30 outline-none"/>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -560,12 +606,26 @@
     import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
 
     let allPendingTxns = [];
-    let currentFilterStatus = 'ALL'; // 'ALL', 'ACTIVE', 'CLEARED' (Default to ALL so 200 and all pending txns appear immediately)
+    let customerGroupsMap = new Map();
+    let currentFilterStatus = 'ALL'; // 'ALL', 'ACTIVE', 'CLEARED'
+    let selectedCustomerKey = null; // null = Customer Summary View, string = Specific Customer Drill-down
 
     const isAdmin = () => ((window.authGet && window.authGet('userRole')) || localStorage.getItem('auth_userRole') || localStorage.getItem('userRole') || sessionStorage.getItem('userRole')) === 'admin';
 
     // Format currency helper
     const formatINR = (val) => '₹ ' + (parseFloat(val) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+    // HTML Escape helper
+    const escapeHtml = (str) => String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    function escapeAttr(str) {
+        return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
 
     // Format date helper
     const formatDateDisplay = (dStr) => {
@@ -577,32 +637,96 @@
         return dStr;
     };
 
+    const getTxnTimestamp = (t) => {
+        if (t && t.timestamp && t.timestamp.seconds) return t.timestamp.seconds;
+        if (t && t.date) {
+            const ms = new Date(t.date).getTime();
+            return isNaN(ms) ? 0 : ms / 1000;
+        }
+        return 0;
+    };
+
+    // Group transactions by Customer Name (case-insensitive trimmed key)
+    function buildCustomerGroups(txns) {
+        const map = new Map();
+        txns.forEach(t => {
+            const rawName = (t.customerName || t.note || 'Unnamed').trim() || 'Unnamed';
+            const key = rawName.toLowerCase();
+            if (!map.has(key)) {
+                map.set(key, {
+                    key,
+                    name: rawName,
+                    phone: '',
+                    txns: [],
+                    addedTxns: [],
+                    removedTxns: [],
+                    totalAdded: 0,
+                    totalRemoved: 0,
+                    netPending: 0,
+                    banks: new Set(),
+                    accounts: new Set(),
+                    unresolvedAddIds: [],
+                    latestTxn: t
+                });
+            }
+            const g = map.get(key);
+            // Prefer Title Case / longer readable display name
+            if (rawName !== 'Unnamed' && rawName.length >= g.name.length && g.name === g.name.toLowerCase()) {
+                g.name = rawName;
+            }
+            if (t.phone && !g.phone) g.phone = t.phone;
+            if (t.bankName) g.banks.add(t.bankName);
+            const acc = t.depositBy || t.provider;
+            if (acc) g.accounts.add(acc);
+
+            const amt = parseFloat(t.amount || 0);
+            if (t.type === 'PENDING_ADD') {
+                g.totalAdded += amt;
+                g.addedTxns.push(t);
+                if (t.resolved !== true) g.unresolvedAddIds.push(t.id);
+            } else if (t.type === 'PENDING_REMOVE') {
+                g.totalRemoved += amt;
+                g.removedTxns.push(t);
+            }
+            g.txns.push(t);
+        });
+
+        map.forEach(g => {
+            g.txns.sort((a, b) => getTxnTimestamp(b) - getTxnTimestamp(a));
+            g.latestTxn = g.txns[0] || null;
+            g.netPending = Math.max(0, Math.round((g.totalAdded - g.totalRemoved) * 100) / 100);
+            g.rawNet = Math.round((g.totalAdded - g.totalRemoved) * 100) / 100;
+            g.isCleared = g.rawNet <= 0;
+            g.bankList = Array.from(g.banks);
+            g.accountList = Array.from(g.accounts);
+            g.primaryPendingId = g.unresolvedAddIds[0] || g.addedTxns[0]?.id || '';
+            g.primaryBank = g.bankList[0] || 'General Bank';
+        });
+
+        // Sort customer groups: newest activity first
+        return new Map(
+            Array.from(map.entries()).sort((a, b) => getTxnTimestamp(b[1].latestTxn) - getTxnTimestamp(a[1].latestTxn))
+        );
+    }
+
     // Load Pending Transactions from 'daily_transactions'
     async function fetchPendingTransactions() {
-        const tableBody = document.getElementById('pending-table-body');
         try {
-            // Query only PENDING_ADD and PENDING_REMOVE documents from 'daily_transactions'
             const q = query(
                 collection(db, "daily_transactions"),
                 where("type", "in", ["PENDING_ADD", "PENDING_REMOVE"])
             );
             
-            // Realtime listener
             onSnapshot(q, (snapshot) => {
                 const txns = [];
                 snapshot.forEach(docSnap => {
-                    const data = docSnap.data();
-                    txns.push({ id: docSnap.id, ...data });
+                    txns.push({ id: docSnap.id, ...docSnap.data() });
                 });
 
-                // Sort in memory by date & timestamp descending
-                txns.sort((a, b) => {
-                    const tA = (a.timestamp && a.timestamp.seconds) ? a.timestamp.seconds : (a.date ? new Date(a.date).getTime() / 1000 : 0);
-                    const tB = (b.timestamp && b.timestamp.seconds) ? b.timestamp.seconds : (b.date ? new Date(b.date).getTime() / 1000 : 0);
-                    return tB - tA;
-                });
+                txns.sort((a, b) => getTxnTimestamp(b) - getTxnTimestamp(a));
 
                 allPendingTxns = txns;
+                customerGroupsMap = buildCustomerGroups(txns);
                 updatePendingKPIs();
                 renderPendingTable();
             }, (error) => {
@@ -624,22 +748,18 @@
             const snap = await getDocs(q);
             const txns = [];
             snap.forEach(docSnap => {
-                const data = docSnap.data();
-                txns.push({ id: docSnap.id, ...data });
+                txns.push({ id: docSnap.id, ...docSnap.data() });
             });
-            txns.sort((a, b) => {
-                const tA = (a.timestamp && a.timestamp.seconds) ? a.timestamp.seconds : (a.date ? new Date(a.date).getTime() / 1000 : 0);
-                const tB = (b.timestamp && b.timestamp.seconds) ? b.timestamp.seconds : (b.date ? new Date(b.date).getTime() / 1000 : 0);
-                return tB - tA;
-            });
+            txns.sort((a, b) => getTxnTimestamp(b) - getTxnTimestamp(a));
             allPendingTxns = txns;
+            customerGroupsMap = buildCustomerGroups(txns);
             updatePendingKPIs();
             renderPendingTable();
         } catch(e) {
             console.error("Fallback fetch failed:", e);
             const tableBody = document.getElementById('pending-table-body');
             if (tableBody) {
-                tableBody.innerHTML = `<tr><td colspan="${isAdmin() ? 8 : 7}" class="px-6 py-8 text-center text-rose-500 font-bold">Failed to load pending transactions. Please check your connection.</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="${isAdmin() ? 9 : 8}" class="px-6 py-8 text-center text-rose-500 font-bold">Failed to load pending transactions. Please check your connection.</td></tr>`;
             }
         }
     }
@@ -648,99 +768,281 @@
     function updatePendingKPIs() {
         let totalAdded = 0;
         let totalCleared = 0;
-        let addedCount = 0;
-        let clearedCount = 0;
 
         allPendingTxns.forEach(t => {
             const amt = parseFloat(t.amount || 0);
-            if (t.type === 'PENDING_ADD') {
-                totalAdded += amt;
-                addedCount++;
-            } else if (t.type === 'PENDING_REMOVE') {
-                totalCleared += amt;
-                clearedCount++;
-            }
+            if (t.type === 'PENDING_ADD') totalAdded += amt;
+            else if (t.type === 'PENDING_REMOVE') totalCleared += amt;
         });
 
         const netBalance = totalAdded - totalCleared;
+        const groups = Array.from(customerGroupsMap.values());
+        const activeCustomersCount = groups.filter(g => !g.isCleared).length;
+        const clearedCustomersCount = groups.filter(g => g.isCleared).length;
 
-        // Update DOM
         const elActiveBal = document.getElementById('summary-active-balance');
         const elActiveCount = document.getElementById('summary-active-count');
+        const elRecordsSub = document.getElementById('summary-records-sub');
         const elTotalAdded = document.getElementById('summary-total-added');
         const elTotalCleared = document.getElementById('summary-total-cleared');
         const elActivePill = document.getElementById('active-pending-pill');
 
         if (elActiveBal) elActiveBal.textContent = formatINR(netBalance);
-        if (elActiveCount) elActiveCount.textContent = allPendingTxns.length;
+        if (elActiveCount) elActiveCount.textContent = groups.length;
+        if (elRecordsSub) elRecordsSub.textContent = `${activeCustomersCount} active • ${allPendingTxns.length} total txns`;
         if (elTotalAdded) elTotalAdded.textContent = formatINR(totalAdded);
         if (elTotalCleared) elTotalCleared.textContent = formatINR(totalCleared);
-        if (elActivePill) elActivePill.textContent = `${allPendingTxns.length} Total Records`;
+        if (elActivePill) elActivePill.textContent = `${groups.length} Customers • ${allPendingTxns.length} Records`;
 
-        // Update counts in tabs
         const elCountAll = document.getElementById('count-status-all');
         const elCountActive = document.getElementById('count-status-active');
         const elCountCleared = document.getElementById('count-status-cleared');
 
-        if (elCountAll) elCountAll.textContent = allPendingTxns.length;
-        if (elCountActive) elCountActive.textContent = addedCount;
-        if (elCountCleared) elCountCleared.textContent = clearedCount;
+        if (elCountAll) elCountAll.textContent = groups.length;
+        if (elCountActive) elCountActive.textContent = activeCustomersCount;
+        if (elCountCleared) elCountCleared.textContent = clearedCustomersCount;
     }
 
-    // Render Table
+    // Drill-down handlers
+    window.openCustomerDetail = (custKey) => {
+        if (!customerGroupsMap.has(custKey)) return;
+        selectedCustomerKey = custKey;
+        renderPendingTable();
+    };
+
+    window.backToCustomerList = () => {
+        selectedCustomerKey = null;
+        renderPendingTable();
+    };
+
+    // Render Table (Main Customer Grouped View OR Single Customer Transaction Detail View)
     window.renderPendingTable = () => {
         const tableBody = document.getElementById('pending-table-body');
-        if (!tableBody) return;
+        const tableHead = document.getElementById('pending-table-head');
+        const mainHeader = document.getElementById('ledger-main-header');
+        const custHeader = document.getElementById('ledger-customer-header');
+        if (!tableBody || !tableHead) return;
 
-        const actionTh = document.getElementById('action-th');
         const admin = isAdmin();
-        if (actionTh) {
-            actionTh.style.display = admin ? '' : 'none';
-        }
-
         const searchVal = (document.getElementById('pending-search-input')?.value || '').toLowerCase().trim();
         const accountFilter = document.getElementById('account-filter')?.value || 'ALL';
         const dateFilter = document.getElementById('date-filter')?.value || '';
 
-        let filtered = allPendingTxns.filter(t => {
-            // Status filter
-            if (currentFilterStatus === 'ACTIVE' && t.type !== 'PENDING_ADD') return false;
-            if (currentFilterStatus === 'CLEARED' && t.type !== 'PENDING_REMOVE' && !t.resolved) return false;
+        // If selectedCustomerKey no longer exists (e.g. all their txns deleted), return to main list
+        if (selectedCustomerKey && !customerGroupsMap.has(selectedCustomerKey)) {
+            selectedCustomerKey = null;
+        }
 
-            // Account filter
-            if (accountFilter !== 'ALL') {
-                const acc = (t.depositBy || t.provider || '').toLowerCase();
-                if (!acc.includes(accountFilter.toLowerCase())) return false;
+        // ============ VIEW B: SINGLE CUSTOMER TRANSACTIONS DETAIL ============
+        if (selectedCustomerKey && customerGroupsMap.has(selectedCustomerKey)) {
+            const g = customerGroupsMap.get(selectedCustomerKey);
+
+            if (mainHeader) mainHeader.classList.add('hidden');
+            if (custHeader) custHeader.classList.remove('hidden');
+
+            const elAvatar = document.getElementById('detail-cust-avatar');
+            const elName = document.getElementById('detail-cust-name');
+            const elCount = document.getElementById('detail-cust-count');
+            const elMeta = document.getElementById('detail-cust-meta');
+            const elAdded = document.getElementById('detail-cust-added');
+            const elRemoved = document.getElementById('detail-cust-removed');
+            const elNet = document.getElementById('detail-cust-net');
+            const elResolveBtn = document.getElementById('detail-resolve-btn');
+
+            if (elAvatar) elAvatar.textContent = (g.name[0] || '?').toUpperCase();
+            if (elName) elName.textContent = g.name;
+            if (elCount) elCount.textContent = `${g.txns.length} ${g.txns.length === 1 ? 'txn' : 'txns'}`;
+            const metaParts = [];
+            if (g.phone) metaParts.push(`Ph: ${g.phone}`);
+            if (g.bankList.length) metaParts.push(g.bankList.join(', '));
+            if (g.accountList.length) metaParts.push(g.accountList.join(', '));
+            if (elMeta) elMeta.textContent = metaParts.join(' • ') || 'Customer Pending Ledger';
+
+            if (elAdded) elAdded.textContent = `+${formatINR(g.totalAdded)}`;
+            if (elRemoved) elRemoved.textContent = `-${formatINR(g.totalRemoved)}`;
+            if (elNet) {
+                elNet.textContent = formatINR(g.rawNet);
+                elNet.className = `font-black font-mono ${g.isCleared ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`;
             }
 
-            // Date filter
-            if (dateFilter && t.date !== dateFilter) return false;
+            if (elResolveBtn) {
+                if (admin && !g.isCleared) {
+                    elResolveBtn.classList.remove('hidden');
+                    elResolveBtn.onclick = () => openResolveModal(g.primaryPendingId, g.name, g.netPending, g.primaryBank, g.key);
+                } else {
+                    elResolveBtn.classList.add('hidden');
+                }
+            }
 
-            // Search filter
+            tableHead.innerHTML = `
+                <tr>
+                    <th class="px-4 py-3.5 w-12 text-center">#</th>
+                    <th class="px-4 py-3.5 whitespace-nowrap">Date & Time</th>
+                    <th class="px-4 py-3.5 whitespace-nowrap">Customer / Party</th>
+                    <th class="px-4 py-3.5 whitespace-nowrap">Bank / Reference / UTR</th>
+                    <th class="px-4 py-3.5 whitespace-nowrap">Debited / Credited Account</th>
+                    <th class="px-4 py-3.5 text-right whitespace-nowrap">Amount</th>
+                    <th class="px-4 py-3.5 text-center whitespace-nowrap">Type / Status</th>
+                    ${admin ? '<th id="action-th" class="px-4 py-3.5 text-center whitespace-nowrap">Action</th>' : ''}
+                </tr>
+            `;
+
+            // Filter customer's txns by Account / Date (ignore search if search matches customer name)
+            const custMatchesSearch = !searchVal || g.name.toLowerCase().includes(searchVal);
+            let custTxns = g.txns.filter(t => {
+                if (accountFilter !== 'ALL') {
+                    const acc = (t.depositBy || t.provider || '').toLowerCase();
+                    if (!acc.includes(accountFilter.toLowerCase())) return false;
+                }
+                if (dateFilter && t.date !== dateFilter) return false;
+                if (searchVal && !custMatchesSearch) {
+                    const bank = (t.bankName || '').toLowerCase();
+                    const utr = (t.extraDetails || t.utr || '').toLowerCase();
+                    const rem = (t.remark || '').toLowerCase();
+                    const acc = (t.depositBy || t.provider || '').toLowerCase();
+                    if (!(bank.includes(searchVal) || utr.includes(searchVal) || rem.includes(searchVal) || acc.includes(searchVal))) return false;
+                }
+                return true;
+            });
+
+            if (custTxns.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="${admin ? 8 : 7}" class="px-6 py-12 text-center text-slate-400 font-semibold">
+                            No transactions for ${escapeHtml(g.name)} match your current account/date filter.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tableBody.innerHTML = custTxns.map((t, idx) => {
+                const isAdd = t.type === 'PENDING_ADD';
+                const amt = parseFloat(t.amount || 0);
+                const custName = t.note || t.customerName || g.name;
+                const bankName = t.bankName || 'General Bank';
+                const refNo = t.extraDetails || t.utr || t.remark || '-';
+                const account = t.depositBy || t.provider || 'Online';
+                const dateStr = formatDateDisplay(t.date);
+                const timeStr = (t.timestamp && t.timestamp.seconds) ? new Date(t.timestamp.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+
+                return `
+                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors group">
+                        <td class="px-4 py-3.5 text-center text-slate-400 font-mono text-xs">${idx + 1}</td>
+                        <td class="px-4 py-3.5 whitespace-nowrap">
+                            <div class="font-bold text-slate-800 dark:text-white">${dateStr}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">${timeStr || 'Daily Txn'}</div>
+                        </td>
+                        <td class="px-4 py-3.5">
+                            <div class="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-sm ${isAdd ? 'text-amber-500' : 'text-emerald-500'}">person</span>
+                                <span>${escapeHtml(custName)}</span>
+                            </div>
+                            ${t.remark && t.remark !== refNo ? `<div class="text-[10px] text-slate-400 pl-5 truncate max-w-[200px]" title="${escapeHtml(t.remark)}">${escapeHtml(t.remark)}</div>` : ''}
+                        </td>
+                        <td class="px-4 py-3.5">
+                            <div class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                                <span class="material-symbols-outlined text-sm text-slate-400">account_balance</span>
+                                <span>${escapeHtml(bankName)}</span>
+                            </div>
+                            <div class="text-[10px] text-slate-400 font-mono pl-4 truncate max-w-[220px]" title="${escapeHtml(refNo)}">${escapeHtml(refNo)}</div>
+                        </td>
+                        <td class="px-4 py-3.5 whitespace-nowrap">
+                            <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wide bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                                ${escapeHtml(account)}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                            <span class="font-black font-mono text-sm ${isAdd ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}">
+                                ${isAdd ? '+' : '-'}${formatINR(amt)}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                            ${isAdd ? `
+                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                                    <span class="material-symbols-outlined text-xs">hourglass_empty</span>
+                                    Pending Added
+                                </span>
+                            ` : `
+                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                    <span class="material-symbols-outlined text-xs">done_all</span>
+                                    Pending Removed
+                                </span>
+                            `}
+                        </td>
+                        ${admin ? `
+                        <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button onclick="deletePendingTxn('${t.id}')" class="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors" title="Delete record">
+                                    <span class="material-symbols-outlined text-base">delete</span>
+                                </button>
+                            </div>
+                        </td>
+                        ` : ''}
+                    </tr>
+                `;
+            }).join('');
+            return;
+        }
+
+        // ============ VIEW A: MAIN CUSTOMER-GROUPED LIST ============
+        if (mainHeader) mainHeader.classList.remove('hidden');
+        if (custHeader) custHeader.classList.add('hidden');
+
+        tableHead.innerHTML = `
+            <tr>
+                <th class="px-4 py-3.5 w-12 text-center">#</th>
+                <th class="px-4 py-3.5 whitespace-nowrap">Last Activity</th>
+                <th class="px-4 py-3.5 whitespace-nowrap">Customer / Party</th>
+                <th class="px-4 py-3.5 whitespace-nowrap">Bank / Account</th>
+                <th class="px-4 py-3.5 text-right whitespace-nowrap">Added (+)</th>
+                <th class="px-4 py-3.5 text-right whitespace-nowrap">Removed (-)</th>
+                <th class="px-4 py-3.5 text-right whitespace-nowrap">Net Pending</th>
+                <th class="px-4 py-3.5 text-center whitespace-nowrap">Status</th>
+                ${admin ? '<th id="action-th" class="px-4 py-3.5 text-center whitespace-nowrap">Action</th>' : ''}
+            </tr>
+        `;
+
+        const allGroups = Array.from(customerGroupsMap.values());
+        let filteredGroups = allGroups.filter(g => {
+            if (currentFilterStatus === 'ACTIVE' && g.isCleared) return false;
+            if (currentFilterStatus === 'CLEARED' && !g.isCleared) return false;
+
+            if (accountFilter !== 'ALL') {
+                const matchesAcc = g.txns.some(t => (t.depositBy || t.provider || '').toLowerCase().includes(accountFilter.toLowerCase()));
+                if (!matchesAcc) return false;
+            }
+
+            if (dateFilter) {
+                const matchesDate = g.txns.some(t => t.date === dateFilter);
+                if (!matchesDate) return false;
+            }
+
             if (searchVal) {
-                const cust = (t.note || t.customerName || '').toLowerCase();
-                const bank = (t.bankName || '').toLowerCase();
-                const utr = (t.extraDetails || t.utr || '').toLowerCase();
-                const rem = (t.remark || '').toLowerCase();
-                const phone = (t.phone || '').toLowerCase();
-                const acc = (t.depositBy || t.provider || '').toLowerCase();
-                const match = cust.includes(searchVal) || bank.includes(searchVal) || utr.includes(searchVal) || rem.includes(searchVal) || phone.includes(searchVal) || acc.includes(searchVal);
-                if (!match) return false;
+                const nameMatch = g.name.toLowerCase().includes(searchVal) || g.phone.toLowerCase().includes(searchVal);
+                const txnMatch = g.txns.some(t => {
+                    const bank = (t.bankName || '').toLowerCase();
+                    const utr = (t.extraDetails || t.utr || '').toLowerCase();
+                    const rem = (t.remark || '').toLowerCase();
+                    const acc = (t.depositBy || t.provider || '').toLowerCase();
+                    return bank.includes(searchVal) || utr.includes(searchVal) || rem.includes(searchVal) || acc.includes(searchVal);
+                });
+                if (!nameMatch && !txnMatch) return false;
             }
 
             return true;
         });
 
         const showingLabel = document.getElementById('showing-entries-label');
-        if (showingLabel) showingLabel.textContent = `Showing ${filtered.length} of ${allPendingTxns.length} records`;
+        if (showingLabel) showingLabel.textContent = `Showing ${filteredGroups.length} of ${allGroups.length} customers`;
 
-        if (filtered.length === 0) {
+        if (filteredGroups.length === 0) {
             tableBody.innerHTML = `
                 <tr>
-                    <td colspan="${admin ? 8 : 7}" class="px-6 py-12 text-center text-slate-400 font-semibold">
+                    <td colspan="${admin ? 9 : 8}" class="px-6 py-12 text-center text-slate-400 font-semibold">
                         <div class="flex flex-col items-center justify-center gap-2">
                             <span class="material-symbols-outlined text-4xl text-slate-300 dark:text-slate-600">inbox</span>
-                            <p class="text-sm">No pending transactions found matching your filter.</p>
+                            <p class="text-sm">No pending customers found matching your filter.</p>
                         </div>
                     </td>
                 </tr>
@@ -748,71 +1050,82 @@
             return;
         }
 
-        tableBody.innerHTML = filtered.map((t, idx) => {
-            const isAdd = t.type === 'PENDING_ADD';
-            const amt = parseFloat(t.amount || 0);
-            const custName = t.note || t.customerName || 'N/A';
-            const bankName = t.bankName || 'General Bank';
-            const refNo = t.extraDetails || t.utr || t.remark || '-';
-            const account = t.depositBy || t.provider || 'Online';
-            const dateStr = formatDateDisplay(t.date);
-            const timeStr = (t.timestamp && t.timestamp.seconds) ? new Date(t.timestamp.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        tableBody.innerHTML = filteredGroups.map((g, idx) => {
+            const lt = g.latestTxn || {};
+            const dateStr = formatDateDisplay(lt.date);
+            const timeStr = (lt.timestamp && lt.timestamp.seconds) ? new Date(lt.timestamp.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+            const bankDisplay = g.bankList.length ? g.bankList.join(', ') : 'General Bank';
+            const accDisplay = g.accountList.length ? g.accountList.join(', ') : 'Online';
+            const safeKey = escapeAttr(g.key);
 
             return `
-                <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors group">
+                <tr onclick="openCustomerDetail('${safeKey}')" class="cursor-pointer hover:bg-amber-50/70 dark:hover:bg-amber-500/5 transition-colors group" title="Click to view ${escapeHtml(g.name)}'s pending transactions">
                     <td class="px-4 py-3.5 text-center text-slate-400 font-mono text-xs">${idx + 1}</td>
                     <td class="px-4 py-3.5 whitespace-nowrap">
                         <div class="font-bold text-slate-800 dark:text-white">${dateStr}</div>
                         <div class="text-[10px] text-slate-400 font-mono">${timeStr || 'Daily Txn'}</div>
                     </td>
                     <td class="px-4 py-3.5">
-                        <div class="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                            <span class="material-symbols-outlined text-sm ${isAdd ? 'text-amber-500' : 'text-emerald-500'}">person</span>
-                            <span>${custName}</span>
+                        <div class="flex items-center gap-2">
+                            <div class="size-7 rounded-lg ${g.isCleared ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'} flex items-center justify-center font-black text-xs shrink-0">
+                                ${escapeHtml((g.name[0] || '?').toUpperCase())}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="font-extrabold text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors flex items-center gap-1.5">
+                                    <span class="underline decoration-dotted decoration-slate-300 dark:decoration-slate-600 group-hover:decoration-amber-500 underline-offset-4">${escapeHtml(g.name)}</span>
+                                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">${g.txns.length} ${g.txns.length === 1 ? 'txn' : 'txns'}</span>
+                                    <span class="material-symbols-outlined text-sm text-slate-400 group-hover:text-amber-500 group-hover:translate-x-0.5 transition-all">chevron_right</span>
+                                </div>
+                                ${g.phone ? `<div class="text-[10px] text-slate-400 font-mono mt-0.5">Ph: ${escapeHtml(g.phone)}</div>` : ''}
+                            </div>
                         </div>
-                        ${t.phone ? `<div class="text-[10px] text-slate-400 font-mono pl-5">Ph: ${t.phone}</div>` : ''}
                     </td>
                     <td class="px-4 py-3.5">
-                        <div class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                            <span class="material-symbols-outlined text-sm text-slate-400">account_balance</span>
-                            <span>${bankName}</span>
+                        <div class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1 truncate max-w-[180px]" title="${escapeHtml(bankDisplay)}">
+                            <span class="material-symbols-outlined text-sm text-slate-400 shrink-0">account_balance</span>
+                            <span class="truncate">${escapeHtml(bankDisplay)}</span>
                         </div>
-                        <div class="text-[10px] text-slate-400 font-mono pl-4 truncate max-w-[220px]" title="${refNo}">${refNo}</div>
-                    </td>
-                    <td class="px-4 py-3.5 whitespace-nowrap">
-                        <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wide bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                            ${account}
-                        </span>
+                        <div class="mt-0.5 pl-4">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                                ${escapeHtml(accDisplay)}
+                            </span>
+                        </div>
                     </td>
                     <td class="px-4 py-3.5 text-right whitespace-nowrap">
-                        <span class="font-black font-mono text-sm ${isAdd ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}">
-                            ${isAdd ? '+' : '-'}${formatINR(amt)}
+                        <span class="font-bold font-mono text-xs text-amber-600 dark:text-amber-400">+${formatINR(g.totalAdded)}</span>
+                    </td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                        <span class="font-bold font-mono text-xs ${g.totalRemoved > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${g.totalRemoved > 0 ? '-' : ''}${formatINR(g.totalRemoved)}</span>
+                    </td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                        <span class="font-black font-mono text-sm ${g.isCleared ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">
+                            ${formatINR(g.rawNet)}
                         </span>
                     </td>
                     <td class="px-4 py-3.5 text-center whitespace-nowrap">
-                        ${isAdd ? `
+                        ${!g.isCleared ? `
                             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                                 <span class="material-symbols-outlined text-xs">hourglass_empty</span>
-                                Pending Added
+                                ${g.totalRemoved > 0 ? 'Partial Pending' : 'Pending Active'}
                             </span>
                         ` : `
                             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                 <span class="material-symbols-outlined text-xs">done_all</span>
-                                Pending Removed
+                                Settled / Cleared
                             </span>
                         `}
                     </td>
                     ${admin ? `
-                    <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                    <td class="px-4 py-3.5 text-center whitespace-nowrap" onclick="event.stopPropagation()">
                         <div class="flex items-center justify-center gap-1.5">
-                            ${isAdd && !t.resolved ? `
-                                <button onclick="openResolveModal('${t.id}', '${escapeAttr(custName)}', ${amt}, '${escapeAttr(bankName)}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all flex items-center gap-1 active:scale-95" title="Mark as Resolved / Cleared">
+                            ${!g.isCleared ? `
+                                <button onclick="openResolveModal('${escapeAttr(g.primaryPendingId)}', '${escapeAttr(g.name)}', ${g.netPending}, '${escapeAttr(g.primaryBank)}', '${safeKey}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all flex items-center gap-1 active:scale-95" title="Resolve remaining pending balance">
                                     <span class="material-symbols-outlined text-xs">done</span>
                                     <span>Resolve</span>
                                 </button>
                             ` : ''}
-                            <button onclick="deletePendingTxn('${t.id}')" class="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors" title="Delete record">
-                                <span class="material-symbols-outlined text-base">delete</span>
+                            <button onclick="openCustomerDetail('${safeKey}')" class="p-1.5 text-slate-400 hover:text-amber-500 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors" title="View customer transactions">
+                                <span class="material-symbols-outlined text-base">visibility</span>
                             </button>
                         </div>
                     </td>
@@ -822,13 +1135,10 @@
         }).join('');
     };
 
-    function escapeAttr(str) {
-        return (str || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-    }
-
     // Set Status Filter
     window.setFilterStatus = (status) => {
         currentFilterStatus = status;
+        selectedCustomerKey = null;
         document.querySelectorAll('.filter-tab').forEach(btn => {
             btn.className = "filter-tab px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-white transition-all";
         });
@@ -949,21 +1259,29 @@
     };
 
     // Modal Control: Resolve
-    window.openResolveModal = (id, customer, amount, bank) => {
+    window.openResolveModal = (id, customer, amount, bank, customerKey = '') => {
         if (!isAdmin()) {
             Swal.fire({ icon: 'warning', title: 'Permission Denied', text: 'Only administrators can resolve pending transactions.' });
             return;
         }
         const modal = document.getElementById('resolve-pending-modal');
         if (modal) {
-            document.getElementById('resolve-item-id').value = id;
-            document.getElementById('resolve-original-amount').value = amount;
-            document.getElementById('resolve-customer-name').value = customer;
-            document.getElementById('resolve-bank-name').value = bank;
+            const numAmt = parseFloat(amount || 0);
+            document.getElementById('resolve-item-id').value = id || '';
+            document.getElementById('resolve-original-amount').value = numAmt;
+            document.getElementById('resolve-customer-name').value = customer || '';
+            document.getElementById('resolve-customer-key').value = customerKey || (customer || '').trim().toLowerCase();
+            document.getElementById('resolve-bank-name').value = bank || 'General Bank';
 
-            document.getElementById('resolve-disp-customer').textContent = customer;
-            document.getElementById('resolve-disp-amount').textContent = formatINR(amount);
+            document.getElementById('resolve-disp-customer').textContent = customer || '-';
+            document.getElementById('resolve-disp-amount').textContent = formatINR(numAmt);
             document.getElementById('resolve-disp-bank').textContent = bank || 'Bank';
+
+            const amtInput = document.getElementById('resolve-amount');
+            if (amtInput) {
+                amtInput.value = numAmt > 0 ? numAmt : '';
+                amtInput.max = '';
+            }
 
             const today = new Date().toISOString().split('T')[0];
             document.getElementById('resolve-date').value = today;
@@ -986,28 +1304,26 @@
             return;
         }
         const pendingId = document.getElementById('resolve-item-id').value;
-        const amount = parseFloat(document.getElementById('resolve-original-amount').value || 0);
+        const originalRemaining = parseFloat(document.getElementById('resolve-original-amount').value || 0);
+        const amount = parseFloat(document.getElementById('resolve-amount')?.value || originalRemaining || 0);
         const customer = document.getElementById('resolve-customer-name').value;
+        const customerKey = document.getElementById('resolve-customer-key')?.value || (customer || '').trim().toLowerCase();
         const bank = document.getElementById('resolve-bank-name').value;
         const date = document.getElementById('resolve-date').value;
         const creditAccount = document.getElementById('resolve-credit-account').value;
         const resolveType = document.getElementById('resolve-type').value;
         const remarks = document.getElementById('resolve-remarks').value.trim();
 
+        if (!amount || amount <= 0) {
+            Swal.fire('Invalid Amount', 'Please enter a valid resolution amount greater than 0.', 'warning');
+            return;
+        }
+
         const btn = document.getElementById('confirm-resolve-btn');
         if (btn) btn.disabled = true;
 
         try {
-            // 1. Mark original pending item as resolved
-            await updateDoc(doc(db, "daily_transactions", pendingId), {
-                resolved: true,
-                resolvedDate: date,
-                resolvedAccount: creditAccount,
-                resolutionType: resolveType,
-                resolutionRemarks: remarks
-            });
-
-            // 2. Add PENDING_REMOVE transaction so daily balances & tables reflect resolution
+            // 1. Add PENDING_REMOVE transaction so daily balances & ledger reflect this resolution
             const removeTxn = {
                 type: 'PENDING_REMOVE',
                 amount: amount,
@@ -1015,7 +1331,7 @@
                 customerName: customer,
                 bankName: bank || 'General Bank',
                 remark: `Resolved: ${resolveType}${remarks ? ' - ' + remarks : ''}`,
-                extraDetails: `Ref: ${pendingId.slice(0,8)}`,
+                extraDetails: pendingId ? `Ref: ${pendingId.slice(0,8)}` : '',
                 depositBy: creditAccount,
                 provider: creditAccount === 'Cash' ? 'cash' : 'online',
                 date: date,
@@ -1024,16 +1340,32 @@
                     nanoseconds: 0
                 },
                 branch: localStorage.getItem('selected_branch') || 'Branch-1',
-                pendingRefId: pendingId,
+                pendingRefId: pendingId || '',
+                originalPendingId: pendingId || '',
                 createdAt: new Date().toISOString()
             };
 
             await addDoc(collection(db, "daily_transactions"), removeTxn);
 
+            // 2. If full remaining balance is cleared, mark unresolved PENDING_ADD doc(s) of this customer resolved
+            if (amount >= originalRemaining - 0.01) {
+                const custGroup = customerGroupsMap.get(customerKey);
+                const idsToResolve = custGroup ? custGroup.unresolvedAddIds : (pendingId ? [pendingId] : []);
+                await Promise.allSettled(idsToResolve.map(docId =>
+                    updateDoc(doc(db, "daily_transactions", docId), {
+                        resolved: true,
+                        resolvedDate: date,
+                        resolvedAccount: creditAccount,
+                        resolutionType: resolveType,
+                        resolutionRemarks: remarks
+                    })
+                ));
+            }
+
             closeResolveModal();
             Swal.fire({
                 icon: 'success',
-                title: 'Transaction Resolved!',
+                title: amount >= originalRemaining - 0.01 ? 'Transaction Resolved!' : 'Partial Amount Cleared!',
                 text: `₹${amount.toLocaleString('en-IN')} has been cleared and credited to ${creditAccount}.`,
                 timer: 1800,
                 showConfirmButton: false
@@ -1064,7 +1396,20 @@
 
         if (result.isConfirmed) {
             try {
+                const target = allPendingTxns.find(t => t.id === id);
                 await deleteDoc(doc(db, "daily_transactions", id));
+                if (target && target.type === 'PENDING_REMOVE') {
+                    const origId = target.originalPendingId || target.pendingRefId;
+                    if (origId) {
+                        updateDoc(doc(db, "daily_transactions", origId), {
+                            resolved: false,
+                            resolvedDate: null,
+                            resolvedAccount: null,
+                            resolutionType: null,
+                            resolutionRemarks: null
+                        }).catch(() => {});
+                    }
+                }
                 Swal.fire({
                     icon: 'success',
                     title: 'Deleted!',
@@ -1078,6 +1423,16 @@
             }
         }
     };
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            const addM = document.getElementById('add-pending-modal');
+            const resM = document.getElementById('resolve-pending-modal');
+            if (addM && !addM.classList.contains('hidden')) closeAddPendingModal();
+            else if (resM && !resM.classList.contains('hidden')) closeResolveModal();
+            else if (selectedCustomerKey) backToCustomerList();
+        }
+    });
 
     // Export Excel
     window.exportToExcel = () => {

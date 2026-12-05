@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v97'; // Prevent Gold SIP duplicate creation with deterministic ID & auto-dedup
+const CACHE_NAME = 'biz-report-v98'; // Group Pending Ledger by customer with clickable transaction drill-down
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
