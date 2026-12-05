@@ -11187,14 +11187,14 @@ if (submitBtn) {
                     balances.withdrawal += amt;
                 } else if (t.type === 'PENDING_ADD') {
                     balances.pending += amt;
-                    if (provider === 'cash') balances.cash -= amt;
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash -= amt;
                     else {
                         balances.online -= amt;
                         onlineBreakdown[getOnlineDest(t.depositBy)] -= amt;
                     }
                 } else if (t.type === 'PENDING_REMOVE') {
                     balances.pending -= amt;
-                    if (provider === 'cash') balances.cash += amt;
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash += amt;
                     else {
                         balances.online += amt;
                         onlineBreakdown[getOnlineDest(t.depositBy)] += amt;
@@ -12223,6 +12223,8 @@ if (submitBtn) {
                     if (txnDepositBy) {
                         if (txn.type === 'GOLD_SIP') {
                             txnDepositBy.value = txn.depositBy || 'online(shop)';
+                        } else if (txn.depositBy && txn.depositBy.trim().toLowerCase() === 'cash') {
+                            txnDepositBy.value = 'Cash';
                         } else {
                             txnDepositBy.value = txn.depositBy || '';
                         }
@@ -12800,12 +12802,20 @@ if (submitBtn) {
                         }
                     } else if (t.type === 'PENDING_ADD') {
                         curPending += amt;
-                        curBank -= amt;
-                        modifyOnlineSub(getOnlineDest(t.depositBy || provider), -amt);
+                        if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                            currentCash -= amt;
+                        } else {
+                            curBank -= amt;
+                            modifyOnlineSub(getOnlineDest(t.depositBy || provider), -amt);
+                        }
                     } else if (t.type === 'PENDING_REMOVE') {
                         curPending -= amt;
-                        curBank += amt;
-                        modifyOnlineSub(getOnlineDest(t.depositBy || provider), amt);
+                        if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                            currentCash += amt;
+                        } else {
+                            curBank += amt;
+                            modifyOnlineSub(getOnlineDest(t.depositBy || provider), amt);
+                        }
                     } else if (t.type === 'ONLINE_EXCHANGE') {
                         let sourceDest = getOnlineDest(t.paymentApp || t.depositBy);
                         let targetDest = getOnlineDest(t.provider || t.receivedIn);

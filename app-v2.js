@@ -1350,7 +1350,7 @@ async function initAddEntry() {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) {
                         deltas.cash += amt;
                     } else {
-                        deltas.online -= amt;
+                        deltas.online += amt;
                         updateOnlineSubDelta(t.depositBy, amt, true);
                     }
                 } else if (t.type === 'CASH_WITHDRAWAL') {
@@ -9634,6 +9634,106 @@ async function initDailyTxn() {
     };
 
     // Setup Custom Keyboard TAB Navigation & Focus Trap strictly for Daily Txn Form
+    function setupDailyTxnFocusTrap() {
+        if (!form) return;
+        
+        if (window._dailyTxnFocusTrapHandler) {
+            document.removeEventListener('keydown', window._dailyTxnFocusTrapHandler, true);
+        }
+
+        window._dailyTxnFocusTrapHandler = (e) => {
+            const currentForm = document.getElementById('daily-txn-form');
+            if (!currentForm) return;
+
+            if (e.key === 'Tab') {
+                e.preventDefault(); // Completely prevent default browser TAB behavior
+
+                const focusableQuery = 'input:not([disabled]), select:not([disabled]), button:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+                const elements = Array.from(currentForm.querySelectorAll(focusableQuery))
+                    .filter(el => el.tabIndex >= 0 && el.offsetParent !== null && !el.closest('.hidden'));
+
+                if (elements.length === 0) return;
+
+                // Sort primarily by container's flex order if set, then tabindex
+                elements.sort((a, b) => {
+                    const containerA = a.closest('[style*="order"]');
+                    const containerB = b.closest('[style*="order"]');
+                    const orderA = containerA ? (parseInt(containerA.style.order) || 0) : 0;
+                    const orderB = containerB ? (parseInt(containerB.style.order) || 0) : 0;
+
+                    if (orderA !== orderB) {
+                        return orderA - orderB;
+                    }
+
+                    const tA = a.tabIndex > 0 ? a.tabIndex : 999;
+                    const tB = b.tabIndex > 0 ? b.tabIndex : 999;
+                    return tA - tB;
+                });
+
+                const currentIndex = elements.indexOf(document.activeElement);
+
+                if (e.shiftKey) {
+                    if (currentIndex <= 0) {
+                        elements[elements.length - 1].focus();
+                    } else {
+                        elements[currentIndex - 1].focus();
+                    }
+                } else {
+                    if (currentIndex === -1 || currentIndex >= elements.length - 1) {
+                        elements[0].focus();
+                    } else {
+                        elements[currentIndex + 1].focus();
+                    }
+                }
+            }
+        };
+
+        document.addEventListener('keydown', window._dailyTxnFocusTrapHandler, true);
+    }
+    setupDailyTxnFocusTrap();
+
+
+    async function updateDailyBalances(date, transactions, openingBalances) {
+        if (!openingBalances) {
+            console.error("updateDailyBalances called without openingBalances");
+            return;
+        }
+
+        try {
+            const getOnlineDest = (prov) => {
+                const lower = (prov || '').toLowerCase();
+                if (lower.includes('parsu')) return 'online_p1';
+                if (lower.includes('shop')) return 'online_p2';
+                if (lower.includes('dalai')) return 'online_p3';
+                return 'other';
+            };
+
+            const normalizeDate = (dStr) => {
+                if (!dStr) return 0;
+                if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
+                    const [y, m, d] = dStr.split('-').map(Number);
+                    return new Date(y, m - 1, d).getTime();
+                }
+                const parsed = new Date(dStr);
+                return isNaN(parsed) ? 0 : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()).getTime();
+            };
+
+            const selectedTime = normalizeDate(date);
+            const isFromJune30_2026 = selectedTime >= new Date('2026-06-30').getTime();
+
+            let yesterdayWithdrawalCash = 0;
+            let yesterdayWithdrawalsOnline = 0;
+            const yesterdaySubWithdrawals = {};
+
+            if (isFromJune30_2026) {
+                const current = new Date(selectedTime);
+                const yesterday = new Date(current);
+                yesterday.setDate(current.getDate() - 1);
+                const y_yyyy = yesterday.getFullYear();
+                const y_mm = String(yesterday.getMonth() + 1).padStart(2, '0');
+                const y_dd = String(yesterday.getDate()).padStart(2, '0');
+                const yesterdayDateStr = `${y_yyyy}-${y_mm}-${y_dd}`;
+
                 const dateQueriesYestTxn = getPossibleDateFormats(yesterdayDateStr);
                 const qYestTxn = query(collection(db, "daily_transactions"), where("date", "in", dateQueriesYestTxn));
                 const yestTxnSnap = await getDocs(qYestTxn);
@@ -10039,6 +10139,22 @@ async function initDailyTxn() {
                         onlineBreakdown[getOnlineDest(t.depositBy)] -= amt;
                     }
                     balances.withdrawal += amt;
+                } else if (t.type === 'PENDING_ADD') {
+                    balances.pending += amt;
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                        balances.cash -= amt;
+                    } else {
+                        balances.online -= amt;
+                        onlineBreakdown[getOnlineDest(t.depositBy)] -= amt;
+                    }
+                } else if (t.type === 'PENDING_REMOVE') {
+                    balances.pending -= amt;
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                        balances.cash += amt;
+                    } else {
+                        balances.online += amt;
+                        onlineBreakdown[getOnlineDest(t.depositBy)] += amt;
+                    }
                 }
 
                 // Calculate exact deltas for Online breakdown if there was online movement
@@ -10660,6 +10776,20 @@ async function initDailyTxn() {
                     } else if (t.type === 'CSP_WALLET_LOAD') {
                         const sourceDest = getOnlineDest(t.paymentApp || t.depositBy);
                         modifyOnlineSub(sourceDest, -amt);
+                    } else if (t.type === 'PENDING_ADD') {
+                        if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                            currentCash -= amt;
+                            currentOnline += amt;
+                        } else {
+                            modifyOnlineSub(getOnlineDest(t.depositBy || provider), -amt);
+                        }
+                    } else if (t.type === 'PENDING_REMOVE') {
+                        if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                            currentCash += amt;
+                            currentOnline -= amt;
+                        } else {
+                            modifyOnlineSub(getOnlineDest(t.depositBy || provider), amt);
+                        }
                     }
                     return { 
                         ...t, 
@@ -11370,6 +11500,8 @@ async function initDailyTxn() {
                     if (txnDepositBy) {
                         if (txn.type === 'GOLD_SIP') {
                             txnDepositBy.value = txn.depositBy || 'online(shop)';
+                        } else if (txn.depositBy && txn.depositBy.trim().toLowerCase() === 'cash') {
+                            txnDepositBy.value = 'Cash';
                         } else {
                             txnDepositBy.value = txn.depositBy || '';
                         }
