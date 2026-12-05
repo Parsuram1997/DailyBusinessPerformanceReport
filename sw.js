@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v103'; // Match Add Entry calculated total with Dashboard Closing Balance formula
+const CACHE_NAME = 'biz-report-v104'; // Match Add Entry calculated total with Dashboard Closing Balance formula
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -7365,7 +7365,37 @@ async function initDailyTxn() {
     const txnPendingSelect = document.getElementById('txn-pending-select');
     const pendingCountBadge = document.getElementById('pending-count-badge');
     const txnOriginalPendingId = document.getElementById('txn-original-pending-id');
+    const txnPendingCustomerSelect = document.getElementById('txn-pending-customer-select');
     let _activePendingList = [];
+    let _allPendingCustomersList = [];
+
+    const populatePendingAddCustomerDropdown = () => {
+        if (!txnPendingCustomerSelect) return;
+        const currentVal = txnPendingCustomerSelect.value;
+        txnPendingCustomerSelect.innerHTML = '<option value="">-- Select Customer --</option>';
+
+        const sorted = [...(_allPendingCustomersList || [])].sort((a, b) => a.name.localeCompare(b.name));
+        sorted.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.name;
+            if (c.netPending > 0.01) {
+                const amtStr = parseFloat(c.netPending || 0).toLocaleString('en-IN');
+                opt.textContent = `${c.name} (Pending: ₹${amtStr})`;
+            } else {
+                opt.textContent = c.name;
+            }
+            txnPendingCustomerSelect.appendChild(opt);
+        });
+
+        const addNewOpt = document.createElement('option');
+        addNewOpt.value = '__NEW__';
+        addNewOpt.textContent = '+ Add New Customer';
+        txnPendingCustomerSelect.appendChild(addNewOpt);
+
+        if (currentVal === '__NEW__' || (currentVal && sorted.some(c => c.name === currentVal))) {
+            txnPendingCustomerSelect.value = currentVal;
+        }
+    };
 
     const populateActivePendingDropdown = () => {
         if (!txnPendingSelect) return;
@@ -7437,8 +7467,14 @@ async function initDailyTxn() {
                 });
 
                 const list = [];
+                const allCustomers = [];
                 byCustomer.forEach(g => {
                     const remaining = Math.round((g.totalAdded - g.totalRemoved) * 100) / 100;
+                    allCustomers.push({
+                        name: g.name,
+                        netPending: remaining > 0.01 ? remaining : 0,
+                        latestTime: g.latestTime
+                    });
                     if (remaining > 0.01 && g.latestAdd) {
                         list.push({
                             ...g.latestAdd,
@@ -7454,7 +7490,9 @@ async function initDailyTxn() {
                     return timeB - timeA;
                 });
                 _activePendingList = list;
+                _allPendingCustomersList = allCustomers;
                 populateActivePendingDropdown();
+                populatePendingAddCustomerDropdown();
             }, (err) => {
                 console.error('[DailyTxn] Active pending listener error:', err);
             });
@@ -7463,6 +7501,25 @@ async function initDailyTxn() {
         }
     };
     initActivePendingListener();
+
+    if (txnPendingCustomerSelect) {
+        txnPendingCustomerSelect.addEventListener('change', (e) => {
+            const selected = e.target.value;
+            if (!txnNote) return;
+            if (selected === '__NEW__') {
+                txnNote.value = '';
+                txnNote.classList.remove('hidden');
+                txnNote.placeholder = 'Enter new customer name...';
+                txnNote.focus();
+            } else if (selected) {
+                txnNote.value = selected;
+                txnNote.classList.add('hidden');
+            } else {
+                txnNote.value = '';
+                txnNote.classList.add('hidden');
+            }
+        });
+    }
 
     if (txnPendingSelect) {
         txnPendingSelect.addEventListener('change', (e) => {
@@ -7983,6 +8040,10 @@ async function initDailyTxn() {
         if (txnOriginalPendingId) txnOriginalPendingId.value = '';
         if (txnPendingSelect) txnPendingSelect.value = '';
         if (pendingSelectContainer) pendingSelectContainer.classList.add('hidden');
+        if (txnPendingCustomerSelect) {
+            txnPendingCustomerSelect.value = '';
+            txnPendingCustomerSelect.classList.add('hidden');
+        }
         txnType.value = 'AEPS';
         txnProvider.value = '';
         if (txnRemark) txnRemark.value = '';
@@ -8059,6 +8120,11 @@ async function initDailyTxn() {
                 pendingSelectContainer.classList.add('hidden');
             }
         }
+        if (txnPendingCustomerSelect && txnType.value !== 'PENDING_ADD') {
+            txnPendingCustomerSelect.value = '';
+            txnPendingCustomerSelect.classList.add('hidden');
+            if (txnNote) txnNote.classList.remove('hidden');
+        }
 
         // Disable/Enable fields
         txnAmount.disabled = isChargesOnly;
@@ -8098,7 +8164,21 @@ async function initDailyTxn() {
                             if (txnType.value === 'PENDING_REMOVE' || txnType.value === 'PENDING_ADD') label.innerText = 'Customer Name *';
                             else label.innerText = 'Customer Name';
                         }
-                        if (txnNote) {
+                        if (txnType.value === 'PENDING_ADD' && txnPendingCustomerSelect) {
+                            populatePendingAddCustomerDropdown();
+                            txnPendingCustomerSelect.classList.remove('hidden');
+                            if (txnNote) {
+                                if (txnPendingCustomerSelect.value === '__NEW__') {
+                                    txnNote.classList.remove('hidden');
+                                    txnNote.placeholder = 'Enter new customer name...';
+                                } else {
+                                    if (txnPendingCustomerSelect.value) {
+                                        txnNote.value = txnPendingCustomerSelect.value;
+                                    }
+                                    txnNote.classList.add('hidden');
+                                }
+                            }
+                        } else if (txnNote) {
                             txnNote.classList.remove('hidden');
                             if (txnType.value === 'PENDING_REMOVE') txnNote.placeholder = 'Select from dropdown above or enter name...';
                             else if (txnType.value === 'PENDING_ADD') txnNote.placeholder = 'Enter customer name...';
@@ -8753,9 +8833,17 @@ async function initDailyTxn() {
         const noteContainer = document.getElementById('note-field-container');
         if (noteContainer && !noteContainer.classList.contains('hidden')) {
             const txnExpenseType = document.getElementById('txn-expense-type');
+            const txnPendingCustomerSelect = document.getElementById('txn-pending-customer-select');
             if (isVisible(txnExpenseType)) {
                 if (!txnExpenseType.value.trim()) {
                     return { valid: false, element: txnExpenseType, message: 'Please select Expense Type' };
+                }
+            } else if (isVisible(txnPendingCustomerSelect)) {
+                if (!txnPendingCustomerSelect.value.trim()) {
+                    return { valid: false, element: txnPendingCustomerSelect, message: 'Please select Customer Name or Add New Customer' };
+                }
+                if (txnPendingCustomerSelect.value === '__NEW__' && (!txnNote || !txnNote.value.trim())) {
+                    return { valid: false, element: txnNote, message: 'Please enter New Customer Name' };
                 }
             } else if (isVisible(txnNote)) {
                 if (!txnNote.value.trim()) {
@@ -9546,106 +9634,6 @@ async function initDailyTxn() {
     };
 
     // Setup Custom Keyboard TAB Navigation & Focus Trap strictly for Daily Txn Form
-    function setupDailyTxnFocusTrap() {
-        if (!form) return;
-        
-        if (window._dailyTxnFocusTrapHandler) {
-            document.removeEventListener('keydown', window._dailyTxnFocusTrapHandler, true);
-        }
-
-        window._dailyTxnFocusTrapHandler = (e) => {
-            const currentForm = document.getElementById('daily-txn-form');
-            if (!currentForm) return;
-
-            if (e.key === 'Tab') {
-                e.preventDefault(); // Completely prevent default browser TAB behavior
-
-                const focusableQuery = 'input:not([disabled]), select:not([disabled]), button:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-                const elements = Array.from(currentForm.querySelectorAll(focusableQuery))
-                    .filter(el => el.tabIndex >= 0 && el.offsetParent !== null && !el.closest('.hidden'));
-
-                if (elements.length === 0) return;
-
-                // Sort primarily by container's flex order if set, then tabindex
-                elements.sort((a, b) => {
-                    const containerA = a.closest('[style*="order"]');
-                    const containerB = b.closest('[style*="order"]');
-                    const orderA = containerA ? (parseInt(containerA.style.order) || 0) : 0;
-                    const orderB = containerB ? (parseInt(containerB.style.order) || 0) : 0;
-
-                    if (orderA !== orderB) {
-                        return orderA - orderB;
-                    }
-
-                    const tA = a.tabIndex > 0 ? a.tabIndex : 999;
-                    const tB = b.tabIndex > 0 ? b.tabIndex : 999;
-                    return tA - tB;
-                });
-
-                const currentIndex = elements.indexOf(document.activeElement);
-
-                if (e.shiftKey) {
-                    if (currentIndex <= 0) {
-                        elements[elements.length - 1].focus();
-                    } else {
-                        elements[currentIndex - 1].focus();
-                    }
-                } else {
-                    if (currentIndex === -1 || currentIndex >= elements.length - 1) {
-                        elements[0].focus();
-                    } else {
-                        elements[currentIndex + 1].focus();
-                    }
-                }
-            }
-        };
-
-        document.addEventListener('keydown', window._dailyTxnFocusTrapHandler, true);
-    }
-    setupDailyTxnFocusTrap();
-
-
-    async function updateDailyBalances(date, transactions, openingBalances) {
-        if (!openingBalances) {
-            console.error("updateDailyBalances called without openingBalances");
-            return;
-        }
-
-        try {
-            const getOnlineDest = (prov) => {
-                const lower = (prov || '').toLowerCase();
-                if (lower.includes('parsu')) return 'online_p1';
-                if (lower.includes('shop')) return 'online_p2';
-                if (lower.includes('dalai')) return 'online_p3';
-                return 'other';
-            };
-
-            const normalizeDate = (dStr) => {
-                if (!dStr) return 0;
-                if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
-                    const [y, m, d] = dStr.split('-').map(Number);
-                    return new Date(y, m - 1, d).getTime();
-                }
-                const parsed = new Date(dStr);
-                return isNaN(parsed) ? 0 : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()).getTime();
-            };
-
-            const selectedTime = normalizeDate(date);
-            const isFromJune30_2026 = selectedTime >= new Date('2026-06-30').getTime();
-
-            let yesterdayWithdrawalCash = 0;
-            let yesterdayWithdrawalsOnline = 0;
-            const yesterdaySubWithdrawals = {};
-
-            if (isFromJune30_2026) {
-                const current = new Date(selectedTime);
-                const yesterday = new Date(current);
-                yesterday.setDate(current.getDate() - 1);
-                const y_yyyy = yesterday.getFullYear();
-                const y_mm = String(yesterday.getMonth() + 1).padStart(2, '0');
-                const y_dd = String(yesterday.getDate()).padStart(2, '0');
-                const yesterdayDateStr = `${y_yyyy}-${y_mm}-${y_dd}`;
-
                 const dateQueriesYestTxn = getPossibleDateFormats(yesterdayDateStr);
                 const qYestTxn = query(collection(db, "daily_transactions"), where("date", "in", dateQueriesYestTxn));
                 const yestTxnSnap = await getDocs(qYestTxn);
@@ -11334,6 +11322,24 @@ async function initDailyTxn() {
                     txnNote.value = txn.note;
                     if (txnRemark) txnRemark.value = txn.remark || '';
                     if (txn.type === 'DAILY_EXPENSE' && txnExpenseType) txnExpenseType.value = txn.note;
+                    if (txn.type === 'PENDING_ADD' && txnPendingCustomerSelect) {
+                        populatePendingAddCustomerDropdown();
+                        const noteTrimmed = (txn.note || txn.customerName || '').trim();
+                        const matchCust = _allPendingCustomersList.find(c => c.name.toLowerCase() === noteTrimmed.toLowerCase());
+                        if (matchCust) {
+                            txnPendingCustomerSelect.value = matchCust.name;
+                            if (txnNote) {
+                                txnNote.value = matchCust.name;
+                                txnNote.classList.add('hidden');
+                            }
+                        } else {
+                            txnPendingCustomerSelect.value = '__NEW__';
+                            if (txnNote) {
+                                txnNote.value = noteTrimmed;
+                                txnNote.classList.remove('hidden');
+                            }
+                        }
+                    }
                     if (txn.type === 'AADHAAR_PAY' && txnProviderCharge) txnProviderCharge.value = txn.providerCharge || '';
                     if (txn.method && txnMethod) txnMethod.value = txn.method;
                     txnAddress.value = txn.address;
