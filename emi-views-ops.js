@@ -1,0 +1,890 @@
+// emi-views-ops.js - Views 7 to 12: Collection, Overdue, Ledger, Receipts, Reports (Excel/PDF), Settings & Backups
+import {
+    round2,
+    formatINR,
+    calculateEarlySettlement,
+    formatDateISO
+} from './emi-calc.js';
+import {
+    getCurrentUserContext,
+    setVaultPassphrase
+} from './emi-security.js';
+import {
+    recordEmiPayment,
+    reverseEmiPayment,
+    saveEmiSettings,
+    exportFullEmiBackup,
+    restoreEmiBackup
+} from './emi-db.js';
+
+function esc(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function makeClientIdem() {
+    const r = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase()
+        : Math.random().toString(36).slice(2, 12).toUpperCase();
+    return `EM${Date.now().toString(36).toUpperCase()}${r}`;
+}
+
+export function showReceiptModal(receipt) {
+    if (!receipt) return;
+    const allocHtml = Array.isArray(receipt.allocations) && receipt.allocations.length > 0
+        ? receipt.allocations.map(a => `
+            <tr class="border-b border-slate-200 dark:border-white/10">
+                <td class="py-1 text-left">EMI #${a.installmentNo}</td>
+                <td class="py-1 text-right">${formatINR(a.allocatedPrincipal)}</td>
+                <td class="py-1 text-right">${formatINR(a.allocatedInterest)}</td>
+                <td class="py-1 text-right font-bold">${formatINR(a.allocatedAmount)}</td>
+            </tr>
+        `).join('')
+        : '';
+
+    const html = `
+        <div id="emi-receipt-box" class="text-left text-xs space-y-3 font-sans">
+            <div class="text-center border-b border-slate-200 dark:border-white/10 pb-2">
+                <div class="text-base font-black">${esc(receipt.businessName || 'BizPerform Electronics & Finance')}</div>
+                ${receipt.businessAddress ? `<div class="text-[10px] text-slate-500">${esc(receipt.businessAddress)}</div>` : ''}
+                ${receipt.businessPhone ? `<div class="text-[10px] text-slate-500">Ph: ${esc(receipt.businessPhone)}</div>` : ''}
+                <div class="mt-1 inline-block px-2 py-0.5 rounded bg-blue-600/15 text-blue-600 font-black text-[10px]">PAYMENT RECEIPT · ${esc(receipt.receiptNo)}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                <div><span class="text-slate-500">Customer:</span> <b>${esc(receipt.customerName)}</b></div>
+                <div><span class="text-slate-500">Date:</span> <b>${esc(receipt.paymentDate)}</b></div>
+                <div><span class="text-slate-500">Account:</span> <b class="font-mono">${esc(receipt.accountCode)}</b></div>
+                <div><span class="text-slate-500">Mode:</span> <b>${esc(receipt.mode)}</b> ${receipt.referenceNo ? `(${esc(receipt.referenceNo)})` : ''}</div>
+                <div class="col-span-2"><span class="text-slate-500">Product:</span> <b>${esc(receipt.productName || '-')}</b></div>
+            </div>
+            ${allocHtml ? `
+                <table class="w-full text-[11px] font-mono border-t border-slate-200 dark:border-white/10">
+                    <thead><tr class="text-[9px] uppercase text-slate-500 border-b border-slate-200"><th class="py-1 text-left">Installment</th><th class="py-1 text-right">Prin</th><th class="py-1 text-right">Int</th><th class="py-1 text-right">Paid</th></tr></thead>
+                    <tbody>${allocHtml}</tbody>
+                </table>
+            ` : ''}
+            <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex justify-between items-center">
+                <span class="font-black text-emerald-600">TOTAL PAID</span>
+                <span class="text-base font-black font-mono text-emerald-600">${formatINR(receipt.amount)}</span>
+            </div>
+            <div class="flex justify-between text-[11px] font-bold">
+                <span>Remaining Balance After Payment:</span>
+                <span class="font-mono">${formatINR(receipt.outstandingAfter)}</span>
+            </div>
+            <div class="text-center text-[10px] text-slate-400 pt-1 border-t border-slate-200 dark:border-white/10">
+                ${esc(receipt.receiptFooter || 'Thank you for your payment.')} · Issued by ${esc(receipt.issuedBy || 'Staff')}
+            </div>
+        </div>
+    `;
+
+    Swal.fire({
+        width: 480,
+        html,
+        showCancelButton: true,
+        showDenyButton: true,
+        confirmButtonText: 'Download PDF',
+        denyButtonText: 'Print Receipt',
+        cancelButtonText: 'Close'
+    }).then((res) => {
+        if (res.isConfirmed) {
+            downloadReceiptPdf(receipt);
+        } else if (res.isDenied) {
+            const printArea = document.getElementById('emi-print-area');
+            if (printArea) {
+                printArea.innerHTML = html;
+                printArea.classList.remove('hidden');
+                window.print();
+                setTimeout(() => printArea.classList.add('hidden'), 500);
+            }
+        }
+    });
+}
+
+function downloadReceiptPdf(r) {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        Swal.fire('PDF Error', 'jsPDF library is not loaded.', 'error');
+        return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'pt', format: 'a5' });
+    doc.setFontSize(14);
+    doc.text(String(r.businessName || 'BizPerform EMI Finance'), 210, 35, { align: 'center' });
+    doc.setFontSize(9);
+    doc.text(`Payment Receipt: ${r.receiptNo} | Date: ${r.paymentDate}`, 210, 52, { align: 'center' });
+    doc.line(30, 62, 390, 62);
+
+    let y = 80;
+    const lines = [
+        `Customer: ${r.customerName} (${r.customerMobile || '-'})`,
+        `Loan Account: ${r.accountCode} | Product: ${r.productName || '-'}`,
+        `Payment Mode: ${r.mode}${r.referenceNo ? ' | Ref/UTR: ' + r.referenceNo : ''}`,
+        `Txn ID: ${r.paymentId}`
+    ];
+    lines.forEach(line => { doc.text(line, 30, y); y += 15; });
+
+    if (Array.isArray(r.allocations) && r.allocations.length > 0 && doc.autoTable) {
+        doc.autoTable({
+            startY: y + 5,
+            head: [['EMI #', 'Principal', 'Interest', 'Allocated']],
+            body: r.allocations.map(a => [`#${a.installmentNo}`, `Rs.${a.allocatedPrincipal}`, `Rs.${a.allocatedInterest}`, `Rs.${a.allocatedAmount}`]),
+            styles: { fontSize: 8 }
+        });
+        y = doc.lastAutoTable.finalY + 15;
+    }
+
+    doc.setFontSize(12);
+    doc.text(`Total Paid: Rs. ${Number(r.amount || 0).toFixed(2)}`, 30, y + 5);
+    doc.setFontSize(9);
+    doc.text(`Balance After Payment: Rs. ${Number(r.outstandingAfter || 0).toFixed(2)}`, 30, y + 22);
+    doc.text(String(r.receiptFooter || ''), 30, y + 45, { maxWidth: 360 });
+    doc.save(`${r.receiptNo}.pdf`);
+}
+
+// ==================== 7. EMI COLLECTION ====================
+export function renderCollectionView(container, ctx) {
+    const { state, settings, reloadAll } = ctx;
+    const isAdmin = getCurrentUserContext().isAdmin;
+    const activeAccounts = state.accounts.filter(a => a.status === 'ACTIVE');
+    const today = formatDateISO(new Date());
+
+    const preFore = ctx.preselectForeclosure;
+    let selectedId = (preFore?.accountId && activeAccounts.some(a => a.id === preFore.accountId))
+        ? preFore.accountId
+        : (ctx.selectedAccountId && activeAccounts.some(a => a.id === ctx.selectedAccountId))
+            ? ctx.selectedAccountId
+            : (activeAccounts[0]?.id || '');
+
+    let idempotencyKey = makeClientIdem();
+
+    container.innerHTML = `
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <!-- Collect Form -->
+            <form id="emi-collect-form" class="xl:col-span-5 p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4 text-xs">
+                <div class="border-b border-slate-200 dark:border-white/10 pb-3 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                            <span class="material-symbols-outlined text-blue-500">payments</span>
+                            Collect EMI Payment
+                        </h2>
+                        <p class="text-[11px] text-slate-500">Full, partial, advance & foreclosure with automatic receipt</p>
+                    </div>
+                </div>
+
+                ${activeAccounts.length === 0 ? `
+                    <div class="p-6 text-center text-slate-400 font-bold">No active finance accounts pending collection.</div>
+                ` : `
+                    <div>
+                        <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Active Finance Account *</label>
+                        <select id="col-account" required class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold">
+                            ${activeAccounts.map(a => `<option value="${esc(a.id)}" ${a.id === selectedId ? 'selected' : ''}>${esc(a.accountId)} · ${esc(a.customerName)} (Bal: ${formatINR(a.outstandingTotal)})</option>`).join('')}
+                        </select>
+                    </div>
+
+                    <div id="col-account-snapshot" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 space-y-1"></div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Collection Amount (₹) *</label>
+                            <input id="col-amount" type="number" step="0.01" min="1" required class="w-full rounded-xl border border-blue-500/30 bg-blue-500/5 px-3 py-2 text-sm font-mono font-black text-blue-600 dark:text-blue-400">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Payment Date *</label>
+                            <input id="col-date" type="date" required value="${today}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                        </div>
+                    </div>
+
+                    <div id="col-quick-presets" class="flex flex-wrap gap-1.5"></div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <label class="p-2.5 rounded-xl border cursor-pointer flex items-center justify-center gap-1.5 font-black has-[:checked]:bg-emerald-600/15 has-[:checked]:border-emerald-500 has-[:checked]:text-emerald-500 border-slate-200 dark:border-white/10">
+                            <input type="radio" name="col-mode" value="CASH" checked class="sr-only"> Cash
+                        </label>
+                        <label class="p-2.5 rounded-xl border cursor-pointer flex items-center justify-center gap-1.5 font-black has-[:checked]:bg-blue-600/15 has-[:checked]:border-blue-500 has-[:checked]:text-blue-500 border-slate-200 dark:border-white/10">
+                            <input type="radio" name="col-mode" value="UPI" class="sr-only"> UPI
+                        </label>
+                        <label class="p-2.5 rounded-xl border cursor-pointer flex items-center justify-center gap-1.5 font-black has-[:checked]:bg-indigo-600/15 has-[:checked]:border-indigo-500 has-[:checked]:text-indigo-400 border-slate-200 dark:border-white/10">
+                            <input type="radio" name="col-mode" value="BANK" class="sr-only"> Bank
+                        </label>
+                    </div>
+
+                    <div id="col-cash-note" class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold flex items-center gap-2">
+                        <span class="material-symbols-outlined text-base">link</span>
+                        <span>Cash mode auto-increases Daily Record Cash & creates one linked Daily Txn atomically.</span>
+                    </div>
+
+                    <div id="col-digital-fields" class="hidden grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">UTR / Txn Reference *</label>
+                            <input id="col-ref" type="text" placeholder="UTR / Ref Number" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">App / Bank Account</label>
+                            <input id="col-bank-name" type="text" placeholder="PhonePe, SBI, HDFC..." class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                        </div>
+                    </div>
+
+                    <label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 cursor-pointer">
+                        <input id="col-foreclose" type="checkbox" ${preFore ? 'checked' : ''} class="rounded text-amber-500">
+                        <span class="font-bold text-amber-600 dark:text-amber-400">Early Settlement / Foreclosure Closure</span>
+                    </label>
+
+                    <div>
+                        <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Notes / Remarks</label>
+                        <input id="col-notes" type="text" placeholder="Optional collection note" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                    </div>
+
+                    <button type="submit" id="col-submit-btn" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer">
+                        <span class="material-symbols-outlined">verified</span>
+                        <span>Record Collection & Generate Receipt</span>
+                    </button>
+                `}
+            </form>
+
+            <!-- Recent Payments & Protected Reversal Table -->
+            <div class="xl:col-span-7 p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">Payment Transactions (${state.payments.length})</h3>
+                    <span class="text-[10px] font-bold text-slate-400">Payments are immutable; corrections use audit-logged Reversals</span>
+                </div>
+                <div class="overflow-x-auto max-h-[540px] overflow-y-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] uppercase text-slate-500">
+                            <tr>
+                                <th class="py-2 px-2.5">Date / Receipt</th>
+                                <th class="py-2 px-2.5">Customer / Loan</th>
+                                <th class="py-2 px-2.5">Mode / Link</th>
+                                <th class="py-2 px-2.5 text-right">Amount</th>
+                                <th class="py-2 px-2.5 text-center">Status</th>
+                                <th class="py-2 px-2.5 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="col-history-tbody" class="divide-y divide-slate-100 dark:divide-white/5">
+                            ${state.payments.length === 0 ? `<tr><td colspan="6" class="py-10 text-center text-slate-400 font-bold">No EMI payments collected yet.</td></tr>` : state.payments.map(p => `
+                                <tr class="hover:bg-blue-500/5">
+                                    <td class="py-2 px-2.5">
+                                        <div class="font-bold">${esc(p.paymentDate)}</div>
+                                        <div class="text-[10px] font-mono text-blue-500">${esc(p.receiptNo || p.paymentId)}</div>
+                                    </td>
+                                    <td class="py-2 px-2.5">
+                                        <div class="font-black text-slate-900 dark:text-white">${esc(p.customerName)}</div>
+                                        <div class="text-[10px] text-slate-500">${esc(p.accountCode)}</div>
+                                    </td>
+                                    <td class="py-2 px-2.5">
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-black ${p.mode === 'CASH' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-blue-500/15 text-blue-500'}">${esc(p.mode)}</span>
+                                        ${p.dailyCashLinkId ? `<div class="text-[9px] text-emerald-500 font-bold mt-0.5">Daily Cash Linked</div>` : ''}
+                                        ${p.referenceNo ? `<div class="text-[9px] text-slate-400 font-mono">${esc(p.referenceNo)}</div>` : ''}
+                                    </td>
+                                    <td class="py-2 px-2.5 text-right font-mono font-black ${p.amount < 0 ? 'text-rose-500' : 'text-emerald-500'}">${formatINR(p.amount)}</td>
+                                    <td class="py-2 px-2.5 text-center">
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${p.status === 'REVERSED' || p.isReversal ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'}">${p.isReversal ? 'REV ENTRY' : esc(p.status)}</span>
+                                    </td>
+                                    <td class="py-2 px-2.5 text-right space-x-1 whitespace-nowrap">
+                                        ${p.receiptNo ? `<button data-view-rcpt="${esc(p.receiptNo)}" class="px-2 py-1 rounded bg-blue-600/15 text-blue-500 text-[10px] font-bold cursor-pointer">Receipt</button>` : ''}
+                                        ${isAdmin && p.status === 'POSTED' && !p.isReversal ? `<button data-rev-pay="${esc(p.id)}" class="px-2 py-1 rounded bg-rose-500/15 text-rose-500 hover:bg-rose-500 hover:text-white text-[10px] font-bold cursor-pointer">Reverse</button>` : ''}
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    `;
+
+    const accSel = document.getElementById('col-account');
+    const amtInp = document.getElementById('col-amount');
+    const foreChk = document.getElementById('col-foreclose');
+
+    const updateAccountContext = () => {
+        if (!accSel || activeAccounts.length === 0) return;
+        const acc = activeAccounts.find(a => a.id === accSel.value);
+        if (!acc) return;
+        const insts = state.installments.filter(i => i.accountId === acc.id && Number(i.remainingAmount || 0) > 0.01)
+            .sort((a, b) => (a.installmentNo || 0) - (b.installmentNo || 0));
+        const nextInst = insts[0];
+        const twoEmiAmt = round2(insts.slice(0, 2).reduce((s, r) => s + Number(r.remainingAmount || 0), 0));
+        const quote = calculateEarlySettlement(acc, insts, {
+            foreclosureFeePercent: settings.foreclosureFeePercent || 0,
+            includeNextPeriodInterest: true
+        });
+
+        const snapEl = document.getElementById('col-account-snapshot');
+        snapEl.innerHTML = `
+            <div class="flex justify-between font-bold"><span>${esc(acc.productName)}</span><span class="font-mono text-rose-500">Out: ${formatINR(acc.outstandingTotal)}</span></div>
+            <div class="text-[11px] text-slate-500">${nextInst ? `Next Due: <b>EMI #${nextInst.installmentNo}</b> on <b>${nextInst.dueDate}</b> (${formatINR(nextInst.remainingAmount)})` : 'All EMIs cleared'}</div>
+        `;
+
+        const presets = document.getElementById('col-quick-presets');
+        presets.innerHTML = `
+            ${nextInst ? `<button type="button" data-amt="${nextInst.remainingAmount}" data-fore="0" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 font-bold cursor-pointer">Next EMI (${formatINR(nextInst.remainingAmount)})</button>` : ''}
+            ${insts.length >= 2 ? `<button type="button" data-amt="${twoEmiAmt}" data-fore="0" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 font-bold cursor-pointer">2 EMIs (${formatINR(twoEmiAmt)})</button>` : ''}
+            <button type="button" data-amt="${acc.outstandingTotal}" data-fore="0" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 font-bold cursor-pointer">Full Balance (${formatINR(acc.outstandingTotal)})</button>
+        `;
+        presets.querySelectorAll('button').forEach(b => {
+            b.onclick = () => {
+                foreChk.checked = b.dataset.fore === '1';
+                amtInp.value = b.dataset.amt;
+            };
+        });
+
+        if (preFore && preFore.accountId === acc.id) {
+            amtInp.value = preFore.amount;
+            ctx.preselectForeclosure = null;
+        } else if (foreChk.checked) {
+            amtInp.value = quote.settlementPayable;
+        } else if (nextInst) {
+            amtInp.value = nextInst.remainingAmount;
+        }
+    };
+
+    updateAccountContext();
+    accSel?.addEventListener('change', updateAccountContext);
+    foreChk?.addEventListener('change', updateAccountContext);
+
+    document.querySelectorAll('input[name="col-mode"]').forEach(r => {
+        r.addEventListener('change', () => {
+            const mode = document.querySelector('input[name="col-mode"]:checked')?.value || 'CASH';
+            const cashNote = document.getElementById('col-cash-note');
+            const dig = document.getElementById('col-digital-fields');
+            const refInp = document.getElementById('col-ref');
+            if (mode === 'CASH') {
+                cashNote.classList.remove('hidden');
+                dig.classList.add('hidden');
+                dig.classList.remove('grid');
+                refInp.required = false;
+            } else {
+                cashNote.classList.add('hidden');
+                dig.classList.remove('hidden');
+                dig.classList.add('grid');
+                refInp.required = true;
+            }
+        });
+    });
+
+    document.getElementById('emi-collect-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('col-submit-btn');
+        btn.disabled = true;
+        try {
+            const mode = document.querySelector('input[name="col-mode"]:checked')?.value || 'CASH';
+            const receipt = await recordEmiPayment({
+                idempotencyKey,
+                accountId: accSel.value,
+                amount: amtInp.value,
+                mode,
+                paymentDate: document.getElementById('col-date').value,
+                referenceNo: document.getElementById('col-ref')?.value || '',
+                bankOrUpiName: document.getElementById('col-bank-name')?.value || '',
+                notes: document.getElementById('col-notes')?.value || '',
+                isForeclosure: foreChk.checked,
+                foreclosureFeePercent: settings.foreclosureFeePercent || 0
+            });
+            idempotencyKey = makeClientIdem();
+            await reloadAll();
+            renderCollectionView(container, ctx);
+            showReceiptModal(receipt);
+        } catch (err) {
+            Swal.fire('Collection Error', err.message, 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+
+    container.querySelectorAll('[data-view-rcpt]').forEach(b => {
+        b.onclick = () => {
+            const rcpt = state.receipts.find(x => x.receiptNo === b.dataset.viewRcpt);
+            if (rcpt) showReceiptModal(rcpt);
+        };
+    });
+
+    container.querySelectorAll('[data-rev-pay]').forEach(b => {
+        b.onclick = async () => {
+            const { value: reason } = await Swal.fire({
+                title: 'Reverse EMI Payment?',
+                text: 'This creates an accounting reversal entry and also reverses Daily Cash if paid in Cash.',
+                input: 'text',
+                inputPlaceholder: 'Enter mandatory reversal reason...',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                inputValidator: (v) => (!v || v.trim().length < 4) ? 'Reason (min 4 chars) is required.' : null
+            });
+            if (!reason) return;
+            try {
+                await reverseEmiPayment(b.dataset.revPay, reason);
+                await reloadAll();
+                Swal.fire({ icon: 'success', title: 'Payment Reversed', timer: 1500, showConfirmButton: false });
+                renderCollectionView(container, ctx);
+            } catch (err) {
+                Swal.fire('Reversal Error', err.message, 'error');
+            }
+        };
+    });
+}
+
+// ==================== 8. PENDING / OVERDUE EMI ====================
+export function renderOverdueView(container, ctx) {
+    const { state } = ctx;
+    const today = formatDateISO(new Date());
+    const activeIds = new Set(state.accounts.filter(a => a.status === 'ACTIVE').map(a => a.id));
+    const unpaid = state.installments.filter(i => activeIds.has(i.accountId) && Number(i.remainingAmount || 0) > 0.01)
+        .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+
+    let filterMode = 'ALL';
+
+    container.innerHTML = `
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-rose-500">warning</span>
+                    Pending & Overdue Installments (${unpaid.length})
+                </h2>
+                <div class="flex flex-wrap gap-1.5 text-xs">
+                    <button data-ov-filter="ALL" class="ov-btn px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">All Pending</button>
+                    <button data-ov-filter="OVERDUE" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Overdue</button>
+                    <button data-ov-filter="TODAY" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Due Today</button>
+                    <button data-ov-filter="WEEK" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Next 7 Days</button>
+                    <input id="ov-search" type="search" placeholder="Search customer/loan..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 font-semibold">
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
+                            <th class="py-2 px-3">Customer</th>
+                            <th class="py-2 px-3">Loan / EMI #</th>
+                            <th class="py-2 px-3">Due Date</th>
+                            <th class="py-2 px-3">Aging</th>
+                            <th class="py-2 px-3 text-right">Due Amount</th>
+                            <th class="py-2 px-3 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ov-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    const draw = () => {
+        const q = (document.getElementById('ov-search')?.value || '').trim().toLowerCase();
+        const tMs = new Date(today).getTime();
+        const weekIso = formatDateISO(new Date(tMs + 7 * 86400000));
+        const list = unpaid.filter(r => {
+            if (filterMode === 'OVERDUE' && !(r.dueDate < today)) return false;
+            if (filterMode === 'TODAY' && r.dueDate !== today) return false;
+            if (filterMode === 'WEEK' && !(r.dueDate >= today && r.dueDate <= weekIso)) return false;
+            if (q && !`${r.customerName} ${r.customerMobile} ${r.accountCode}`.toLowerCase().includes(q)) return false;
+            return true;
+        });
+        const tbody = document.getElementById('ov-tbody');
+        if (list.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 font-bold">No matching pending/overdue EMIs.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = list.map(r => {
+            const diffDays = Math.round((tMs - new Date(r.dueDate).getTime()) / 86400000);
+            const aging = diffDays > 0
+                ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 text-[10px] font-black">${diffDays}d Overdue</span>`
+                : diffDays === 0
+                    ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 text-[10px] font-black">Due Today</span>`
+                    : `<span class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-500 text-[10px] font-black">In ${Math.abs(diffDays)}d</span>`;
+            return `
+                <tr class="hover:bg-blue-500/5">
+                    <td class="py-2.5 px-3"><div class="font-black">${esc(r.customerName)}</div><div class="text-[10px] text-slate-500">${esc(r.customerMobile)}</div></td>
+                    <td class="py-2.5 px-3 font-mono font-bold">${esc(r.accountCode)} · #${r.installmentNo}</td>
+                    <td class="py-2.5 px-3 font-mono">${esc(r.dueDate)}</td>
+                    <td class="py-2.5 px-3">${aging}</td>
+                    <td class="py-2.5 px-3 text-right font-mono font-black">${formatINR(r.remainingAmount)}</td>
+                    <td class="py-2.5 px-3 text-right"><button onclick="window.emiQuickCollect('${esc(r.accountId)}')" class="px-3 py-1 rounded-lg bg-blue-600 text-white font-bold text-[11px] cursor-pointer">Collect</button></td>
+                </tr>
+            `;
+        }).join('');
+    };
+
+    draw();
+    container.querySelectorAll('.ov-btn').forEach(b => {
+        b.onclick = () => {
+            filterMode = b.dataset.ovFilter;
+            container.querySelectorAll('.ov-btn').forEach(x => x.className = 'ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer');
+            b.className = 'ov-btn px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer';
+            draw();
+        };
+    });
+    document.getElementById('ov-search')?.addEventListener('input', draw);
+}
+
+// ==================== 9. CUSTOMER EMI LEDGER ====================
+export function renderLedgerView(container, ctx) {
+    const { state } = ctx;
+    let selectedCust = ctx.selectedCustomerId || 'ALL';
+
+    container.innerHTML = `
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-blue-500">menu_book</span>
+                    Customer EMI Ledger
+                </h2>
+                <select id="ldg-cust-sel" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-bold min-w-[240px]">
+                    <option value="ALL">All Customers & Accounts</option>
+                    ${state.customers.map(c => `<option value="${esc(c.id)}" ${c.id === selectedCust ? 'selected' : ''}>${esc(c.name)} (${esc(c.customerId)})</option>`).join('')}
+                </select>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
+                            <th class="py-2 px-3">Date</th>
+                            <th class="py-2 px-3">Customer / Loan</th>
+                            <th class="py-2 px-3">Entry Type</th>
+                            <th class="py-2 px-3">Description / Ref</th>
+                            <th class="py-2 px-3 text-right">Debit</th>
+                            <th class="py-2 px-3 text-right">Credit</th>
+                            <th class="py-2 px-3 text-right">Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ldg-tbody" class="divide-y divide-slate-100 dark:divide-white/5 font-mono"></tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    const draw = () => {
+        const custId = document.getElementById('ldg-cust-sel').value;
+        const rows = state.ledger.filter(l => custId === 'ALL' || l.customerId === custId);
+        const tbody = document.getElementById('ldg-tbody');
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 font-sans font-bold">No ledger entries recorded.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = rows.map(l => `
+            <tr class="hover:bg-blue-500/5">
+                <td class="py-2 px-3">${esc(l.date)}</td>
+                <td class="py-2 px-3 font-sans"><div class="font-bold">${esc(l.customerName)}</div><div class="text-[10px] text-slate-500">${esc(l.accountCode)}</div></td>
+                <td class="py-2 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-800">${esc(l.type)}</span></td>
+                <td class="py-2 px-3 font-sans text-[11px]">${esc(l.description)}</td>
+                <td class="py-2 px-3 text-right text-rose-500 font-bold">${l.debit ? formatINR(l.debit) : '-'}</td>
+                <td class="py-2 px-3 text-right text-emerald-500 font-bold">${l.credit ? formatINR(l.credit) : '-'}</td>
+                <td class="py-2 px-3 text-right font-black">${formatINR(l.runningBalance)}</td>
+            </tr>
+        `).join('');
+    };
+    draw();
+    document.getElementById('ldg-cust-sel')?.addEventListener('change', draw);
+}
+
+// ==================== 10. PAYMENT RECEIPTS ====================
+export function renderReceiptsView(container, ctx) {
+    const { state } = ctx;
+    container.innerHTML = `
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-blue-500">receipt</span>
+                    Payment Receipts (${state.receipts.length})
+                </h2>
+                <input id="rcpt-search" type="search" placeholder="Search receipt #, customer, loan..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold w-60">
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
+                            <th class="py-2 px-3">Receipt No</th>
+                            <th class="py-2 px-3">Date</th>
+                            <th class="py-2 px-3">Customer / Account</th>
+                            <th class="py-2 px-3">Mode</th>
+                            <th class="py-2 px-3 text-right">Amount Paid</th>
+                            <th class="py-2 px-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rcpt-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    const draw = (q = '') => {
+        const term = q.trim().toLowerCase();
+        const rows = state.receipts.filter(r => !term || `${r.receiptNo} ${r.customerName} ${r.accountCode} ${r.mode}`.toLowerCase().includes(term));
+        const tbody = document.getElementById('rcpt-tbody');
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 font-bold">No receipts issued yet.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = rows.map(r => `
+            <tr class="hover:bg-blue-500/5">
+                <td class="py-2.5 px-3 font-mono font-black text-blue-500">${esc(r.receiptNo)}</td>
+                <td class="py-2.5 px-3 font-mono">${esc(r.paymentDate)}</td>
+                <td class="py-2.5 px-3"><div class="font-bold">${esc(r.customerName)}</div><div class="text-[10px] text-slate-500">${esc(r.accountCode)} · ${esc(r.productName)}</div></td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-800">${esc(r.mode)}</span></td>
+                <td class="py-2.5 px-3 text-right font-mono font-black text-emerald-500">${formatINR(r.amount)}</td>
+                <td class="py-2.5 px-3 text-right space-x-1">
+                    <button data-open-rcpt="${esc(r.receiptNo)}" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold cursor-pointer">View / Print</button>
+                </td>
+            </tr>
+        `).join('');
+
+        tbody.querySelectorAll('[data-open-rcpt]').forEach(b => {
+            b.onclick = () => {
+                const rcpt = state.receipts.find(x => x.receiptNo === b.dataset.openRcpt);
+                if (rcpt) showReceiptModal(rcpt);
+            };
+        });
+    };
+    draw();
+    document.getElementById('rcpt-search')?.addEventListener('input', (e) => draw(e.target.value));
+}
+
+// ==================== 11. EMI REPORTS (EXCEL & PDF) ====================
+export function renderReportsView(container, ctx) {
+    const { state } = ctx;
+    const today = formatDateISO(new Date());
+    const monthStart = today.slice(0, 7) + '-01';
+    let reportTab = 'DAILY';
+    let currentRows = [];
+    let currentCols = [];
+
+    container.innerHTML = `
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap gap-1.5 text-xs">
+                    <button data-rep-tab="DAILY" class="rep-tab-btn px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">Daily Report</button>
+                    <button data-rep-tab="MONTHLY" class="rep-tab-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Monthly Report</button>
+                    <button data-rep-tab="CUSTOMER" class="rep-tab-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Customer-wise</button>
+                    <button data-rep-tab="PRODUCT" class="rep-tab-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Product-wise</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <input id="rep-from" type="date" value="${monthStart}" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold">
+                    <span class="text-slate-400">to</span>
+                    <input id="rep-to" type="date" value="${today}" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold">
+                    <button id="rep-excel-btn" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">Excel</button>
+                    <button id="rep-pdf-btn" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">PDF</button>
+                </div>
+            </div>
+            <div id="rep-summary" class="flex flex-wrap gap-3 text-xs font-mono"></div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead id="rep-thead"></thead>
+                    <tbody id="rep-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    const build = () => {
+        const from = document.getElementById('rep-from').value;
+        const to = document.getElementById('rep-to').value;
+        const validPays = state.payments.filter(p => !p.isReversal && p.status !== 'REVERSED' && (!from || p.paymentDate >= from) && (!to || p.paymentDate <= to));
+
+        if (reportTab === 'DAILY') {
+            currentCols = ['Receipt No', 'Date', 'Account', 'Customer', 'Mode', 'Principal', 'Interest', 'Total'];
+            currentRows = validPays.map(p => [p.receiptNo || p.paymentId, p.paymentDate, p.accountCode, p.customerName, p.mode, round2(p.allocatedPrincipal), round2(p.allocatedInterest), round2(p.amount)]);
+            const totalAmt = round2(validPays.reduce((s, p) => s + Number(p.amount || 0), 0));
+            document.getElementById('rep-summary').innerHTML = `<span class="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-500 font-black">Collections (${validPays.length}): ${formatINR(totalAmt)}</span>`;
+        } else if (reportTab === 'MONTHLY') {
+            const byMonth = new Map();
+            state.payments.filter(p => !p.isReversal && p.status !== 'REVERSED').forEach(p => {
+                const m = String(p.paymentDate || '').slice(0, 7) || 'Unknown';
+                if (!byMonth.has(m)) byMonth.set(m, { month: m, count: 0, cash: 0, digital: 0, prin: 0, int: 0, total: 0 });
+                const g = byMonth.get(m);
+                g.count++;
+                if (p.mode === 'CASH') g.cash = round2(g.cash + p.amount);
+                else g.digital = round2(g.digital + p.amount);
+                g.prin = round2(g.prin + (p.allocatedPrincipal || 0));
+                g.int = round2(g.int + (p.allocatedInterest || 0));
+                g.total = round2(g.total + p.amount);
+            });
+            currentCols = ['Month', 'Receipts', 'Cash', 'UPI/Bank', 'Principal', 'Interest', 'Total Collected'];
+            currentRows = Array.from(byMonth.values()).sort((a, b) => b.month.localeCompare(a.month))
+                .map(g => [g.month, g.count, g.cash, g.digital, g.prin, g.int, g.total]);
+            document.getElementById('rep-summary').innerHTML = `<span class="px-3 py-1 rounded-lg bg-blue-500/15 text-blue-500 font-black">Months Covered: ${currentRows.length}</span>`;
+        } else if (reportTab === 'CUSTOMER') {
+            const byCust = new Map();
+            state.accounts.forEach(a => {
+                if (!byCust.has(a.customerId)) byCust.set(a.customerId, { code: a.customerCode, name: a.customerName, mobile: a.customerMobile, loans: 0, financed: 0, paid: 0, outstanding: 0 });
+                const g = byCust.get(a.customerId);
+                g.loans++;
+                g.financed = round2(g.financed + Number(a.financePrincipal || 0));
+                g.paid = round2(g.paid + Number(a.paidTotal || 0));
+                g.outstanding = round2(g.outstanding + Number(a.outstandingTotal || 0));
+            });
+            currentCols = ['Customer ID', 'Customer Name', 'Mobile', 'Loans', 'Financed Principal', 'Paid Total', 'Outstanding'];
+            currentRows = Array.from(byCust.values()).map(g => [g.code, g.name, g.mobile, g.loans, g.financed, g.paid, g.outstanding]);
+            document.getElementById('rep-summary').innerHTML = `<span class="px-3 py-1 rounded-lg bg-blue-500/15 text-blue-500 font-black">Financed Customers: ${currentRows.length}</span>`;
+        } else {
+            currentCols = ['Account', 'Product', 'IMEI / Serial', 'Customer', 'Financed Principal', 'Total Payable', 'Paid', 'Status'];
+            currentRows = state.accounts.map(a => [a.accountId, a.productName, a.productImei || '-', a.customerName, round2(a.financePrincipal), round2(a.totalPayable), round2(a.paidTotal), a.status]);
+            document.getElementById('rep-summary').innerHTML = `<span class="px-3 py-1 rounded-lg bg-indigo-500/15 text-indigo-400 font-black">Financed Products: ${currentRows.length}</span>`;
+        }
+
+        document.getElementById('rep-thead').innerHTML = `<tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">${currentCols.map(c => `<th class="py-2 px-3">${esc(c)}</th>`).join('')}</tr>`;
+        document.getElementById('rep-tbody').innerHTML = currentRows.length === 0
+            ? `<tr><td colspan="${currentCols.length}" class="py-10 text-center text-slate-400 font-bold">No records in selected filter range.</td></tr>`
+            : currentRows.map(r => `<tr class="hover:bg-blue-500/5">${r.map(v => `<td class="py-2 px-3">${esc(v)}</td>`).join('')}</tr>`).join('');
+    };
+
+    build();
+    container.querySelectorAll('.rep-tab-btn').forEach(b => {
+        b.onclick = () => {
+            reportTab = b.dataset.repTab;
+            container.querySelectorAll('.rep-tab-btn').forEach(x => x.className = 'rep-tab-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer');
+            b.className = 'rep-tab-btn px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer';
+            build();
+        };
+    });
+    document.getElementById('rep-from')?.addEventListener('change', build);
+    document.getElementById('rep-to')?.addEventListener('change', build);
+
+    document.getElementById('rep-excel-btn')?.addEventListener('click', () => {
+        if (!window.XLSX) return Swal.fire('Excel Error', 'SheetJS XLSX library unavailable.', 'error');
+        const ws = window.XLSX.utils.aoa_to_sheet([currentCols, ...currentRows]);
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, ws, reportTab);
+        window.XLSX.writeFile(wb, `EMI_${reportTab}_Report_${today}.xlsx`);
+    });
+
+    document.getElementById('rep-pdf-btn')?.addEventListener('click', () => {
+        if (!window.jspdf || !window.jspdf.jsPDF) return Swal.fire('PDF Error', 'jsPDF unavailable.', 'error');
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'landscape' });
+        doc.setFontSize(14);
+        doc.text(`BizPerform EMI ${reportTab} Report (${today})`, 14, 18);
+        doc.autoTable({ startY: 26, head: [currentCols], body: currentRows, styles: { fontSize: 8 } });
+        doc.save(`EMI_${reportTab}_Report_${today}.pdf`);
+    });
+}
+
+// ==================== 12. EMI SETTINGS, AUDIT LOGS & BACKUP ====================
+export function renderSettingsView(container, ctx) {
+    const { state, settings, reloadAll } = ctx;
+    const isAdmin = getCurrentUserContext().isAdmin;
+
+    container.innerHTML = `
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <form id="emi-settings-form" class="xl:col-span-6 p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4 text-xs">
+                <h2 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-blue-500">settings</span>
+                    EMI Configuration & Financial Rules
+                </h2>
+                ${!isAdmin ? `<div class="p-3 rounded-xl bg-amber-500/10 text-amber-500 font-bold">Read-only view: Admin permission required to modify settings.</div>` : ''}
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Name</label><input id="set-biz-name" type="text" value="${esc(settings.businessName)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Phone</label><input id="set-biz-phone" type="text" value="${esc(settings.businessPhone)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
+                    <div class="col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Address</label><input id="set-biz-addr" type="text" value="${esc(settings.businessAddress)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Interest Method</label><select id="set-int-type" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"><option value="REDUCING" ${settings.defaultInterestType==='REDUCING'?'selected':''}>Reducing Balance</option><option value="FLAT" ${settings.defaultInterestType==='FLAT'?'selected':''}>Flat Interest</option></select></div>
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Rate Mode</label><select id="set-rate-mode" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"><option value="ANNUAL" ${settings.defaultRateMode==='ANNUAL'?'selected':''}>Annual %</option><option value="MONTHLY" ${settings.defaultRateMode==='MONTHLY'?'selected':''}>Monthly %</option></select></div>
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Interest %</label><input id="set-rate" type="number" step="0.01" value="${esc(settings.defaultInterestRate)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold"></div>
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Tenure</label><input id="set-tenure" type="number" value="${esc(settings.defaultTenure)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold"></div>
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Foreclosure Fee %</label><input id="set-fore-pct" type="number" step="0.01" value="${esc(settings.foreclosureFeePercent)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold"></div>
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Grace Days</label><input id="set-grace" type="number" value="${esc(settings.graceDays)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold"></div>
+                    <div class="col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Receipt Footer Note</label><input id="set-footer" type="text" value="${esc(settings.receiptFooter)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
+                </div>
+                <div class="space-y-2">
+                    <label class="flex items-center gap-2 font-bold"><input id="set-auto-cash" type="checkbox" ${settings.autoLinkDailyCash !== false ? 'checked' : ''} class="rounded text-blue-600"> Auto-link Cash EMI Collections with Daily Record Cash</label>
+                    <label class="flex items-center gap-2 font-bold"><input id="set-staff-col" type="checkbox" ${settings.allowStaffCollection !== false ? 'checked' : ''} class="rounded text-blue-600"> Allow Staff users to record EMI collections</label>
+                </div>
+                ${isAdmin ? `<button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer">Save EMI Settings</button>` : ''}
+            </form>
+
+            <!-- Security Vault, Database Backup & Audit Logs -->
+            <div class="xl:col-span-6 space-y-5 text-xs">
+                <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-3">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                        <span class="material-symbols-outlined text-emerald-500">backup</span>
+                        Security Vault & Database Backups
+                    </h3>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="emi-backup-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black cursor-pointer">Download Full EMI Backup (JSON)</button>
+                        <label class="px-4 py-2 rounded-xl bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white font-black cursor-pointer">
+                            Restore Backup JSON
+                            <input id="emi-restore-inp" type="file" accept=".json" class="hidden">
+                        </label>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200 dark:border-white/10 flex gap-2">
+                        <input id="emi-vault-key-inp" type="password" placeholder="Local Encryption Vault Key (min 6 chars)" class="flex-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono">
+                        <button id="emi-vault-key-btn" class="px-4 py-2 rounded-xl bg-slate-800 text-white font-bold cursor-pointer">Set Vault Key</button>
+                    </div>
+                </div>
+
+                <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-3">
+                    <h3 class="text-sm font-black uppercase text-slate-900 dark:text-white">Audit Trail (Latest ${state.auditLogs.length})</h3>
+                    <div class="max-h-72 overflow-y-auto space-y-2">
+                        ${state.auditLogs.length === 0 ? '<p class="text-slate-400">No audit events recorded yet.</p>' : state.auditLogs.map(a => `
+                            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5">
+                                <div class="flex justify-between font-bold"><span class="text-blue-500">${esc(a.action)}</span><span class="text-[10px] text-slate-400 font-mono">${esc(String(a.timestamp || '').slice(0, 19).replace('T', ' '))}</span></div>
+                                <div class="text-[11px] text-slate-700 dark:text-slate-200">${esc(a.summary)}</div>
+                                <div class="text-[10px] text-slate-500">By: ${esc(a.actor)} (${esc(a.actorRole)})</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    document.getElementById('emi-settings-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+            await saveEmiSettings({
+                businessName: document.getElementById('set-biz-name').value.trim(),
+                businessPhone: document.getElementById('set-biz-phone').value.trim(),
+                businessAddress: document.getElementById('set-biz-addr').value.trim(),
+                defaultInterestType: document.getElementById('set-int-type').value,
+                defaultRateMode: document.getElementById('set-rate-mode').value,
+                defaultInterestRate: Number(document.getElementById('set-rate').value || 0),
+                defaultTenure: parseInt(document.getElementById('set-tenure').value || 12, 10),
+                foreclosureFeePercent: Number(document.getElementById('set-fore-pct').value || 0),
+                graceDays: parseInt(document.getElementById('set-grace').value || 0, 10),
+                receiptFooter: document.getElementById('set-footer').value.trim(),
+                autoLinkDailyCash: document.getElementById('set-auto-cash').checked,
+                allowStaffCollection: document.getElementById('set-staff-col').checked
+            });
+            await reloadAll();
+            Swal.fire({ icon: 'success', title: 'Settings Saved', timer: 1400, showConfirmButton: false });
+        } catch (err) {
+            Swal.fire('Settings Error', err.message, 'error');
+        }
+    });
+
+    document.getElementById('emi-backup-btn')?.addEventListener('click', async () => {
+        try {
+            const payload = await exportFullEmiBackup();
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `BizPerform_EMI_Backup_${formatDateISO(new Date())}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            Swal.fire('Backup Error', err.message, 'error');
+        }
+    });
+
+    document.getElementById('emi-restore-inp')?.addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try {
+            const json = JSON.parse(await f.text());
+            const res = await restoreEmiBackup(json);
+            await reloadAll();
+            Swal.fire({ icon: 'success', title: 'Backup Restored', text: `${res.restoredCount} documents restored cleanly.` });
+            renderSettingsView(container, ctx);
+        } catch (err) {
+            Swal.fire('Restore Error', err.message, 'error');
+        }
+    });
+
+    document.getElementById('emi-vault-key-btn')?.addEventListener('click', () => {
+        const val = document.getElementById('emi-vault-key-inp').value;
+        if (setVaultPassphrase(val)) {
+            Swal.fire({ icon: 'success', title: 'Vault Key Updated', timer: 1300, showConfirmButton: false });
+            document.getElementById('emi-vault-key-inp').value = '';
+        } else {
+            Swal.fire('Invalid Key', 'Passphrase must be at least 6 characters.', 'warning');
+        }
+    });
+}

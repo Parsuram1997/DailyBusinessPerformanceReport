@@ -566,6 +566,56 @@ app.post('/api/generate-passport-psd', async (req, res) => {
     }
 });
 
+// --- Manage EMI Server-Side Validation Endpoints ---
+app.get('/api/emi/health', (req, res) => {
+    res.json({ ok: true, module: 'manage-emi' });
+});
+
+app.post('/api/emi/validate-finance', (req, res) => {
+    try {
+        const { customerId, productId, productPrice, downPayment, interestRate, tenure, interestType, rateMode } = req.body || {};
+        const price = Number(productPrice);
+        const dp = Number(downPayment || 0);
+        const rate = Number(interestRate || 0);
+        const n = parseInt(tenure, 10);
+
+        if (!customerId || !productId) return res.status(400).json({ error: 'Customer and Product are required.' });
+        if (!Number.isFinite(price) || price <= 0) return res.status(400).json({ error: 'Product Price must be > 0.' });
+        if (!Number.isFinite(dp) || dp < 0 || dp >= price) return res.status(400).json({ error: 'Down Payment must be >= 0 and < Product Price.' });
+        if (!Number.isFinite(rate) || rate < 0 || rate > 200) return res.status(400).json({ error: 'Invalid Interest Rate.' });
+        if (!Number.isInteger(n) || n < 1 || n > 360) return res.status(400).json({ error: 'Tenure must be 1 to 360 installments.' });
+        if (interestType && !['FLAT', 'REDUCING'].includes(String(interestType).toUpperCase())) {
+            return res.status(400).json({ error: 'Invalid interestType.' });
+        }
+        if (rateMode && !['ANNUAL', 'MONTHLY'].includes(String(rateMode).toUpperCase())) {
+            return res.status(400).json({ error: 'Invalid rateMode.' });
+        }
+        res.json({ validated: true, financePrincipal: Math.round((price - dp) * 100) / 100 });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/emi/validate-payment', (req, res) => {
+    try {
+        const { accountId, amount, mode, paymentDate, referenceNo } = req.body || {};
+        const amt = Number(amount);
+        const m = String(mode || '').toUpperCase();
+        if (!accountId) return res.status(400).json({ error: 'Finance Account ID is required.' });
+        if (!Number.isFinite(amt) || amt <= 0) return res.status(400).json({ error: 'Payment amount must be > 0.' });
+        if (!['CASH', 'UPI', 'BANK'].includes(m)) return res.status(400).json({ error: 'Invalid payment mode.' });
+        if ((m === 'UPI' || m === 'BANK') && !String(referenceNo || '').trim()) {
+            return res.status(400).json({ error: `Reference/UTR number is required for ${m} collections.` });
+        }
+        if (paymentDate && !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
+            return res.status(400).json({ error: 'Invalid payment date format (YYYY-MM-DD).' });
+        }
+        res.json({ validated: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // Root endpoint redirect to index.html
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));

@@ -385,6 +385,8 @@ const getTxnTypeColorClass = (type) => {
         case 'CSP_WALLET_LOAD': return 'bg-teal-200 text-teal-800 dark:bg-teal-600/10 border border-teal-300 dark:border-teal-600/20';
         case 'ADMIN_DEPOSIT': return 'bg-cyan-200 text-cyan-800 dark:bg-cyan-600/10 border border-cyan-300 dark:border-cyan-600/20';
         case 'ADMIN_WITHDRAWAL': return 'bg-rose-300 text-rose-900 dark:bg-rose-600/10 border border-rose-400 dark:border-rose-600/20';
+        case 'EMI_COLLECTION': return 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30';
+        case 'EMI_REVERSAL': return 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30';
         
         default:
             if (type.includes('RECHARGE') || type.includes('TOPUP')) return 'bg-blue-100 text-blue-700 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20';
@@ -832,6 +834,10 @@ async function fetchSystemCashForModal(dateStr) {
                 cashVal += amt;
             } else if (t.type === 'CASH_DEPOSIT') {
                 cashVal -= amt;
+            } else if (t.type === 'EMI_COLLECTION') {
+                if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal += amt;
+            } else if (t.type === 'EMI_REVERSAL') {
+                if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal -= amt;
             }
         });
         return cashVal;
@@ -3801,6 +3807,10 @@ async function initCalculator() {
                     cashVal += amt;
                 } else if (t.type === 'CASH_DEPOSIT') {
                     cashVal -= amt;
+                } else if (t.type === 'EMI_COLLECTION') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal += amt;
+                } else if (t.type === 'EMI_REVERSAL') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal -= amt;
                 }
             });
 
@@ -7187,6 +7197,10 @@ async function initReports() {
                     balances.pending -= amt;
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) balances.cash += amt;
                     else balances.online += amt;
+                } else if (t.type === 'EMI_COLLECTION') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) balances.cash += amt;
+                } else if (t.type === 'EMI_REVERSAL') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) balances.cash -= amt;
                 }
             });
 
@@ -11134,6 +11148,10 @@ if (submitBtn) {
                         balances.online += amt;
                         onlineBreakdown[getOnlineDest(t.depositBy)] += amt;
                     }
+                } else if (t.type === 'EMI_COLLECTION') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash += amt;
+                } else if (t.type === 'EMI_REVERSAL') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash -= amt;
                 } else if (t.type === 'SETTLEMENT') {
                     balances.online += amt;
                     if (t.depositBy || provider) onlineBreakdown[getOnlineDest(t.depositBy || provider)] += amt;
@@ -11487,7 +11505,7 @@ if (submitBtn) {
         }, {});
 
         // Types jo count/volume se exclude honge
-        const excludedTypes = ['FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'JIO_RECHARGE', 'GOLD_SIP', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'SETTLEMENT', 'PENDING_ADD', 'PENDING_REMOVE', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT'];
+        const excludedTypes = ['FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'JIO_RECHARGE', 'GOLD_SIP', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'SETTLEMENT', 'PENDING_ADD', 'PENDING_REMOVE', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT', 'EMI_COLLECTION', 'EMI_REVERSAL'];
         const includedVolumeTypes = ['AEPS', 'MATM', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'WITHDRAWAL', 'QR_WITHDRAWAL', 'AADHAAR_PAY'];
 
         const countableTxns = txns.filter(t => !excludedTypes.includes(t.type));
@@ -12815,6 +12833,14 @@ if (submitBtn) {
                         } else {
                             curBank += amt;
                             modifyOnlineSub(getOnlineDest(t.depositBy || provider), amt);
+                        }
+                    } else if (t.type === 'EMI_COLLECTION') {
+                        if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                            currentCash += amt;
+                        }
+                    } else if (t.type === 'EMI_REVERSAL') {
+                        if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                            currentCash -= amt;
                         }
                     } else if (t.type === 'ONLINE_EXCHANGE') {
                         let sourceDest = getOnlineDest(t.paymentApp || t.depositBy);

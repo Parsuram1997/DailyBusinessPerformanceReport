@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v105'; // Match Add Entry calculated total with Dashboard Closing Balance formula
+const CACHE_NAME = 'biz-report-v107'; // Complete Manage EMI Module Views 1-12
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -6,13 +6,20 @@ const ASSETS_TO_CACHE = [
   './app.js',
   './firebase-config.js',
   './dashboard-code.html',
-  './reports-code.html',
   './add-entry-code.html',
-  './transactions-code.html',
   './daily-txn.html',
+  './transactions-code.html',
+  './reports-code.html',
   './credit-ledger-code.html',
   './customer-deposit-code.html',
   './pending-code.html',
+  './manage-emi.html',
+  './emi-app.js',
+  './emi-db.js',
+  './emi-calc.js',
+  './emi-security.js',
+  './emi-views-core.js',
+  './emi-views-ops.js',
   './settings-code.html',
   './account-register-code.html',
   './bank-withdrawals-code.html',

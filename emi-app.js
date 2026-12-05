@@ -1,0 +1,189 @@
+// emi-app.js - Central Manage EMI Portal Controller & Router
+import {
+    getEmiSettings,
+    listCustomers,
+    listProducts,
+    listFinanceAccounts,
+    listAllInstallments,
+    listPayments,
+    listReceipts,
+    listLedgerEntries,
+    listAuditLogs
+} from './emi-db.js';
+import { getCurrentUserContext } from './emi-security.js';
+import {
+    renderDashboardView,
+    renderAddCustomerView,
+    renderAllCustomersView,
+    renderProductsView,
+    renderCreateFinanceView,
+    renderScheduleView
+} from './emi-views-core.js';
+
+export const EMI_TABS = [
+    { id: 'dashboard', label: 'EMI Dashboard', icon: 'dashboard' },
+    { id: 'add-customer', label: 'Add Customer', icon: 'person_add' },
+    { id: 'customers', label: 'All Customers', icon: 'groups' },
+    { id: 'products', label: 'Products', icon: 'devices' },
+    { id: 'create-finance', label: 'Create Finance', icon: 'add_card' },
+    { id: 'schedule', label: 'EMI Schedule', icon: 'calendar_month' },
+    { id: 'collection', label: 'EMI Collection', icon: 'payments' },
+    { id: 'overdue', label: 'Pending / Overdue', icon: 'warning' },
+    { id: 'ledger', label: 'Customer Ledger', icon: 'menu_book' },
+    { id: 'receipts', label: 'Receipts', icon: 'receipt' },
+    { id: 'reports', label: 'EMI Reports', icon: 'bar_chart' },
+    { id: 'settings', label: 'EMI Settings', icon: 'settings' }
+];
+
+const ctx = {
+    activeView: 'dashboard',
+    selectedAccountId: null,
+    selectedCustomerId: null,
+    preselectCustomerId: null,
+    preselectProductId: null,
+    preselectForeclosure: null,
+    editingCustomer: null,
+    settings: null,
+    state: {
+        customers: [],
+        products: [],
+        accounts: [],
+        installments: [],
+        payments: [],
+        receipts: [],
+        ledger: [],
+        auditLogs: []
+    },
+    navigate: null,
+    reloadAll: null
+};
+
+async function reloadAll() {
+    const [settings, customers, products, accounts, installments, payments, receipts, ledger, auditLogs] = await Promise.all([
+        getEmiSettings(),
+        listCustomers(),
+        listProducts(),
+        listFinanceAccounts(),
+        listAllInstallments(),
+        listPayments(),
+        listReceipts(),
+        listLedgerEntries(),
+        listAuditLogs(200).catch(() => [])
+    ]);
+    ctx.settings = settings;
+    ctx.state = { customers, products, accounts, installments, payments, receipts, ledger, auditLogs };
+}
+
+function renderSubnav() {
+    const nav = document.getElementById('emi-subnav');
+    if (!nav) return;
+    nav.innerHTML = EMI_TABS.map(t => {
+        const active = ctx.activeView === t.id;
+        return `
+            <button data-emi-tab="${t.id}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                active
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+                    : 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-blue-500/10 hover:text-blue-500 border border-slate-200/80 dark:border-white/5'
+            }">
+                <span class="material-symbols-outlined text-[16px]">${t.icon}</span>
+                <span>${t.label}</span>
+            </button>
+        `;
+    }).join('');
+
+    nav.querySelectorAll('[data-emi-tab]').forEach(btn => {
+        btn.onclick = () => navigate(btn.dataset.emiTab);
+    });
+}
+
+async function renderActiveView() {
+    const container = document.getElementById('emi-view-container');
+    if (!container) return;
+    renderSubnav();
+
+    switch (ctx.activeView) {
+        case 'dashboard': return renderDashboardView(container, ctx);
+        case 'add-customer': return renderAddCustomerView(container, ctx);
+        case 'customers': return renderAllCustomersView(container, ctx);
+        case 'products': return renderProductsView(container, ctx);
+        case 'create-finance': return renderCreateFinanceView(container, ctx);
+        case 'schedule': return renderScheduleView(container, ctx);
+        default: {
+            try {
+                const ops = await import('./emi-views-ops.js');
+                if (ctx.activeView === 'collection') return ops.renderCollectionView(container, ctx);
+                if (ctx.activeView === 'overdue') return ops.renderOverdueView(container, ctx);
+                if (ctx.activeView === 'ledger') return ops.renderLedgerView(container, ctx);
+                if (ctx.activeView === 'receipts') return ops.renderReceiptsView(container, ctx);
+                if (ctx.activeView === 'reports') return ops.renderReportsView(container, ctx);
+                if (ctx.activeView === 'settings') return ops.renderSettingsView(container, ctx);
+            } catch (e) {
+                container.innerHTML = `<div class="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-blue-500/20 text-center text-xs text-slate-400 font-bold">Loading module ${ctx.activeView}...</div>`;
+            }
+        }
+    }
+}
+
+function navigate(viewId) {
+    if (!EMI_TABS.some(t => t.id === viewId)) viewId = 'dashboard';
+    ctx.activeView = viewId;
+    if (viewId !== 'add-customer') ctx.editingCustomer = null;
+    if (window.location.hash !== `#${viewId}`) {
+        window.history.replaceState(null, '', `#${viewId}`);
+    }
+    renderActiveView();
+}
+
+ctx.navigate = navigate;
+ctx.reloadAll = reloadAll;
+
+window.emiNavigate = navigate;
+window.emiQuickCollect = (accountId) => {
+    ctx.selectedAccountId = accountId;
+    navigate('collection');
+};
+window.emiOpenSchedule = (accountId) => {
+    ctx.selectedAccountId = accountId;
+    navigate('schedule');
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const userCtx = getCurrentUserContext();
+    const roleBadge = document.getElementById('emi-role-badge');
+    if (roleBadge) {
+        roleBadge.textContent = userCtx.isAdmin ? `ADMIN · ${userCtx.username}` : `STAFF · ${userCtx.username}`;
+    }
+
+    const hashView = window.location.hash.replace(/^#/, '');
+    if (EMI_TABS.some(t => t.id === hashView)) {
+        ctx.activeView = hashView;
+    }
+
+    const themeIcon = document.getElementById('theme-icon');
+    const themeLabel = document.getElementById('theme-label');
+    const isDark = document.documentElement.classList.contains('dark');
+    if (themeIcon) themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+    if (themeLabel) themeLabel.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+
+    document.getElementById('emi-refresh-btn')?.addEventListener('click', async () => {
+        const btn = document.getElementById('emi-refresh-btn');
+        if (btn) btn.disabled = true;
+        try {
+            await reloadAll();
+            await renderActiveView();
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+
+    try {
+        await reloadAll();
+        await renderActiveView();
+    } catch (err) {
+        console.error('[ManageEMI] Init error:', err);
+        const container = document.getElementById('emi-view-container');
+        if (container) {
+            container.innerHTML = `<div class="p-6 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-sm font-bold">Failed to load EMI data: ${err.message}</div>`;
+        }
+    }
+});

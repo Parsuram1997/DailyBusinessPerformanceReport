@@ -1,0 +1,1340 @@
+// emi-db.js - Normalized Firestore Persistence, Atomic Transactions, Daily Cash Link & Audit Engine
+import { app, db } from './firebase-config.js';
+import {
+    collection,
+    doc,
+    getDoc,
+    getDocs,
+    setDoc,
+    updateDoc,
+    query,
+    where,
+    orderBy,
+    limit,
+    runTransaction,
+    writeBatch,
+    serverTimestamp
+} from 'https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js';
+
+import {
+    round2,
+    calculateEmiSchedule,
+    calculateEarlySettlement,
+    allocatePaymentToInstallments,
+    formatDateISO
+} from './emi-calc.js';
+import {
+    maskPAN,
+    maskAadhaar,
+    validateMobile,
+    validatePAN,
+    validateAadhaar,
+    encryptSensitive,
+    decryptSensitive,
+    getCurrentUserContext,
+    requireAdminPermission
+} from './emi-security.js';
+
+export const EMI_COLLECTIONS = {
+    customers: 'emi_customers',
+    kyc: 'emi_kyc',
+    products: 'emi_products',
+    accounts: 'emi_finance_accounts',
+    installments: 'emi_installments',
+    payments: 'emi_payments',
+    allocations: 'emi_payment_allocations',
+    ledger: 'emi_ledger',
+    receipts: 'emi_receipts',
+    adjustments: 'emi_adjustments',
+    dailyCashLinks: 'emi_daily_cash_links',
+    auditLogs: 'emi_audit_logs',
+    settings: 'emi_settings'
+};
+
+export const DEFAULT_EMI_SETTINGS = {
+    businessName: 'BizPerform Electronics & Finance',
+    businessPhone: '',
+    businessAddress: '',
+    regNumber: '',
+    receiptFooter: 'Thank you for your timely EMI payment. Keep this receipt for future reference.',
+    defaultInterestType: 'REDUCING',
+    defaultRateMode: 'ANNUAL',
+    defaultInterestRate: 18,
+    defaultTenure: 12,
+    defaultFrequency: 'MONTHLY',
+    graceDays: 3,
+    lateFeePerDay: 0,
+    foreclosureFeePercent: 2,
+    autoLinkDailyCash: true,
+    allowStaffCollection: true,
+    allowedModes: ['CASH', 'UPI', 'BANK'],
+    backupScheduleHint: 'Manual + Local JSON Export'
+};
+
+function todayISO() {
+    return formatDateISO(new Date());
+}
+
+function getPossibleDateFormats(dateStr) {
+    if (!dateStr) return [];
+    const formats = new Set([dateStr]);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        formats.add(dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
+        formats.add(`${String(d).padStart(2, '0')}-${String(m).padStart(2, '0')}-${y}`);
+    }
+    return Array.from(formats);
+}
+
+function makeShortUid(prefix = 'ID') {
+    const rand = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()
+        : Math.random().toString(36).slice(2, 10).toUpperCase();
+    const now = new Date();
+    const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    return `${prefix}-${stamp}-${rand}`;
+}
+
+async function generateSequentialCode(colName, prefix) {
+    const snap = await getDocs(collection(db, colName));
+    const count = snap.size + 1;
+    const randSuffix = String(Math.floor(100 + Math.random() * 900));
+    return `${prefix}-${String(count).padStart(4, '0')}`;
+}
+
+// Optional Express server-side validation hook (runs automatically if Express backend is active on localhost, skipped cleanly on static hosting)
+let _expressBackendActive = null;
+async function checkExpressBackend() {
+    if (_expressBackendActive !== null) return _expressBackendActive;
+    if (typeof window === 'undefined' || !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+        _expressBackendActive = false;
+        return false;
+    }
+    try {
+        const res = await fetch('/api/emi/health', { method: 'GET' });
+        _expressBackendActive = res.ok;
+    } catch {
+        _expressBackendActive = false;
+    }
+    return _expressBackendActive;
+}
+
+async function callServerValidation(endpoint, payload) {
+    const active = await checkExpressBackend();
+    if (!active) return { validated: true, mode: 'firestore-transaction' };
+    const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        throw new Error(data.error || 'Server validation failed.');
+    }
+    return data;
+}
+
+// ==================== SETTINGS ====================
+export async function getEmiSettings() {
+    const ref = doc(db, EMI_COLLECTIONS.settings, 'config');
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+        return { ...DEFAULT_EMI_SETTINGS, ...snap.data() };
+    }
+    return { ...DEFAULT_EMI_SETTINGS };
+}
+
+export async function saveEmiSettings(newSettings) {
+    const actor = requireAdminPermission('update EMI settings');
+    const ref = doc(db, EMI_COLLECTIONS.settings, 'config');
+    const prevSnap = await getDoc(ref);
+    const prev = prevSnap.exists() ? prevSnap.data() : {};
+    const merged = {
+        ...DEFAULT_EMI_SETTINGS,
+        ...prev,
+        ...newSettings,
+        updatedBy: actor.username,
+        updatedAt: new Date().toISOString()
+    };
+    await setDoc(ref, merged, { merge: true });
+    await writeAuditLog('UPDATE_SETTINGS', 'emi_settings', 'config', 'Updated EMI module configuration', prev, merged);
+    return merged;
+}
+
+// ==================== AUDIT LOGS ====================
+export async function writeAuditLog(action, entityType, entityId, summary, before = null, after = null) {
+    const actor = getCurrentUserContext();
+    const logId = makeShortUid('AUD');
+    await setDoc(doc(db, EMI_COLLECTIONS.auditLogs, logId), {
+        id: logId,
+        action,
+        entityType,
+        entityId: String(entityId),
+        summary,
+        actor: actor.username,
+        actorEmail: actor.email || '',
+        actorRole: actor.role,
+        before,
+        after,
+        timestamp: new Date().toISOString(),
+        tsSeconds: Math.floor(Date.now() / 1000)
+    });
+}
+
+export async function listAuditLogs(maxCount = 200) {
+    const q = query(collection(db, EMI_COLLECTIONS.auditLogs), orderBy('tsSeconds', 'desc'), limit(maxCount));
+    const snap = await getDocs(q);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+// ==================== CUSTOMERS & KYC ====================
+export async function listCustomers() {
+    const snap = await getDocs(collection(db, EMI_COLLECTIONS.customers));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+}
+
+export async function getCustomerKycDecrypted(customerId) {
+    requireAdminPermission('decrypt sensitive customer KYC data');
+    const kycSnap = await getDoc(doc(db, EMI_COLLECTIONS.kyc, `kyc_${customerId}`));
+    if (!kycSnap.exists()) return null;
+    const raw = kycSnap.data();
+    return {
+        ...raw,
+        pan: raw.panEncrypted ? await decryptSensitive(raw.panEncrypted) : '',
+        aadhaar: raw.aadhaarEncrypted ? await decryptSensitive(raw.aadhaarEncrypted) : '',
+        idDocData: raw.idDocEncrypted ? await decryptSensitive(raw.idDocEncrypted) : '',
+        addressDocData: raw.addressDocEncrypted ? await decryptSensitive(raw.addressDocEncrypted) : ''
+    };
+}
+
+export async function saveCustomerWithKyc(payload, existingId = null) {
+    const actor = getCurrentUserContext();
+    const name = String(payload.name || '').trim();
+    const mobile = String(payload.mobile || '').replace(/\D/g, '');
+    const altMobile = String(payload.altMobile || '').replace(/\D/g, '');
+    const address = String(payload.address || '').trim();
+    const panRaw = String(payload.pan || '').trim().toUpperCase();
+    const aadhaarRaw = String(payload.aadhaar || '').replace(/\D/g, '');
+
+    if (!name || name.length < 2) throw new Error('Valid customer full name is required.');
+    if (!validateMobile(mobile)) throw new Error('Valid 10-digit mobile number starting with 6-9 is required.');
+    if (!address) throw new Error('Customer address is required.');
+    if (panRaw && !validatePAN(panRaw)) throw new Error('Invalid PAN format (expected e.g. ABCDE1234F).');
+    if (aadhaarRaw && !validateAadhaar(aadhaarRaw)) throw new Error('Invalid Aadhaar format (must be 12 digits).');
+
+    if (existingId && !actor.isAdmin) {
+        throw new Error('Permission Denied: Only administrators can modify existing customer records.');
+    }
+
+    const existingList = await listCustomers();
+    const dupMobile = existingList.find(c => c.mobile === mobile && c.id !== existingId);
+    if (dupMobile) {
+        throw new Error(`A customer (${dupMobile.customerId} - ${dupMobile.name}) already exists with mobile ${mobile}.`);
+    }
+
+    const customerDocId = existingId || makeShortUid('CUST');
+    const customerCode = existingId
+        ? (existingList.find(c => c.id === existingId)?.customerId || await generateSequentialCode(EMI_COLLECTIONS.customers, 'EMI-C'))
+        : await generateSequentialCode(EMI_COLLECTIONS.customers, 'EMI-C');
+
+    const maskedPan = panRaw ? maskPAN(panRaw) : (payload.existingMaskedPan || '');
+    const maskedAadhaar = aadhaarRaw ? maskAadhaar(aadhaarRaw) : (payload.existingMaskedAadhaar || '');
+    const kycId = `kyc_${customerDocId}`;
+
+    const customerDoc = {
+        id: customerDocId,
+        customerId: customerCode,
+        name,
+        mobile,
+        altMobile,
+        email: String(payload.email || '').trim(),
+        address,
+        city: String(payload.city || '').trim(),
+        pincode: String(payload.pincode || '').trim(),
+        occupation: String(payload.occupation || '').trim(),
+        monthlyIncome: round2(payload.monthlyIncome || 0),
+        guardianName: String(payload.guardianName || '').trim(),
+        maskedPan,
+        maskedAadhaar,
+        kycRefId: payload.kycRefId || kycId,
+        kycVerified: Boolean(maskedPan || maskedAadhaar || payload.idDocBase64),
+        photoData: payload.photoBase64 || payload.existingPhotoData || '',
+        status: payload.status || 'ACTIVE',
+        updatedBy: actor.username,
+        updatedAt: new Date().toISOString()
+    };
+    if (!existingId) {
+        customerDoc.createdBy = actor.username;
+        customerDoc.createdAt = new Date().toISOString();
+    }
+
+    const existingKycSnap = existingId ? await getDoc(doc(db, EMI_COLLECTIONS.kyc, kycId)) : null;
+    const prevKyc = existingKycSnap && existingKycSnap.exists() ? existingKycSnap.data() : {};
+
+    const kycDoc = {
+        id: kycId,
+        customerId: customerDocId,
+        customerCode,
+        kycRefCode: payload.kycRefId || `KYC-${customerCode}`,
+        maskedPan,
+        maskedAadhaar,
+        panEncrypted: panRaw ? await encryptSensitive(panRaw) : (prevKyc.panEncrypted || ''),
+        aadhaarEncrypted: aadhaarRaw ? await encryptSensitive(aadhaarRaw) : (prevKyc.aadhaarEncrypted || ''),
+        idDocEncrypted: payload.idDocBase64 ? await encryptSensitive(payload.idDocBase64) : (prevKyc.idDocEncrypted || ''),
+        addressDocEncrypted: payload.addressDocBase64 ? await encryptSensitive(payload.addressDocBase64) : (prevKyc.addressDocEncrypted || ''),
+        hasIdDoc: Boolean(payload.idDocBase64 || prevKyc.hasIdDoc),
+        hasAddressDoc: Boolean(payload.addressDocBase64 || prevKyc.hasAddressDoc),
+        verifiedBy: actor.username,
+        updatedAt: new Date().toISOString()
+    };
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, EMI_COLLECTIONS.customers, customerDocId), customerDoc, { merge: true });
+    batch.set(doc(db, EMI_COLLECTIONS.kyc, kycId), kycDoc, { merge: true });
+    await batch.commit();
+
+    await writeAuditLog(
+        existingId ? 'UPDATE_CUSTOMER' : 'CREATE_CUSTOMER',
+        'emi_customers',
+        customerDocId,
+        `${existingId ? 'Updated' : 'Registered'} customer ${customerCode} (${name})`,
+        null,
+        { customerId: customerCode, name, mobile, maskedPan, maskedAadhaar }
+    );
+
+    return customerDoc;
+}
+
+// ==================== PRODUCTS ====================
+export async function listProducts() {
+    const snap = await getDocs(collection(db, EMI_COLLECTIONS.products));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+}
+
+export async function saveProduct(payload, existingId = null) {
+    const actor = getCurrentUserContext();
+    if (existingId && !actor.isAdmin) {
+        throw new Error('Permission Denied: Only administrators can edit existing products.');
+    }
+
+    const brand = String(payload.brand || '').trim();
+    const model = String(payload.model || '').trim();
+    const category = String(payload.category || '').trim();
+    const purchasePrice = round2(payload.purchasePrice || 0);
+    const sellingPrice = round2(payload.sellingPrice || purchasePrice);
+    const imei = String(payload.imei || '').trim();
+    const serialNumber = String(payload.serialNumber || '').trim();
+    const invoiceNumber = String(payload.invoiceNumber || '').trim();
+
+    if (!brand || !model || !category) throw new Error('Category, Brand, and Model are required.');
+    if (purchasePrice <= 0) throw new Error('Purchase price must be greater than 0.');
+
+    const allProducts = await listProducts();
+    if (imei) {
+        const dupImei = allProducts.find(p => p.imei && p.imei.toLowerCase() === imei.toLowerCase() && p.id !== existingId);
+        if (dupImei) throw new Error(`Product ${dupImei.productId} (${dupImei.brand} ${dupImei.model}) already uses IMEI ${imei}.`);
+    }
+    if (serialNumber) {
+        const dupSer = allProducts.find(p => p.serialNumber && p.serialNumber.toLowerCase() === serialNumber.toLowerCase() && p.id !== existingId);
+        if (dupSer) throw new Error(`Product ${dupSer.productId} already uses Serial Number ${serialNumber}.`);
+    }
+
+    const id = existingId || makeShortUid('PRD');
+    const productCode = existingId
+        ? (allProducts.find(p => p.id === existingId)?.productId || await generateSequentialCode(EMI_COLLECTIONS.products, 'PRD'))
+        : await generateSequentialCode(EMI_COLLECTIONS.products, 'PRD');
+
+    const docData = {
+        id,
+        productId: productCode,
+        category,
+        brand,
+        model,
+        purchasePrice,
+        sellingPrice,
+        serialNumber,
+        imei,
+        invoiceNumber,
+        purchaseDate: payload.purchaseDate || todayISO(),
+        warrantyMonths: parseInt(payload.warrantyMonths || 12, 10) || 0,
+        notes: String(payload.notes || '').trim(),
+        status: payload.status || 'AVAILABLE',
+        linkedAccountId: payload.linkedAccountId || '',
+        updatedBy: actor.username,
+        updatedAt: new Date().toISOString()
+    };
+    if (!existingId) {
+        docData.createdBy = actor.username;
+        docData.createdAt = new Date().toISOString();
+    }
+
+    await setDoc(doc(db, EMI_COLLECTIONS.products, id), docData, { merge: true });
+    await writeAuditLog(
+        existingId ? 'UPDATE_PRODUCT' : 'CREATE_PRODUCT',
+        'emi_products',
+        id,
+        `${existingId ? 'Updated' : 'Added'} product ${productCode}: ${brand} ${model} (${category})`,
+        null,
+        docData
+    );
+    return docData;
+}
+
+// ==================== FINANCE ACCOUNTS & SCHEDULE ====================
+export async function listFinanceAccounts() {
+    const snap = await getDocs(collection(db, EMI_COLLECTIONS.accounts));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+}
+
+export async function listInstallmentsByAccount(accountId) {
+    const q = query(collection(db, EMI_COLLECTIONS.installments), where('accountId', '==', accountId));
+    const snap = await getDocs(q);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.installmentNo || 0) - (b.installmentNo || 0));
+}
+
+export async function listAllInstallments() {
+    const snap = await getDocs(collection(db, EMI_COLLECTIONS.installments));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+export async function createFinanceAccount(params) {
+    const actor = getCurrentUserContext();
+    await callServerValidation('/api/emi/validate-finance', params);
+
+    const calc = calculateEmiSchedule(params);
+    if (!params.customerId) throw new Error('Please select a Customer.');
+    if (!params.productId) throw new Error('Please select a Product.');
+
+    const accountDocId = makeShortUid('FIN');
+    const accountCode = await generateSequentialCode(EMI_COLLECTIONS.accounts, 'FIN');
+    const nowIso = new Date().toISOString();
+    const startDate = params.startDate || todayISO();
+
+    await runTransaction(db, async (tx) => {
+        const custRef = doc(db, EMI_COLLECTIONS.customers, params.customerId);
+        const prodRef = doc(db, EMI_COLLECTIONS.products, params.productId);
+        const custSnap = await tx.get(custRef);
+        const prodSnap = await tx.get(prodRef);
+
+        if (!custSnap.exists()) throw new Error('Selected customer record was not found.');
+        if (!prodSnap.exists()) throw new Error('Selected product record was not found.');
+
+        const cust = custSnap.data();
+        const prod = prodSnap.data();
+        if (prod.status === 'FINANCED' && prod.linkedAccountId) {
+            throw new Error(`Product ${prod.productId} (${prod.brand} ${prod.model}) is already financed under ${prod.linkedAccountId}.`);
+        }
+
+        const accountDoc = {
+            id: accountDocId,
+            accountId: accountCode,
+            customerId: cust.id,
+            customerCode: cust.customerId,
+            customerName: cust.name,
+            customerMobile: cust.mobile,
+            productId: prod.id,
+            productCode: prod.productId,
+            productName: `${prod.brand} ${prod.model}`,
+            productCategory: prod.category,
+            productImei: prod.imei || prod.serialNumber || '',
+            interestType: calc.interestType,
+            rateMode: calc.rateMode,
+            interestRate: calc.interestRate,
+            tenure: calc.tenure,
+            frequency: calc.frequency,
+            productPrice: calc.productPrice,
+            downPayment: calc.downPayment,
+            financePrincipal: calc.financePrincipal,
+            totalInterest: calc.totalInterest,
+            totalPayable: calc.totalPayable,
+            installmentAmount: calc.installmentAmount,
+            paidTotal: 0,
+            paidPrincipal: 0,
+            paidInterest: 0,
+            outstandingPrincipal: calc.financePrincipal,
+            outstandingInterest: calc.totalInterest,
+            outstandingTotal: calc.totalPayable,
+            startDate,
+            firstDueDate: calc.schedule[0]?.dueDate || startDate,
+            customDueDay: params.customDueDay || null,
+            isVariable: calc.isVariable || false,
+            notes: String(params.notes || '').trim(),
+            branch: localStorage.getItem('selected_branch') || 'Branch-1',
+            status: 'ACTIVE',
+            createdBy: actor.username,
+            createdAt: nowIso
+        };
+
+        tx.set(doc(db, EMI_COLLECTIONS.accounts, accountDocId), accountDoc);
+        tx.update(prodRef, {
+            status: 'FINANCED',
+            linkedAccountId: accountCode,
+            linkedCustomerId: cust.id,
+            updatedAt: nowIso
+        });
+
+        for (const row of calc.schedule) {
+            const instId = `${accountDocId}_inst_${String(row.installmentNo).padStart(3, '0')}`;
+            tx.set(doc(db, EMI_COLLECTIONS.installments, instId), {
+                id: instId,
+                accountId: accountDocId,
+                accountCode,
+                customerId: cust.id,
+                customerName: cust.name,
+                customerMobile: cust.mobile,
+                ...row,
+                lateFee: 0,
+                adjusted: false,
+                createdAt: nowIso
+            });
+        }
+
+        // Opening Ledger entry (Debit = Finance Principal + Interest Payable)
+        const ledgerId = makeShortUid('LDG');
+        tx.set(doc(db, EMI_COLLECTIONS.ledger, ledgerId), {
+            id: ledgerId,
+            accountId: accountDocId,
+            accountCode,
+            customerId: cust.id,
+            customerName: cust.name,
+            date: startDate,
+            type: 'DISBURSEMENT',
+            debit: calc.totalPayable,
+            credit: 0,
+            principalDelta: calc.financePrincipal,
+            interestDelta: calc.totalInterest,
+            runningBalance: calc.totalPayable,
+            refId: accountCode,
+            description: `Finance created for ${prod.brand} ${prod.model} (Price: ₹${calc.productPrice}, DP: ₹${calc.downPayment}, Financed: ₹${calc.financePrincipal})`,
+            createdBy: actor.username,
+            createdAt: nowIso,
+            tsSeconds: Math.floor(Date.now() / 1000)
+        });
+
+        const auditId = makeShortUid('AUD');
+        tx.set(doc(db, EMI_COLLECTIONS.auditLogs, auditId), {
+            id: auditId,
+            action: 'CREATE_FINANCE_ACCOUNT',
+            entityType: 'emi_finance_accounts',
+            entityId: accountDocId,
+            summary: `Created finance ${accountCode} for ${cust.name} — ₹${calc.financePrincipal} (${calc.tenure} EMIs)`,
+            actor: actor.username,
+            actorRole: actor.role,
+            after: { accountCode, financePrincipal: calc.financePrincipal, totalPayable: calc.totalPayable, tenure: calc.tenure },
+            timestamp: nowIso,
+            tsSeconds: Math.floor(Date.now() / 1000)
+        });
+    });
+
+    return { id: accountDocId, accountId: accountCode, scheduleCount: calc.schedule.length, totalPayable: calc.totalPayable };
+}
+
+/**
+ * Authorized Manual Schedule Adjustment with Audit Trail
+ */
+export async function adjustInstallmentScheduleRow(installmentId, updates, reason) {
+    const actor = requireAdminPermission('adjust an EMI installment schedule');
+    if (!reason || String(reason).trim().length < 4) {
+        throw new Error('Adjustment reason (minimum 4 characters) is mandatory for audit compliance.');
+    }
+
+    const nowIso = new Date().toISOString();
+    await runTransaction(db, async (tx) => {
+        const instRef = doc(db, EMI_COLLECTIONS.installments, installmentId);
+        const instSnap = await tx.get(instRef);
+        if (!instSnap.exists()) throw new Error('Installment not found.');
+        const before = instSnap.data();
+
+        const accRef = doc(db, EMI_COLLECTIONS.accounts, before.accountId);
+        const accSnap = await tx.get(accRef);
+        if (!accSnap.exists()) throw new Error('Linked finance account not found.');
+        const acc = accSnap.data();
+
+        const newDueDate = updates.dueDate || before.dueDate;
+        const newPrin = updates.principalComponent !== undefined ? round2(updates.principalComponent) : round2(before.principalComponent);
+        const newInt = updates.interestComponent !== undefined ? round2(updates.interestComponent) : round2(before.interestComponent);
+        const newTotal = round2(newPrin + newInt);
+        const paidAmt = round2(before.paidAmount || 0);
+
+        if (newTotal < paidAmt) {
+            throw new Error(`New installment amount (₹${newTotal}) cannot be less than already paid amount (₹${paidAmt}).`);
+        }
+
+        const newRemaining = round2(newTotal - paidAmt);
+        const newStatus = newRemaining <= 0.009 ? 'PAID' : (paidAmt > 0 ? 'PARTIAL' : 'PENDING');
+
+        const prinDiff = round2(newPrin - round2(before.principalComponent));
+        const intDiff = round2(newInt - round2(before.interestComponent));
+        const totalDiff = round2(prinDiff + intDiff);
+
+        const after = {
+            ...before,
+            dueDate: newDueDate,
+            principalComponent: newPrin,
+            interestComponent: newInt,
+            totalInstallment: newTotal,
+            remainingAmount: newRemaining,
+            status: newStatus,
+            adjusted: true,
+            updatedAt: nowIso
+        };
+
+        tx.update(instRef, {
+            dueDate: newDueDate,
+            principalComponent: newPrin,
+            interestComponent: newInt,
+            totalInstallment: newTotal,
+            remainingAmount: newRemaining,
+            status: newStatus,
+            adjusted: true,
+            updatedAt: nowIso
+        });
+
+        tx.update(accRef, {
+            financePrincipal: round2((acc.financePrincipal || 0) + prinDiff),
+            totalInterest: round2((acc.totalInterest || 0) + intDiff),
+            totalPayable: round2((acc.totalPayable || 0) + totalDiff),
+            outstandingPrincipal: round2(Math.max(0, (acc.outstandingPrincipal || 0) + prinDiff)),
+            outstandingInterest: round2(Math.max(0, (acc.outstandingInterest || 0) + intDiff)),
+            outstandingTotal: round2(Math.max(0, (acc.outstandingTotal || 0) + totalDiff)),
+            updatedAt: nowIso
+        });
+
+        const adjId = makeShortUid('ADJ');
+        tx.set(doc(db, EMI_COLLECTIONS.adjustments, adjId), {
+            id: adjId,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            installmentId,
+            installmentNo: before.installmentNo,
+            reason: String(reason).trim(),
+            beforeSnapshot: { dueDate: before.dueDate, principalComponent: before.principalComponent, interestComponent: before.interestComponent, totalInstallment: before.totalInstallment },
+            afterSnapshot: { dueDate: newDueDate, principalComponent: newPrin, interestComponent: newInt, totalInstallment: newTotal },
+            adjustedBy: actor.username,
+            adjustedAt: nowIso
+        });
+
+        if (totalDiff !== 0) {
+            const ledgerId = makeShortUid('LDG');
+            tx.set(doc(db, EMI_COLLECTIONS.ledger, ledgerId), {
+                id: ledgerId,
+                accountId: acc.id,
+                accountCode: acc.accountId,
+                customerId: acc.customerId,
+                customerName: acc.customerName,
+                date: todayISO(),
+                type: 'ADJUSTMENT',
+                debit: totalDiff > 0 ? totalDiff : 0,
+                credit: totalDiff < 0 ? Math.abs(totalDiff) : 0,
+                principalDelta: prinDiff,
+                interestDelta: intDiff,
+                runningBalance: round2(Math.max(0, (acc.outstandingTotal || 0) + totalDiff)),
+                refId: adjId,
+                description: `Schedule adjustment EMI #${before.installmentNo}: ${String(reason).trim()}`,
+                createdBy: actor.username,
+                createdAt: nowIso,
+                tsSeconds: Math.floor(Date.now() / 1000)
+            });
+        }
+
+        const auditId = makeShortUid('AUD');
+        tx.set(doc(db, EMI_COLLECTIONS.auditLogs, auditId), {
+            id: auditId,
+            action: 'ADJUST_SCHEDULE',
+            entityType: 'emi_installments',
+            entityId: installmentId,
+            summary: `Adjusted ${acc.accountId} EMI #${before.installmentNo}: ${String(reason).trim()}`,
+            actor: actor.username,
+            actorRole: actor.role,
+            before: { dueDate: before.dueDate, totalInstallment: before.totalInstallment },
+            after: { dueDate: newDueDate, totalInstallment: newTotal },
+            timestamp: nowIso,
+            tsSeconds: Math.floor(Date.now() / 1000)
+        });
+    });
+}
+
+// ==================== PAYMENTS, RECEIPTS & ATOMIC DAILY CASH INTEGRATION ====================
+export async function listPayments() {
+    const snap = await getDocs(collection(db, EMI_COLLECTIONS.payments));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.tsSeconds || 0) - (a.tsSeconds || 0));
+}
+
+export async function listReceipts() {
+    const snap = await getDocs(collection(db, EMI_COLLECTIONS.receipts));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(b.issuedAt || '').localeCompare(String(a.issuedAt || '')));
+}
+
+export async function listLedgerEntries(accountId = null, customerId = null) {
+    let qRef = collection(db, EMI_COLLECTIONS.ledger);
+    if (accountId) {
+        qRef = query(qRef, where('accountId', '==', accountId));
+    } else if (customerId) {
+        qRef = query(qRef, where('customerId', '==', customerId));
+    }
+    const snap = await getDocs(qRef);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.tsSeconds || 0) - (b.tsSeconds || 0));
+}
+
+/**
+ * Find existing Daily Record (`entries`) doc ID for a date (outside transaction; verified inside transaction).
+ */
+async function findDailyEntryDocIdForDate(dateStr) {
+    const formats = getPossibleDateFormats(dateStr);
+    if (formats.length === 0) return null;
+    const snap = await getDocs(query(collection(db, 'entries'), where('date', 'in', formats), limit(1)));
+    if (snap.empty) return null;
+    return snap.docs[0].id;
+}
+
+/**
+ * Atomic EMI Payment Collection:
+ * - Prevents duplicates via deterministic paymentId/idempotencyKey & link_${paymentId}
+ * - Allocates across unpaid installments (partial, full, advance) or performs Early Settlement foreclosure
+ * - Generates immutable Payment, Allocations, Ledger, Receipt & Audit Log
+ * - ONLY when mode === 'CASH': atomically links Daily Cash (`daily_transactions` + `emi_daily_cash_links` + `entries.details.cash`)
+ * - UPI & BANK never increase Daily Cash!
+ */
+export async function recordEmiPayment(payload) {
+    const actor = getCurrentUserContext();
+    const settings = await getEmiSettings();
+
+    if (!actor.isAdmin && settings.allowStaffCollection === false) {
+        throw new Error('Permission Denied: EMI collection by staff is currently disabled in EMI Settings.');
+    }
+
+    const accountId = String(payload.accountId || '').trim();
+    const amount = round2(payload.amount);
+    const mode = String(payload.mode || 'CASH').toUpperCase();
+    const paymentDate = payload.paymentDate || todayISO();
+    const referenceNo = String(payload.referenceNo || '').trim();
+    const bankOrUpiName = String(payload.bankOrUpiName || '').trim();
+    const notes = String(payload.notes || '').trim();
+    const isForeclosure = Boolean(payload.isForeclosure);
+    const discountAmount = round2(payload.discountAmount || 0);
+    const foreclosureFeePercent = round2(payload.foreclosureFeePercent ?? settings.foreclosureFeePercent ?? 0);
+
+    if (!accountId) throw new Error('Finance Account is required.');
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error('Collection amount must be greater than 0.');
+    if (!['CASH', 'UPI', 'BANK'].includes(mode)) throw new Error('Payment mode must be CASH, UPI, or BANK.');
+    if ((mode === 'UPI' || mode === 'BANK') && !referenceNo) {
+        throw new Error(`Transaction/UTR Reference Number is required for ${mode} payments.`);
+    }
+
+    await callServerValidation('/api/emi/validate-payment', {
+        accountId, amount, mode, paymentDate, referenceNo, isForeclosure
+    });
+
+    // Idempotency key prevents accidental double-clicks or network retries creating duplicate payments/Cash entries
+    const idempotencyKey = payload.idempotencyKey || makeShortUid('IDEM');
+    const paymentId = payload.paymentId || `EMIPAY_${idempotencyKey}`;
+    const receiptNo = makeShortUid('RCPT');
+
+    // Pre-fetch installment IDs and matching Daily Entry doc ID for this date so all writes execute inside Firestore Transaction
+    const preInsts = await listInstallmentsByAccount(accountId);
+    const existingEntryDocId = (mode === 'CASH' && settings.autoLinkDailyCash !== false)
+        ? await findDailyEntryDocIdForDate(paymentDate)
+        : null;
+
+    // Duplicate UTR guard for UPI/Bank
+    if (referenceNo && (mode === 'UPI' || mode === 'BANK')) {
+        const dupSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.payments), where('referenceNo', '==', referenceNo)));
+        const activeDup = dupSnap.docs.find(d => d.data().status !== 'REVERSED');
+        if (activeDup) {
+            throw new Error(`Duplicate Reference/UTR: ${referenceNo} is already used by ${activeDup.id}.`);
+        }
+    }
+
+    const nowIso = new Date().toISOString();
+    const tsSec = Math.floor(Date.now() / 1000);
+    let receiptData = null;
+
+    await runTransaction(db, async (tx) => {
+        const payRef = doc(db, EMI_COLLECTIONS.payments, paymentId);
+        const dupPaySnap = await tx.get(payRef);
+        if (dupPaySnap.exists()) {
+            throw new Error('Duplicate submission blocked: This payment transaction was already recorded.');
+        }
+
+        const linkRef = doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_${paymentId}`);
+        if (mode === 'CASH') {
+            const dupLinkSnap = await tx.get(linkRef);
+            if (dupLinkSnap.exists()) {
+                throw new Error('Duplicate Cash entry blocked: Daily Cash link already exists for this payment.');
+            }
+        }
+
+        const accRef = doc(db, EMI_COLLECTIONS.accounts, accountId);
+        const accSnap = await tx.get(accRef);
+        if (!accSnap.exists()) throw new Error('Finance account not found.');
+        const acc = accSnap.data();
+        if (acc.status === 'CLOSED' || acc.status === 'FORECLOSED') {
+            throw new Error(`Finance account ${acc.accountId} is already ${acc.status}.`);
+        }
+
+        const liveInsts = [];
+        for (const r of preInsts) {
+            const snap = await tx.get(doc(db, EMI_COLLECTIONS.installments, r.id));
+            if (snap.exists()) liveInsts.push(snap.data());
+        }
+
+        let entrySnap = null;
+        let entryRef = null;
+        if (mode === 'CASH' && settings.autoLinkDailyCash !== false && existingEntryDocId) {
+            entryRef = doc(db, 'entries', existingEntryDocId);
+            entrySnap = await tx.get(entryRef);
+        }
+
+        let allocResult;
+        let newAccountStatus = 'ACTIVE';
+        let newPaidPrincipal = round2(acc.paidPrincipal || 0);
+        let newPaidInterest = round2(acc.paidInterest || 0);
+        let newPaidTotal = round2((acc.paidTotal || 0) + amount);
+        let newOutPrincipal = round2(acc.outstandingPrincipal || 0);
+        let newOutInterest = round2(acc.outstandingInterest || 0);
+        let newOutTotal = 0;
+
+        if (isForeclosure) {
+            const quote = calculateEarlySettlement(acc, liveInsts, {
+                foreclosureFeePercent,
+                discountAmount,
+                includeNextPeriodInterest: true
+            });
+            if (Math.abs(amount - quote.settlementPayable) > 1) {
+                throw new Error(`Foreclosure requires exact settlement amount ₹${quote.settlementPayable} (received ₹${amount}).`);
+            }
+            allocResult = {
+                allocations: liveInsts.filter(i => round2(i.remainingAmount) > 0).map(i => ({
+                    installmentId: i.id,
+                    installmentNo: i.installmentNo,
+                    allocatedAmount: round2(i.remainingAmount),
+                    allocatedPrincipal: round2(Math.max(0, i.principalComponent - (i.paidPrincipal || 0))),
+                    allocatedInterest: 0
+                })),
+                totalAllocatedPrincipal: quote.outstandingPrincipal,
+                totalAllocatedInterest: round2(Math.max(0, amount - quote.outstandingPrincipal)),
+                unallocatedExcess: 0
+            };
+            newPaidPrincipal = round2(newPaidPrincipal + quote.outstandingPrincipal);
+            newPaidInterest = round2(newPaidInterest + Math.max(0, amount - quote.outstandingPrincipal));
+            newOutPrincipal = 0;
+            newOutInterest = 0;
+            newOutTotal = 0;
+            newAccountStatus = 'FORECLOSED';
+
+            for (const row of liveInsts) {
+                if (round2(row.remainingAmount) > 0) {
+                    tx.update(doc(db, EMI_COLLECTIONS.installments, row.id), {
+                        paidAmount: row.totalInstallment,
+                        paidPrincipal: row.principalComponent,
+                        paidInterest: row.interestComponent,
+                        remainingAmount: 0,
+                        status: 'FORECLOSED',
+                        updatedAt: nowIso
+                    });
+                }
+            }
+        } else {
+            const maxCollectable = round2(liveInsts.reduce((s, r) => s + round2(r.remainingAmount), 0));
+            if (amount > round2(maxCollectable + 0.05)) {
+                throw new Error(`Amount ₹${amount} exceeds total remaining balance ₹${maxCollectable}. Use Early Settlement for foreclosure.`);
+            }
+            allocResult = allocatePaymentToInstallments(amount, liveInsts);
+
+            for (const upd of allocResult.updatedInstallments) {
+                const orig = liveInsts.find(r => r.id === upd.id);
+                if (!orig || orig.paidAmount !== upd.paidAmount || orig.status !== upd.status) {
+                    tx.update(doc(db, EMI_COLLECTIONS.installments, upd.id), {
+                        paidAmount: upd.paidAmount,
+                        paidPrincipal: upd.paidPrincipal,
+                        paidInterest: upd.paidInterest,
+                        remainingAmount: upd.remainingAmount,
+                        status: upd.status,
+                        updatedAt: nowIso
+                    });
+                }
+            }
+
+            newPaidPrincipal = round2(newPaidPrincipal + allocResult.totalAllocatedPrincipal);
+            newPaidInterest = round2(newPaidInterest + allocResult.totalAllocatedInterest);
+            newOutPrincipal = round2(Math.max(0, (acc.financePrincipal || 0) - newPaidPrincipal));
+            newOutInterest = round2(Math.max(0, (acc.totalInterest || 0) - newPaidInterest));
+            newOutTotal = round2(Math.max(0, maxCollectable - amount));
+            if (newOutTotal <= 0.01) {
+                newOutTotal = 0;
+                newOutPrincipal = 0;
+                newOutInterest = 0;
+                newAccountStatus = 'CLOSED';
+            }
+        }
+
+        // Release product only if account stays active or note closed cleanly (closed keeps history link)
+        tx.update(accRef, {
+            paidTotal: newPaidTotal,
+            paidPrincipal: newPaidPrincipal,
+            paidInterest: newPaidInterest,
+            outstandingPrincipal: newOutPrincipal,
+            outstandingInterest: newOutInterest,
+            outstandingTotal: newOutTotal,
+            status: newAccountStatus,
+            lastPaymentDate: paymentDate,
+            ...(newAccountStatus !== 'ACTIVE' ? { closedAt: nowIso } : {}),
+            updatedAt: nowIso
+        });
+
+        const dailyTxnDocId = (mode === 'CASH' && settings.autoLinkDailyCash !== false) ? `emi_cash_${paymentId}` : '';
+
+        const paymentDoc = {
+            id: paymentId,
+            paymentId,
+            idempotencyKey,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            customerId: acc.customerId,
+            customerCode: acc.customerCode || '',
+            customerName: acc.customerName,
+            customerMobile: acc.customerMobile || '',
+            productName: acc.productName || '',
+            amount,
+            allocatedPrincipal: allocResult.totalAllocatedPrincipal,
+            allocatedInterest: allocResult.totalAllocatedInterest,
+            mode,
+            referenceNo,
+            bankOrUpiName,
+            paymentDate,
+            notes,
+            isForeclosure,
+            receiptNo,
+            dailyCashLinkId: dailyTxnDocId ? `link_${paymentId}` : '',
+            dailyTxnDocId,
+            isReversal: false,
+            reversedPaymentId: '',
+            status: 'POSTED',
+            branch: acc.branch || localStorage.getItem('selected_branch') || 'Branch-1',
+            createdBy: actor.username,
+            createdAt: nowIso,
+            tsSeconds: tsSec
+        };
+        tx.set(payRef, paymentDoc);
+
+        for (const al of allocResult.allocations) {
+            const allocId = `${paymentId}_${al.installmentNo}`;
+            tx.set(doc(db, EMI_COLLECTIONS.allocations, allocId), {
+                id: allocId,
+                paymentId,
+                accountId: acc.id,
+                customerId: acc.customerId,
+                ...al,
+                createdAt: nowIso
+            });
+        }
+
+        const ledgerId = makeShortUid('LDG');
+        tx.set(doc(db, EMI_COLLECTIONS.ledger, ledgerId), {
+            id: ledgerId,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            customerId: acc.customerId,
+            customerName: acc.customerName,
+            date: paymentDate,
+            type: isForeclosure ? 'FORECLOSURE' : 'COLLECTION',
+            debit: 0,
+            credit: amount,
+            principalDelta: -allocResult.totalAllocatedPrincipal,
+            interestDelta: -allocResult.totalAllocatedInterest,
+            runningBalance: newOutTotal,
+            refId: receiptNo,
+            paymentId,
+            mode,
+            description: `${isForeclosure ? 'Early Settlement' : 'EMI Payment'} (${mode}${referenceNo ? ' - ' + referenceNo : ''})`,
+            createdBy: actor.username,
+            createdAt: nowIso,
+            tsSeconds: tsSec
+        });
+
+        receiptData = {
+            id: receiptNo,
+            receiptNo,
+            paymentId,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            customerId: acc.customerId,
+            customerCode: acc.customerCode || '',
+            customerName: acc.customerName,
+            customerMobile: acc.customerMobile || '',
+            productName: acc.productName || '',
+            amount,
+            allocatedPrincipal: allocResult.totalAllocatedPrincipal,
+            allocatedInterest: allocResult.totalAllocatedInterest,
+            mode,
+            referenceNo,
+            bankOrUpiName,
+            paymentDate,
+            isForeclosure,
+            allocations: allocResult.allocations,
+            outstandingAfter: newOutTotal,
+            businessName: settings.businessName,
+            businessPhone: settings.businessPhone,
+            businessAddress: settings.businessAddress,
+            receiptFooter: settings.receiptFooter,
+            issuedBy: actor.username,
+            issuedAt: nowIso
+        };
+        tx.set(doc(db, EMI_COLLECTIONS.receipts, receiptNo), receiptData);
+
+        // Requirement 8: Cash EMI collection -> atomically increase Daily Cash & link Daily Record; UPI/Bank MUST NOT touch Daily Cash!
+        if (mode === 'CASH' && settings.autoLinkDailyCash !== false) {
+            tx.set(doc(db, 'daily_transactions', dailyTxnDocId), {
+                type: 'EMI_COLLECTION',
+                amount,
+                charges: 0,
+                chargesType: 'Cash',
+                provider: 'cash',
+                depositBy: 'Cash',
+                bankName: '',
+                note: `${acc.customerName} (${acc.accountId})`,
+                remark: `EMI Receipt: ${receiptNo}${acc.productName ? ' | ' + acc.productName : ''}`,
+                emiPaymentId: paymentId,
+                emiAccountId: acc.id,
+                emiAccountCode: acc.accountId,
+                receiptNo,
+                branch: acc.branch || localStorage.getItem('selected_branch') || 'Branch-1',
+                date: paymentDate,
+                timestamp: { seconds: tsSec, nanoseconds: 0 },
+                createdAt: nowIso
+            });
+
+            let entryCashUpdated = false;
+            if (entrySnap && entrySnap.exists() && entryRef) {
+                const ed = entrySnap.data();
+                const oldDetails = ed.details || {};
+                const oldCash = Number(oldDetails.cash || 0);
+                const newCash = round2(oldCash + amount);
+                const newIncome = round2(Number(ed.income || 0) + amount);
+                const newNet = round2(Number(ed.net || 0) + amount);
+                const newTCF = round2(Number(ed.totalCashFlow || 0) + amount);
+                tx.update(entryRef, {
+                    income: newIncome,
+                    net: newNet,
+                    totalCashFlow: newTCF,
+                    details: {
+                        ...oldDetails,
+                        cash: newCash
+                    }
+                });
+                entryCashUpdated = true;
+            }
+
+            tx.set(linkRef, {
+                id: `link_${paymentId}`,
+                paymentId,
+                accountId: acc.id,
+                direction: 'IN',
+                mode: 'CASH',
+                amount,
+                date: paymentDate,
+                dailyTxnDocId,
+                linkedEntryDocId: existingEntryDocId || null,
+                cashUpdatedInEntry: entryCashUpdated,
+                createdBy: actor.username,
+                createdAt: nowIso
+            });
+        }
+
+        const auditId = makeShortUid('AUD');
+        tx.set(doc(db, EMI_COLLECTIONS.auditLogs, auditId), {
+            id: auditId,
+            action: isForeclosure ? 'FORECLOSE_FINANCE' : 'COLLECT_EMI',
+            entityType: 'emi_payments',
+            entityId: paymentId,
+            summary: `Collected ₹${amount} via ${mode} for ${acc.accountId} (${acc.customerName}) | Receipt ${receiptNo}`,
+            actor: actor.username,
+            actorRole: actor.role,
+            after: { paymentId, receiptNo, amount, mode, newOutTotal, linkedDailyCash: mode === 'CASH' },
+            timestamp: nowIso,
+            tsSeconds: tsSec
+        });
+    });
+
+    return receiptData;
+}
+
+/**
+ * Protected Payment Reversal (Admin Only):
+ * - Marks original payment REVERSED without altering original historical amount
+ * - Restores installment & account balances
+ * - Creates accounting REVERSAL ledger & reversal payment record
+ * - If original was CASH, creates reversal daily_transaction (EMI_REVERSAL) and reverses Daily Record Cash atomically!
+ */
+export async function reverseEmiPayment(paymentId, reason) {
+    const actor = requireAdminPermission('reverse an EMI payment');
+    if (!reason || String(reason).trim().length < 4) {
+        throw new Error('Reversal reason (minimum 4 characters) is mandatory.');
+    }
+
+    const paySnapPre = await getDoc(doc(db, EMI_COLLECTIONS.payments, paymentId));
+    if (!paySnapPre.exists()) throw new Error('Payment record not found.');
+    const origPay = paySnapPre.data();
+    if (origPay.status === 'REVERSED' || origPay.isReversal) {
+        throw new Error('This payment is already reversed.');
+    }
+
+    const allocSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.allocations), where('paymentId', '==', paymentId)));
+    const allocs = allocSnap.docs.map(d => d.data());
+
+    const linkSnapPre = await getDoc(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_${paymentId}`));
+    const cashLinkPre = linkSnapPre.exists() ? linkSnapPre.data() : null;
+
+    const revPaymentId = `REV_${paymentId}`;
+    const nowIso = new Date().toISOString();
+    const tsSec = Math.floor(Date.now() / 1000);
+    const revDate = todayISO();
+
+    await runTransaction(db, async (tx) => {
+        const payRef = doc(db, EMI_COLLECTIONS.payments, paymentId);
+        const paySnap = await tx.get(payRef);
+        if (!paySnap.exists()) throw new Error('Payment missing during transaction.');
+        const pay = paySnap.data();
+        if (pay.status === 'REVERSED') throw new Error('Payment already reversed.');
+
+        const revRef = doc(db, EMI_COLLECTIONS.payments, revPaymentId);
+        const revExist = await tx.get(revRef);
+        if (revExist.exists()) throw new Error('Reversal already exists for this payment.');
+
+        const accRef = doc(db, EMI_COLLECTIONS.accounts, pay.accountId);
+        const accSnap = await tx.get(accRef);
+        if (!accSnap.exists()) throw new Error('Finance account not found.');
+        const acc = accSnap.data();
+
+        const instDocs = [];
+        for (const al of allocs) {
+            const instSnap = await tx.get(doc(db, EMI_COLLECTIONS.installments, al.installmentId));
+            if (instSnap.exists()) instDocs.push({ alloc: al, inst: instSnap.data() });
+        }
+
+        let entryRef = null;
+        let entrySnap = null;
+        if (pay.mode === 'CASH' && cashLinkPre && cashLinkPre.cashUpdatedInEntry && cashLinkPre.linkedEntryDocId) {
+            entryRef = doc(db, 'entries', cashLinkPre.linkedEntryDocId);
+            entrySnap = await tx.get(entryRef);
+        }
+
+        // Reverse installments
+        for (const { alloc, inst } of instDocs) {
+            const newPaidAmt = round2(Math.max(0, round2(inst.paidAmount || 0) - round2(alloc.allocatedAmount)));
+            const newPaidPrin = round2(Math.max(0, round2(inst.paidPrincipal || 0) - round2(alloc.allocatedPrincipal)));
+            const newPaidInt = round2(Math.max(0, round2(inst.paidInterest || 0) - round2(alloc.allocatedInterest)));
+            const newRem = round2(Math.max(0, round2(inst.totalInstallment) - newPaidAmt));
+            const newStatus = newRem <= 0.009 ? 'PAID' : (newPaidAmt > 0 ? 'PARTIAL' : 'PENDING');
+
+            tx.update(doc(db, EMI_COLLECTIONS.installments, inst.id), {
+                paidAmount: newPaidAmt,
+                paidPrincipal: newPaidPrin,
+                paidInterest: newPaidInt,
+                remainingAmount: newRem,
+                status: newStatus,
+                updatedAt: nowIso
+            });
+        }
+
+        const newPaidTotal = round2(Math.max(0, (acc.paidTotal || 0) - pay.amount));
+        const newPaidPrin = round2(Math.max(0, (acc.paidPrincipal || 0) - (pay.allocatedPrincipal || 0)));
+        const newPaidInt = round2(Math.max(0, (acc.paidInterest || 0) - (pay.allocatedInterest || 0)));
+        const newOutPrin = round2((acc.financePrincipal || 0) - newPaidPrin);
+        const newOutInt = round2((acc.totalInterest || 0) - newPaidInt);
+        const newOutTotal = round2((acc.totalPayable || 0) - newPaidTotal);
+
+        tx.update(accRef, {
+            paidTotal: newPaidTotal,
+            paidPrincipal: newPaidPrin,
+            paidInterest: newPaidInt,
+            outstandingPrincipal: Math.max(0, newOutPrin),
+            outstandingInterest: Math.max(0, newOutInt),
+            outstandingTotal: Math.max(0, newOutTotal),
+            status: 'ACTIVE',
+            updatedAt: nowIso
+        });
+
+        // Mark original REVERSED without altering original amount
+        tx.update(payRef, {
+            status: 'REVERSED',
+            reversalReason: String(reason).trim(),
+            reversedBy: actor.username,
+            reversedAt: nowIso,
+            reversalPaymentId: revPaymentId
+        });
+
+        // Insert immutable negative reversal payment entry
+        tx.set(revRef, {
+            id: revPaymentId,
+            paymentId: revPaymentId,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            customerId: acc.customerId,
+            customerName: acc.customerName,
+            amount: -round2(pay.amount),
+            allocatedPrincipal: -round2(pay.allocatedPrincipal || 0),
+            allocatedInterest: -round2(pay.allocatedInterest || 0),
+            mode: pay.mode,
+            referenceNo: pay.referenceNo ? `REV-${pay.referenceNo}` : '',
+            paymentDate: revDate,
+            notes: `Reversal of ${pay.receiptNo}: ${String(reason).trim()}`,
+            isReversal: true,
+            reversedPaymentId: paymentId,
+            status: 'POSTED',
+            createdBy: actor.username,
+            createdAt: nowIso,
+            tsSeconds: tsSec
+        });
+
+        const ledgerId = makeShortUid('LDG');
+        tx.set(doc(db, EMI_COLLECTIONS.ledger, ledgerId), {
+            id: ledgerId,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            customerId: acc.customerId,
+            customerName: acc.customerName,
+            date: revDate,
+            type: 'REVERSAL',
+            debit: round2(pay.amount),
+            credit: 0,
+            principalDelta: round2(pay.allocatedPrincipal || 0),
+            interestDelta: round2(pay.allocatedInterest || 0),
+            runningBalance: Math.max(0, newOutTotal),
+            refId: pay.receiptNo,
+            paymentId: revPaymentId,
+            mode: pay.mode,
+            description: `Reversal of ${pay.receiptNo} (${pay.mode}): ${String(reason).trim()}`,
+            createdBy: actor.username,
+            createdAt: nowIso,
+            tsSeconds: tsSec
+        });
+
+        // Reversal of Cash collection -> generate corresponding Daily Cash reversal entry!
+        if (pay.mode === 'CASH' && cashLinkPre) {
+            const revTxnId = `emi_rev_${paymentId}`;
+            tx.set(doc(db, 'daily_transactions', revTxnId), {
+                type: 'EMI_REVERSAL',
+                amount: round2(pay.amount),
+                charges: 0,
+                chargesType: 'Cash',
+                provider: 'cash',
+                depositBy: 'Cash',
+                bankName: '',
+                note: `EMI Reversal: ${acc.customerName} (${acc.accountId})`,
+                remark: `Reversal ${pay.receiptNo}: ${String(reason).trim()}`,
+                emiPaymentId: revPaymentId,
+                reversedPaymentId: paymentId,
+                emiAccountId: acc.id,
+                receiptNo: pay.receiptNo,
+                branch: acc.branch || localStorage.getItem('selected_branch') || 'Branch-1',
+                date: revDate,
+                timestamp: { seconds: tsSec, nanoseconds: 0 },
+                createdAt: nowIso
+            });
+
+            if (entrySnap && entrySnap.exists() && entryRef) {
+                const ed = entrySnap.data();
+                const oldDetails = ed.details || {};
+                const oldCash = Number(oldDetails.cash || 0);
+                tx.update(entryRef, {
+                    income: round2(Number(ed.income || 0) - pay.amount),
+                    net: round2(Number(ed.net || 0) - pay.amount),
+                    totalCashFlow: round2(Number(ed.totalCashFlow || 0) - pay.amount),
+                    details: {
+                        ...oldDetails,
+                        cash: round2(oldCash - pay.amount)
+                    }
+                });
+            }
+
+            tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_${revPaymentId}`), {
+                id: `link_${revPaymentId}`,
+                paymentId: revPaymentId,
+                reversedPaymentId: paymentId,
+                accountId: acc.id,
+                direction: 'REVERSAL',
+                mode: 'CASH',
+                amount: -round2(pay.amount),
+                date: revDate,
+                dailyTxnDocId: revTxnId,
+                linkedEntryDocId: cashLinkPre.linkedEntryDocId || null,
+                createdBy: actor.username,
+                createdAt: nowIso
+            });
+        }
+
+        const auditId = makeShortUid('AUD');
+        tx.set(doc(db, EMI_COLLECTIONS.auditLogs, auditId), {
+            id: auditId,
+            action: 'REVERSE_EMI_PAYMENT',
+            entityType: 'emi_payments',
+            entityId: paymentId,
+            summary: `Reversed ₹${pay.amount} (${pay.mode}) | Receipt ${pay.receiptNo}: ${String(reason).trim()}`,
+            actor: actor.username,
+            actorRole: actor.role,
+            before: { status: 'POSTED', amount: pay.amount, mode: pay.mode },
+            after: { status: 'REVERSED', reversalPaymentId: revPaymentId },
+            timestamp: nowIso,
+            tsSeconds: tsSec
+        });
+    });
+
+    return { reversedPaymentId: paymentId, reversalPaymentId: revPaymentId };
+}
+
+// ==================== DATABASE BACKUP & RESTORE ====================
+export async function exportFullEmiBackup() {
+    requireAdminPermission('export database backup');
+    const payload = {
+        exportedAt: new Date().toISOString(),
+        portal: 'BizPerform Manage EMI',
+        version: 1,
+        collections: {}
+    };
+
+    for (const [key, colName] of Object.entries(EMI_COLLECTIONS)) {
+        const snap = await getDocs(collection(db, colName));
+        payload.collections[colName] = snap.docs.map(d => ({ _docId: d.id, ...d.data() }));
+    }
+
+    await writeAuditLog('EXPORT_BACKUP', 'emi_database', 'full', 'Exported complete EMI database JSON backup');
+    return payload;
+}
+
+export async function restoreEmiBackup(backupJson) {
+    const actor = requireAdminPermission('restore EMI database backup');
+    if (!backupJson || typeof backupJson !== 'object' || !backupJson.collections) {
+        throw new Error('Invalid EMI backup file format.');
+    }
+
+    let restoredCount = 0;
+    for (const colName of Object.values(EMI_COLLECTIONS)) {
+        const docs = backupJson.collections[colName];
+        if (!Array.isArray(docs) || docs.length === 0) continue;
+
+        // Chunk batches <= 400 writes (Firestore 500 batch limit)
+        for (let i = 0; i < docs.length; i += 400) {
+            const batch = writeBatch(db);
+            const slice = docs.slice(i, i + 400);
+            slice.forEach(item => {
+                const { _docId, ...fields } = item;
+                const docId = String(_docId || fields.id || makeShortUid('RST'));
+                batch.set(doc(db, colName, docId), fields, { merge: true });
+                restoredCount++;
+            });
+            await batch.commit();
+        }
+    }
+
+    await writeAuditLog('RESTORE_BACKUP', 'emi_database', 'full', `Restored ${restoredCount} EMI documents by ${actor.username}`);
+    return { restoredCount };
+}

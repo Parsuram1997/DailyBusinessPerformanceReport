@@ -560,6 +560,10 @@ async function fetchSystemCashForModal(dateStr) {
                 cashVal += amt;
             } else if (t.type === 'CASH_DEPOSIT') {
                 cashVal -= amt;
+            } else if (t.type === 'EMI_COLLECTION') {
+                if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal += amt;
+            } else if (t.type === 'EMI_REVERSAL') {
+                if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal -= amt;
             }
         });
         return cashVal;
@@ -1378,6 +1382,14 @@ async function initAddEntry() {
                         updateCgbSubDelta(t.provider, amt, true);
                     } else {
                         updateSubAccountDelta(destWallet, amt, true);
+                    }
+                } else if (t.type === 'EMI_COLLECTION') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) {
+                        deltas.cash = (deltas.cash || 0) + amt;
+                    }
+                } else if (t.type === 'EMI_REVERSAL') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) {
+                        deltas.cash = (deltas.cash || 0) - amt;
                     }
                 }
             });
@@ -10155,6 +10167,10 @@ async function initDailyTxn() {
                         balances.online += amt;
                         onlineBreakdown[getOnlineDest(t.depositBy)] += amt;
                     }
+                } else if (t.type === 'EMI_COLLECTION') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash += amt;
+                } else if (t.type === 'EMI_REVERSAL') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash -= amt;
                 }
 
                 // Calculate exact deltas for Online breakdown if there was online movement
@@ -10790,6 +10806,14 @@ async function initDailyTxn() {
                         } else {
                             modifyOnlineSub(getOnlineDest(t.depositBy || provider), amt);
                         }
+                    } else if (t.type === 'EMI_COLLECTION') {
+                        if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                            currentCash += amt;
+                        }
+                    } else if (t.type === 'EMI_REVERSAL') {
+                        if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                            currentCash -= amt;
+                        }
                     }
                     return { 
                         ...t, 
@@ -10876,7 +10900,7 @@ async function initDailyTxn() {
             return acc;
         }, {});
 
-        const excludedTypes = ['ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'JIO_RECHARGE', 'GOLD_SIP', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT'];
+        const excludedTypes = ['ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'JIO_RECHARGE', 'GOLD_SIP', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT', 'EMI_COLLECTION', 'EMI_REVERSAL'];
         const includedVolumeTypes = ['AEPS', 'MATM', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'WITHDRAWAL', 'QR_WITHDRAWAL', 'AADHAAR_PAY'];
         
         const countableTxns = allTxnsForDate.filter(t => !excludedTypes.includes(t.type));

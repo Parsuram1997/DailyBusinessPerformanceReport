@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
+    <title>Manage EMI - BizPerform</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#2563eb",
+                        "background-light": "#f8fafc",
+                        "background-dark": "#0b1120",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        
+        /* Sidebar Hover Expansion (Preserved Portal Pattern) */
+        #sidebar { 
+            width: 5.5rem !important; 
+            overflow: hidden;
+            white-space: nowrap;
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #sidebar .sidebar-logo-container { padding-top: 0.625rem !important; padding-bottom: 0.375rem !important; justify-content: center !important; padding-left: 0 !important; padding-right: 0 !important; transition: all 0.3s; }
+        #sidebar .nav-link { justify-content: center !important; padding-left: 0 !important; padding-right: 0 !important; padding-top: 0.375rem !important; padding-bottom: 0.375rem !important; min-height: 2.125rem !important; transition: all 0.3s; margin-left: auto; margin-right: auto; }
+        #sidebar .toggle-container { display: none !important; }
+        #sidebar .sidebar-text, #sidebar .nav-text { 
+            opacity: 0; 
+            transform: translateX(-10px);
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            display: inline-block;
+            width: 0;
+            overflow: hidden;
+        }
+        #sidebar .profile-card { 
+            background: transparent !important; 
+            border-color: transparent !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            transition: all 0.3s;
+        }
+        #sidebar .profile-card > div { justify-content: center !important; transition: all 0.3s; }
+        
+        @media (min-width: 1024px) {
+            #sidebar:hover { width: 13.5rem !important; box-shadow: 4px 0 15px rgba(0,0,0,0.08); }
+            #sidebar:hover .sidebar-logo-container { justify-content: flex-start !important; padding-left: 1.25rem !important; }
+            #sidebar:hover .nav-link { justify-content: flex-start !important; padding-left: 0.75rem !important; padding-right: 0.75rem !important; margin-left: 0; margin-right: 0; }
+            #sidebar:hover .sidebar-text, #sidebar:hover .nav-text { opacity: 1; transform: translateX(0); transition: opacity 0.3s ease 0.1s, transform 0.3s ease 0.1s; width: auto; margin-left: 0.75rem; }
+            #sidebar:hover .profile-card { 
+                background: rgba(37, 99, 235, 0.08) !important; 
+                border-color: rgba(37, 99, 235, 0.2) !important;
+                padding-left: 0.5rem !important;
+                padding-right: 0.5rem !important;
+            }
+            #sidebar:hover .profile-card > div { justify-content: flex-start !important; }
+        }
+        * { touch-action: manipulation; }
+        @media screen and (max-width: 767px) {
+            input, select, textarea { font-size: 16px !important; }
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Print Receipt styling */
+        @media print {
+            body * { visibility: hidden !important; }
+            #emi-print-area, #emi-print-area * { visibility: visible !important; }
+            #emi-print-area { position: fixed; inset: 0; background: #fff !important; color: #000 !important; padding: 24px; }
+        }
+    </style>
+    <script src="auth.js"></script>
+    <link rel="icon" type="image/png" href="favicon.png"/>
+    <script>
+        (function() {
+            const saved = localStorage.getItem('biz_theme');
+            if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        })();
+    </script>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 antialiased min-h-screen">
+<div class="flex h-screen overflow-hidden">
+    <!-- Existing Portal Sidebar -->
+    <aside id="sidebar" class="hidden lg:flex lg:flex-col w-[13.5rem] flex-shrink-0 border-r border-blue-500/15 bg-white dark:bg-[#0f172a] z-20 transition-all duration-300 h-screen">
+        <div class="px-4 py-2 flex justify-end toggle-container flex-shrink-0">
+            <button id="sidebar-toggle" class="p-1.5 text-slate-400 hover:text-primary rounded-lg hover:bg-primary/10 transition-colors flex items-center justify-center">
+                <span class="material-symbols-outlined" id="toggle-icon">menu_open</span>
+            </button>
+        </div>
+        <div class="px-5 py-2.5 flex items-center gap-3 sidebar-logo-container flex-shrink-0">
+            <div class="size-8 rounded-lg overflow-hidden flex-shrink-0">
+                <img src="favicon.png" class="w-full h-full object-cover">
+            </div>
+            <div class="sidebar-text overflow-hidden whitespace-nowrap">
+                <h1 class="text-sm font-bold leading-none">BizPerform</h1>
+                <p class="text-[9px] text-primary/80 uppercase tracking-wider font-semibold">Management Portal</p>
+            </div>
+        </div>
+        <div class="sidebar-scroll-container flex-1 min-h-0 overflow-y-auto overflow-x-hidden sidebar-nav-scroll flex flex-col justify-between">
+            <nav class="flex-1 px-2.5 py-1 space-y-0.5">
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="dashboard-code.html" data-page="dashboard-code.html">
+                    <span class="material-symbols-outlined text-[20px]">dashboard</span>
+                    <span class="text-sm nav-text">Dashboard</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="add-entry-code.html" data-page="add-entry-code.html">
+                    <span class="material-symbols-outlined text-[20px]">add_circle</span>
+                    <span class="text-sm nav-text">Add Entry</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="daily-txn.html" data-page="daily-txn.html">
+                    <span class="material-symbols-outlined text-[20px]">point_of_sale</span>
+                    <span class="text-sm nav-text">Daily Txn</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="transactions-code.html" data-page="transactions-code.html">
+                    <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+                    <span class="text-sm nav-text">Txn Table</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="reports-code.html" data-page="reports-code.html">
+                    <span class="material-symbols-outlined text-[20px]">bar_chart</span>
+                    <span class="text-sm nav-text">Analytics</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="credit-ledger-code.html" data-page="credit-ledger-code.html">
+                    <span class="material-symbols-outlined text-[20px]">menu_book</span>
+                    <span class="text-sm nav-text">Credit Book</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="account-register-code.html" data-page="account-register-code.html">
+                    <span class="material-symbols-outlined text-[20px]">how_to_reg</span>
+                    <span class="text-sm nav-text">Acc Register</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="customer-deposit-code.html" data-page="customer-deposit-code.html">
+                    <span class="material-symbols-outlined text-[20px]">savings</span>
+                    <span class="text-sm nav-text">Cust Deposit</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="pending-code.html" data-page="pending-code.html">
+                    <span class="material-symbols-outlined text-[20px]">pending_actions</span>
+                    <span class="text-sm nav-text">Pending Txns</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-blue-600/15 text-blue-600 dark:text-blue-400 font-semibold border border-blue-500/20" href="manage-emi.html" data-page="manage-emi.html">
+                    <span class="material-symbols-outlined text-[20px]">credit_score</span>
+                    <span class="text-sm nav-text">Manage EMI</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="bank-withdrawals-code.html" data-page="bank-withdrawals-code.html">
+                    <span class="material-symbols-outlined text-[20px]">account_balance</span>
+                    <span class="text-sm nav-text">Bank Cashout</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="quick-note-code.html" data-page="quick-note-code.html">
+                    <span class="material-symbols-outlined text-[20px]">sticky_note_2</span>
+                    <span class="text-sm nav-text">Quick Note</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="settings-code.html" data-page="settings-code.html">
+                    <span class="material-symbols-outlined text-[20px]">settings</span>
+                    <span class="text-sm nav-text">App Settings</span>
+                </a>
+                <a id="logout-btn" href="#" class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px]">logout</span>
+                    <span class="text-sm nav-text font-semibold">Exit Portal</span>
+                </a>
+            </nav>
+
+            <div class="flex-shrink-0 mt-auto">
+                <div class="px-2.5 pb-1 pt-1 theme-toggle-container">
+                    <button id="theme-toggle-btn" onclick="(function(){const isDark=document.documentElement.classList.toggle('dark');localStorage.setItem('biz_theme',isDark?'dark':'light');const icon=document.getElementById('theme-icon');if(icon)icon.textContent=isDark?'light_mode':'dark_mode';const lbl=document.getElementById('theme-label');if(lbl)lbl.textContent=isDark?'Light Mode':'Dark Mode';})()" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-blue-500/10 hover:text-blue-500 transition-all nav-link">
+                        <span id="theme-icon" class="material-symbols-outlined text-[20px]">light_mode</span>
+                        <span id="theme-label" class="text-xs nav-text font-semibold">Light Mode</span>
+                    </button>
+                </div>
+
+                <div class="p-2 pb-6 border-t border-blue-500/10 profile-card-container">
+                    <div class="profile-card bg-blue-500/5 dark:bg-blue-500/10 rounded-xl p-1.5 border border-blue-500/20 group transition-all duration-300">
+                        <div class="flex items-center gap-2.5">
+                            <div class="size-8 rounded-lg border-2 border-blue-500/30 p-0.5 overflow-hidden flex-shrink-0">
+                                <img src="assets/parsuram.png" alt="Parsuram Naik" class="size-full rounded-md object-cover">
+                            </div>
+                            <div class="sidebar-text overflow-hidden whitespace-nowrap">
+                                <p class="text-[7.5px] text-blue-500/80 font-bold uppercase tracking-widest leading-none mb-0.5">Author</p>
+                                <h6 class="text-[10px] font-black text-slate-900 dark:text-white leading-none uppercase tracking-tight">PARSURAM NAIK</h6>
+                                <p class="text-[7.5px] text-slate-500 font-medium leading-none mt-0.5">Designed and Developed By</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main EMI Workspace -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-y-auto pb-24 lg:pb-8 w-full">
+        <!-- Sticky Top Header -->
+        <header class="sticky top-0 z-20 bg-white/85 dark:bg-[#0f172a]/90 backdrop-blur-md border-b border-blue-500/15 px-4 md:px-6 py-3 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="size-10 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-2xl">credit_score</span>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg md:text-xl font-black text-slate-900 dark:text-white tracking-tight">Manage EMI Finance</h1>
+                            <span id="emi-role-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-600/15 text-blue-600 dark:text-blue-400 border border-blue-500/20">...</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium hidden sm:block">Customer KYC, Product Finance, Schedules, Daily Cash Synced Collections & Reports</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button id="emi-refresh-btn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/10 hover:text-blue-500 border border-slate-200 dark:border-white/10 transition-all cursor-pointer">
+                        <span class="material-symbols-outlined text-sm">sync</span>
+                        <span class="hidden sm:inline">Refresh</span>
+                    </button>
+                    <button onclick="window.emiNavigate('collection')" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/25 transition-all cursor-pointer">
+                        <span class="material-symbols-outlined text-sm">payments</span>
+                        <span>Collect EMI</span>
+                    </button>
+                    <button onclick="window.emiNavigate('create-finance')" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/20 transition-all cursor-pointer">
+                        <span class="material-symbols-outlined text-sm">add_card</span>
+                        <span class="hidden sm:inline">New Finance</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 12-Module Responsive Navigation Strip -->
+            <div id="emi-subnav" class="flex items-center lg:flex-wrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <!-- Populated & highlighted by emi-app.js -->
+            </div>
+        </header>
+
+        <!-- Dynamic View Container -->
+        <div id="emi-view-container" class="p-4 md:p-6 w-full max-w-[1600px] mx-auto space-y-6">
+            <div class="flex flex-col items-center justify-center py-20 gap-3 text-slate-400">
+                <div class="size-10 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin"></div>
+                <p class="text-xs font-bold uppercase tracking-widest">Loading Manage EMI Portal...</p>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Print Area Holder -->
+<div id="emi-print-area" class="hidden"></div>
+
+<!-- Bottom Navigation (Mobile) -->
+<nav id="bottom-nav" class="lg:hidden fixed bottom-2 left-0 right-0 z-50 flex items-center gap-2.5 px-4 py-3 overflow-x-auto no-scrollbar scroll-smooth bg-transparent">
+    <a href="dashboard-code.html" class="flex flex-col items-center justify-center gap-1 rounded-2xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-blue-500/15 text-slate-500 dark:text-slate-400 shadow-md shrink-0 w-[72px] h-[72px]">
+        <span class="material-symbols-outlined text-xl">dashboard</span>
+        <span class="text-[10px] font-bold">Dashboard</span>
+    </a>
+    <a href="daily-txn.html" class="flex flex-col items-center justify-center gap-1 rounded-2xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-blue-500/15 text-slate-500 dark:text-slate-400 shadow-md shrink-0 w-[72px] h-[72px]">
+        <span class="material-symbols-outlined text-xl">point_of_sale</span>
+        <span class="text-[10px] font-bold">Daily Txn</span>
+    </a>
+    <a href="manage-emi.html" class="flex flex-col items-center justify-center gap-1 rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-600/30 shrink-0 w-[72px] h-[72px]">
+        <span class="material-symbols-outlined text-xl">credit_score</span>
+        <span class="text-[10px] font-bold">Manage EMI</span>
+    </a>
+    <a href="add-entry-code.html" class="flex flex-col items-center justify-center gap-1 rounded-2xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-blue-500/15 text-slate-500 dark:text-slate-400 shadow-md shrink-0 w-[72px] h-[72px]">
+        <span class="material-symbols-outlined text-xl">add_circle</span>
+        <span class="text-[10px] font-bold">Add Entry</span>
+    </a>
+    <a href="reports-code.html" class="flex flex-col items-center justify-center gap-1 rounded-2xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-blue-500/15 text-slate-500 dark:text-slate-400 shadow-md shrink-0 w-[72px] h-[72px]">
+        <span class="material-symbols-outlined text-xl">bar_chart</span>
+        <span class="text-[10px] font-bold">Analytics</span>
+    </a>
+</nav>
+
+<script type="module" src="emi-app.js"></script>
+</body>
+</html>
