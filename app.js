@@ -5793,7 +5793,11 @@ async function initReports() {
         year: document.getElementById('filter-year-container')
     };
 
-    let currentMode = 'overall';
+    let currentMode = 'date';
+    if (dateInput && !dateInput.value) {
+        const _now = new Date();
+        dateInput.value = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}-${String(_now.getDate()).padStart(2, '0')}`;
+    }
 
     const getFinancialYear = (d) => {
         if (isNaN(d)) return null;

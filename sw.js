@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v101'; // Fix updateCgbDelta bug and stage Reports fetch for sub-second warm load
+const CACHE_NAME = 'biz-report-v102'; // Set By Date as default tab and move Overall to last in Analytics Report
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
