@@ -268,7 +268,7 @@ export function renderAddCustomerView(container, ctx) {
     let addressDocBase64 = '';
 
     container.innerHTML = `
-        <div class="max-w-4xl mx-auto p-5 md:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-5">
+        <div class="w-full p-5 md:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
                 <div>
                     <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">

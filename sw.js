@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v107'; // Complete Manage EMI Module Views 1-12
+const CACHE_NAME = 'biz-report-v108'; // Full-width Manage EMI layout
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
