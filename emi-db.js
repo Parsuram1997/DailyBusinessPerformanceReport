@@ -65,6 +65,11 @@ export const DEFAULT_EMI_SETTINGS = {
     graceDays: 3,
     lateFeePerDay: 0,
     foreclosureFeePercent: 2,
+    defaultDocumentationFee: 0,
+    defaultDeviceLockFee: 0,
+    defaultAutoCollectionFee: 0,
+    defaultFinanceProcessingFee: 0,
+    defaultFeeTreatment: 'UPFRONT',
     autoLinkDailyCash: true,
     allowStaffCollection: true,
     allowedModes: ['CASH', 'UPI', 'BANK'],
@@ -404,9 +409,34 @@ export async function listAllInstallments() {
 
 export async function createFinanceAccount(params) {
     const actor = getCurrentUserContext();
-    await callServerValidation('/api/emi/validate-finance', params);
+    const settings = await getEmiSettings();
 
-    const calc = calculateEmiSchedule(params);
+    const rawFees = params.fees || {};
+    const documentationFee = round2(Math.max(0, Number(rawFees.documentationFee || 0)));
+    const deviceLockFee = round2(Math.max(0, Number(rawFees.deviceLockFee || 0)));
+    const autoCollectionFee = round2(Math.max(0, Number(rawFees.autoCollectionFee || 0)));
+    const financeProcessingFee = round2(Math.max(0, Number(rawFees.financeProcessingFee || 0)));
+    const totalFees = round2(documentationFee + deviceLockFee + autoCollectionFee + financeProcessingFee);
+    const feeTreatment = (rawFees.feeTreatment || 'UPFRONT').toUpperCase() === 'FINANCE' ? 'FINANCE' : 'UPFRONT';
+    const feePaymentMode = ['CASH', 'UPI', 'BANK'].includes(String(rawFees.feePaymentMode || 'CASH').toUpperCase())
+        ? String(rawFees.feePaymentMode || 'CASH').toUpperCase()
+        : 'CASH';
+    const feeReferenceNo = String(rawFees.feeReferenceNo || '').trim();
+
+    if (feeTreatment === 'UPFRONT' && totalFees > 0 && (feePaymentMode === 'UPI' || feePaymentMode === 'BANK') && !feeReferenceNo) {
+        throw new Error(`Reference / UTR Number is required when collecting upfront fees via ${feePaymentMode}.`);
+    }
+
+    const basePrincipal = round2(Math.max(0, round2(params.productPrice || 0) - round2(params.downPayment || 0)));
+    const computedPrincipal = feeTreatment === 'FINANCE' ? round2(basePrincipal + totalFees) : basePrincipal;
+    const calcInput = { ...params, financePrincipal: computedPrincipal };
+
+    await callServerValidation('/api/emi/validate-finance', {
+        ...params,
+        fees: { documentationFee, deviceLockFee, autoCollectionFee, financeProcessingFee, totalFees, feeTreatment }
+    });
+
+    const calc = calculateEmiSchedule(calcInput);
     if (!params.customerId) throw new Error('Please select a Customer.');
     if (!params.productId) throw new Error('Please select a Product.');
 
@@ -414,6 +444,9 @@ export async function createFinanceAccount(params) {
     const accountCode = await generateSequentialCode(EMI_COLLECTIONS.accounts, 'FIN');
     const nowIso = new Date().toISOString();
     const startDate = params.startDate || todayISO();
+    const existingEntryDocId = (feeTreatment === 'UPFRONT' && totalFees > 0 && feePaymentMode === 'CASH' && settings.autoLinkDailyCash !== false)
+        ? await findDailyEntryDocIdForDate(startDate)
+        : null;
 
     await runTransaction(db, async (tx) => {
         const custRef = doc(db, EMI_COLLECTIONS.customers, params.customerId);
@@ -429,6 +462,24 @@ export async function createFinanceAccount(params) {
         if (prod.status === 'FINANCED' && prod.linkedAccountId) {
             throw new Error(`Product ${prod.productId} (${prod.brand} ${prod.model}) is already financed under ${prod.linkedAccountId}.`);
         }
+
+        let entryRef = null;
+        let entrySnap = null;
+        if (existingEntryDocId) {
+            entryRef = doc(db, 'entries', existingEntryDocId);
+            entrySnap = await tx.get(entryRef);
+        }
+
+        const feeSummaryObj = {
+            documentationFee,
+            deviceLockFee,
+            autoCollectionFee,
+            financeProcessingFee,
+            totalFees,
+            feeTreatment,
+            feePaymentMode: feeTreatment === 'UPFRONT' && totalFees > 0 ? feePaymentMode : '',
+            feeReferenceNo: feeTreatment === 'UPFRONT' && totalFees > 0 ? feeReferenceNo : ''
+        };
 
         const accountDoc = {
             id: accountDocId,
@@ -449,6 +500,9 @@ export async function createFinanceAccount(params) {
             frequency: calc.frequency,
             productPrice: calc.productPrice,
             downPayment: calc.downPayment,
+            basePrincipal,
+            totalFees,
+            fees: feeSummaryObj,
             financePrincipal: calc.financePrincipal,
             totalInterest: calc.totalInterest,
             totalPayable: calc.totalPayable,
@@ -510,11 +564,81 @@ export async function createFinanceAccount(params) {
             interestDelta: calc.totalInterest,
             runningBalance: calc.totalPayable,
             refId: accountCode,
-            description: `Finance created for ${prod.brand} ${prod.model} (Price: ₹${calc.productPrice}, DP: ₹${calc.downPayment}, Financed: ₹${calc.financePrincipal})`,
+            description: `Finance created for ${prod.brand} ${prod.model} (Price: ₹${calc.productPrice}, DP: ₹${calc.downPayment}, Financed: ₹${calc.financePrincipal}${totalFees > 0 ? `, Fees[${feeTreatment}]: ₹${totalFees}` : ''})`,
             createdBy: actor.username,
             createdAt: nowIso,
             tsSeconds: Math.floor(Date.now() / 1000)
         });
+
+        // If Processing & Setup Fees collected Upfront -> log Fee ledger + Cash Daily Record link if CASH
+        if (feeTreatment === 'UPFRONT' && totalFees > 0) {
+            const feeLedgerId = makeShortUid('LDG');
+            tx.set(doc(db, EMI_COLLECTIONS.ledger, feeLedgerId), {
+                id: feeLedgerId,
+                accountId: accountDocId,
+                accountCode,
+                customerId: cust.id,
+                customerName: cust.name,
+                date: startDate,
+                type: 'FEE_COLLECTION',
+                debit: 0,
+                credit: totalFees,
+                principalDelta: 0,
+                interestDelta: 0,
+                runningBalance: calc.totalPayable,
+                refId: feeReferenceNo || accountCode,
+                mode: feePaymentMode,
+                description: `Upfront Fees (${feePaymentMode}): Doc ₹${documentationFee}, Lock ₹${deviceLockFee}, AutoPay ₹${autoCollectionFee}, Proc ₹${financeProcessingFee}`,
+                createdBy: actor.username,
+                createdAt: nowIso,
+                tsSeconds: Math.floor(Date.now() / 1000) + 1
+            });
+
+            if (feePaymentMode === 'CASH' && settings.autoLinkDailyCash !== false) {
+                const feeTxnId = `emi_fee_${accountDocId}`;
+                const tsSec = Math.floor(Date.now() / 1000);
+                tx.set(doc(db, 'daily_transactions', feeTxnId), {
+                    type: 'EMI_COLLECTION',
+                    amount: totalFees,
+                    charges: 0,
+                    chargesType: 'Cash',
+                    provider: 'cash',
+                    depositBy: 'Cash',
+                    bankName: '',
+                    note: `${cust.name} (${accountCode})`,
+                    remark: `Upfront EMI Fees | Doc:₹${documentationFee} Lock:₹${deviceLockFee} Auto:₹${autoCollectionFee} Proc:₹${financeProcessingFee}`,
+                    emiAccountId: accountDocId,
+                    emiAccountCode: accountCode,
+                    branch: localStorage.getItem('selected_branch') || 'Branch-1',
+                    date: startDate,
+                    timestamp: { seconds: tsSec, nanoseconds: 0 },
+                    createdAt: nowIso
+                });
+                if (entrySnap && entrySnap.exists() && entryRef) {
+                    const ed = entrySnap.data();
+                    const oldDetails = ed.details || {};
+                    tx.update(entryRef, {
+                        income: round2(Number(ed.income || 0) + totalFees),
+                        net: round2(Number(ed.net || 0) + totalFees),
+                        totalCashFlow: round2(Number(ed.totalCashFlow || 0) + totalFees),
+                        details: { ...oldDetails, cash: round2(Number(oldDetails.cash || 0) + totalFees) }
+                    });
+                }
+                tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_fee_${accountDocId}`), {
+                    id: `link_fee_${accountDocId}`,
+                    paymentId: feeTxnId,
+                    accountId: accountDocId,
+                    direction: 'IN',
+                    mode: 'CASH',
+                    amount: totalFees,
+                    date: startDate,
+                    dailyTxnDocId: feeTxnId,
+                    linkedEntryDocId: existingEntryDocId || null,
+                    createdBy: actor.username,
+                    createdAt: nowIso
+                });
+            }
+        }
 
         const auditId = makeShortUid('AUD');
         tx.set(doc(db, EMI_COLLECTIONS.auditLogs, auditId), {

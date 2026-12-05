@@ -573,15 +573,19 @@ app.get('/api/emi/health', (req, res) => {
 
 app.post('/api/emi/validate-finance', (req, res) => {
     try {
-        const { customerId, productId, productPrice, downPayment, interestRate, tenure, interestType, rateMode } = req.body || {};
+        const { customerId, productId, productPrice, downPayment, interestRate, tenure, interestType, rateMode, fees } = req.body || {};
         const price = Number(productPrice);
         const dp = Number(downPayment || 0);
         const rate = Number(interestRate || 0);
         const n = parseInt(tenure, 10);
+        const f = fees || {};
+        const totalFees = Math.round(((Number(f.documentationFee || 0) + Number(f.deviceLockFee || 0) + Number(f.autoCollectionFee || 0) + Number(f.financeProcessingFee || 0)) + Number.EPSILON) * 100) / 100;
+        const feeTreatment = String(f.feeTreatment || 'UPFRONT').toUpperCase();
 
         if (!customerId || !productId) return res.status(400).json({ error: 'Customer and Product are required.' });
         if (!Number.isFinite(price) || price <= 0) return res.status(400).json({ error: 'Product Price must be > 0.' });
         if (!Number.isFinite(dp) || dp < 0 || dp >= price) return res.status(400).json({ error: 'Down Payment must be >= 0 and < Product Price.' });
+        if (!Number.isFinite(totalFees) || totalFees < 0) return res.status(400).json({ error: 'Processing fees cannot be negative.' });
         if (!Number.isFinite(rate) || rate < 0 || rate > 200) return res.status(400).json({ error: 'Invalid Interest Rate.' });
         if (!Number.isInteger(n) || n < 1 || n > 360) return res.status(400).json({ error: 'Tenure must be 1 to 360 installments.' });
         if (interestType && !['FLAT', 'REDUCING'].includes(String(interestType).toUpperCase())) {
@@ -590,7 +594,8 @@ app.post('/api/emi/validate-finance', (req, res) => {
         if (rateMode && !['ANNUAL', 'MONTHLY'].includes(String(rateMode).toUpperCase())) {
             return res.status(400).json({ error: 'Invalid rateMode.' });
         }
-        res.json({ validated: true, financePrincipal: Math.round((price - dp) * 100) / 100 });
+        const financePrincipal = Math.round(((price - dp + (feeTreatment === 'FINANCE' ? totalFees : 0)) + Number.EPSILON) * 100) / 100;
+        res.json({ validated: true, totalFees, financePrincipal });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v108'; // Full-width Manage EMI layout
+const CACHE_NAME = 'biz-report-v109'; // Add 4 Processing & Setup Fee options in Manage EMI
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

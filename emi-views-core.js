@@ -856,6 +856,68 @@ export function renderCreateFinanceView(container, ctx) {
                         </div>
                     </div>
 
+                    <!-- Processing & Setup Fees Breakdown -->
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-blue-500/20 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-black uppercase tracking-wider text-blue-500 flex items-center gap-1">
+                                <span class="material-symbols-outlined text-sm">receipt_long</span>
+                                Processing & Setup Fees (Optional)
+                            </span>
+                            <span id="fin-total-fees-badge" class="text-[11px] font-mono font-black text-emerald-500">Total: ₹0.00</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
+                                <span class="flex items-center gap-1.5 min-w-0">
+                                    <input id="fee-chk-doc" type="checkbox" ${(settings.defaultDocumentationFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
+                                    <span class="truncate"><b class="block text-[11px]">1. Documentation Fee</b><span class="text-[9px] text-slate-400 block truncate">KYC, PAN, Agreement</span></span>
+                                </span>
+                                <input id="fee-amt-doc" type="number" min="0" step="1" value="${esc(settings.defaultDocumentationFee || 0)}" placeholder="100-200" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
+                            </label>
+                            <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
+                                <span class="flex items-center gap-1.5 min-w-0">
+                                    <input id="fee-chk-lock" type="checkbox" ${(settings.defaultDeviceLockFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
+                                    <span class="truncate"><b class="block text-[11px]">2. Mobile Lock / Security</b><span class="text-[9px] text-slate-400 block truncate">Device Lock & Reg.</span></span>
+                                </span>
+                                <input id="fee-amt-lock" type="number" min="0" step="1" value="${esc(settings.defaultDeviceLockFee || 0)}" placeholder="100-200" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
+                            </label>
+                            <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
+                                <span class="flex items-center gap-1.5 min-w-0">
+                                    <input id="fee-chk-auto" type="checkbox" ${(settings.defaultAutoCollectionFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
+                                    <span class="truncate"><b class="block text-[11px]">3. Auto Collection Setup</b><span class="text-[9px] text-slate-400 block truncate">eNACH / UPI AutoPay</span></span>
+                                </span>
+                                <input id="fee-amt-auto" type="number" min="0" step="1" value="${esc(settings.defaultAutoCollectionFee || 0)}" placeholder="50-100" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
+                            </label>
+                            <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
+                                <span class="flex items-center gap-1.5 min-w-0">
+                                    <input id="fee-chk-proc" type="checkbox" ${(settings.defaultFinanceProcessingFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
+                                    <span class="truncate"><b class="block text-[11px]">4. Finance Processing Fee</b><span class="text-[9px] text-slate-400 block truncate">Review & Account Setup</span></span>
+                                </span>
+                                <input id="fee-amt-proc" type="number" min="0" step="1" value="${esc(settings.defaultFinanceProcessingFee || 0)}" placeholder="100-200" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
+                            </label>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                            <div>
+                                <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Treatment</label>
+                                <select id="fee-treatment" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                    <option value="UPFRONT" ${(settings.defaultFeeTreatment || 'UPFRONT') === 'UPFRONT' ? 'selected' : ''}>Collect Upfront</option>
+                                    <option value="FINANCE" ${settings.defaultFeeTreatment === 'FINANCE' ? 'selected' : ''}>Add to Loan Principal</option>
+                                </select>
+                            </div>
+                            <div id="fee-mode-wrap">
+                                <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Paid Via</label>
+                                <select id="fee-pay-mode" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                    <option value="CASH">Cash (Daily Cash)</option>
+                                    <option value="UPI">UPI</option>
+                                    <option value="BANK">Bank Transfer</option>
+                                </select>
+                            </div>
+                            <div id="fee-ref-wrap" class="hidden">
+                                <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Ref / UTR *</label>
+                                <input id="fee-pay-ref" type="text" placeholder="UTR / Ref" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono">
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Interest Method *</label>
@@ -948,6 +1010,36 @@ export function renderCreateFinanceView(container, ctx) {
     const firstDueInp = document.getElementById('fin-first-due');
     const varToggle = document.getElementById('fin-variable-toggle');
 
+    const feeItems = [
+        { chk: document.getElementById('fee-chk-doc'), amt: document.getElementById('fee-amt-doc'), def: 150 },
+        { chk: document.getElementById('fee-chk-lock'), amt: document.getElementById('fee-amt-lock'), def: 150 },
+        { chk: document.getElementById('fee-chk-auto'), amt: document.getElementById('fee-amt-auto'), def: 100 },
+        { chk: document.getElementById('fee-chk-proc'), amt: document.getElementById('fee-amt-proc'), def: 150 }
+    ];
+    const feeTreatSel = document.getElementById('fee-treatment');
+    const feeModeSel = document.getElementById('fee-pay-mode');
+    const feeModeWrap = document.getElementById('fee-mode-wrap');
+    const feeRefWrap = document.getElementById('fee-ref-wrap');
+    const feeRefInp = document.getElementById('fee-pay-ref');
+
+    const getFeeValues = () => {
+        const documentationFee = feeItems[0].chk?.checked ? round2(feeItems[0].amt?.value || 0) : 0;
+        const deviceLockFee = feeItems[1].chk?.checked ? round2(feeItems[1].amt?.value || 0) : 0;
+        const autoCollectionFee = feeItems[2].chk?.checked ? round2(feeItems[2].amt?.value || 0) : 0;
+        const financeProcessingFee = feeItems[3].chk?.checked ? round2(feeItems[3].amt?.value || 0) : 0;
+        const totalFees = round2(documentationFee + deviceLockFee + autoCollectionFee + financeProcessingFee);
+        return {
+            documentationFee,
+            deviceLockFee,
+            autoCollectionFee,
+            financeProcessingFee,
+            totalFees,
+            feeTreatment: feeTreatSel?.value || 'UPFRONT',
+            feePaymentMode: feeModeSel?.value || 'CASH',
+            feeReferenceNo: feeRefInp?.value || ''
+        };
+    };
+
     const syncSelectedProdPrice = () => {
         const opt = prodSel?.options[prodSel.selectedIndex];
         if (opt && opt.dataset.price) {
@@ -957,10 +1049,38 @@ export function renderCreateFinanceView(container, ctx) {
     if (ctx.preselectProductId) syncSelectedProdPrice();
     prodSel?.addEventListener('change', () => { syncSelectedProdPrice(); refreshPreview(true); });
 
+    feeItems.forEach(item => {
+        item.chk?.addEventListener('change', () => {
+            if (item.chk.checked && round2(item.amt?.value || 0) === 0) {
+                item.amt.value = String(item.def);
+            }
+            refreshPreview(true);
+        });
+        item.amt?.addEventListener('input', () => {
+            if (round2(item.amt.value || 0) > 0 && item.chk && !item.chk.checked) {
+                item.chk.checked = true;
+            }
+            refreshPreview(true);
+        });
+    });
+
     function refreshPreview(resetCustom = false) {
+        const fees = getFeeValues();
+        const feeBadge = document.getElementById('fin-total-fees-badge');
+        if (feeBadge) feeBadge.textContent = `Total: ${formatINR(fees.totalFees)}`;
+
+        const showUpfront = fees.feeTreatment === 'UPFRONT' && fees.totalFees > 0;
+        if (feeModeWrap) feeModeWrap.classList.toggle('hidden', !showUpfront);
+        if (feeRefWrap) {
+            const needRef = showUpfront && (fees.feePaymentMode === 'UPI' || fees.feePaymentMode === 'BANK');
+            feeRefWrap.classList.toggle('hidden', !needRef);
+            if (feeRefInp) feeRefInp.required = needRef;
+        }
+
         const price = round2(priceInp.value || 0);
         const dp = round2(dpInp.value || 0);
-        const principal = round2(Math.max(0, price - dp));
+        const basePrincipal = round2(Math.max(0, price - dp));
+        const principal = fees.feeTreatment === 'FINANCE' ? round2(basePrincipal + fees.totalFees) : basePrincipal;
         prinInp.value = principal > 0 ? principal : '';
 
         const wrap = document.getElementById('fin-preview-table-wrap');
@@ -1004,6 +1124,7 @@ export function renderCreateFinanceView(container, ctx) {
             sumEl.innerHTML = `
                 <span class="px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-500 font-black">EMI: ${formatINR(res.installmentAmount)}</span>
                 <span class="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-500 font-black">Interest: ${formatINR(res.totalInterest)}</span>
+                ${fees.totalFees > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-400 font-black">Fees (${fees.feeTreatment}): ${formatINR(fees.totalFees)}</span>` : ''}
                 <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-500 font-black">Total Payable: ${formatINR(res.totalPayable)}</span>
             `;
 
@@ -1067,7 +1188,7 @@ export function renderCreateFinanceView(container, ctx) {
         isVariableMode = varToggle.checked;
         refreshPreview(true);
     });
-    [priceInp, dpInp, intTypeSel, rateModeSel, rateInp, tenureInp, freqSel, dueDayInp, startInp, firstDueInp].forEach(el => {
+    [priceInp, dpInp, intTypeSel, rateModeSel, rateInp, tenureInp, freqSel, dueDayInp, startInp, firstDueInp, feeTreatSel, feeModeSel].forEach(el => {
         el?.addEventListener('input', () => refreshPreview(true));
         el?.addEventListener('change', () => refreshPreview(true));
     });
@@ -1084,6 +1205,7 @@ export function renderCreateFinanceView(container, ctx) {
                 productPrice: priceInp.value,
                 downPayment: dpInp.value,
                 financePrincipal: prinInp.value,
+                fees: getFeeValues(),
                 interestType: intTypeSel.value,
                 rateMode: rateModeSel.value,
                 interestRate: rateInp.value,
@@ -1150,9 +1272,10 @@ export function renderScheduleView(container, ctx) {
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">PRINCIPAL</div><div class="font-black font-mono text-sm">${formatINR(acc.financePrincipal)}</div></div>
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">TOTAL INTEREST</div><div class="font-black font-mono text-sm text-amber-500">${formatINR(acc.totalInterest)}</div></div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">PROCESSING FEES</div><div class="font-black font-mono text-sm text-cyan-400">${formatINR(acc.totalFees || 0)}</div><div class="text-[9px] text-slate-400">${esc(acc.fees?.feeTreatment || 'NONE')}</div></div>
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">TOTAL PAYABLE</div><div class="font-black font-mono text-sm">${formatINR(acc.totalPayable)}</div></div>
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">PAID SO FAR</div><div class="font-black font-mono text-sm text-emerald-500">${formatINR(acc.paidTotal)}</div></div>
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">OUTSTANDING</div><div class="font-black font-mono text-sm text-rose-500">${formatINR(acc.outstandingTotal)}</div></div>
