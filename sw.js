@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v102'; // Set By Date as default tab and move Overall to last in Analytics Report
+const CACHE_NAME = 'biz-report-v103'; // Match Add Entry calculated total with Dashboard Closing Balance formula
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

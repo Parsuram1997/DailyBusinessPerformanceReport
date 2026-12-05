@@ -1844,15 +1844,16 @@ async function initAddEntry() {
             // Helper to get numeric value safely
             const v = (id) => parseFloat(document.getElementById(id)?.value) || 0;
             
-            // Formula: Cash + Online + Roinet + Jio + Go2Sms + Credit + Pending + Damages - Deposit - Expense
-            const total = v('cash') + v('online') + v('roinet') + v('jio') + v('go2sms') + v('credit') + v('pending') + v('damages') - v('deposit') - v('expense');
+            // Formula matches Dashboard & Txn Table Closing Balance:
+            // Cash + Online + Roinet + Jio + Go2Sms + Credit + Pending + Damages - Deposit - Withdrawal
+            const total = v('cash') + v('online') + v('roinet') + v('jio') + v('go2sms') + v('credit') + v('pending') + v('damages') - v('deposit') - v('withdrawal');
             
             display.textContent = formatCurrency(isNaN(total) ? 0 : total);
             updateOnlineComparison();
         };
 
         // Attach listeners to all relevant inputs for instant feedback
-        const relevantIds = ['cash', 'online', 'roinet', 'jio', 'go2sms', 'credit', 'pending', 'damages', 'deposit', 'expense'];
+        const relevantIds = ['cash', 'online', 'roinet', 'jio', 'go2sms', 'credit', 'pending', 'damages', 'deposit', 'withdrawal'];
         relevantIds.forEach(id => {
             const input = document.getElementById(id);
             if (input) {
