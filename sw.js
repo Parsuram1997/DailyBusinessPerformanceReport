@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v98'; // Group Pending Ledger by customer with clickable transaction drill-down
+const CACHE_NAME = 'biz-report-v99'; // Fix SyntaxError in app.js validateDailyTxnForm missing closing braces
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
