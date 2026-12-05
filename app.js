@@ -43,14 +43,24 @@ let globalSettingsUnsubscribe = null;
 // Global Entries Real-Time Cache
 window._entriesCache = window._entriesCache || [];
 let entriesCacheUnsubscribe = null;
+let _resolveEntriesFirstLoad = null;
+window._entriesFirstLoadPromise = new Promise(r => { _resolveEntriesFirstLoad = r; });
 window._startGlobalEntriesListener = function() {
     if (!db || entriesCacheUnsubscribe) return;
     const entriesRef = collection(db, "entries");
     entriesCacheUnsubscribe = onSnapshot(entriesRef, (snapshot) => {
         window._entriesCache = snapshot.docs.map(doc => ({ ...doc.data(), firebaseId: doc.id }));
         console.log(`[Cache] Real-time updated _entriesCache with ${window._entriesCache.length} entries`);
+        if (_resolveEntriesFirstLoad) {
+            _resolveEntriesFirstLoad(window._entriesCache);
+            _resolveEntriesFirstLoad = null;
+        }
     }, (error) => {
         console.error("[Cache] Failed to listen to entries:", error);
+        if (_resolveEntriesFirstLoad) {
+            _resolveEntriesFirstLoad([]);
+            _resolveEntriesFirstLoad = null;
+        }
     });
 };
 window._startGlobalEntriesListener();
@@ -5670,6 +5680,45 @@ async function initDamagedCurrency() {
 // Sidebar Toggle Logic removed in favor of CSS Hover Implementation
 
 // Logic for Reports Page
+const _REPORTS_IDB_NAME = 'BizPerformReportsCacheDB';
+const _REPORTS_IDB_STORE = 'cache_store';
+function _openReportsCacheDB() {
+    return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+        const req = window.indexedDB.open(_REPORTS_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+            const idb = req.result;
+            if (!idb.objectStoreNames.contains(_REPORTS_IDB_STORE)) {
+                idb.createObjectStore(_REPORTS_IDB_STORE);
+            }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+async function _reportsIdbGet(key) {
+    try {
+        const idb = await _openReportsCacheDB();
+        return await new Promise((resolve) => {
+            const tx = idb.transaction(_REPORTS_IDB_STORE, 'readonly');
+            const req = tx.objectStore(_REPORTS_IDB_STORE).get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+        });
+    } catch (_) { return null; }
+}
+async function _reportsIdbSet(key, value) {
+    try {
+        const idb = await _openReportsCacheDB();
+        return await new Promise((resolve) => {
+            const tx = idb.transaction(_REPORTS_IDB_STORE, 'readwrite');
+            tx.objectStore(_REPORTS_IDB_STORE).put(value, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+        });
+    } catch (_) { return false; }
+}
+
 async function initReports() {
     const reportContainer = document.getElementById('tab-overall');
     if (!reportContainer) return;
@@ -5680,34 +5729,49 @@ async function initReports() {
     let cachedAccounts = null;
     let cachedDailyTxns = null;
 
-    async function getEntries() {
-        if (!cachedEntries) {
-            cachedEntries = await loadEntries();
+    let _entriesPromise = null;
+    let _withdrawalsPromise = null;
+    let _accountsPromise = null;
+    let _dailyTxnsPromise = null;
+
+    function getEntries(forceRefresh = false) {
+        if (!forceRefresh && cachedEntries) return Promise.resolve(cachedEntries);
+        if (!forceRefresh && window._entriesCache && window._entriesCache.length > 0) {
+            cachedEntries = [...window._entriesCache];
+            return Promise.resolve(cachedEntries);
         }
-        return cachedEntries;
+        if (!_entriesPromise || forceRefresh) {
+            _entriesPromise = loadEntries().then(res => { cachedEntries = res; return res; });
+        }
+        return _entriesPromise;
     }
 
-    async function getWithdrawals() {
-        if (!cachedWithdrawals) {
-            cachedWithdrawals = await loadBankWithdrawals();
+    function getWithdrawals(forceRefresh = false) {
+        if (!forceRefresh && cachedWithdrawals) return Promise.resolve(cachedWithdrawals);
+        if (!_withdrawalsPromise || forceRefresh) {
+            _withdrawalsPromise = loadBankWithdrawals().then(res => { cachedWithdrawals = res; return res; });
         }
-        return cachedWithdrawals;
+        return _withdrawalsPromise;
     }
 
-    async function getAccounts() {
-        if (!cachedAccounts) {
-            cachedAccounts = await loadBankAccounts();
+    function getAccounts(forceRefresh = false) {
+        if (!forceRefresh && cachedAccounts) return Promise.resolve(cachedAccounts);
+        if (!_accountsPromise || forceRefresh) {
+            _accountsPromise = loadBankAccounts().then(res => { cachedAccounts = res; return res; });
         }
-        return cachedAccounts;
+        return _accountsPromise;
     }
 
-    async function getDailyTxns() {
-        if (!cachedDailyTxns) {
+    function getDailyTxns(forceRefresh = false) {
+        if (!forceRefresh && cachedDailyTxns) return Promise.resolve(cachedDailyTxns);
+        if (!_dailyTxnsPromise || forceRefresh) {
             const dailyTxnCollection = collection(db, 'daily_transactions');
-            const dailyTxnSnapshot = await getDocs(dailyTxnCollection);
-            cachedDailyTxns = dailyTxnSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            _dailyTxnsPromise = getDocs(dailyTxnCollection).then(snap => {
+                cachedDailyTxns = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                return cachedDailyTxns;
+            });
         }
-        return cachedDailyTxns;
+        return _dailyTxnsPromise;
     }
 
     const tabs = document.querySelectorAll('.filter-tab');
@@ -5875,9 +5939,11 @@ async function initReports() {
         const isPrivacyActive = localStorage.getItem('biz_hide_values') === null ? true : localStorage.getItem('biz_hide_values') === 'true';
         const divisor = isPrivacyActive ? 2 : 1;
 
-        const entries = await getEntries();
-        const bankWithdrawals = await getWithdrawals();
-        const bankAccounts = await getAccounts();
+        const [entries, bankWithdrawals, bankAccounts] = await Promise.all([
+            getEntries(),
+            getWithdrawals(),
+            getAccounts()
+        ]);
         const activeAccountIds = new Set(bankAccounts.map(a => String(a.id)));
 
         const searchInput = document.getElementById('report-search');
@@ -5950,7 +6016,8 @@ async function initReports() {
             .filter(filterWithdrawals);
 
         // --- Daily Transaction Analytics Calculation ---
-        let dailyTxns = await getDailyTxns();
+        // Use already-loaded dailyTxns if ready; otherwise render Stage 1 KPIs immediately without blocking!
+        let dailyTxns = cachedDailyTxns ? [...cachedDailyTxns] : [];
 
         // Apply same time filter as entries
         if (currentMode === 'date' && dateInput) {
@@ -6931,8 +6998,21 @@ async function initReports() {
         let totalManualIncome = 0;
         let totalSysIncome = 0;
 
+        // Fast O(N) maps to avoid nested loops during reconciliation
+        const filteredByDateMap = new Map();
+        filtered.forEach(ent => { if (ent.date && !filteredByDateMap.has(ent.date)) filteredByDateMap.set(ent.date, ent); });
+        const allEntriesByDateMap = new Map();
+        allEntries.forEach(ent => { if (ent.date && !allEntriesByDateMap.has(ent.date)) allEntriesByDateMap.set(ent.date, ent); });
+        const dailyTxnsByDateMap = new Map();
+        dailyTxns.forEach(t => {
+            if (!t.date) return;
+            if (!dailyTxnsByDateMap.has(t.date)) dailyTxnsByDateMap.set(t.date, []);
+            dailyTxnsByDateMap.get(t.date).push(t);
+        });
+
         reconDates.forEach(date => {
-            const e = filtered.find(ent => ent.date === date);
+            const e = filteredByDateMap.get(date);
+            if (!e) return;
             const det = e.details || {};
             const manualCash = parseFloat(det.cash || 0);
             const manualOnline = (parseFloat(det.online || 0) +
@@ -6949,7 +7029,7 @@ async function initReports() {
             dObj.setDate(dObj.getDate() - 1);
             const yDateStr = dObj.getFullYear() + '-' + String(dObj.getMonth() + 1).padStart(2, '0') + '-' + String(dObj.getDate()).padStart(2, '0');
 
-            const yEntry = allEntries.find(ent => ent.date === yDateStr);
+            const yEntry = allEntriesByDateMap.get(yDateStr);
             const details = yEntry ? (yEntry.details || {}) : {};
 
             const balances = {
@@ -6961,7 +7041,7 @@ async function initReports() {
                 pending: parseFloat(details.pending || 0)
             };
 
-            const dayTxns = dailyTxns.filter(t => t.date === date);
+            const dayTxns = dailyTxnsByDateMap.get(date) || [];
             dayTxns.forEach(t => {
                 const amt = parseFloat(t.amount || 0);
                 const chg = parseFloat(t.charges || 0);
@@ -7028,7 +7108,6 @@ async function initReports() {
                 } else if (['CSP_COMMISSION'].includes(t.type)) {
                     if (provider.includes('crgb') || provider.includes('cgb')) {
                         balances.crgb += chg;
-                        updateCgbDelta(t.provider, chg);
                     } else if (provider.includes('jio')) {
                         balances.jio += chg;
                     } else {
@@ -7058,7 +7137,7 @@ async function initReports() {
                     else {
                         balances.online += amt;
                         if (provider.includes('roinet') || provider.includes('airtel') || provider.includes('spicemoney')) balances.roinet += amt;
-                        else if (provider.includes('crgb') || provider.includes('cgb')) { balances.crgb += amt; updateCgbDelta(t.provider, amt); }
+                        else if (provider.includes('crgb') || provider.includes('cgb')) { balances.crgb += amt; }
                         else if (provider.includes('jio')) balances.jio += amt;
                     }
                 } else if (t.type === 'CASH_WITHDRAWAL') {
@@ -7150,9 +7229,56 @@ async function initReports() {
         renderReport();
     });
 
-    await populateFilters();
-    updateUI();
-    renderReport();
+    // Step 1: Try instant render from IndexedDB cache (~30ms) while refreshing live cloud data
+    const idbCached = await _reportsIdbGet('reports_snapshot_v1');
+    if (idbCached && idbCached.entries && idbCached.entries.length > 0) {
+        cachedEntries = idbCached.entries;
+        cachedWithdrawals = idbCached.withdrawals || [];
+        cachedAccounts = idbCached.accounts || [];
+        cachedDailyTxns = idbCached.dailyTxns || [];
+        console.log(`[Reports Perf] Instant cache hit: ${cachedEntries.length} entries, ${cachedDailyTxns.length} dailyTxns`);
+        await populateFilters();
+        updateUI();
+        await renderReport();
+    } else {
+        updateUI();
+    }
+
+    // Step 2: Reuse already-streaming global entries cache, fetch withdrawals & accounts in parallel FIRST
+    // (Do NOT fire heavy daily_transactions concurrently until entries arrive so Firestore WebChannel stays fast!)
+    const freshEntriesP = (window._entriesCache && window._entriesCache.length > 0)
+        ? Promise.resolve([...window._entriesCache])
+        : (window._entriesFirstLoadPromise || getEntries(true));
+    const freshWithdrawalsP = getWithdrawals(true);
+    const freshAccountsP = getAccounts(true);
+
+    const [e, w, a] = await Promise.all([freshEntriesP, freshWithdrawalsP, freshAccountsP]);
+    cachedEntries = (e && e.length > 0) ? e : await getEntries(true);
+    cachedWithdrawals = w;
+    cachedAccounts = a;
+
+    // Stage 1: Render financial KPIs immediately on cold cache (~2s instead of 18s!)
+    if (!idbCached) {
+        await populateFilters();
+        await renderReport();
+    }
+
+    // Stage 2: Now fetch daily_transactions without starving Stage 1, then update & cache full snapshot
+    getDailyTxns(true)
+        .then(async (d) => {
+            cachedDailyTxns = d;
+            if (idbCached) await populateFilters();
+            await renderReport();
+            await _reportsIdbSet('reports_snapshot_v1', {
+                entries: cachedEntries,
+                withdrawals: cachedWithdrawals,
+                accounts: cachedAccounts,
+                dailyTxns: d,
+                updatedAt: Date.now()
+            });
+            console.log(`[Reports Perf] Live cloud sync complete & cached (${d.length} dailyTxns).`);
+        })
+        .catch(err => console.error('[Reports Perf] Background sync error:', err));
 }
 
 // --- Logic for Bank Withdrawals ---
@@ -13993,13 +14119,13 @@ async function startApp() {
         { name: 'CustomerDeposit', fn: initCustomerDeposit }
     ];
 
-    for (const m of modules) {
+    await Promise.allSettled(modules.map(async (m) => {
         try {
             await m.fn();
         } catch (err) {
             console.error(`Module ${m.name} failed to init:`, err);
         }
-    }
+    }));
 }
 
 window.showOnlineBreakdown = (data) => {

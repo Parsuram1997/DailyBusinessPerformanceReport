@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v99'; // Fix SyntaxError in app.js validateDailyTxnForm missing closing braces
+const CACHE_NAME = 'biz-report-v101'; // Fix updateCgbDelta bug and stage Reports fetch for sub-second warm load
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -5209,6 +5209,45 @@ async function initDamagedCurrency() {
 // Sidebar Toggle Logic removed in favor of CSS Hover Implementation
 
 // Logic for Reports Page
+const _REPORTS_IDB_NAME = 'BizPerformReportsCacheDB';
+const _REPORTS_IDB_STORE = 'cache_store';
+function _openReportsCacheDB() {
+    return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+        const req = window.indexedDB.open(_REPORTS_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+            const idb = req.result;
+            if (!idb.objectStoreNames.contains(_REPORTS_IDB_STORE)) {
+                idb.createObjectStore(_REPORTS_IDB_STORE);
+            }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+async function _reportsIdbGet(key) {
+    try {
+        const idb = await _openReportsCacheDB();
+        return await new Promise((resolve) => {
+            const tx = idb.transaction(_REPORTS_IDB_STORE, 'readonly');
+            const req = tx.objectStore(_REPORTS_IDB_STORE).get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+        });
+    } catch (_) { return null; }
+}
+async function _reportsIdbSet(key, value) {
+    try {
+        const idb = await _openReportsCacheDB();
+        return await new Promise((resolve) => {
+            const tx = idb.transaction(_REPORTS_IDB_STORE, 'readwrite');
+            tx.objectStore(_REPORTS_IDB_STORE).put(value, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+        });
+    } catch (_) { return false; }
+}
+
 async function initReports() {
     const reportContainer = document.getElementById('tab-overall');
     if (!reportContainer) return;
@@ -5219,34 +5258,49 @@ async function initReports() {
     let cachedAccounts = null;
     let cachedDailyTxns = null;
 
-    async function getEntries() {
-        if (!cachedEntries) {
-            cachedEntries = await loadEntries();
+    let _entriesPromise = null;
+    let _withdrawalsPromise = null;
+    let _accountsPromise = null;
+    let _dailyTxnsPromise = null;
+
+    function getEntries(forceRefresh = false) {
+        if (!forceRefresh && cachedEntries) return Promise.resolve(cachedEntries);
+        if (!forceRefresh && window._entriesCache && window._entriesCache.length > 0) {
+            cachedEntries = [...window._entriesCache];
+            return Promise.resolve(cachedEntries);
         }
-        return cachedEntries;
+        if (!_entriesPromise || forceRefresh) {
+            _entriesPromise = loadEntries().then(res => { cachedEntries = res; return res; });
+        }
+        return _entriesPromise;
     }
 
-    async function getWithdrawals() {
-        if (!cachedWithdrawals) {
-            cachedWithdrawals = await loadBankWithdrawals();
+    function getWithdrawals(forceRefresh = false) {
+        if (!forceRefresh && cachedWithdrawals) return Promise.resolve(cachedWithdrawals);
+        if (!_withdrawalsPromise || forceRefresh) {
+            _withdrawalsPromise = loadBankWithdrawals().then(res => { cachedWithdrawals = res; return res; });
         }
-        return cachedWithdrawals;
+        return _withdrawalsPromise;
     }
 
-    async function getAccounts() {
-        if (!cachedAccounts) {
-            cachedAccounts = await loadBankAccounts();
+    function getAccounts(forceRefresh = false) {
+        if (!forceRefresh && cachedAccounts) return Promise.resolve(cachedAccounts);
+        if (!_accountsPromise || forceRefresh) {
+            _accountsPromise = loadBankAccounts().then(res => { cachedAccounts = res; return res; });
         }
-        return cachedAccounts;
+        return _accountsPromise;
     }
 
-    async function getDailyTxns() {
-        if (!cachedDailyTxns) {
+    function getDailyTxns(forceRefresh = false) {
+        if (!forceRefresh && cachedDailyTxns) return Promise.resolve(cachedDailyTxns);
+        if (!_dailyTxnsPromise || forceRefresh) {
             const dailyTxnCollection = collection(db, 'daily_transactions');
-            const dailyTxnSnapshot = await getDocs(dailyTxnCollection);
-            cachedDailyTxns = dailyTxnSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            _dailyTxnsPromise = getDocs(dailyTxnCollection).then(snap => {
+                cachedDailyTxns = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                return cachedDailyTxns;
+            });
         }
-        return cachedDailyTxns;
+        return _dailyTxnsPromise;
     }
 
     const tabs = document.querySelectorAll('.filter-tab');
@@ -5414,9 +5468,11 @@ async function initReports() {
         const isPrivacyActive = localStorage.getItem('biz_hide_values') === null ? true : localStorage.getItem('biz_hide_values') === 'true';
         const divisor = isPrivacyActive ? 2 : 1;
 
-        const entries = await getEntries();
-        const bankWithdrawals = await getWithdrawals();
-        const bankAccounts = await getAccounts();
+        const [entries, bankWithdrawals, bankAccounts] = await Promise.all([
+            getEntries(),
+            getWithdrawals(),
+            getAccounts()
+        ]);
         const activeAccountIds = new Set(bankAccounts.map(a => String(a.id)));
 
         const searchInput = document.getElementById('report-search');
@@ -5496,7 +5552,7 @@ async function initReports() {
 
         let dailyTxns = [];
         try {
-            const allDailyTxns = await getDailyTxns();
+            const allDailyTxns = cachedDailyTxns ? [...cachedDailyTxns] : [];
             if (currentMode === 'date' && dateInput) {
                 dailyTxns = allDailyTxns.filter(t => t.date === dateInput.value);
             } else if (currentMode === 'month' && monthSelect) {
@@ -6028,9 +6084,49 @@ async function initReports() {
         renderReport();
     });
 
-    await populateFilters();
-    updateUI();
-    renderReport();
+    // Step 1: Try instant render from IndexedDB cache while refreshing live cloud data
+    const idbCached = await _reportsIdbGet('reports_snapshot_v1');
+    if (idbCached && idbCached.entries && idbCached.entries.length > 0) {
+        cachedEntries = idbCached.entries;
+        cachedWithdrawals = idbCached.withdrawals || [];
+        cachedAccounts = idbCached.accounts || [];
+        cachedDailyTxns = idbCached.dailyTxns || [];
+        await populateFilters();
+        updateUI();
+        await renderReport();
+    } else {
+        updateUI();
+    }
+
+    // Step 2: Fetch entries, withdrawals & accounts first so Stage 1 renders fast without daily_transactions saturation
+    const [e, w, a] = await Promise.all([
+        getEntries(true),
+        getWithdrawals(true),
+        getAccounts(true)
+    ]);
+    cachedEntries = e;
+    cachedWithdrawals = w;
+    cachedAccounts = a;
+
+    if (!idbCached) {
+        await populateFilters();
+        await renderReport();
+    }
+
+    getDailyTxns(true)
+        .then(async (d) => {
+            cachedDailyTxns = d;
+            if (idbCached) await populateFilters();
+            await renderReport();
+            await _reportsIdbSet('reports_snapshot_v1', {
+                entries: cachedEntries,
+                withdrawals: cachedWithdrawals,
+                accounts: cachedAccounts,
+                dailyTxns: d,
+                updatedAt: Date.now()
+            });
+        })
+        .catch(err => console.error('[Reports Perf] Background sync error:', err));
 }
 
 // --- Logic for Bank Withdrawals ---
@@ -12001,13 +12097,13 @@ async function startApp() {
         { name: 'CustomerDeposit', fn: initCustomerDeposit }
     ];
 
-    for (const m of modules) {
+    await Promise.allSettled(modules.map(async (m) => {
         try {
             await m.fn();
         } catch (err) {
             console.error(`Module ${m.name} failed to init:`, err);
         }
-    }
+    }));
 }
 
 if (document.readyState === 'loading') {
