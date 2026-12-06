@@ -2217,20 +2217,73 @@ export function renderScheduleView(container, ctx) {
             foreclosureFeePercent: settings.foreclosureFeePercent || 0,
             includeNextPeriodInterest: true
         });
+        const isDark = document.documentElement.classList.contains('dark');
         const res = await Swal.fire({
-            title: `Early Settlement — ${acc.accountId}`,
+            title: `
+                <div class="flex flex-col items-center gap-1.5 pt-1">
+                    <div class="flex items-center gap-2">
+                        <span class="size-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center border border-amber-500/30">
+                            <span class="material-symbols-outlined text-xl">bolt</span>
+                        </span>
+                        <span class="text-xl font-black tracking-tight">Early Settlement</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-black bg-blue-500/15 text-blue-500 border border-blue-500/30">${esc(acc.accountId)}</span>
+                    </div>
+                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${esc(acc.customerName || 'Customer')}${acc.productName ? ` · ${esc(acc.productName)}` : ''}</p>
+                </div>
+            `,
+            width: 540,
+            background: isDark ? '#0f172a' : '#ffffff',
+            color: isDark ? '#f8fafc' : '#0f172a',
+            buttonsStyling: false,
+            customClass: {
+                popup: 'rounded-2xl border border-amber-500/30 shadow-2xl',
+                actions: 'flex flex-wrap justify-center gap-3 w-full pt-3',
+                confirmButton: 'px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-black tracking-wide shadow-lg shadow-amber-500/25 transition-all cursor-pointer focus:outline-none',
+                cancelButton: 'px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none'
+            },
             html: `
-                <div class="text-left text-xs space-y-2">
-                    <p><b>Outstanding Principal:</b> ${formatINR(quote.outstandingPrincipal)}</p>
-                    <p><b>Current Period Interest:</b> ${formatINR(quote.chargeableInterest)}</p>
-                    <p><b>Future Interest Rebate (Saved):</b> <span class="text-emerald-500 font-bold">${formatINR(quote.interestRebate)}</span></p>
-                    <p><b>Foreclosure Fee (${quote.foreclosureFeePercent}%):</b> ${formatINR(quote.foreclosureFee)}</p>
-                    <hr class="my-2">
-                    <p class="text-base font-black">Net Settlement Payable: ${formatINR(quote.settlementPayable)}</p>
+                <div class="text-left space-y-3 mt-1">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                            <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Outstanding Principal</span>
+                            <span class="block text-base font-mono font-black text-slate-900 dark:text-white mt-0.5">${formatINR(quote.outstandingPrincipal)}</span>
+                            <span class="block text-[10px] text-slate-400 mt-0.5">Remaining dealer principal</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                            <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Current Period Interest</span>
+                            <span class="block text-base font-mono font-black text-amber-600 dark:text-amber-400 mt-0.5">${formatINR(quote.chargeableInterest)}</span>
+                            <span class="block text-[10px] text-slate-400 mt-0.5">Accrued current installment</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Future Interest Saved</span>
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[9px] font-black uppercase">Rebate</span>
+                            </div>
+                            <span class="block text-base font-mono font-black text-emerald-600 dark:text-emerald-400 mt-0.5">${formatINR(quote.interestRebate)}</span>
+                            <span class="block text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">Waived on early closure</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Foreclosure Fee</span>
+                                <span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500 text-[9px] font-mono font-black">${quote.foreclosureFeePercent}%</span>
+                            </div>
+                            <span class="block text-base font-mono font-black text-slate-900 dark:text-white mt-0.5">${formatINR(quote.foreclosureFee)}</span>
+                            <span class="block text-[10px] text-slate-400 mt-0.5">Processing / closure charge</span>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-gradient-to-r from-blue-600/15 via-indigo-500/10 to-emerald-500/15 border border-blue-500/30 flex items-center justify-between gap-3">
+                        <div>
+                            <span class="block text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400">Net Settlement Payable</span>
+                            <span class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">Closes all ${quote.unpaidInstallmentsCount} remaining installment(s)</span>
+                        </div>
+                        <span class="text-2xl font-mono font-black text-slate-900 dark:text-white tracking-tight">${formatINR(quote.settlementPayable)}</span>
+                    </div>
                 </div>
             `,
             showCancelButton: true,
-            confirmButtonText: 'Proceed to Collect Foreclosure'
+            confirmButtonText: 'Proceed to Collect Foreclosure',
+            cancelButtonText: 'Cancel'
         });
         if (res.isConfirmed) {
             ctx.preselectForeclosure = { accountId: acc.id, amount: quote.settlementPayable };

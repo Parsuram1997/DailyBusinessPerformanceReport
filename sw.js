@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v135'; // Show EMI borrower name & code in Daily Txn Details column
+const CACHE_NAME = 'biz-report-v136'; // Redesign Early Settlement Quote modal in Manage EMI dark theme
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
