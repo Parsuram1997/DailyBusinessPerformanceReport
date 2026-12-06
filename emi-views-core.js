@@ -1,4 +1,4 @@
-// emi-views-core.js - Views 1 to 6: Dashboard, Add Customer, All Customers, Products, Create Finance, EMI Schedule
+// emi-views-core.js - Views 1 to 6: Dashboard, Unified Add Customer + Product + Finance, All Customers, EMI Schedule
 import {
     round2,
     formatINR,
@@ -10,7 +10,10 @@ import {
 import {
     getCurrentUserContext,
     maskPAN,
-    maskAadhaar
+    maskAadhaar,
+    validateMobile,
+    validatePAN,
+    validateAadhaar
 } from './emi-security.js';
 import {
     EMI_ONLINE_ACCOUNTS,
@@ -258,124 +261,512 @@ export function renderDashboardView(container, ctx) {
     }
 }
 
-// ==================== 2. ADD / EDIT CUSTOMER ====================
+// ==================== 2. UNIFIED ADD CUSTOMER + PRODUCT + FINANCE ====================
 export function renderAddCustomerView(container, ctx) {
-    const { state, editingCustomer, navigate, reloadAll } = ctx;
+    const { state, settings, editingCustomer, navigate, reloadAll } = ctx;
+    const isAdmin = getCurrentUserContext().isAdmin;
     const c = editingCustomer || null;
-    const nextCode = c ? c.customerId : `EMI-C-${String(state.customers.length + 1).padStart(4, '0')}`;
+    const nextCustCode = c ? c.customerId : `EMI-C-${String(state.customers.length + 1).padStart(4, '0')}`;
+    const availableProducts = state.products.filter(p => p.status === 'AVAILABLE');
+    const today = formatDateISO(new Date());
+    const defaultFirstDue = addFrequencyDate(today, 1, settings.defaultFrequency || 'MONTHLY');
 
     let photoBase64 = c ? (c.photoData || '') : '';
     let idDocBase64 = '';
     let addressDocBase64 = '';
 
+    // Initial workflow modes:
+    // - If editingCustomer -> Edit Customer only by default (Product/Finance optional via toggle)
+    // - If preselectCustomerId -> Existing Customer + Product + Finance ON
+    // - If preselectProductId -> Product EXISTING + Finance ON
+    // - Otherwise (fresh Add Customer) -> New Customer + New Product + Finance ON
+    let custMode = (!c && ctx.preselectCustomerId) ? 'EXISTING' : 'NEW';
+    let prdMode = (ctx.preselectProductId && availableProducts.some(p => p.id === ctx.preselectProductId)) ? 'EXISTING' : 'NEW';
+    let editingProd = null;
+    let createFinanceEnabled = !c;
+    let includeProductEnabled = !c;
+
+    // Session cache prevents orphan duplicate customer/product creation if user retries after downstream error
+    let sessionSavedCustomerId = null;
+    let sessionSavedProductId = null;
+
+    // Price auto-sync state & calculator state
+    let sellingPriceTouched = false;
+    let finPriceTouched = false;
+    let customDueDates = [];
+    let customAmounts = [];
+    let isVariableMode = false;
+    let lastPreview = null;
+
+    const custBtnCls = (active) => active
+        ? 'bg-blue-600 text-white shadow-sm'
+        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-500/10';
+
     container.innerHTML = `
-        <div class="w-full p-5 md:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-5">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
-                <div>
-                    <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <span class="material-symbols-outlined text-blue-500">person_add</span>
-                        ${c ? `Edit Customer (${esc(c.customerId)})` : 'Register New EMI Customer'}
-                    </h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">PAN, Aadhaar & KYC Documents are AES-GCM encrypted before saving to vault.</p>
-                </div>
-                <span class="px-3 py-1 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-xs font-black font-mono">ID: ${esc(nextCode)}</span>
-            </div>
-
-            <form id="emi-customer-form" class="space-y-5">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <form id="emi-unified-form" class="w-full space-y-5">
+            <!-- SECTION 1: CUSTOMER & KYC DETAILS -->
+            <section id="sec-customer-card" class="p-5 md:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
                     <div>
-                        <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Full Name *</label>
-                        <input id="cust-name" type="text" required value="${esc(c?.name || '')}" placeholder="Customer full name" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold focus:border-blue-500 focus:ring-blue-500">
+                        <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                            <span class="size-7 rounded-lg bg-blue-600 text-white text-xs font-black flex items-center justify-center">1</span>
+                            <span class="material-symbols-outlined text-blue-500">person_add</span>
+                            ${c ? `Edit Customer (${esc(c.customerId)})` : 'Customer & KYC Details'}
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">PAN, Aadhaar & KYC Documents are AES-GCM encrypted before saving to vault.</p>
                     </div>
-                    <div>
-                        <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Mobile Number *</label>
-                        <input id="cust-mobile" type="tel" maxlength="10" required value="${esc(c?.mobile || '')}" placeholder="10-digit mobile" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Alternate Mobile</label>
-                        <input id="cust-alt-mobile" type="tel" maxlength="10" value="${esc(c?.altMobile || '')}" placeholder="Optional" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Father / Guardian Name</label>
-                        <input id="cust-guardian" type="text" value="${esc(c?.guardianName || '')}" placeholder="S/O or W/O" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Occupation</label>
-                        <input id="cust-occupation" type="text" value="${esc(c?.occupation || '')}" placeholder="e.g. Business, Farmer, Job" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Monthly Income (₹)</label>
-                        <input id="cust-income" type="number" min="0" step="100" value="${esc(c?.monthlyIncome || '')}" placeholder="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                    <div class="flex flex-wrap items-center gap-2">
+                        ${!c ? `
+                            <div class="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                                <button type="button" id="cust-mode-new" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer ${custBtnCls(custMode === 'NEW')}">+ New Customer</button>
+                                <button type="button" id="cust-mode-existing" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer ${custBtnCls(custMode === 'EXISTING')}">Existing Customer (${state.customers.length})</button>
+                            </div>
+                        ` : ''}
+                        <span class="px-3 py-1 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-xs font-black font-mono">ID: ${esc(nextCustCode)}</span>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div class="md:col-span-2">
-                        <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Full Residential Address *</label>
-                        <input id="cust-address" type="text" required value="${esc(c?.address || '')}" placeholder="House No, Street / Village, Post" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
+                <!-- Existing Customer Selector -->
+                <div id="cust-existing-wrap" class="${custMode === 'EXISTING' ? '' : 'hidden'} space-y-3">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                         <div>
-                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">City / Town</label>
-                            <input id="cust-city" type="text" value="${esc(c?.city || '')}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Select Existing Customer *</label>
+                            <select id="cust-existing-select" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2.5 text-sm font-semibold">
+                                <option value="">-- Select Customer --</option>
+                                ${state.customers.map(x => `<option value="${esc(x.id)}" ${ctx.preselectCustomerId === x.id ? 'selected' : ''}>${esc(x.name)} (${esc(x.customerId)} · ${esc(x.mobile)})</option>`).join('')}
+                            </select>
                         </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">PIN Code</label>
-                            <input id="cust-pincode" type="text" maxlength="6" value="${esc(c?.pincode || '')}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                        <div id="cust-existing-summary" class="p-3 rounded-xl bg-blue-500/5 border border-blue-500/20 text-xs">
+                            Select an existing customer to attach a new Product & Finance account below.
                         </div>
                     </div>
                 </div>
 
-                <!-- Encrypted KYC Vault Section -->
-                <div class="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20 space-y-4">
-                    <div class="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                        <span class="material-symbols-outlined text-base">enhanced_encryption</span>
-                        Secure KYC Vault (Encrypted & Masked)
-                    </div>
+                <!-- New / Edit Customer Form Fields -->
+                <div id="cust-new-wrap" class="${custMode === 'NEW' ? '' : 'hidden'} space-y-5">
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
-                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">PAN Number ${c?.maskedPan ? `(Current: ${esc(c.maskedPan)})` : ''}</label>
-                            <input id="cust-pan" type="text" maxlength="10" placeholder="ABCDE1234F (Leave blank to keep)" class="uppercase w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-mono font-bold">
+                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Full Name *</label>
+                            <input id="cust-name" type="text" value="${esc(c?.name || '')}" placeholder="Customer full name" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold focus:border-blue-500 focus:ring-blue-500">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Aadhaar Number ${c?.maskedAadhaar ? `(Current: ${esc(c.maskedAadhaar)})` : ''}</label>
-                            <input id="cust-aadhaar" type="text" maxlength="12" placeholder="12-digit Aadhaar (Leave blank to keep)" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-mono font-bold">
+                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Mobile Number *</label>
+                            <input id="cust-mobile" type="tel" maxlength="10" value="${esc(c?.mobile || '')}" placeholder="10-digit mobile" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">KYC Reference ID</label>
-                            <input id="cust-kyc-ref" type="text" value="${esc(c?.kycRefId || '')}" placeholder="Auto-generated if blank" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-semibold">
+                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Alternate Mobile</label>
+                            <input id="cust-alt-mobile" type="tel" maxlength="10" value="${esc(c?.altMobile || '')}" placeholder="Optional" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Father / Guardian Name</label>
+                            <input id="cust-guardian" type="text" value="${esc(c?.guardianName || '')}" placeholder="S/O or W/O" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Occupation</label>
+                            <input id="cust-occupation" type="text" value="${esc(c?.occupation || '')}" placeholder="e.g. Business, Farmer, Job" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Monthly Income (₹)</label>
+                            <input id="cust-income" type="number" min="0" step="100" value="${esc(c?.monthlyIncome || '')}" placeholder="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                        <div>
-                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Customer Photograph</label>
-                            <input id="cust-photo-file" type="file" accept="image/*" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:font-bold">
-                            <img id="cust-photo-preview" src="${esc(photoBase64)}" class="${photoBase64 ? '' : 'hidden'} mt-2 size-16 rounded-xl object-cover border border-blue-500/30">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Full Residential Address *</label>
+                            <input id="cust-address" type="text" value="${esc(c?.address || '')}" placeholder="House No, Street / Village, Post" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
                         </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">ID Document (PAN/Aadhaar Scan)</label>
-                            <input id="cust-id-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white file:font-bold">
-                            <p id="cust-id-status" class="text-[10px] text-emerald-500 font-bold mt-1"></p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">City / Town</label>
+                                <input id="cust-city" type="text" value="${esc(c?.city || '')}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">PIN Code</label>
+                                <input id="cust-pincode" type="text" maxlength="6" value="${esc(c?.pincode || '')}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                            </div>
                         </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Address Proof Document</label>
-                            <input id="cust-addr-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white file:font-bold">
-                            <p id="cust-addr-status" class="text-[10px] text-emerald-500 font-bold mt-1"></p>
+                    </div>
+
+                    <!-- Encrypted KYC Vault Section -->
+                    <div class="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20 space-y-4">
+                        <div class="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                            <span class="material-symbols-outlined text-base">enhanced_encryption</span>
+                            Secure KYC Vault (Encrypted & Masked)
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">PAN Number ${c?.maskedPan ? `(Current: ${esc(c.maskedPan)})` : ''}</label>
+                                <input id="cust-pan" type="text" maxlength="10" placeholder="ABCDE1234F (Leave blank to keep)" class="uppercase w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Aadhaar Number ${c?.maskedAadhaar ? `(Current: ${esc(c.maskedAadhaar)})` : ''}</label>
+                                <input id="cust-aadhaar" type="text" maxlength="12" placeholder="12-digit Aadhaar (Leave blank to keep)" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">KYC Reference ID</label>
+                                <input id="cust-kyc-ref" type="text" value="${esc(c?.kycRefId || '')}" placeholder="Auto-generated if blank" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-semibold">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                            <div>
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Customer Photograph</label>
+                                <input id="cust-photo-file" type="file" accept="image/*" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:font-bold">
+                                <img id="cust-photo-preview" src="${esc(photoBase64)}" class="${photoBase64 ? '' : 'hidden'} mt-2 size-16 rounded-xl object-cover border border-blue-500/30">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">ID Document (PAN/Aadhaar Scan)</label>
+                                <input id="cust-id-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white file:font-bold">
+                                <p id="cust-id-status" class="text-[10px] text-emerald-500 font-bold mt-1"></p>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Address Proof Document</label>
+                                <input id="cust-addr-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white file:font-bold">
+                                <p id="cust-addr-status" class="text-[10px] text-emerald-500 font-bold mt-1"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 2: PRODUCT DETAILS -->
+            <section id="sec-product-card" class="p-5 md:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-3">
+                    <div>
+                        <h2 id="prd-sec-title" class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                            <span class="size-7 rounded-lg bg-indigo-600 text-white text-xs font-black flex items-center justify-center">2</span>
+                            <span class="material-symbols-outlined text-indigo-400">devices</span>
+                            Product Details (Mobile / Electronics)
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Purchase / Selling price automatically syncs to the Finance Calculator below.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                            <button type="button" id="prd-mode-new" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer ${custBtnCls(prdMode === 'NEW')}">+ New Product</button>
+                            <button type="button" id="prd-mode-existing" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer ${custBtnCls(prdMode === 'EXISTING')}">Available Stock (${availableProducts.length})</button>
+                        </div>
+                        <button type="button" id="prd-inv-toggle-btn" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 border border-slate-200 dark:border-white/10 text-[11px] font-bold cursor-pointer">Inventory (${state.products.length})</button>
+                        ${c ? `
+                            <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs font-bold cursor-pointer">
+                                <input id="prd-enable-toggle" type="checkbox" ${includeProductEnabled ? 'checked' : ''} class="rounded text-indigo-600">
+                                <span>Add Product & Loan</span>
+                            </label>
+                        ` : ''}
+                    </div>
+                </div>
+
+                <div id="prd-section-body" class="${includeProductEnabled ? '' : 'hidden'} space-y-4 text-xs">
+                    <!-- Select Available Existing Product -->
+                    <div id="prd-existing-wrap" class="${prdMode === 'EXISTING' ? '' : 'hidden'} space-y-2">
+                        <label class="block text-[10px] font-black uppercase text-slate-500">Select Available Product *</label>
+                        <select id="prd-existing-select" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold">
+                            <option value="">-- Select Available Product --</option>
+                            ${availableProducts.map(p => `<option value="${esc(p.id)}" data-price="${p.sellingPrice || p.purchasePrice}" ${ctx.preselectProductId === p.id ? 'selected' : ''}>${esc(p.brand)} ${esc(p.model)} (${esc(p.productId)} · ₹${p.sellingPrice || p.purchasePrice})</option>`).join('')}
+                        </select>
+                    </div>
+
+                    <!-- New / Edit Product Inputs -->
+                    <div id="prd-new-wrap" class="${prdMode === 'NEW' ? '' : 'hidden'} space-y-3">
+                        <div id="prd-edit-banner" class="hidden items-center justify-between p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-500 font-bold">
+                            <span id="prd-edit-label">Editing Existing Product</span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="prd-save-edit-only-btn" class="px-3 py-1 rounded-lg bg-amber-500 text-white text-[11px] font-black cursor-pointer">Save Product Edit Only</button>
+                                <button type="button" id="prd-cancel-edit-btn" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px] font-bold cursor-pointer">Cancel</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Category *</label>
+                                <select id="prd-category" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold">
+                                    <option value="Mobile">Mobile Phone</option>
+                                    <option value="Laptop">Laptop / PC</option>
+                                    <option value="TV">Smart TV / LED</option>
+                                    <option value="Refrigerator">Refrigerator</option>
+                                    <option value="AC">Air Conditioner</option>
+                                    <option value="Washing Machine">Washing Machine</option>
+                                    <option value="Tablet">Tablet</option>
+                                    <option value="Audio">Home Theatre / Audio</option>
+                                    <option value="Electronics">Other Electronics</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Brand *</label>
+                                <input id="prd-brand" type="text" placeholder="e.g. Samsung, Vivo" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Model Name / Variant *</label>
+                                <input id="prd-model" type="text" placeholder="e.g. Galaxy A55 5G 8/256" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Purchase Price (₹) *</label>
+                                <input id="prd-purchase-price" type="number" min="1" step="0.01" placeholder="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Selling / Finance Price (₹) *</label>
+                                <input id="prd-selling-price" type="number" min="1" step="0.01" placeholder="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">IMEI Number</label>
+                                <input id="prd-imei" type="text" placeholder="15-digit IMEI" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-mono font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Serial Number</label>
+                                <input id="prd-serial" type="text" placeholder="Device Serial No" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-mono font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Invoice Number</label>
+                                <input id="prd-invoice" type="text" placeholder="INV-..." class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Purchase Date *</label>
+                                <input id="prd-date" type="date" value="${today}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold">
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="flex items-center justify-end gap-3 pt-2">
-                    <button type="button" onclick="window.emiNavigate('customers')" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer">Cancel</button>
-                    <button type="submit" id="save-cust-btn" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-lg shadow-blue-600/25 flex items-center gap-1.5 cursor-pointer">
-                        <span class="material-symbols-outlined text-base">save</span>
-                        <span>${c ? 'Update Customer' : 'Save Customer & KYC'}</span>
+                <!-- Collapsible Product Inventory Drawer -->
+                <div id="prd-inventory-drawer" class="hidden pt-3 border-t border-slate-200 dark:border-white/10 space-y-3 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-sm font-black text-slate-900 dark:text-white">Product Inventory (${state.products.length})</h3>
+                        <input id="prd-search-inp" type="search" placeholder="Search brand, model, IMEI, serial..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold w-64">
+                    </div>
+                    <div class="overflow-x-auto max-h-72 overflow-y-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] uppercase text-slate-500">
+                                <tr>
+                                    <th class="py-2 px-3">Product</th>
+                                    <th class="py-2 px-3">IMEI / Serial / Invoice</th>
+                                    <th class="py-2 px-3 text-right">Cost / Sale</th>
+                                    <th class="py-2 px-3 text-center">Status</th>
+                                    <th class="py-2 px-3 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="emi-prd-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 3: FINANCE ACCOUNT & EMI SCHEDULE -->
+            <section id="sec-finance-card" class="p-5 md:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-3">
+                    <div>
+                        <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                            <span class="size-7 rounded-lg bg-emerald-600 text-white text-xs font-black flex items-center justify-center">3</span>
+                            <span class="material-symbols-outlined text-emerald-500">calculate</span>
+                            Finance Account & EMI Calculator
+                        </h2>
+                        <p class="text-xs text-slate-500">Supports Flat/Reducing interest, Processing Fees (Cash / Online 3 accounts) & Custom schedules.</p>
+                    </div>
+                    <label class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-black text-emerald-500 cursor-pointer">
+                        <input id="fin-enable-toggle" type="checkbox" ${createFinanceEnabled ? 'checked' : ''} class="rounded text-emerald-600">
+                        <span>Create Finance Account & Schedule</span>
+                    </label>
+                </div>
+
+                <div id="fin-section-body" class="${createFinanceEnabled ? '' : 'hidden'} grid grid-cols-1 xl:grid-cols-12 gap-5">
+                    <div class="xl:col-span-5 space-y-3 text-xs">
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Product Price (₹) *</label>
+                                <input id="fin-price" type="number" min="1" step="0.01" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Down Payment (₹)</label>
+                                <input id="fin-dp" type="number" min="0" step="0.01" value="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Finance Principal</label>
+                                <input id="fin-principal" type="number" readonly class="w-full rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2.5 py-2 font-mono font-black">
+                            </div>
+                        </div>
+
+                        <!-- Processing & Setup Fees Breakdown -->
+                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-blue-500/20 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-black uppercase tracking-wider text-blue-500 flex items-center gap-1">
+                                    <span class="material-symbols-outlined text-sm">receipt_long</span>
+                                    Processing & Setup Fees (Optional)
+                                </span>
+                                <span id="fin-total-fees-badge" class="text-[11px] font-mono font-black text-emerald-500">Total: ₹0.00</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
+                                    <span class="flex items-center gap-1.5 min-w-0">
+                                        <input id="fee-chk-doc" type="checkbox" ${(settings.defaultDocumentationFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
+                                        <span class="truncate"><b class="block text-[11px]">1. Documentation Fee</b><span class="text-[9px] text-slate-400 block truncate">KYC, PAN, Agreement</span></span>
+                                    </span>
+                                    <input id="fee-amt-doc" type="number" min="0" step="1" value="${esc(settings.defaultDocumentationFee || 0)}" placeholder="100-200" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
+                                </label>
+                                <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
+                                    <span class="flex items-center gap-1.5 min-w-0">
+                                        <input id="fee-chk-lock" type="checkbox" ${(settings.defaultDeviceLockFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
+                                        <span class="truncate"><b class="block text-[11px]">2. Mobile Lock / Security</b><span class="text-[9px] text-slate-400 block truncate">Device Lock & Reg.</span></span>
+                                    </span>
+                                    <input id="fee-amt-lock" type="number" min="0" step="1" value="${esc(settings.defaultDeviceLockFee || 0)}" placeholder="100-200" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
+                                </label>
+                                <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
+                                    <span class="flex items-center gap-1.5 min-w-0">
+                                        <input id="fee-chk-auto" type="checkbox" ${(settings.defaultAutoCollectionFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
+                                        <span class="truncate"><b class="block text-[11px]">3. Auto Collection Setup</b><span class="text-[9px] text-slate-400 block truncate">eNACH / UPI AutoPay</span></span>
+                                    </span>
+                                    <input id="fee-amt-auto" type="number" min="0" step="1" value="${esc(settings.defaultAutoCollectionFee || 0)}" placeholder="50-100" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
+                                </label>
+                                <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
+                                    <span class="flex items-center gap-1.5 min-w-0">
+                                        <input id="fee-chk-proc" type="checkbox" ${(settings.defaultFinanceProcessingFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
+                                        <span class="truncate"><b class="block text-[11px]">4. Finance Processing Fee</b><span class="text-[9px] text-slate-400 block truncate">Review & Account Setup</span></span>
+                                    </span>
+                                    <input id="fee-amt-proc" type="number" min="0" step="1" value="${esc(settings.defaultFinanceProcessingFee || 0)}" placeholder="100-200" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
+                                </label>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                                <div>
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Treatment</label>
+                                    <select id="fee-treatment" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                        <option value="UPFRONT" ${(settings.defaultFeeTreatment || 'UPFRONT') === 'UPFRONT' ? 'selected' : ''}>Collect Upfront</option>
+                                        <option value="FINANCE" ${settings.defaultFeeTreatment === 'FINANCE' ? 'selected' : ''}>Add to Loan Principal</option>
+                                    </select>
+                                </div>
+                                <div id="fee-mode-wrap">
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Paid Via</label>
+                                    <select id="fee-pay-mode" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                        <option value="CASH">Cash (Daily Cash)</option>
+                                        <option value="ONLINE">Online (Select Account)</option>
+                                    </select>
+                                </div>
+                                <div id="fee-online-acct-wrap" class="hidden">
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Online Account *</label>
+                                    <select id="fee-online-account" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                        ${EMI_ONLINE_ACCOUNTS.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div id="fee-ref-wrap" class="hidden">
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Ref / UTR</label>
+                                    <input id="fee-pay-ref" type="text" placeholder="Optional UTR / Ref" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Interest Method *</label>
+                                <select id="fin-int-type" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                                    <option value="REDUCING" ${settings.defaultInterestType === 'REDUCING' ? 'selected' : ''}>Reducing Balance</option>
+                                    <option value="FLAT" ${settings.defaultInterestType === 'FLAT' ? 'selected' : ''}>Flat Interest</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Rate Mode & Interest % *</label>
+                                <div class="flex gap-1.5">
+                                    <select id="fin-rate-mode" class="w-28 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-2 font-semibold">
+                                        <option value="ANNUAL" ${settings.defaultRateMode === 'ANNUAL' ? 'selected' : ''}>Annual %</option>
+                                        <option value="MONTHLY" ${settings.defaultRateMode === 'MONTHLY' ? 'selected' : ''}>Monthly %</option>
+                                    </select>
+                                    <input id="fin-rate" type="number" min="0" step="0.01" value="${esc(settings.defaultInterestRate)}" class="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Installments *</label>
+                                <input id="fin-tenure" type="number" min="1" max="360" value="${esc(settings.defaultTenure)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Frequency</label>
+                                <select id="fin-freq" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-2 font-semibold">
+                                    <option value="MONTHLY">Monthly</option>
+                                    <option value="WEEKLY">Weekly</option>
+                                    <option value="BIWEEKLY">Bi-Weekly</option>
+                                    <option value="QUARTERLY">Quarterly</option>
+                                    <option value="CUSTOM">Custom Schedule</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Due Day (1-31)</label>
+                                <input id="fin-due-day" type="number" min="1" max="31" placeholder="Auto" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Agreement Date</label>
+                                <input id="fin-start-date" type="date" value="${today}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">First EMI Due Date *</label>
+                                <input id="fin-first-due" type="date" value="${defaultFirstDue}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                            </div>
+                        </div>
+
+                        <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 cursor-pointer">
+                            <input id="fin-variable-toggle" type="checkbox" class="rounded text-blue-600">
+                            <span class="font-bold text-slate-700 dark:text-slate-200">Enable Custom Due Dates & Variable Installment Amounts</span>
+                        </label>
+                    </div>
+
+                    <!-- Live Schedule Preview -->
+                    <div class="xl:col-span-7 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-blue-500/15 flex flex-col space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 pb-2.5">
+                            <h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                                <span class="material-symbols-outlined text-emerald-500">preview</span>
+                                Live Schedule Preview
+                            </h3>
+                            <div id="fin-preview-summary" class="flex flex-wrap gap-2 text-[11px] font-mono"></div>
+                        </div>
+                        <div id="fin-preview-table-wrap" class="overflow-x-auto max-h-[460px] overflow-y-auto"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- UNIFIED ACTION BAR -->
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <p id="unified-flow-hint" class="text-xs font-semibold text-slate-500 dark:text-slate-400">All 3 sections save cleanly in one click: Customer KYC → Product → EMI Schedule.</p>
+                <div class="flex items-center gap-3 ml-auto">
+                    <button type="button" id="unified-cancel-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer">Cancel</button>
+                    <button type="submit" id="unified-submit-btn" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer">
+                        <span class="material-symbols-outlined text-base">check_circle</span>
+                        <span id="unified-submit-label">Save Customer, Product & Create Finance Account</span>
                     </button>
                 </div>
-            </form>
-        </div>
+            </div>
+        </form>
     `;
+
+    // ---------- Section 1 DOM Refs & Listeners ----------
+    const custNewWrap = document.getElementById('cust-new-wrap');
+    const custExistWrap = document.getElementById('cust-existing-wrap');
+    const custExistSel = document.getElementById('cust-existing-select');
+    const custExistSum = document.getElementById('cust-existing-summary');
+    const custModeNewBtn = document.getElementById('cust-mode-new');
+    const custModeExistBtn = document.getElementById('cust-mode-existing');
+
+    const renderExistingCustSummary = () => {
+        if (!custExistSum) return;
+        const found = state.customers.find(x => x.id === custExistSel?.value);
+        if (!found) {
+            custExistSum.innerHTML = 'Select an existing customer to attach a new Product & Finance account below.';
+            return;
+        }
+        const loans = state.accounts.filter(a => a.customerId === found.id);
+        custExistSum.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="font-black text-slate-900 dark:text-white">${esc(found.name)} <span class="text-blue-500 font-mono">(${esc(found.customerId)})</span></div>
+                    <div class="text-[11px] text-slate-500">Mobile: ${esc(found.mobile)} · PAN: ${esc(found.maskedPan || 'N/A')} · ${esc(found.city || found.address || '')}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-blue-600/15 text-blue-500 font-black whitespace-nowrap">${loans.length} Existing Loan(s)</span>
+            </div>
+        `;
+    };
+    custExistSel?.addEventListener('change', renderExistingCustSummary);
 
     document.getElementById('cust-photo-file')?.addEventListener('change', async (e) => {
         const f = e.target.files?.[0];
@@ -402,42 +793,615 @@ export function renderAddCustomerView(container, ctx) {
         }
     });
 
-    document.getElementById('emi-customer-form')?.addEventListener('submit', async (e) => {
+    // ---------- Section 2 DOM Refs & Product Inventory ----------
+    const prdEnableChk = document.getElementById('prd-enable-toggle');
+    const prdBody = document.getElementById('prd-section-body');
+    const prdNewWrap = document.getElementById('prd-new-wrap');
+    const prdExistWrap = document.getElementById('prd-existing-wrap');
+    const prdExistSel = document.getElementById('prd-existing-select');
+    const prdModeNewBtn = document.getElementById('prd-mode-new');
+    const prdModeExistBtn = document.getElementById('prd-mode-existing');
+    const pPriceInp = document.getElementById('prd-purchase-price');
+    const sPriceInp = document.getElementById('prd-selling-price');
+    const prdEditBanner = document.getElementById('prd-edit-banner');
+
+    const drawInventory = (q = '') => {
+        const tbody = document.getElementById('emi-prd-tbody');
+        if (!tbody) return;
+        const term = q.trim().toLowerCase();
+        const rows = state.products.filter(p =>
+            !term || `${p.productId} ${p.brand} ${p.model} ${p.category} ${p.imei} ${p.serialNumber} ${p.invoiceNumber}`.toLowerCase().includes(term)
+        );
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 font-bold">No products found.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = rows.map(p => `
+            <tr class="hover:bg-blue-500/5">
+                <td class="py-2 px-3">
+                    <div class="font-black text-slate-900 dark:text-white">${esc(p.brand)} ${esc(p.model)}</div>
+                    <div class="text-[10px] text-slate-500 font-semibold">${esc(p.productId)} · ${esc(p.category)} · ${esc(p.purchaseDate)}</div>
+                </td>
+                <td class="py-2 px-3 font-mono text-[11px]">
+                    <div>IMEI: ${esc(p.imei || '-')}</div>
+                    <div class="text-slate-500">SN: ${esc(p.serialNumber || '-')} | Inv: ${esc(p.invoiceNumber || '-')}</div>
+                </td>
+                <td class="py-2 px-3 text-right font-mono">
+                    <div class="text-slate-500 text-[10px]">Cost: ${formatINR(p.purchasePrice)}</div>
+                    <div class="font-black text-slate-900 dark:text-white">${formatINR(p.sellingPrice || p.purchasePrice)}</div>
+                </td>
+                <td class="py-2 px-3 text-center">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${p.status === 'FINANCED' ? 'bg-amber-500/15 text-amber-500' : 'bg-emerald-500/15 text-emerald-500'}">${esc(p.status)}</span>
+                </td>
+                <td class="py-2 px-3 text-right whitespace-nowrap space-x-1">
+                    ${p.status === 'AVAILABLE' ? `<button type="button" data-use-prd="${esc(p.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">Use for Finance</button>` : ''}
+                    ${isAdmin ? `<button type="button" data-edit-prd="${esc(p.id)}" class="px-2 py-1 rounded-lg bg-blue-600/15 text-blue-500 text-[11px] font-bold cursor-pointer">Edit</button>` : ''}
+                </td>
+            </tr>
+        `).join('');
+
+        tbody.querySelectorAll('[data-use-prd]').forEach(b => {
+            b.onclick = () => {
+                prdMode = 'EXISTING';
+                includeProductEnabled = true;
+                if (prdEnableChk) prdEnableChk.checked = true;
+                if (prdExistSel) prdExistSel.value = b.dataset.usePrd;
+                finPriceTouched = false;
+                syncSectionVisibility();
+                syncPriceFromProduct(true);
+            };
+        });
+        tbody.querySelectorAll('[data-edit-prd]').forEach(b => {
+            b.onclick = () => {
+                editingProd = state.products.find(x => x.id === b.dataset.editPrd);
+                if (!editingProd) return;
+                prdMode = 'NEW';
+                includeProductEnabled = true;
+                if (prdEnableChk) prdEnableChk.checked = true;
+                document.getElementById('prd-category').value = editingProd.category;
+                document.getElementById('prd-brand').value = editingProd.brand;
+                document.getElementById('prd-model').value = editingProd.model;
+                pPriceInp.value = editingProd.purchasePrice;
+                sPriceInp.value = editingProd.sellingPrice;
+                sellingPriceTouched = true;
+                document.getElementById('prd-imei').value = editingProd.imei || '';
+                document.getElementById('prd-serial').value = editingProd.serialNumber || '';
+                document.getElementById('prd-invoice').value = editingProd.invoiceNumber || '';
+                document.getElementById('prd-date').value = editingProd.purchaseDate || today;
+                document.getElementById('prd-edit-label').textContent = `Editing Product ${editingProd.productId} (${editingProd.brand} ${editingProd.model})`;
+                prdEditBanner.classList.remove('hidden');
+                prdEditBanner.classList.add('flex');
+                syncSectionVisibility();
+            };
+        });
+    };
+    drawInventory();
+    document.getElementById('prd-search-inp')?.addEventListener('input', (e) => drawInventory(e.target.value));
+    document.getElementById('prd-inv-toggle-btn')?.addEventListener('click', () => {
+        document.getElementById('prd-inventory-drawer')?.classList.toggle('hidden');
+    });
+    document.getElementById('prd-cancel-edit-btn')?.addEventListener('click', () => {
+        editingProd = null;
+        prdEditBanner.classList.add('hidden');
+        prdEditBanner.classList.remove('flex');
+    });
+    document.getElementById('prd-save-edit-only-btn')?.addEventListener('click', async () => {
+        if (!editingProd) return;
+        try {
+            const saved = await saveProduct({
+                category: document.getElementById('prd-category').value,
+                brand: document.getElementById('prd-brand').value,
+                model: document.getElementById('prd-model').value,
+                purchasePrice: pPriceInp.value,
+                sellingPrice: sPriceInp.value,
+                imei: document.getElementById('prd-imei').value,
+                serialNumber: document.getElementById('prd-serial').value,
+                invoiceNumber: document.getElementById('prd-invoice').value,
+                purchaseDate: document.getElementById('prd-date').value,
+                status: editingProd.status || 'AVAILABLE',
+                linkedAccountId: editingProd.linkedAccountId || ''
+            }, editingProd.id);
+            editingProd = null;
+            await reloadAll();
+            Swal.fire({ icon: 'success', title: 'Product Updated!', text: `${saved.productId} — ${saved.brand} ${saved.model}`, timer: 1400, showConfirmButton: false });
+            renderAddCustomerView(container, ctx);
+        } catch (err) {
+            Swal.fire('Product Update Error', err.message, 'error');
+        }
+    });
+
+    // ---------- Section 3 DOM Refs & Calculator ----------
+    const finEnableChk = document.getElementById('fin-enable-toggle');
+    const finBody = document.getElementById('fin-section-body');
+    const priceInp = document.getElementById('fin-price');
+    const dpInp = document.getElementById('fin-dp');
+    const prinInp = document.getElementById('fin-principal');
+    const intTypeSel = document.getElementById('fin-int-type');
+    const rateModeSel = document.getElementById('fin-rate-mode');
+    const rateInp = document.getElementById('fin-rate');
+    const tenureInp = document.getElementById('fin-tenure');
+    const freqSel = document.getElementById('fin-freq');
+    const dueDayInp = document.getElementById('fin-due-day');
+    const startInp = document.getElementById('fin-start-date');
+    const firstDueInp = document.getElementById('fin-first-due');
+    const varToggle = document.getElementById('fin-variable-toggle');
+
+    const feeItems = [
+        { chk: document.getElementById('fee-chk-doc'), amt: document.getElementById('fee-amt-doc'), def: 150 },
+        { chk: document.getElementById('fee-chk-lock'), amt: document.getElementById('fee-amt-lock'), def: 150 },
+        { chk: document.getElementById('fee-chk-auto'), amt: document.getElementById('fee-amt-auto'), def: 100 },
+        { chk: document.getElementById('fee-chk-proc'), amt: document.getElementById('fee-amt-proc'), def: 150 }
+    ];
+    const feeTreatSel = document.getElementById('fee-treatment');
+    const feeModeSel = document.getElementById('fee-pay-mode');
+    const feeModeWrap = document.getElementById('fee-mode-wrap');
+    const feeOnlineWrap = document.getElementById('fee-online-acct-wrap');
+    const feeOnlineSel = document.getElementById('fee-online-account');
+    const feeRefWrap = document.getElementById('fee-ref-wrap');
+    const feeRefInp = document.getElementById('fee-pay-ref');
+
+    const getFeeValues = () => {
+        const documentationFee = feeItems[0].chk?.checked ? round2(feeItems[0].amt?.value || 0) : 0;
+        const deviceLockFee = feeItems[1].chk?.checked ? round2(feeItems[1].amt?.value || 0) : 0;
+        const autoCollectionFee = feeItems[2].chk?.checked ? round2(feeItems[2].amt?.value || 0) : 0;
+        const financeProcessingFee = feeItems[3].chk?.checked ? round2(feeItems[3].amt?.value || 0) : 0;
+        const totalFees = round2(documentationFee + deviceLockFee + autoCollectionFee + financeProcessingFee);
+        const modeVal = feeModeSel?.value || 'CASH';
+        return {
+            documentationFee,
+            deviceLockFee,
+            autoCollectionFee,
+            financeProcessingFee,
+            totalFees,
+            feeTreatment: feeTreatSel?.value || 'UPFRONT',
+            feePaymentMode: modeVal,
+            feeOnlineAccount: modeVal === 'ONLINE' ? (feeOnlineSel?.value || '') : '',
+            feeReferenceNo: feeRefInp?.value || ''
+        };
+    };
+
+    const syncPriceFromProduct = (force = false) => {
+        if (!includeProductEnabled) return;
+        let nextPrice = '';
+        if (prdMode === 'EXISTING') {
+            const opt = prdExistSel?.options[prdExistSel.selectedIndex];
+            if (opt && opt.dataset.price) nextPrice = opt.dataset.price;
+        } else {
+            nextPrice = sPriceInp.value || pPriceInp.value || '';
+        }
+        if ((force || !finPriceTouched) && nextPrice) {
+            priceInp.value = nextPrice;
+            refreshPreview(true);
+        }
+    };
+
+    pPriceInp?.addEventListener('input', () => {
+        if (!sellingPriceTouched) sPriceInp.value = pPriceInp.value;
+        syncPriceFromProduct();
+    });
+    sPriceInp?.addEventListener('input', () => {
+        sellingPriceTouched = Boolean(sPriceInp.value);
+        syncPriceFromProduct();
+    });
+    prdExistSel?.addEventListener('change', () => syncPriceFromProduct(true));
+    priceInp?.addEventListener('input', () => { finPriceTouched = Boolean(priceInp.value); });
+
+    feeItems.forEach(item => {
+        item.chk?.addEventListener('change', () => {
+            if (item.chk.checked && round2(item.amt?.value || 0) === 0) {
+                item.amt.value = String(item.def);
+            }
+            refreshPreview(true);
+        });
+        item.amt?.addEventListener('input', () => {
+            if (round2(item.amt.value || 0) > 0 && item.chk && !item.chk.checked) {
+                item.chk.checked = true;
+            }
+            refreshPreview(true);
+        });
+    });
+
+    function refreshPreview(resetCustom = false) {
+        const fees = getFeeValues();
+        const feeBadge = document.getElementById('fin-total-fees-badge');
+        if (feeBadge) feeBadge.textContent = `Total: ${formatINR(fees.totalFees)}`;
+
+        const showUpfront = fees.feeTreatment === 'UPFRONT' && fees.totalFees > 0;
+        const isOnlineFee = showUpfront && fees.feePaymentMode === 'ONLINE';
+        if (feeModeWrap) feeModeWrap.classList.toggle('hidden', !showUpfront);
+        if (feeOnlineWrap) feeOnlineWrap.classList.toggle('hidden', !isOnlineFee);
+        if (feeOnlineSel) feeOnlineSel.required = createFinanceEnabled && isOnlineFee;
+        if (feeRefWrap) {
+            feeRefWrap.classList.toggle('hidden', !isOnlineFee);
+            if (feeRefInp) feeRefInp.required = false;
+        }
+
+        const price = round2(priceInp.value || 0);
+        const dp = round2(dpInp.value || 0);
+        const basePrincipal = round2(Math.max(0, price - dp));
+        const principal = fees.feeTreatment === 'FINANCE' ? round2(basePrincipal + fees.totalFees) : basePrincipal;
+        prinInp.value = principal > 0 ? principal : '';
+
+        const wrap = document.getElementById('fin-preview-table-wrap');
+        const sumEl = document.getElementById('fin-preview-summary');
+        if (!wrap || !sumEl) return;
+
+        if (principal <= 0) {
+            lastPreview = null;
+            sumEl.innerHTML = '';
+            wrap.innerHTML = `<div class="py-12 text-center text-xs text-slate-400 font-bold">Enter Product Price above (or Selling Price in Section 2) to preview complete EMI schedule.</div>`;
+            return;
+        }
+
+        if (resetCustom) {
+            customDueDates = [];
+            customAmounts = [];
+        }
+
+        try {
+            const calc = calculateEmiSchedule({
+                productPrice: price,
+                downPayment: dp,
+                financePrincipal: principal,
+                interestType: intTypeSel.value,
+                rateMode: rateModeSel.value,
+                interestRate: rateInp.value,
+                tenure: tenureInp.value,
+                frequency: freqSel.value,
+                startDate: startInp.value,
+                firstDueDate: firstDueInp.value,
+                customDueDay: dueDayInp.value || null,
+                ...(isVariableMode && customDueDates.length === Number(tenureInp.value) ? { customDueDates } : {}),
+                ...(isVariableMode && customAmounts.length === Number(tenureInp.value) ? { customAmounts } : {})
+            });
+            lastPreview = calc;
+            if (isVariableMode && customDueDates.length !== calc.schedule.length) {
+                customDueDates = calc.schedule.map(r => r.dueDate);
+                customAmounts = calc.schedule.map(r => r.totalInstallment);
+            }
+
+            sumEl.innerHTML = `
+                <span class="px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-500 font-black">EMI: ${formatINR(calc.installmentAmount)}</span>
+                <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500 font-black">Interest: ${formatINR(calc.totalInterest)}</span>
+                ${fees.totalFees > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-400 font-black">Fees (${fees.feeTreatment}): ${formatINR(fees.totalFees)}</span>` : ''}
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-500 font-black">Total Payable: ${formatINR(calc.totalPayable)}</span>
+            `;
+
+            wrap.innerHTML = `
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] uppercase text-slate-500">
+                        <tr>
+                            <th class="py-2 px-2.5">#</th>
+                            <th class="py-2 px-2.5">Due Date</th>
+                            <th class="py-2 px-2.5 text-right">Principal</th>
+                            <th class="py-2 px-2.5 text-right">Interest</th>
+                            <th class="py-2 px-2.5 text-right">Installment</th>
+                            <th class="py-2 px-2.5 text-right">Bal. Principal</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-white/5 font-mono">
+                        ${calc.schedule.map((row, idx) => `
+                            <tr class="hover:bg-blue-500/5">
+                                <td class="py-2 px-2.5 font-black">${row.installmentNo}</td>
+                                <td class="py-2 px-2.5">
+                                    ${isVariableMode
+                                        ? `<input type="date" data-var-date="${idx}" value="${row.dueDate}" class="rounded border border-slate-300 dark:border-white/15 bg-transparent px-1.5 py-0.5 text-[11px]">`
+                                        : esc(row.dueDate)}
+                                </td>
+                                <td class="py-2 px-2.5 text-right">${formatINR(row.principalComponent)}</td>
+                                <td class="py-2 px-2.5 text-right text-amber-500">${formatINR(row.interestComponent)}</td>
+                                <td class="py-2 px-2.5 text-right font-black">
+                                    ${isVariableMode
+                                        ? `<input type="number" step="0.01" data-var-amt="${idx}" value="${row.totalInstallment}" class="w-24 text-right rounded border border-slate-300 dark:border-white/15 bg-transparent px-1.5 py-0.5 text-[11px] font-black">`
+                                        : formatINR(row.totalInstallment)}
+                                </td>
+                                <td class="py-2 px-2.5 text-right text-slate-500">${formatINR(row.closingPrincipal)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+
+            if (isVariableMode) {
+                wrap.querySelectorAll('[data-var-date]').forEach(el => {
+                    el.onchange = () => {
+                        customDueDates[Number(el.dataset.varDate)] = el.value;
+                        refreshPreview(false);
+                    };
+                });
+                wrap.querySelectorAll('[data-var-amt]').forEach(el => {
+                    el.onchange = () => {
+                        customAmounts[Number(el.dataset.varAmt)] = round2(el.value);
+                        refreshPreview(false);
+                    };
+                });
+            }
+        } catch (err) {
+            lastPreview = null;
+            sumEl.innerHTML = '';
+            wrap.innerHTML = `<div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 font-bold text-xs">${esc(err.message)}</div>`;
+        }
+    }
+
+    // ---------- Unified Section Visibility & Dynamic Validation Rules ----------
+    function setBtnToggle(btn, active) {
+        if (!btn) return;
+        btn.className = `px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer ${custBtnCls(active)}`;
+    }
+
+    function syncSectionVisibility() {
+        // Section 1: Customer
+        custNewWrap?.classList.toggle('hidden', custMode !== 'NEW');
+        custExistWrap?.classList.toggle('hidden', custMode !== 'EXISTING');
+        setBtnToggle(custModeNewBtn, custMode === 'NEW');
+        setBtnToggle(custModeExistBtn, custMode === 'EXISTING');
+        const setReq = (id, req) => { const el = document.getElementById(id); if (el) el.required = Boolean(req); };
+        setReq('cust-name', custMode === 'NEW');
+        setReq('cust-mobile', custMode === 'NEW');
+        setReq('cust-address', custMode === 'NEW');
+        setReq('cust-existing-select', custMode === 'EXISTING');
+        if (custMode === 'EXISTING') renderExistingCustSummary();
+
+        // Section 2: Product (Finance requires a product)
+        if (createFinanceEnabled && !includeProductEnabled) {
+            includeProductEnabled = true;
+            if (prdEnableChk) prdEnableChk.checked = true;
+        }
+        prdBody?.classList.toggle('hidden', !includeProductEnabled);
+        prdNewWrap?.classList.toggle('hidden', !includeProductEnabled || prdMode !== 'NEW');
+        prdExistWrap?.classList.toggle('hidden', !includeProductEnabled || prdMode !== 'EXISTING');
+        setBtnToggle(prdModeNewBtn, prdMode === 'NEW');
+        setBtnToggle(prdModeExistBtn, prdMode === 'EXISTING');
+
+        const newPrdReq = includeProductEnabled && prdMode === 'NEW';
+        setReq('prd-category', newPrdReq);
+        setReq('prd-brand', newPrdReq);
+        setReq('prd-model', newPrdReq);
+        setReq('prd-purchase-price', newPrdReq);
+        setReq('prd-selling-price', newPrdReq);
+        setReq('prd-date', newPrdReq);
+        setReq('prd-existing-select', includeProductEnabled && prdMode === 'EXISTING');
+
+        // Section 3: Finance
+        finBody?.classList.toggle('hidden', !createFinanceEnabled);
+        setReq('fin-price', createFinanceEnabled);
+        setReq('fin-first-due', createFinanceEnabled);
+
+        // Submit button label & hint
+        const submitLbl = document.getElementById('unified-submit-label');
+        const hintEl = document.getElementById('unified-flow-hint');
+        if (c && !includeProductEnabled && !createFinanceEnabled) {
+            if (submitLbl) submitLbl.textContent = 'Update Customer & KYC';
+            if (hintEl) hintEl.textContent = 'Updates customer profile and encrypted KYC documents.';
+        } else if (createFinanceEnabled && custMode === 'NEW' && prdMode === 'NEW') {
+            if (submitLbl) submitLbl.textContent = 'Save Customer, Product & Create Finance Account';
+            if (hintEl) hintEl.textContent = 'All 3 sections save together in one click: Customer KYC → Product → EMI Schedule.';
+        } else if (createFinanceEnabled) {
+            if (submitLbl) submitLbl.textContent = `${prdMode === 'NEW' ? 'Save Product & ' : ''}Create Finance Account`;
+            if (hintEl) hintEl.textContent = 'Links selected Customer & Product directly into the EMI Finance Schedule.';
+        } else {
+            if (submitLbl) submitLbl.textContent = custMode === 'NEW' ? 'Save Customer & Product' : 'Save Product';
+            if (hintEl) hintEl.textContent = 'Saves Customer / Product into EMI catalog without creating a loan yet.';
+        }
+
+        if (createFinanceEnabled) refreshPreview(false);
+    }
+
+    custModeNewBtn?.addEventListener('click', () => { custMode = 'NEW'; syncSectionVisibility(); });
+    custModeExistBtn?.addEventListener('click', () => { custMode = 'EXISTING'; syncSectionVisibility(); });
+    prdModeNewBtn?.addEventListener('click', () => { prdMode = 'NEW'; finPriceTouched = false; syncSectionVisibility(); syncPriceFromProduct(true); });
+    prdModeExistBtn?.addEventListener('click', () => { prdMode = 'EXISTING'; finPriceTouched = false; syncSectionVisibility(); syncPriceFromProduct(true); });
+    prdEnableChk?.addEventListener('change', () => {
+        includeProductEnabled = prdEnableChk.checked;
+        if (!includeProductEnabled && createFinanceEnabled) {
+            createFinanceEnabled = false;
+            if (finEnableChk) finEnableChk.checked = false;
+        }
+        syncSectionVisibility();
+    });
+    finEnableChk?.addEventListener('change', () => {
+        createFinanceEnabled = finEnableChk.checked;
+        if (createFinanceEnabled && !includeProductEnabled) {
+            includeProductEnabled = true;
+            if (prdEnableChk) prdEnableChk.checked = true;
+        }
+        syncSectionVisibility();
+        if (createFinanceEnabled) syncPriceFromProduct();
+    });
+
+    varToggle?.addEventListener('change', () => {
+        isVariableMode = varToggle.checked;
+        refreshPreview(true);
+    });
+    [priceInp, dpInp, intTypeSel, rateModeSel, rateInp, tenureInp, freqSel, dueDayInp, startInp, firstDueInp, feeTreatSel, feeModeSel].forEach(el => {
+        el?.addEventListener('input', () => refreshPreview(true));
+        el?.addEventListener('change', () => refreshPreview(true));
+    });
+
+    document.getElementById('unified-cancel-btn')?.addEventListener('click', () => {
+        ctx.editingCustomer = null;
+        ctx.preselectCustomerId = null;
+        ctx.preselectProductId = null;
+        navigate('customers');
+    });
+
+    syncSectionVisibility();
+    if (prdMode === 'EXISTING') syncPriceFromProduct(true);
+
+    if (ctx.focusSection === 'product') {
+        document.getElementById('sec-product-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (ctx.focusSection === 'finance') {
+        document.getElementById('sec-finance-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // ---------- Unified Submit Flow (Pre-validate all -> Atomic sequential save -> Navigate) ----------
+    document.getElementById('emi-unified-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const btn = document.getElementById('save-cust-btn');
+        const btn = document.getElementById('unified-submit-btn');
         btn.disabled = true;
         try {
-            const saved = await saveCustomerWithKyc({
-                name: document.getElementById('cust-name').value,
-                mobile: document.getElementById('cust-mobile').value,
-                altMobile: document.getElementById('cust-alt-mobile').value,
-                guardianName: document.getElementById('cust-guardian').value,
-                occupation: document.getElementById('cust-occupation').value,
-                monthlyIncome: document.getElementById('cust-income').value,
-                address: document.getElementById('cust-address').value,
-                city: document.getElementById('cust-city').value,
-                pincode: document.getElementById('cust-pincode').value,
-                pan: document.getElementById('cust-pan').value,
-                aadhaar: document.getElementById('cust-aadhaar').value,
-                kycRefId: document.getElementById('cust-kyc-ref').value,
-                photoBase64,
-                existingPhotoData: c?.photoData || '',
-                existingMaskedPan: c?.maskedPan || '',
-                existingMaskedAadhaar: c?.maskedAadhaar || '',
-                idDocBase64,
-                addressDocBase64
-            }, c?.id || null);
+            // 1. Pre-validate Section 1 (Customer) before writing anything
+            let custPayload = null;
+            let resolvedCustId = sessionSavedCustomerId || c?.id || null;
+            if (custMode === 'EXISTING') {
+                resolvedCustId = custExistSel?.value || '';
+                if (!resolvedCustId) throw new Error('Please select an existing customer in Section 1.');
+            } else {
+                const name = document.getElementById('cust-name').value.trim();
+                const mobile = document.getElementById('cust-mobile').value.replace(/\D/g, '');
+                const address = document.getElementById('cust-address').value.trim();
+                const pan = document.getElementById('cust-pan').value.trim().toUpperCase();
+                const aadhaar = document.getElementById('cust-aadhaar').value.replace(/\D/g, '');
+                if (!name || name.length < 2) throw new Error('Valid customer full name is required.');
+                if (!validateMobile(mobile)) throw new Error('Valid 10-digit mobile number starting with 6-9 is required.');
+                if (!address) throw new Error('Customer address is required.');
+                if (pan && !validatePAN(pan)) throw new Error('Invalid PAN format (expected e.g. ABCDE1234F).');
+                if (aadhaar && !validateAadhaar(aadhaar)) throw new Error('Invalid Aadhaar format (must be 12 digits).');
+                custPayload = {
+                    name,
+                    mobile,
+                    altMobile: document.getElementById('cust-alt-mobile').value,
+                    guardianName: document.getElementById('cust-guardian').value,
+                    occupation: document.getElementById('cust-occupation').value,
+                    monthlyIncome: document.getElementById('cust-income').value,
+                    address,
+                    city: document.getElementById('cust-city').value,
+                    pincode: document.getElementById('cust-pincode').value,
+                    pan,
+                    aadhaar,
+                    kycRefId: document.getElementById('cust-kyc-ref').value,
+                    photoBase64,
+                    existingPhotoData: c?.photoData || '',
+                    existingMaskedPan: c?.maskedPan || '',
+                    existingMaskedAadhaar: c?.maskedAadhaar || '',
+                    idDocBase64,
+                    addressDocBase64
+                };
+            }
 
-            await reloadAll();
-            Swal.fire({
-                icon: 'success',
-                title: c ? 'Customer Updated' : 'Customer Registered!',
-                text: `${saved.customerId} — ${saved.name} saved securely.`,
-                timer: 1800,
-                showConfirmButton: false
-            });
+            // 2. Pre-validate Section 2 (Product)
+            let prdPayload = null;
+            let resolvedPrdId = sessionSavedProductId || null;
+            if (includeProductEnabled) {
+                if (prdMode === 'EXISTING') {
+                    resolvedPrdId = prdExistSel?.value || '';
+                    if (!resolvedPrdId) throw new Error('Please select an available product in Section 2.');
+                } else {
+                    const category = document.getElementById('prd-category').value;
+                    const brand = document.getElementById('prd-brand').value.trim();
+                    const model = document.getElementById('prd-model').value.trim();
+                    const purchasePrice = round2(pPriceInp.value || 0);
+                    const sellingPrice = round2(sPriceInp.value || purchasePrice);
+                    if (!brand || !model || !category) throw new Error('Product Category, Brand, and Model are required.');
+                    if (purchasePrice <= 0) throw new Error('Product Purchase Price must be greater than 0.');
+                    prdPayload = {
+                        category,
+                        brand,
+                        model,
+                        purchasePrice,
+                        sellingPrice,
+                        imei: document.getElementById('prd-imei').value.trim(),
+                        serialNumber: document.getElementById('prd-serial').value.trim(),
+                        invoiceNumber: document.getElementById('prd-invoice').value.trim(),
+                        purchaseDate: document.getElementById('prd-date').value,
+                        status: editingProd?.status || 'AVAILABLE',
+                        linkedAccountId: editingProd?.linkedAccountId || ''
+                    };
+                }
+            }
+
+            // 3. Pre-validate Section 3 (Finance & Fees) BEFORE any DB writes!
+            let financeFees = null;
+            if (createFinanceEnabled) {
+                const finPrice = round2(priceInp.value || 0);
+                const finDp = round2(dpInp.value || 0);
+                financeFees = getFeeValues();
+                if (finPrice <= 0) throw new Error('Finance Product Price must be greater than 0.');
+                if (finDp < 0 || finDp >= finPrice) throw new Error('Down Payment must be >= 0 and less than Product Price.');
+                if (financeFees.feeTreatment === 'UPFRONT' && financeFees.totalFees > 0 && financeFees.feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(financeFees.feeOnlineAccount)) {
+                    throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for upfront fees.');
+                }
+                const calcPrincipal = financeFees.feeTreatment === 'FINANCE'
+                    ? round2(finPrice - finDp + financeFees.totalFees)
+                    : round2(finPrice - finDp);
+                calculateEmiSchedule({
+                    productPrice: finPrice,
+                    downPayment: finDp,
+                    financePrincipal: calcPrincipal,
+                    interestType: intTypeSel.value,
+                    rateMode: rateModeSel.value,
+                    interestRate: rateInp.value,
+                    tenure: tenureInp.value,
+                    frequency: freqSel.value,
+                    startDate: startInp.value,
+                    firstDueDate: firstDueInp.value,
+                    customDueDay: dueDayInp.value || null,
+                    ...(isVariableMode ? { customDueDates, customAmounts } : {})
+                });
+            }
+
+            // 4. Persist Customer -> Product -> Finance cleanly
+            let savedCust = null;
+            if (custMode === 'NEW' && !sessionSavedCustomerId) {
+                savedCust = await saveCustomerWithKyc(custPayload, c?.id || null);
+                resolvedCustId = savedCust.id;
+                sessionSavedCustomerId = resolvedCustId;
+            }
+
+            let savedPrd = null;
+            if (includeProductEnabled && prdMode === 'NEW' && !sessionSavedProductId) {
+                savedPrd = await saveProduct(prdPayload, editingProd?.id || null);
+                resolvedPrdId = savedPrd.id;
+                sessionSavedProductId = resolvedPrdId;
+            }
+
+            let createdAcc = null;
+            if (createFinanceEnabled) {
+                createdAcc = await createFinanceAccount({
+                    customerId: resolvedCustId,
+                    productId: resolvedPrdId,
+                    productPrice: priceInp.value,
+                    downPayment: dpInp.value,
+                    financePrincipal: prinInp.value,
+                    fees: financeFees,
+                    interestType: intTypeSel.value,
+                    rateMode: rateModeSel.value,
+                    interestRate: rateInp.value,
+                    tenure: tenureInp.value,
+                    frequency: freqSel.value,
+                    startDate: startInp.value,
+                    firstDueDate: firstDueInp.value,
+                    customDueDay: dueDayInp.value || null,
+                    ...(isVariableMode ? { customDueDates, customAmounts } : {})
+                });
+                ctx.selectedAccountId = createdAcc.id;
+            }
+
             ctx.editingCustomer = null;
-            navigate('customers');
+            ctx.preselectCustomerId = null;
+            ctx.preselectProductId = null;
+            ctx.focusSection = null;
+            await reloadAll();
+
+            if (createdAcc) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Finance Account Created!',
+                    text: `${createdAcc.accountId} created with ${createdAcc.scheduleCount} EMI installments.`,
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+                navigate('schedule');
+            } else {
+                Swal.fire({
+                    icon: 'success',
+                    title: c ? 'Customer Updated!' : 'Saved Successfully!',
+                    text: `${savedCust?.customerId || ''} ${savedPrd ? `· ${savedPrd.productId}` : ''} saved.`,
+                    timer: 1600,
+                    showConfirmButton: false
+                });
+                navigate('customers');
+            }
         } catch (err) {
             Swal.fire('Validation / Save Error', err.message, 'error');
         } finally {
@@ -544,7 +1508,8 @@ export function renderAllCustomersView(container, ctx) {
         tbody.querySelectorAll('[data-new-fin]').forEach(b => {
             b.onclick = () => {
                 ctx.preselectCustomerId = b.dataset.newFin;
-                navigate('create-finance');
+                ctx.focusSection = 'product';
+                navigate('add-customer');
             };
         });
         tbody.querySelectorAll('[data-cust-edit]').forEach(b => {
@@ -606,647 +1571,15 @@ export function renderAllCustomersView(container, ctx) {
     document.getElementById('cust-search-inp')?.addEventListener('input', (e) => drawRows(e.target.value));
 }
 
-// ==================== 4. PRODUCT MANAGEMENT ====================
+// Backward-compatible route aliases (now unified inside renderAddCustomerView)
 export function renderProductsView(container, ctx) {
-    const { state, reloadAll } = ctx;
-    const isAdmin = getCurrentUserContext().isAdmin;
-    let editingProd = null;
-
-    container.innerHTML = `
-        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
-            <!-- Add Product Form -->
-            <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4">
-                <h2 id="prd-form-title" class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                    <span class="material-symbols-outlined text-blue-500">devices</span>
-                    Add Electronics / Mobile Product
-                </h2>
-                <form id="emi-product-form" class="space-y-3 text-xs">
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Category *</label>
-                            <select id="prd-category" required class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                                <option value="Mobile">Mobile Phone</option>
-                                <option value="Laptop">Laptop / PC</option>
-                                <option value="TV">Smart TV / LED</option>
-                                <option value="Refrigerator">Refrigerator</option>
-                                <option value="AC">Air Conditioner</option>
-                                <option value="Washing Machine">Washing Machine</option>
-                                <option value="Tablet">Tablet</option>
-                                <option value="Audio">Home Theatre / Audio</option>
-                                <option value="Electronics">Other Electronics</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Brand *</label>
-                            <input id="prd-brand" type="text" required placeholder="e.g. Samsung, Vivo" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Model Name / Variant *</label>
-                        <input id="prd-model" type="text" required placeholder="e.g. Galaxy A55 5G 8/256" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Purchase Price (₹) *</label>
-                            <input id="prd-purchase-price" type="number" required min="1" step="0.01" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Selling / Finance Price (₹) *</label>
-                            <input id="prd-selling-price" type="number" required min="1" step="0.01" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">IMEI Number</label>
-                            <input id="prd-imei" type="text" placeholder="15-digit IMEI" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-semibold">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Serial Number</label>
-                            <input id="prd-serial" type="text" placeholder="Device Serial No" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-semibold">
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Invoice Number</label>
-                            <input id="prd-invoice" type="text" placeholder="INV-..." class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Purchase Date *</label>
-                            <input id="prd-date" type="date" required value="${formatDateISO(new Date())}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                        </div>
-                    </div>
-                    <button type="submit" id="save-prd-btn" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black shadow-lg shadow-blue-600/20 cursor-pointer">Save Product</button>
-                </form>
-            </div>
-
-            <!-- Products Table -->
-            <div class="xl:col-span-2 p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="text-base font-black text-slate-900 dark:text-white">Product Inventory (${state.products.length})</h3>
-                    <input id="prd-search-inp" type="search" placeholder="Search brand, model, IMEI, serial..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold w-60">
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs border-collapse">
-                        <thead>
-                            <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
-                                <th class="py-2 px-3">Product</th>
-                                <th class="py-2 px-3">IMEI / Serial / Invoice</th>
-                                <th class="py-2 px-3 text-right">Purchase / Sale</th>
-                                <th class="py-2 px-3 text-center">Status</th>
-                                <th class="py-2 px-3 text-right">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody id="emi-prd-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    `;
-
-    const drawProducts = (q = '') => {
-        const tbody = document.getElementById('emi-prd-tbody');
-        const term = q.trim().toLowerCase();
-        const rows = state.products.filter(p =>
-            !term ||
-            `${p.productId} ${p.brand} ${p.model} ${p.category} ${p.imei} ${p.serialNumber} ${p.invoiceNumber}`.toLowerCase().includes(term)
-        );
-        if (rows.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-slate-400 font-bold">No products found.</td></tr>`;
-            return;
-        }
-        tbody.innerHTML = rows.map(p => `
-            <tr class="hover:bg-blue-500/5">
-                <td class="py-2.5 px-3">
-                    <div class="font-black text-slate-900 dark:text-white">${esc(p.brand)} ${esc(p.model)}</div>
-                    <div class="text-[10px] text-slate-500 font-semibold">${esc(p.productId)} · ${esc(p.category)} · ${esc(p.purchaseDate)}</div>
-                </td>
-                <td class="py-2.5 px-3 font-mono text-[11px]">
-                    <div>IMEI: ${esc(p.imei || '-')}</div>
-                    <div class="text-slate-500">SN: ${esc(p.serialNumber || '-')} | Inv: ${esc(p.invoiceNumber || '-')}</div>
-                </td>
-                <td class="py-2.5 px-3 text-right font-mono">
-                    <div class="text-slate-500 text-[10px]">Cost: ${formatINR(p.purchasePrice)}</div>
-                    <div class="font-black text-slate-900 dark:text-white">${formatINR(p.sellingPrice || p.purchasePrice)}</div>
-                </td>
-                <td class="py-2.5 px-3 text-center">
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${p.status === 'FINANCED' ? 'bg-amber-500/15 text-amber-500' : 'bg-emerald-500/15 text-emerald-500'}">${esc(p.status)}</span>
-                </td>
-                <td class="py-2.5 px-3 text-right whitespace-nowrap">
-                    ${p.status === 'AVAILABLE' ? `<button data-fin-prd="${esc(p.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">Finance</button>` : ''}
-                    ${isAdmin ? `<button data-edit-prd="${esc(p.id)}" class="px-2 py-1 rounded-lg bg-blue-600/15 text-blue-500 text-[11px] font-bold cursor-pointer">Edit</button>` : ''}
-                </td>
-            </tr>
-        `).join('');
-
-        tbody.querySelectorAll('[data-fin-prd]').forEach(b => {
-            b.onclick = () => {
-                ctx.preselectProductId = b.dataset.finPrd;
-                ctx.navigate('create-finance');
-            };
-        });
-        tbody.querySelectorAll('[data-edit-prd]').forEach(b => {
-            b.onclick = () => {
-                editingProd = state.products.find(x => x.id === b.dataset.editPrd);
-                if (!editingProd) return;
-                document.getElementById('prd-form-title').textContent = `Edit Product (${editingProd.productId})`;
-                document.getElementById('prd-category').value = editingProd.category;
-                document.getElementById('prd-brand').value = editingProd.brand;
-                document.getElementById('prd-model').value = editingProd.model;
-                document.getElementById('prd-purchase-price').value = editingProd.purchasePrice;
-                document.getElementById('prd-selling-price').value = editingProd.sellingPrice;
-                document.getElementById('prd-imei').value = editingProd.imei || '';
-                document.getElementById('prd-serial').value = editingProd.serialNumber || '';
-                document.getElementById('prd-invoice').value = editingProd.invoiceNumber || '';
-                document.getElementById('prd-date').value = editingProd.purchaseDate || formatDateISO(new Date());
-            };
-        });
-    };
-
-    drawProducts();
-    document.getElementById('prd-search-inp')?.addEventListener('input', (e) => drawProducts(e.target.value));
-
-    const pPriceInp = document.getElementById('prd-purchase-price');
-    const sPriceInp = document.getElementById('prd-selling-price');
-    pPriceInp?.addEventListener('input', () => {
-        if (!sPriceInp.value) sPriceInp.value = pPriceInp.value;
-    });
-
-    document.getElementById('emi-product-form')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = document.getElementById('save-prd-btn');
-        btn.disabled = true;
-        try {
-            const saved = await saveProduct({
-                category: document.getElementById('prd-category').value,
-                brand: document.getElementById('prd-brand').value,
-                model: document.getElementById('prd-model').value,
-                purchasePrice: document.getElementById('prd-purchase-price').value,
-                sellingPrice: document.getElementById('prd-selling-price').value,
-                imei: document.getElementById('prd-imei').value,
-                serialNumber: document.getElementById('prd-serial').value,
-                invoiceNumber: document.getElementById('prd-invoice').value,
-                purchaseDate: document.getElementById('prd-date').value,
-                status: editingProd?.status || 'AVAILABLE',
-                linkedAccountId: editingProd?.linkedAccountId || ''
-            }, editingProd?.id || null);
-
-            editingProd = null;
-            await reloadAll();
-            Swal.fire({ icon: 'success', title: 'Product Saved!', text: `${saved.productId} — ${saved.brand} ${saved.model}`, timer: 1500, showConfirmButton: false });
-            renderProductsView(container, ctx);
-        } catch (err) {
-            Swal.fire('Product Save Error', err.message, 'error');
-        } finally {
-            btn.disabled = false;
-        }
-    });
+    ctx.focusSection = 'product';
+    return renderAddCustomerView(container, ctx);
 }
 
-// ==================== 5. CREATE FINANCE ACCOUNT & CALCULATOR ====================
 export function renderCreateFinanceView(container, ctx) {
-    const { state, settings, navigate, reloadAll } = ctx;
-    const availableProducts = state.products.filter(p => p.status === 'AVAILABLE');
-    const today = formatDateISO(new Date());
-    const defaultFirstDue = addFrequencyDate(today, 1, settings.defaultFrequency || 'MONTHLY');
-
-    let customDueDates = [];
-    let customAmounts = [];
-    let isVariableMode = false;
-    let lastPreview = null;
-
-    container.innerHTML = `
-        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
-            <!-- Finance Calculator Form -->
-            <form id="emi-create-finance-form" class="xl:col-span-5 p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4 text-xs">
-                <div class="border-b border-slate-200 dark:border-white/10 pb-3">
-                    <h2 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <span class="material-symbols-outlined text-blue-500">calculate</span>
-                        Create Finance Account & EMI Calculator
-                    </h2>
-                    <p class="text-[11px] text-slate-500">Supports multiple loans per customer, Flat/Reducing interest & custom schedules.</p>
-                </div>
-
-                <div class="space-y-3">
-                    <div>
-                        <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Customer *</label>
-                        <select id="fin-customer" required class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                            <option value="">-- Select Customer --</option>
-                            ${state.customers.map(c => `<option value="${esc(c.id)}" ${ctx.preselectCustomerId === c.id ? 'selected' : ''}>${esc(c.name)} (${esc(c.customerId)} · ${esc(c.mobile)})</option>`).join('')}
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Product *</label>
-                        <select id="fin-product" required class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                            <option value="">-- Select Available Product --</option>
-                            ${availableProducts.map(p => `<option value="${esc(p.id)}" data-price="${p.sellingPrice || p.purchasePrice}" ${ctx.preselectProductId === p.id ? 'selected' : ''}>${esc(p.brand)} ${esc(p.model)} (${esc(p.productId)} · ₹${p.sellingPrice || p.purchasePrice})</option>`).join('')}
-                        </select>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-2.5">
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Product Price (₹) *</label>
-                            <input id="fin-price" type="number" required min="1" step="0.01" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Down Payment (₹)</label>
-                            <input id="fin-dp" type="number" min="0" step="0.01" value="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Finance Principal</label>
-                            <input id="fin-principal" type="number" readonly class="w-full rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2.5 py-2 font-mono font-black">
-                        </div>
-                    </div>
-
-                    <!-- Processing & Setup Fees Breakdown -->
-                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-blue-500/20 space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[10px] font-black uppercase tracking-wider text-blue-500 flex items-center gap-1">
-                                <span class="material-symbols-outlined text-sm">receipt_long</span>
-                                Processing & Setup Fees (Optional)
-                            </span>
-                            <span id="fin-total-fees-badge" class="text-[11px] font-mono font-black text-emerald-500">Total: ₹0.00</span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
-                                <span class="flex items-center gap-1.5 min-w-0">
-                                    <input id="fee-chk-doc" type="checkbox" ${(settings.defaultDocumentationFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
-                                    <span class="truncate"><b class="block text-[11px]">1. Documentation Fee</b><span class="text-[9px] text-slate-400 block truncate">KYC, PAN, Agreement</span></span>
-                                </span>
-                                <input id="fee-amt-doc" type="number" min="0" step="1" value="${esc(settings.defaultDocumentationFee || 0)}" placeholder="100-200" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
-                            </label>
-                            <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
-                                <span class="flex items-center gap-1.5 min-w-0">
-                                    <input id="fee-chk-lock" type="checkbox" ${(settings.defaultDeviceLockFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
-                                    <span class="truncate"><b class="block text-[11px]">2. Mobile Lock / Security</b><span class="text-[9px] text-slate-400 block truncate">Device Lock & Reg.</span></span>
-                                </span>
-                                <input id="fee-amt-lock" type="number" min="0" step="1" value="${esc(settings.defaultDeviceLockFee || 0)}" placeholder="100-200" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
-                            </label>
-                            <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
-                                <span class="flex items-center gap-1.5 min-w-0">
-                                    <input id="fee-chk-auto" type="checkbox" ${(settings.defaultAutoCollectionFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
-                                    <span class="truncate"><b class="block text-[11px]">3. Auto Collection Setup</b><span class="text-[9px] text-slate-400 block truncate">eNACH / UPI AutoPay</span></span>
-                                </span>
-                                <input id="fee-amt-auto" type="number" min="0" step="1" value="${esc(settings.defaultAutoCollectionFee || 0)}" placeholder="50-100" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
-                            </label>
-                            <label class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10">
-                                <span class="flex items-center gap-1.5 min-w-0">
-                                    <input id="fee-chk-proc" type="checkbox" ${(settings.defaultFinanceProcessingFee || 0) > 0 ? 'checked' : ''} class="rounded text-blue-600 shrink-0">
-                                    <span class="truncate"><b class="block text-[11px]">4. Finance Processing Fee</b><span class="text-[9px] text-slate-400 block truncate">Review & Account Setup</span></span>
-                                </span>
-                                <input id="fee-amt-proc" type="number" min="0" step="1" value="${esc(settings.defaultFinanceProcessingFee || 0)}" placeholder="100-200" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
-                            </label>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                            <div>
-                                <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Treatment</label>
-                                <select id="fee-treatment" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
-                                    <option value="UPFRONT" ${(settings.defaultFeeTreatment || 'UPFRONT') === 'UPFRONT' ? 'selected' : ''}>Collect Upfront</option>
-                                    <option value="FINANCE" ${settings.defaultFeeTreatment === 'FINANCE' ? 'selected' : ''}>Add to Loan Principal</option>
-                                </select>
-                            </div>
-                            <div id="fee-mode-wrap">
-                                <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Paid Via</label>
-                                <select id="fee-pay-mode" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
-                                    <option value="CASH">Cash (Daily Cash)</option>
-                                    <option value="ONLINE">Online (Select Account)</option>
-                                </select>
-                            </div>
-                            <div id="fee-online-acct-wrap" class="hidden">
-                                <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Online Account *</label>
-                                <select id="fee-online-account" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
-                                    ${EMI_ONLINE_ACCOUNTS.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
-                                </select>
-                            </div>
-                            <div id="fee-ref-wrap" class="hidden">
-                                <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Ref / UTR</label>
-                                <input id="fee-pay-ref" type="text" placeholder="Optional UTR / Ref" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Interest Method *</label>
-                            <select id="fin-int-type" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                                <option value="REDUCING" ${settings.defaultInterestType === 'REDUCING' ? 'selected' : ''}>Reducing Balance</option>
-                                <option value="FLAT" ${settings.defaultInterestType === 'FLAT' ? 'selected' : ''}>Flat Interest</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Rate Mode & Interest % *</label>
-                            <div class="flex gap-1.5">
-                                <select id="fin-rate-mode" class="w-28 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-2 font-semibold">
-                                    <option value="ANNUAL" ${settings.defaultRateMode === 'ANNUAL' ? 'selected' : ''}>Annual %</option>
-                                    <option value="MONTHLY" ${settings.defaultRateMode === 'MONTHLY' ? 'selected' : ''}>Monthly %</option>
-                                </select>
-                                <input id="fin-rate" type="number" min="0" step="0.01" value="${esc(settings.defaultInterestRate)}" class="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-2.5">
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Installments *</label>
-                            <input id="fin-tenure" type="number" min="1" max="360" value="${esc(settings.defaultTenure)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Frequency</label>
-                            <select id="fin-freq" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-2 font-semibold">
-                                <option value="MONTHLY">Monthly</option>
-                                <option value="WEEKLY">Weekly</option>
-                                <option value="BIWEEKLY">Bi-Weekly</option>
-                                <option value="QUARTERLY">Quarterly</option>
-                                <option value="CUSTOM">Custom Schedule</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Due Day (1-31)</label>
-                            <input id="fin-due-day" type="number" min="1" max="31" placeholder="Auto" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Agreement Date</label>
-                            <input id="fin-start-date" type="date" value="${today}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">First EMI Due Date *</label>
-                            <input id="fin-first-due" type="date" required value="${defaultFirstDue}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
-                        </div>
-                    </div>
-
-                    <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 cursor-pointer">
-                        <input id="fin-variable-toggle" type="checkbox" class="rounded text-blue-600">
-                        <span class="font-bold text-slate-700 dark:text-slate-200">Enable Custom Due Dates & Variable Installment Amounts</span>
-                    </label>
-                </div>
-
-                <button type="submit" id="fin-submit-btn" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer">
-                    <span class="material-symbols-outlined text-lg">check_circle</span>
-                    <span>Approve & Create Finance Account</span>
-                </button>
-            </form>
-
-            <!-- Live Preview & Custom Row Editor -->
-            <div class="xl:col-span-7 p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm flex flex-col space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
-                    <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <span class="material-symbols-outlined text-emerald-500">preview</span>
-                        Live Schedule Preview
-                    </h3>
-                    <div id="fin-preview-summary" class="flex flex-wrap gap-2 text-xs font-mono"></div>
-                </div>
-                <div id="fin-preview-table-wrap" class="overflow-x-auto max-h-[520px] overflow-y-auto"></div>
-            </div>
-        </div>
-    `;
-
-    const prodSel = document.getElementById('fin-product');
-    const priceInp = document.getElementById('fin-price');
-    const dpInp = document.getElementById('fin-dp');
-    const prinInp = document.getElementById('fin-principal');
-    const intTypeSel = document.getElementById('fin-int-type');
-    const rateModeSel = document.getElementById('fin-rate-mode');
-    const rateInp = document.getElementById('fin-rate');
-    const tenureInp = document.getElementById('fin-tenure');
-    const freqSel = document.getElementById('fin-freq');
-    const dueDayInp = document.getElementById('fin-due-day');
-    const startInp = document.getElementById('fin-start-date');
-    const firstDueInp = document.getElementById('fin-first-due');
-    const varToggle = document.getElementById('fin-variable-toggle');
-
-    const feeItems = [
-        { chk: document.getElementById('fee-chk-doc'), amt: document.getElementById('fee-amt-doc'), def: 150 },
-        { chk: document.getElementById('fee-chk-lock'), amt: document.getElementById('fee-amt-lock'), def: 150 },
-        { chk: document.getElementById('fee-chk-auto'), amt: document.getElementById('fee-amt-auto'), def: 100 },
-        { chk: document.getElementById('fee-chk-proc'), amt: document.getElementById('fee-amt-proc'), def: 150 }
-    ];
-    const feeTreatSel = document.getElementById('fee-treatment');
-    const feeModeSel = document.getElementById('fee-pay-mode');
-    const feeModeWrap = document.getElementById('fee-mode-wrap');
-    const feeOnlineWrap = document.getElementById('fee-online-acct-wrap');
-    const feeOnlineSel = document.getElementById('fee-online-account');
-    const feeRefWrap = document.getElementById('fee-ref-wrap');
-    const feeRefInp = document.getElementById('fee-pay-ref');
-
-    const getFeeValues = () => {
-        const documentationFee = feeItems[0].chk?.checked ? round2(feeItems[0].amt?.value || 0) : 0;
-        const deviceLockFee = feeItems[1].chk?.checked ? round2(feeItems[1].amt?.value || 0) : 0;
-        const autoCollectionFee = feeItems[2].chk?.checked ? round2(feeItems[2].amt?.value || 0) : 0;
-        const financeProcessingFee = feeItems[3].chk?.checked ? round2(feeItems[3].amt?.value || 0) : 0;
-        const totalFees = round2(documentationFee + deviceLockFee + autoCollectionFee + financeProcessingFee);
-        const modeVal = feeModeSel?.value || 'CASH';
-        return {
-            documentationFee,
-            deviceLockFee,
-            autoCollectionFee,
-            financeProcessingFee,
-            totalFees,
-            feeTreatment: feeTreatSel?.value || 'UPFRONT',
-            feePaymentMode: modeVal,
-            feeOnlineAccount: modeVal === 'ONLINE' ? (feeOnlineSel?.value || '') : '',
-            feeReferenceNo: feeRefInp?.value || ''
-        };
-    };
-
-    const syncSelectedProdPrice = () => {
-        const opt = prodSel?.options[prodSel.selectedIndex];
-        if (opt && opt.dataset.price) {
-            priceInp.value = opt.dataset.price;
-        }
-    };
-    if (ctx.preselectProductId) syncSelectedProdPrice();
-    prodSel?.addEventListener('change', () => { syncSelectedProdPrice(); refreshPreview(true); });
-
-    feeItems.forEach(item => {
-        item.chk?.addEventListener('change', () => {
-            if (item.chk.checked && round2(item.amt?.value || 0) === 0) {
-                item.amt.value = String(item.def);
-            }
-            refreshPreview(true);
-        });
-        item.amt?.addEventListener('input', () => {
-            if (round2(item.amt.value || 0) > 0 && item.chk && !item.chk.checked) {
-                item.chk.checked = true;
-            }
-            refreshPreview(true);
-        });
-    });
-
-    function refreshPreview(resetCustom = false) {
-        const fees = getFeeValues();
-        const feeBadge = document.getElementById('fin-total-fees-badge');
-        if (feeBadge) feeBadge.textContent = `Total: ${formatINR(fees.totalFees)}`;
-
-        const showUpfront = fees.feeTreatment === 'UPFRONT' && fees.totalFees > 0;
-        const isOnlineFee = showUpfront && fees.feePaymentMode === 'ONLINE';
-        if (feeModeWrap) feeModeWrap.classList.toggle('hidden', !showUpfront);
-        if (feeOnlineWrap) feeOnlineWrap.classList.toggle('hidden', !isOnlineFee);
-        if (feeOnlineSel) feeOnlineSel.required = isOnlineFee;
-        if (feeRefWrap) {
-            feeRefWrap.classList.toggle('hidden', !isOnlineFee);
-            if (feeRefInp) feeRefInp.required = false;
-        }
-
-        const price = round2(priceInp.value || 0);
-        const dp = round2(dpInp.value || 0);
-        const basePrincipal = round2(Math.max(0, price - dp));
-        const principal = fees.feeTreatment === 'FINANCE' ? round2(basePrincipal + fees.totalFees) : basePrincipal;
-        prinInp.value = principal > 0 ? principal : '';
-
-        const wrap = document.getElementById('fin-preview-table-wrap');
-        const sumEl = document.getElementById('fin-preview-summary');
-        if (principal <= 0) {
-            lastPreview = null;
-            sumEl.innerHTML = '';
-            wrap.innerHTML = `<div class="py-12 text-center text-xs text-slate-400 font-bold">Enter Product Price (> Down Payment) to preview complete EMI schedule.</div>`;
-            return;
-        }
-
-        if (resetCustom) {
-            customDueDates = [];
-            customAmounts = [];
-        }
-
-        try {
-            const calcParams = {
-                productPrice: price,
-                downPayment: dp,
-                financePrincipal: principal,
-                interestType: intTypeSel.value,
-                rateMode: rateModeSel.value,
-                interestRate: rateInp.value,
-                tenure: tenureInp.value,
-                frequency: freqSel.value,
-                startDate: startInp.value,
-                firstDueDate: firstDueInp.value,
-                customDueDay: dueDayInp.value || null,
-                ...(isVariableMode && customDueDates.length === Number(tenureInp.value) ? { customDueDates } : {}),
-                ...(isVariableMode && customAmounts.length === Number(tenureInp.value) ? { customAmounts } : {})
-            };
-            const res = calculateEmiSchedule(calcParams);
-            lastPreview = res;
-
-            if (isVariableMode && customDueDates.length !== res.schedule.length) {
-                customDueDates = res.schedule.map(r => r.dueDate);
-                customAmounts = res.schedule.map(r => r.totalInstallment);
-            }
-
-            sumEl.innerHTML = `
-                <span class="px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-500 font-black">EMI: ${formatINR(res.installmentAmount)}</span>
-                <span class="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-500 font-black">Interest: ${formatINR(res.totalInterest)}</span>
-                ${fees.totalFees > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-400 font-black">Fees (${fees.feeTreatment}): ${formatINR(fees.totalFees)}</span>` : ''}
-                <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-500 font-black">Total Payable: ${formatINR(res.totalPayable)}</span>
-            `;
-
-            wrap.innerHTML = `
-                <table class="w-full text-left text-xs border-collapse">
-                    <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] uppercase text-slate-500">
-                        <tr>
-                            <th class="py-2 px-2">#</th>
-                            <th class="py-2 px-2">Due Date</th>
-                            <th class="py-2 px-2 text-right">Principal</th>
-                            <th class="py-2 px-2 text-right">Interest</th>
-                            <th class="py-2 px-2 text-right">Installment</th>
-                            <th class="py-2 px-2 text-right">Bal. Principal</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 dark:divide-white/5 font-mono">
-                        ${res.schedule.map((r, idx) => `
-                            <tr>
-                                <td class="py-1.5 px-2 font-bold">${r.installmentNo}</td>
-                                <td class="py-1.5 px-2">
-                                    ${isVariableMode
-                                        ? `<input type="date" data-var-date="${idx}" value="${r.dueDate}" class="rounded border border-slate-300 dark:border-white/15 bg-transparent px-1.5 py-0.5 text-[11px]">`
-                                        : esc(r.dueDate)}
-                                </td>
-                                <td class="py-1.5 px-2 text-right">${formatINR(r.principalComponent)}</td>
-                                <td class="py-1.5 px-2 text-right text-amber-500">${formatINR(r.interestComponent)}</td>
-                                <td class="py-1.5 px-2 text-right font-black">
-                                    ${isVariableMode
-                                        ? `<input type="number" step="0.01" min="1" data-var-amt="${idx}" value="${r.totalInstallment}" class="w-24 text-right rounded border border-blue-500/40 bg-blue-500/5 px-1.5 py-0.5 text-[11px] font-black">`
-                                        : formatINR(r.totalInstallment)}
-                                </td>
-                                <td class="py-1.5 px-2 text-right text-slate-400">${formatINR(r.closingPrincipal)}</td>
-                            </tr>
-                        `).join('')}
-                    </tbody>
-                </table>
-            `;
-
-            if (isVariableMode) {
-                wrap.querySelectorAll('[data-var-date]').forEach(el => {
-                    el.onchange = () => {
-                        customDueDates[Number(el.dataset.varDate)] = el.value;
-                        refreshPreview(false);
-                    };
-                });
-                wrap.querySelectorAll('[data-var-amt]').forEach(el => {
-                    el.onchange = () => {
-                        customAmounts[Number(el.dataset.varAmt)] = round2(el.value);
-                        refreshPreview(false);
-                    };
-                });
-            }
-        } catch (err) {
-            lastPreview = null;
-            sumEl.innerHTML = '';
-            wrap.innerHTML = `<div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 font-bold text-xs">${esc(err.message)}</div>`;
-        }
-    }
-
-    varToggle?.addEventListener('change', () => {
-        isVariableMode = varToggle.checked;
-        refreshPreview(true);
-    });
-    [priceInp, dpInp, intTypeSel, rateModeSel, rateInp, tenureInp, freqSel, dueDayInp, startInp, firstDueInp, feeTreatSel, feeModeSel].forEach(el => {
-        el?.addEventListener('input', () => refreshPreview(true));
-        el?.addEventListener('change', () => refreshPreview(true));
-    });
-    refreshPreview(true);
-
-    document.getElementById('emi-create-finance-form')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = document.getElementById('fin-submit-btn');
-        btn.disabled = true;
-        try {
-            const payload = {
-                customerId: document.getElementById('fin-customer').value,
-                productId: prodSel.value,
-                productPrice: priceInp.value,
-                downPayment: dpInp.value,
-                financePrincipal: prinInp.value,
-                fees: getFeeValues(),
-                interestType: intTypeSel.value,
-                rateMode: rateModeSel.value,
-                interestRate: rateInp.value,
-                tenure: tenureInp.value,
-                frequency: freqSel.value,
-                startDate: startInp.value,
-                firstDueDate: firstDueInp.value,
-                customDueDay: dueDayInp.value || null,
-                ...(isVariableMode ? { customDueDates, customAmounts } : {})
-            };
-            const created = await createFinanceAccount(payload);
-            ctx.preselectCustomerId = null;
-            ctx.preselectProductId = null;
-            ctx.selectedAccountId = created.id;
-            await reloadAll();
-            Swal.fire({
-                icon: 'success',
-                title: 'Finance Account Created!',
-                text: `${created.accountId} created with ${created.scheduleCount} EMI installments.`,
-                timer: 2000,
-                showConfirmButton: false
-            });
-            navigate('schedule');
-        } catch (err) {
-            Swal.fire('Finance Creation Error', err.message, 'error');
-        } finally {
-            btn.disabled = false;
-        }
-    });
+    ctx.focusSection = 'finance';
+    return renderAddCustomerView(container, ctx);
 }
 
 // ==================== 6. EMI SCHEDULE & ADJUSTMENTS ====================
@@ -1256,7 +1589,7 @@ export function renderScheduleView(container, ctx) {
     const today = formatDateISO(new Date());
 
     if (state.accounts.length === 0) {
-        container.innerHTML = `<div class="p-10 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 text-center space-y-3"><p class="text-sm font-bold text-slate-400">No Finance Accounts created yet.</p><button onclick="window.emiNavigate('create-finance')" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer">+ Create First Finance Account</button></div>`;
+        container.innerHTML = `<div class="p-10 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 text-center space-y-3"><p class="text-sm font-bold text-slate-400">No Finance Accounts created yet.</p><button onclick="window.emiNavigate('add-customer')" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer">+ Add Customer & Finance</button></div>`;
         return;
     }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v110'; // Cash & Online (3 sub-accounts) EMI collections & daily txn routing
+const CACHE_NAME = 'biz-report-v111'; // Unified Add Customer + Product + Finance single-page workflow
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

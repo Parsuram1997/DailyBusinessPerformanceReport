@@ -15,17 +15,13 @@ import {
     renderDashboardView,
     renderAddCustomerView,
     renderAllCustomersView,
-    renderProductsView,
-    renderCreateFinanceView,
     renderScheduleView
 } from './emi-views-core.js';
 
 export const EMI_TABS = [
     { id: 'dashboard', label: 'EMI Dashboard', icon: 'dashboard' },
-    { id: 'add-customer', label: 'Add Customer', icon: 'person_add' },
+    { id: 'add-customer', label: 'Add Customer & Finance', icon: 'person_add' },
     { id: 'customers', label: 'All Customers', icon: 'groups' },
-    { id: 'products', label: 'Products', icon: 'devices' },
-    { id: 'create-finance', label: 'Create Finance', icon: 'add_card' },
     { id: 'schedule', label: 'EMI Schedule', icon: 'calendar_month' },
     { id: 'collection', label: 'EMI Collection', icon: 'payments' },
     { id: 'overdue', label: 'Pending / Overdue', icon: 'warning' },
@@ -105,8 +101,6 @@ async function renderActiveView() {
         case 'dashboard': return renderDashboardView(container, ctx);
         case 'add-customer': return renderAddCustomerView(container, ctx);
         case 'customers': return renderAllCustomersView(container, ctx);
-        case 'products': return renderProductsView(container, ctx);
-        case 'create-finance': return renderCreateFinanceView(container, ctx);
         case 'schedule': return renderScheduleView(container, ctx);
         default: {
             try {
@@ -124,10 +118,21 @@ async function renderActiveView() {
     }
 }
 
+function resolveAliasedView(viewId) {
+    if (viewId === 'products') { ctx.focusSection = 'product'; return 'add-customer'; }
+    if (viewId === 'create-finance') { ctx.focusSection = 'finance'; return 'add-customer'; }
+    ctx.focusSection = null;
+    return EMI_TABS.some(t => t.id === viewId) ? viewId : 'dashboard';
+}
+
 function navigate(viewId) {
-    if (!EMI_TABS.some(t => t.id === viewId)) viewId = 'dashboard';
+    viewId = resolveAliasedView(viewId);
     ctx.activeView = viewId;
-    if (viewId !== 'add-customer') ctx.editingCustomer = null;
+    if (viewId !== 'add-customer') {
+        ctx.editingCustomer = null;
+        ctx.preselectCustomerId = null;
+        ctx.preselectProductId = null;
+    }
     if (window.location.hash !== `#${viewId}`) {
         window.history.replaceState(null, '', `#${viewId}`);
     }
@@ -155,8 +160,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const hashView = window.location.hash.replace(/^#/, '');
-    if (EMI_TABS.some(t => t.id === hashView)) {
-        ctx.activeView = hashView;
+    if (hashView) {
+        ctx.activeView = resolveAliasedView(hashView);
     }
 
     const themeIcon = document.getElementById('theme-icon');
