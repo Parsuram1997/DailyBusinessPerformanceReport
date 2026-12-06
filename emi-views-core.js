@@ -1542,7 +1542,6 @@ export function renderAddCustomerView(container, ctx) {
         if (btn?.disabled) return;
         isUnifiedSubmitting = true;
         if (btn) btn.disabled = true;
-        setSubmitProgress(15, 'Validating details');
         try {
             // 1. Pre-validate Section 1 (Customer) before writing anything
             let custPayload = null;
@@ -1620,6 +1619,7 @@ export function renderAddCustomerView(container, ctx) {
             let autoPayPayload = null;
             let lockerPayload = null;
             let dealerPayload = null;
+            let previewCalc = null;
             if (createFinanceEnabled) {
                 const finPrice = round2(priceInp.value || 0);
                 const finDp = round2(dpInp.value || 0);
@@ -1643,7 +1643,7 @@ export function renderAddCustomerView(container, ctx) {
                 const calcPrincipal = financeFees.feeTreatment === 'FINANCE'
                     ? round2(finPrice - finDp + financeFees.totalFees)
                     : round2(finPrice - finDp);
-                calculateEmiSchedule({
+                previewCalc = calculateEmiSchedule({
                     productPrice: finPrice,
                     downPayment: finDp,
                     financePrincipal: calcPrincipal,
@@ -1658,6 +1658,87 @@ export function renderAddCustomerView(container, ctx) {
                     ...(isVariableMode ? { customDueDates, customAmounts } : {})
                 });
             }
+
+            // 3b. Confirmation Modal before writing anything to database
+            const isDark = document.documentElement.classList.contains('dark');
+            const selectedCustObj = custMode === 'EXISTING' ? state.customers.find(x => x.id === resolvedCustId) : custPayload;
+            const selectedPrdObj = includeProductEnabled ? (prdMode === 'EXISTING' ? state.products.find(x => x.id === resolvedPrdId) : prdPayload) : null;
+            const custLabel = selectedCustObj ? `${selectedCustObj.name || 'Customer'}${selectedCustObj.mobile ? ` · ${selectedCustObj.mobile}` : ''}` : 'Customer';
+            const prdLabel = selectedPrdObj ? `${selectedPrdObj.brand || ''} ${selectedPrdObj.model || ''}`.trim() : 'No Product Linked';
+            const dealerChannel = dealerPayload?.enabled
+                ? (dealerPayload.mode === 'ONLINE' ? dealerPayload.onlineAccount : 'Daily Cash')
+                : 'Not Disbursed';
+
+            const confSave = await Swal.fire({
+                width: 560,
+                background: isDark ? '#0f172a' : '#ffffff',
+                color: isDark ? '#f8fafc' : '#0f172a',
+                buttonsStyling: false,
+                customClass: {
+                    popup: 'rounded-2xl border border-emerald-500/30 shadow-2xl',
+                    actions: 'flex flex-wrap justify-center gap-3 w-full pt-3',
+                    confirmButton: 'px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black tracking-wide shadow-lg shadow-emerald-600/25 transition-all cursor-pointer focus:outline-none',
+                    cancelButton: 'px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none'
+                },
+                title: `
+                    <div class="flex flex-col items-center gap-1 pt-1">
+                        <div class="flex items-center gap-2">
+                            <span class="size-9 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center border border-emerald-500/30">
+                                <span class="material-symbols-outlined text-xl">task_alt</span>
+                            </span>
+                            <span class="text-xl font-black tracking-tight">${createFinanceEnabled ? 'Confirm Finance Creation' : 'Confirm Save'}</span>
+                        </div>
+                        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Please verify details before saving permanently</p>
+                    </div>
+                `,
+                html: `
+                    <div class="text-left space-y-3 mt-1">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                                <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Customer (${custMode === 'NEW' ? 'New + KYC' : 'Existing'})</span>
+                                <span class="block text-sm font-black text-slate-900 dark:text-white mt-0.5 truncate">${esc(custLabel)}</span>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                                <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Product</span>
+                                <span class="block text-sm font-black text-slate-900 dark:text-white mt-0.5 truncate">${esc(prdLabel)}</span>
+                            </div>
+                        </div>
+                        ${previewCalc ? `
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                                    <span class="block text-[10px] font-black uppercase text-slate-500">Product Price</span>
+                                    <span class="block text-sm font-mono font-black mt-0.5">${formatINR(previewCalc.productPrice)}</span>
+                                    <span class="block text-[10px] text-emerald-500">DP: ${formatINR(previewCalc.downPayment)}</span>
+                                </div>
+                                <div class="p-3 rounded-xl bg-blue-500/10 border border-blue-500/25">
+                                    <span class="block text-[10px] font-black uppercase text-blue-500">Principal / Pending</span>
+                                    <span class="block text-sm font-mono font-black text-blue-600 dark:text-blue-400 mt-0.5">${formatINR(dealerPayload?.enabled ? dealerPayload.amount : previewCalc.financePrincipal)}</span>
+                                    <span class="block text-[10px] text-slate-400">${esc(dealerChannel)}</span>
+                                </div>
+                                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 col-span-2 sm:col-span-1">
+                                    <span class="block text-[10px] font-black uppercase text-amber-500">EMI Schedule</span>
+                                    <span class="block text-sm font-mono font-black text-amber-600 dark:text-amber-400 mt-0.5">${formatINR(previewCalc.installmentAmount)} × ${previewCalc.tenure}</span>
+                                    <span class="block text-[10px] text-slate-400">Int: ${formatINR(previewCalc.totalInterest)}</span>
+                                </div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between gap-2 text-xs">
+                                <span class="font-bold text-emerald-600 dark:text-emerald-400">
+                                    ${dealerPayload?.enabled && dealerPayload.amount > 0
+                                        ? `Debits ${formatINR(dealerPayload.amount)} (${esc(dealerChannel)}) & adds to Mobile Finance Pending`
+                                        : 'Creates Finance Schedule & generates Office/Customer A4 Agreement PDFs'}
+                                </span>
+                                <span class="font-mono font-black text-emerald-600 dark:text-emerald-400 shrink-0">${formatINR(previewCalc.totalPayable)} Total</span>
+                            </div>
+                        ` : ''}
+                    </div>
+                `,
+                showCancelButton: true,
+                confirmButtonText: createFinanceEnabled ? 'Confirm & Create Finance' : 'Confirm & Save',
+                cancelButtonText: 'Cancel'
+            });
+            if (!confSave.isConfirmed) return;
+
+            setSubmitProgress(15, 'Preparing transaction');
 
             // 4. Persist Customer -> Product -> Finance cleanly
             let savedCust = null;

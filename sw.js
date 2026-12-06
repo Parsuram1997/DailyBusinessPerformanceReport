@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v139'; // Redesign Secure KYC Vault modal in dark theme
+const CACHE_NAME = 'biz-report-v140'; // Dark-themed confirmation modals before Create Finance & Collect EMI
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

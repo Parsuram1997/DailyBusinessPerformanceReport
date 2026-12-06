@@ -3,6 +3,7 @@ import {
     round2,
     formatINR,
     calculateEarlySettlement,
+    allocatePaymentToInstallments,
     formatDateISO
 } from './emi-calc.js';
 import {
@@ -490,8 +491,45 @@ export function renderCollectionView(container, ctx) {
         const onlineAccount = mode === 'ONLINE' ? (document.getElementById('col-online-account')?.value || '') : '';
         const paymentDate = document.getElementById('col-date').value;
         const amtVal = round2(amtInp.value);
+        const selAcc = activeAccounts.find(a => a.id === accSel.value);
+        if (!selAcc) {
+            Swal.fire('Collection Error', 'Please select an active Finance Account.', 'error');
+            return;
+        }
+        if (!Number.isFinite(amtVal) || amtVal <= 0) {
+            Swal.fire('Collection Error', 'Collection amount must be greater than 0.', 'error');
+            return;
+        }
+        if (mode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(onlineAccount)) {
+            Swal.fire('Collection Error', 'Please select an Online account (online(parsu), online(dalai), or online(shop)).', 'error');
+            return;
+        }
 
-        // Check same-day identical active payment BEFORE calling recordEmiPayment
+        // Compute Principal vs Interest preview for confirmation modal
+        const unpaidInsts = state.installments
+            .filter(i => i.accountId === selAcc.id && Number(i.remainingAmount || 0) > 0.009)
+            .sort((a, b) => (a.installmentNo || 0) - (b.installmentNo || 0));
+        let prevPrin = 0;
+        let prevInt = 0;
+        try {
+            if (foreChk.checked) {
+                const quote = calculateEarlySettlement(selAcc, unpaidInsts, {
+                    foreclosureFeePercent: settings.foreclosureFeePercent || 0,
+                    includeNextPeriodInterest: true
+                });
+                prevPrin = round2(quote.outstandingPrincipal || 0);
+                prevInt = round2(Math.max(0, round2(amtVal - prevPrin)));
+            } else if (unpaidInsts.length > 0) {
+                const allocPrev = allocatePaymentToInstallments(amtVal, unpaidInsts);
+                prevPrin = round2(allocPrev.totalAllocatedPrincipal || 0);
+                prevInt = round2(Math.max(0, round2(amtVal - prevPrin)));
+            }
+        } catch {
+            prevPrin = amtVal;
+            prevInt = 0;
+        }
+
+        // Check same-day identical active payment BEFORE showing confirmation modal
         let allowDuplicateSameDay = false;
         const existingDup = state.payments.find(p =>
             !p.isReversal && p.status === 'POSTED' &&
@@ -500,19 +538,66 @@ export function renderCollectionView(container, ctx) {
             round2(p.amount) === amtVal &&
             p.mode === mode
         );
-        if (existingDup) {
-            const conf = await Swal.fire({
-                icon: 'warning',
-                title: 'Repeat Entry Warning!',
-                text: `${formatINR(amtVal)} (${mode}) is ALREADY posted on ${paymentDate} (${existingDup.receiptNo}). Are you sure you want to record a second identical payment?`,
-                showCancelButton: true,
-                confirmButtonText: 'Yes, Record Second Payment',
-                cancelButtonText: 'No, Cancel',
-                confirmButtonColor: '#d97706'
-            });
-            if (!conf.isConfirmed) return;
-            allowDuplicateSameDay = true;
-        }
+        if (existingDup) allowDuplicateSameDay = true;
+
+        const isDarkCol = document.documentElement.classList.contains('dark');
+        const channelText = mode === 'ONLINE' ? `ONLINE · ${onlineAccount}` : 'CASH (Daily Cash)';
+        const confCol = await Swal.fire({
+            width: 540,
+            background: isDarkCol ? '#0f172a' : '#ffffff',
+            color: isDarkCol ? '#f8fafc' : '#0f172a',
+            buttonsStyling: false,
+            customClass: {
+                popup: 'rounded-2xl border border-blue-500/30 shadow-2xl',
+                actions: 'flex flex-wrap justify-center gap-3 w-full pt-3',
+                confirmButton: `px-5 py-2.5 rounded-xl bg-gradient-to-r ${existingDup ? 'from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 shadow-amber-500/25' : 'from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-600/25'} text-white text-xs font-black tracking-wide shadow-lg transition-all cursor-pointer focus:outline-none`,
+                cancelButton: 'px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none'
+            },
+            title: `
+                <div class="flex flex-col items-center gap-1 pt-1">
+                    <div class="flex items-center gap-2">
+                        <span class="size-9 rounded-xl ${existingDup ? 'bg-amber-500/15 text-amber-500 border-amber-500/30' : 'bg-blue-500/15 text-blue-500 border-blue-500/30'} flex items-center justify-center border">
+                            <span class="material-symbols-outlined text-xl">${existingDup ? 'warning' : 'payments'}</span>
+                        </span>
+                        <span class="text-xl font-black tracking-tight">${existingDup ? 'Repeat Payment Warning & Confirm' : 'Confirm EMI Collection'}</span>
+                    </div>
+                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${esc(selAcc.customerName)} · ${esc(selAcc.accountId)} (${esc(selAcc.productName || '')})</p>
+                </div>
+            `,
+            html: `
+                <div class="text-left space-y-3 mt-1">
+                    ${existingDup ? `
+                        <div class="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs font-bold text-amber-500 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-base shrink-0">warning</span>
+                            <span>${formatINR(amtVal)} (${esc(mode)}) already posted on ${esc(paymentDate)} (${esc(existingDup.receiptNo)}). Confirm only if recording a second payment.</span>
+                        </div>
+                    ` : ''}
+                    <div class="p-3.5 rounded-xl bg-gradient-to-r from-blue-600/15 via-indigo-500/10 to-emerald-500/15 border border-blue-500/30 flex items-center justify-between gap-3">
+                        <div>
+                            <span class="block text-[10px] font-black uppercase tracking-widest text-blue-500">${foreChk.checked ? 'Early Settlement / Foreclosure' : 'Total EMI Collection'}</span>
+                            <span class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">${esc(channelText)} · ${esc(paymentDate)}</span>
+                        </div>
+                        <span class="text-2xl font-mono font-black text-slate-900 dark:text-white">${formatINR(amtVal)}</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                            <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500">Principal (Pending Minus)</span>
+                            <span class="block text-base font-mono font-black text-blue-600 dark:text-blue-400 mt-0.5">${formatINR(prevPrin)}</span>
+                            <span class="block text-[10px] text-slate-400">Logged as EMI Collection</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                            <span class="block text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Interest Income</span>
+                            <span class="block text-base font-mono font-black text-emerald-600 dark:text-emerald-400 mt-0.5">${formatINR(prevInt)}</span>
+                            <span class="block text-[10px] text-emerald-600/80 dark:text-emerald-400/80">New Interest Income entry in Daily Txn</span>
+                        </div>
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: existingDup ? 'Yes, Record Second Payment' : 'Confirm & Collect EMI',
+            cancelButtonText: 'Cancel'
+        });
+        if (!confCol.isConfirmed) return;
 
         const colProg = document.getElementById('col-submit-progress');
         const colBar = document.getElementById('col-submit-bar');
