@@ -15,6 +15,7 @@ import {
     getCurrentUserContext,
     maskPAN,
     maskAadhaar,
+    decryptSensitive,
     validateMobile,
     validatePAN,
     validateAadhaar
@@ -1656,6 +1657,38 @@ export function renderAddCustomerView(container, ctx) {
             noteBanner.innerHTML = `<span class="material-symbols-outlined text-base shrink-0">info</span><span>${formatINR(editingAccPaidTotal)} EMI payment(s) already posted on ${esc(editingAcc.accountId)}. Customer, Product, AutoPay, Safe Locker & Dealer Name/Ref can be edited directly; reverse payments first if you need to change Price, Interest Rate, Tenure, or Dealer Payout amount.</span>`;
             finBody.prepend(noteBanner);
         }
+
+        // Decrypt AutoPay account number for admin editing
+        if (isAdmin && ap.accountNumberEncrypted && apAcctInp) {
+            decryptSensitive(ap.accountNumberEncrypted).then(plainAcct => {
+                if (plainAcct && document.contains(apAcctInp) && !apAcctInp.value) {
+                    apAcctInp.value = plainAcct;
+                }
+            }).catch(() => {});
+        }
+    }
+
+    // Decrypt PAN, Aadhaar & KYC status into Section 1 fields when Admin edits a Customer
+    if (c && isAdmin) {
+        const panInp = document.getElementById('cust-pan');
+        const aadhaarInp = document.getElementById('cust-aadhaar');
+        const idStEl = document.getElementById('cust-id-status');
+        const addrStEl = document.getElementById('cust-addr-status');
+        getCustomerKycDecrypted(c.id).then(kyc => {
+            if (!kyc) return;
+            if (panInp && document.contains(panInp) && !panInp.value && kyc.pan) {
+                panInp.value = kyc.pan;
+            }
+            if (aadhaarInp && document.contains(aadhaarInp) && !aadhaarInp.value && kyc.aadhaar) {
+                aadhaarInp.value = kyc.aadhaar;
+            }
+            if (idStEl && document.contains(idStEl) && kyc.idDocData && !idDocBase64) {
+                idStEl.textContent = 'Existing ID Proof archived ✓ (choose file to replace)';
+            }
+            if (addrStEl && document.contains(addrStEl) && kyc.addressDocData && !addressDocBase64) {
+                addrStEl.textContent = 'Existing Address Proof archived ✓ (choose file to replace)';
+            }
+        }).catch(err => console.warn('[KYC Auto-Fill]', err));
     }
 
     syncSectionVisibility();

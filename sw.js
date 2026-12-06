@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v141'; // Full Customer + Product + Finance Account edit support
+const CACHE_NAME = 'biz-report-v142'; // Auto-decrypt & pre-fill PAN, Aadhaar and AutoPay account when Admin edits customer
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
