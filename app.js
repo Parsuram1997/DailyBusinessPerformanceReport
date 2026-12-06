@@ -11402,6 +11402,15 @@ if (submitBtn) {
                 if (o) o.innerText = `₹ ${parseFloat(opValues[id] || 0).toLocaleString('en-IN')}`;
                 if (c) c.innerText = `₹ ${(parseFloat(opValues[id] || 0) + (balances[id] || 0)).toLocaleString('en-IN')}`;
             });
+            // Keep pure Daily/Bank Pending snapshot and refresh combined Pending card (Daily + Mobile Finance)
+            window._dailyPendingOnly = {
+                op: parseFloat(opValues.pending || 0),
+                chg: lastChanges.pending || 0,
+                cl: parseFloat(opValues.pending || 0) + (balances.pending || 0)
+            };
+            if (typeof window.syncCombinedPendingCard === 'function') {
+                window.syncCombinedPendingCard();
+            }
             // Update global available cash for validation
             currentAvailableCash = (parseFloat(opValues.cash || 0) + (balances.cash || 0));
             currentAvailableOnline = (parseFloat(opValues.online || 0) + (balances.online || 0));

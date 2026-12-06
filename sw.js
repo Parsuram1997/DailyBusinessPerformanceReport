@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v130'; // Network-First for HTML & JS so UI updates appear immediately without stale SW cache
+const CACHE_NAME = 'biz-report-v131'; // Combine Daily Pending + Mobile Finance Pending balance on Pending card
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

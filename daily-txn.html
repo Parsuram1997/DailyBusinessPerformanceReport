@@ -2661,16 +2661,70 @@
             modal.classList.remove('flex');
         }
 
+        function getMobileFinancePendingMetrics() {
+            const cache = window._emiPendingCache || { accounts: [], payments: [] };
+            const viewDate = document.getElementById('txn-view-date')?.value || new Date().toISOString().split('T')[0];
+            const finAccs = (cache.accounts || []).filter(a => (a.dealerPayout?.enabled && Number(a.dealerPayout?.amount || 0) > 0) || Number(a.financePrincipal || 0) > 0);
+            const activeFinAccs = finAccs.filter(a => a.status === 'ACTIVE');
+            const finClosing = Math.round(activeFinAccs.reduce((s, a) => s + Number(a.outstandingTotal || 0), 0) * 100) / 100;
+            const totalDealerPaid = Math.round(finAccs.reduce((s, a) => s + Number(a.dealerPayout?.enabled ? (a.dealerPayout?.amount || 0) : (a.financePrincipal || 0)), 0) * 100) / 100;
+            const finTodayAdded = finAccs
+                .filter(a => (a.startDate || String(a.createdAt || '').slice(0, 10)) === viewDate)
+                .reduce((s, a) => s + Number(a.totalPayable || a.financePrincipal || 0), 0);
+            const finTodayPaid = (cache.payments || [])
+                .filter(p => !p.isReversal && p.status !== 'REVERSED' && p.paymentDate === viewDate)
+                .reduce((s, p) => s + Number(p.amount || 0), 0);
+            const finTodayDelta = Math.round((finTodayAdded - finTodayPaid) * 100) / 100;
+            const finOpening = Math.max(0, Math.round((finClosing - finTodayDelta) * 100) / 100);
+            return { finAccs, activeFinAccs, finOpening, finTodayDelta, finClosing, totalDealerPaid };
+        }
+
+        window.syncCombinedPendingCard = function syncCombinedPendingCard() {
+            const base = window._dailyPendingOnly || { op: 0, chg: 0, cl: 0 };
+            const fin = getMobileFinancePendingMetrics();
+            const combOp = Math.round((base.op + fin.finOpening) * 100) / 100;
+            const combChg = Math.round((base.chg + fin.finTodayDelta) * 100) / 100;
+            const combCl = Math.round((base.cl + fin.finClosing) * 100) / 100;
+
+            const elOp = document.getElementById('op-pending');
+            const elChg = document.getElementById('summary-pending-balance');
+            const elCl = document.getElementById('cl-pending');
+            const cardEl = document.getElementById('pending-card');
+
+            if (elOp) elOp.innerText = `₹ ${Math.round(combOp).toLocaleString('en-IN')}`;
+            if (elChg) {
+                const sign = combChg > 0 ? '+' : (combChg < 0 ? '-' : '');
+                elChg.innerText = `${sign}₹${Math.abs(Math.round(combChg)).toLocaleString('en-IN')}`;
+                elChg.classList.toggle('text-rose-500', combChg < 0);
+                elChg.classList.toggle('dark:text-rose-400', combChg < 0);
+            }
+            if (elCl) elCl.innerText = `₹ ${Math.round(combCl).toLocaleString('en-IN')}`;
+            if (cardEl) {
+                cardEl.title = `Combined Pending: ₹${Math.round(combCl).toLocaleString('en-IN')} (Daily: ₹${Math.round(base.cl).toLocaleString('en-IN')} + Mobile Finance: ₹${Math.round(fin.finClosing).toLocaleString('en-IN')})`;
+            }
+        };
+
+        async function refreshMobileFinancePendingCache() {
+            try {
+                const { listFinanceAccounts, listPayments } = await import('./emi-db.js');
+                const [accounts, payments] = await Promise.all([listFinanceAccounts(), listPayments()]);
+                window._emiPendingCache = { accounts, payments };
+                window.syncCombinedPendingCard();
+            } catch (err) {
+                console.warn('[DailyTxn] Mobile Finance Pending load skipped:', err);
+            }
+        }
+
         async function openPendingTypeModal() {
             const modal = document.getElementById('pending-type-modal');
             if (!modal) {
                 window.location.href = 'pending-code.html';
                 return;
             }
+            const base = window._dailyPendingOnly || { op: 0, chg: 0, cl: 0 };
             const genEl = document.getElementById('pm-general-amt');
-            const clPendingEl = document.getElementById('cl-pending');
-            if (genEl && clPendingEl) {
-                genEl.textContent = clPendingEl.textContent || '₹ 0';
+            if (genEl) {
+                genEl.textContent = `₹ ${Math.round(base.cl).toLocaleString('en-IN')}`;
             }
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -2678,19 +2732,20 @@
             const finAmtEl = document.getElementById('pm-finance-amt');
             const finSubEl = document.getElementById('pm-finance-sub');
             try {
-                const { listFinanceAccounts } = await import('./emi-db.js');
-                const accounts = await listFinanceAccounts();
-                const dealerAccs = accounts.filter(a => a.dealerPayout?.enabled && Number(a.dealerPayout?.amount || 0) > 0);
-                const activeDealerAccs = dealerAccs.filter(a => a.status === 'ACTIVE');
-                const totalOutstanding = activeDealerAccs.reduce((s, a) => s + Number(a.outstandingTotal || 0), 0);
-                const totalDealerPaid = dealerAccs.reduce((s, a) => s + Number(a.dealerPayout?.amount || 0), 0);
-                if (finAmtEl) finAmtEl.textContent = `₹ ${Math.round(totalOutstanding).toLocaleString('en-IN')}`;
-                if (finSubEl) finSubEl.textContent = `${activeDealerAccs.length} Active Customer(s) · Dealer Paid: ₹ ${Math.round(totalDealerPaid).toLocaleString('en-IN')}`;
+                await refreshMobileFinancePendingCache();
+                const fin = getMobileFinancePendingMetrics();
+                if (finAmtEl) finAmtEl.textContent = `₹ ${Math.round(fin.finClosing).toLocaleString('en-IN')}`;
+                if (finSubEl) finSubEl.textContent = `${fin.activeFinAccs.length} Active Customer(s) · Dealer Paid: ₹ ${Math.round(fin.totalDealerPaid).toLocaleString('en-IN')}`;
             } catch (err) {
                 if (finAmtEl) finAmtEl.textContent = 'View Pending';
                 if (finSubEl) finSubEl.textContent = 'Click to view Mobile Finance customer entries';
             }
         }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            refreshMobileFinancePendingCache();
+            document.getElementById('txn-view-date')?.addEventListener('change', () => window.syncCombinedPendingCard());
+        });
 
         function closePendingTypeModal() {
             const modal = document.getElementById('pending-type-modal');
