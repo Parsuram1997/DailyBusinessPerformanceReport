@@ -1317,7 +1317,7 @@ export function renderAgreementsView(container, ctx) {
                             <option value="ALL">All Statuses</option>
                             ${AGREEMENT_STATUSES.map(st => `<option value="${esc(st)}">${esc(AGREEMENT_STATUS_LABELS[st] || st)}</option>`).join('')}
                         </select>
-                        <input id="agr-search-inp" type="search" placeholder="Search Agreement #, FIN #, Customer..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold w-60">
+                        <input id="agr-search-inp" type="search" placeholder="Search Agreement #, FIN #, Customer..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold w-full sm:w-60">
                     </div>
                 </div>
 
@@ -1325,6 +1325,7 @@ export function renderAgreementsView(container, ctx) {
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
+                                <th class="py-2.5 px-3 w-10 text-center">#</th>
                                 <th class="py-2.5 px-3">Agreement # / Ver</th>
                                 <th class="py-2.5 px-3">Customer / Finance A/C</th>
                                 <th class="py-2.5 px-3">Date & Financials</th>
@@ -1373,23 +1374,35 @@ export function renderAgreementsView(container, ctx) {
         });
 
         if (rows.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="py-12 text-center text-slate-400 font-bold">No EMI Agreements match the selected filter. Create a Finance Account or click Generate above.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="py-12 text-center text-slate-400 font-bold">No EMI Agreements match the selected filter. Create a Finance Account or click Generate above.</td></tr>`;
             return;
         }
 
-        tbody.innerHTML = rows.map(a => {
+        tbody.innerHTML = rows.map((a, idx) => {
             const snapFin = a.snapshot?.finance || {};
+            const custObj = (state.customers || []).find(c => c.id === a.customerId);
+            const photoSrc = custObj?.photoData || a.snapshot?.customer?.photoData || '';
+            const custInitial = esc((a.customerName || '?').trim().charAt(0).toUpperCase() || '?');
+            const avatarHtml = photoSrc && photoSrc.startsWith('data:image/')
+                ? `<img src="${photoSrc}" alt="${esc(a.customerName)}" class="size-9 rounded-xl object-cover border border-blue-500/25 shrink-0">`
+                : `<div class="size-9 rounded-xl bg-blue-600/15 text-blue-500 font-black text-xs flex items-center justify-center border border-blue-500/25 shrink-0">${custInitial}</div>`;
             const highlightCls = ctx.selectedAgreementId === a.id ? 'bg-blue-500/10' : 'hover:bg-blue-500/5';
             return `
                 <tr class="${highlightCls} transition-colors">
+                    <td class="py-3 px-3 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
                     <td class="py-3 px-3">
                         <div class="font-mono font-black text-blue-500">${esc(a.agreementNumber)}</div>
                         <div class="text-[10px] text-slate-400 font-bold">v${esc(a.version || 1)} · Prints: ${esc(a.reprintCount || 0)}</div>
                         <div class="text-[9px] text-slate-500">By: ${esc(a.generatedBy || '-')}</div>
                     </td>
                     <td class="py-3 px-3">
-                        <div class="font-black text-slate-900 dark:text-white">${esc(a.customerName)}</div>
-                        <div class="text-[10px] text-slate-500 font-semibold">${esc(a.accountCode)} · ${esc(a.productName)}</div>
+                        <div class="flex items-center gap-2.5">
+                            ${avatarHtml}
+                            <div class="min-w-0">
+                                <div class="font-black text-slate-900 dark:text-white truncate">${esc(a.customerName)}</div>
+                                <div class="text-[10px] text-slate-500 font-semibold truncate">${esc(a.accountCode)} · ${esc(a.productName)}</div>
+                            </div>
+                        </div>
                     </td>
                     <td class="py-3 px-3">
                         <div class="font-mono font-bold">${esc(a.agreementDate)}</div>

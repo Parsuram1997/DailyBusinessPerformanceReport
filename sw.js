@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v156'; // Add Customer Signature & Acknowledgment box on every Agreement page + cache-bust EMI ES modules
+const CACHE_NAME = 'biz-report-v157'; // Show Serial Number & Customer Photo thumbnail on EMI Finance Agreements Registry table
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
