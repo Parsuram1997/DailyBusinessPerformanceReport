@@ -246,19 +246,19 @@ function drawSignatureBox(doc, x, y, w, h, title, lines = []) {
 
     // Title strip inside box
     doc.setFillColor(241, 245, 249);
-    doc.rect(x + 0.3, y + 0.3, w - 0.6, 5.5, 'F');
+    doc.rect(x + 0.3, y + 0.3, w - 0.6, 6.4, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.8);
+    doc.setFontSize(9);
     doc.setTextColor(15, 23, 42);
-    doc.text(title, x + 2.5, y + 4);
+    doc.text(title, x + 2.5, y + 4.5);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.2);
+    doc.setFontSize(8.4);
     doc.setTextColor(51, 65, 85);
-    let cy = y + 9.5;
+    let cy = y + 10.6;
     lines.forEach((ln) => {
         doc.text(ln, x + 2.5, cy);
-        cy += 4.6;
+        cy += 5.0;
     });
 
     // Dedicated spacious physical pen signature line near bottom
@@ -268,10 +268,10 @@ function drawSignatureBox(doc, x, y, w, h, title, lines = []) {
     doc.line(x + 2.5, sigLineY, x + w - 28, sigLineY);
     doc.line(x + w - 25, sigLineY, x + w - 2.5, sigLineY);
 
-    doc.setFontSize(6.6);
+    doc.setFontSize(7.6);
     doc.setTextColor(100, 116, 139);
-    doc.text('Signature (Pen Sign Above)', x + 2.5, sigLineY + 3.8);
-    doc.text('Date', x + w - 25, sigLineY + 3.8);
+    doc.text('Signature (Pen Sign Above)', x + 2.5, sigLineY + 4);
+    doc.text('Date', x + w - 25, sigLineY + 4);
 }
 
 /**
@@ -293,13 +293,13 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
 
     // ---------- PAGE 1 HEADER ----------
     doc.setFillColor(15, 23, 42); // Deep institutional navy/slate
-    doc.rect(0, 0, pageWidth, 30, 'F');
+    doc.rect(0, 0, pageWidth, 32, 'F');
 
     let textStartX = margin;
     if (logoDataUri) {
         try {
-            doc.addImage(logoDataUri, 'PNG', margin, 5.5, 16, 16);
-            textStartX = margin + 20;
+            doc.addImage(logoDataUri, 'PNG', margin, 6, 17, 17);
+            textStartX = margin + 21;
         } catch {
             // Skip image if unsupported format
         }
@@ -307,39 +307,39 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
 
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13.5);
-    doc.text(snap.financier.businessName.toUpperCase(), textStartX, 11.5);
+    doc.setFontSize(15);
+    doc.text(snap.financier.businessName.toUpperCase(), textStartX, 12.2);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.8);
+    doc.setFontSize(9);
     doc.setTextColor(203, 213, 225);
     const headerSub = [
         snap.financier.businessAddress,
         snap.financier.businessPhone ? `Ph: ${snap.financier.businessPhone}` : '',
         snap.financier.regNumber ? `Reg: ${snap.financier.regNumber}` : ''
     ].filter(Boolean).join('  |  ');
-    if (headerSub) doc.text(doc.splitTextToSize(headerSub, 112), textStartX, 16.8);
+    if (headerSub) doc.text(doc.splitTextToSize(headerSub, 108), textStartX, 18);
 
     // Copy Badge + Document Title Top-Right
     const isCustomerCopy = normalizedCopy === 'CUSTOMER COPY';
     doc.setFillColor(isCustomerCopy ? 37 : 5, isCustomerCopy ? 99 : 150, isCustomerCopy ? 235 : 105);
-    doc.roundedRect(pageWidth - margin - 42, 4.5, 42, 7.5, 1.5, 1.5, 'F');
+    doc.roundedRect(pageWidth - margin - 45, 4.5, 45, 8, 1.5, 1.5, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.text(normalizedCopy, pageWidth - margin - 21, 9.6, { align: 'center' });
+    doc.setFontSize(9.5);
+    doc.text(normalizedCopy, pageWidth - margin - 22.5, 9.9, { align: 'center' });
 
-    doc.setFontSize(7.5);
+    doc.setFontSize(8.5);
     doc.setTextColor(226, 232, 240);
-    doc.text(`AGR NO: ${snap.agreementNumber}`, pageWidth - margin, 16.5, { align: 'right' });
-    doc.text(`FIN A/C: ${snap.finance.accountCode}  |  v${snap.version}`, pageWidth - margin, 20.8, { align: 'right' });
-    doc.text(`DATE: ${snap.agreementDate}`, pageWidth - margin, 25.0, { align: 'right' });
+    doc.text(`AGR NO: ${snap.agreementNumber}`, pageWidth - margin, 17.6, { align: 'right' });
+    doc.text(`FIN A/C: ${snap.finance.accountCode}  |  v${snap.version}`, pageWidth - margin, 22.4, { align: 'right' });
+    doc.text(`DATE: ${snap.agreementDate}`, pageWidth - margin, 27.2, { align: 'right' });
 
     // Title Banner Below Header
-    let curY = 36;
+    let curY = 38.5;
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
+    doc.setFontSize(13);
     doc.text('CONSUMER ELECTRONICS & MOBILE EMI FINANCE AGREEMENT', pageWidth / 2, curY, { align: 'center' });
     curY += 4.5;
     doc.setDrawColor(37, 99, 235);
@@ -350,16 +350,16 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     const tableCommonOpts = {
         margin: { top: 26, bottom: 18, left: margin, right: margin },
         theme: 'grid',
-        styles: { font: 'helvetica', fontSize: 8, cellPadding: 2, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
-        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 }
+        styles: { font: 'helvetica', fontSize: 9.4, cellPadding: 2.3, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.5 }
     };
 
     const detectPdfImgFmt = (dataUri) => String(dataUri || '').toLowerCase().includes('image/png') ? 'PNG' : 'JPEG';
 
     // ---------- 1. PARTIES & KYC TABLE (+ BORROWER PASSPORT PHOTO) ----------
     const hasBorrowerPhoto = Boolean(snap.customer.photoData && snap.customer.photoData.startsWith('data:image/'));
-    const photoFrameW = 28;
-    const photoFrameH = 36;
+    const photoFrameW = 30;
+    const photoFrameH = 40;
     const table1RightPad = hasBorrowerPhoto ? (margin + photoFrameW + 3) : margin;
 
     doc.autoTable({
@@ -379,7 +379,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             if (data.section === 'body' && (data.column.index === 0 || data.column.index === 2)) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fillColor = [248, 250, 252];
-                data.cell.styles.cellWidth = hasBorrowerPhoto ? 29 : 34;
+                data.cell.styles.cellWidth = hasBorrowerPhoto ? 31 : 37;
             }
         }
     });
@@ -392,14 +392,14 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         doc.setLineWidth(0.35);
         doc.roundedRect(px, py, photoFrameW, photoFrameH, 1.5, 1.5, 'FD');
         try {
-            doc.addImage(snap.customer.photoData, detectPdfImgFmt(snap.customer.photoData), px + 1.5, py + 1.5, photoFrameW - 3, photoFrameH - 8.5);
+            doc.addImage(snap.customer.photoData, detectPdfImgFmt(snap.customer.photoData), px + 1.5, py + 1.5, photoFrameW - 3, photoFrameH - 9);
         } catch {
             // Skip invalid image data safely
         }
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6.5);
+        doc.setFontSize(7.4);
         doc.setTextColor(30, 58, 138);
-        doc.text('BORROWER PHOTO', px + photoFrameW / 2, py + photoFrameH - 2.3, { align: 'center' });
+        doc.text('BORROWER PHOTO', px + photoFrameW / 2, py + photoFrameH - 2.4, { align: 'center' });
     }
 
     const afterSec1Y = Math.max(doc.lastAutoTable.finalY, hasBorrowerPhoto ? (curY + photoFrameH) : 0);
@@ -427,7 +427,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             if (data.section === 'body' && (data.column.index === 0 || data.column.index === 2)) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fillColor = [248, 250, 252];
-                data.cell.styles.cellWidth = 36;
+                data.cell.styles.cellWidth = 39;
             }
         }
     });
@@ -460,10 +460,10 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             if (data.section === 'body' && (data.column.index === 0 || data.column.index === 2)) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fillColor = [248, 250, 252];
-                data.cell.styles.cellWidth = 34;
+                data.cell.styles.cellWidth = 37;
             }
             if (data.section === 'body' && data.column.index === 1 && data.row.index !== 6) {
-                data.cell.styles.cellWidth = 34;
+                data.cell.styles.cellWidth = 33;
             }
             if (data.section === 'body' && data.row.index === 3 && data.column.index === 3) {
                 data.cell.styles.fontStyle = 'bold';
@@ -498,8 +498,8 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             ]
         ],
         columnStyles: {
-            0: { halign: 'center', cellWidth: 16, fontStyle: 'bold' },
-            1: { halign: 'center', cellWidth: 26 },
+            0: { halign: 'center', cellWidth: 18, fontStyle: 'bold' },
+            1: { halign: 'center', cellWidth: 27 },
             2: { halign: 'right' },
             3: { halign: 'right' },
             4: { halign: 'right' },
@@ -514,12 +514,12 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         startY: doc.lastAutoTable.finalY + 5,
         showHead: 'everyPage',
         rowPageBreak: 'avoid',
-        styles: { ...tableCommonOpts.styles, fontSize: 7.4, cellPadding: 1.8 },
+        styles: { ...tableCommonOpts.styles, fontSize: 9.0, cellPadding: 2.3 },
         head: [['5. AGREEMENT TERMS & CONDITIONS (CLAUSES 1 TO 16)', '']],
         body: clauses.map(([title, body]) => [title, body]),
         columnStyles: {
-            0: { cellWidth: 46, fontStyle: 'bold', fillColor: [248, 250, 252] },
-            1: { cellWidth: contentWidth - 46 }
+            0: { cellWidth: 50, fontStyle: 'bold', fillColor: [248, 250, 252] },
+            1: { cellWidth: contentWidth - 50 }
         },
         didParseCell: (data) => {
             if (data.section === 'head' && data.column.index === 0) data.cell.colSpan = 2;
@@ -530,22 +530,22 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     doc.addPage();
     let sigY = 26;
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
+    doc.setFontSize(12.5);
     doc.setTextColor(15, 23, 42);
     doc.text(`6. EXECUTION & SIGNATURE PAGE — ${normalizedCopy}`, pageWidth / 2, sigY, { align: 'center' });
-    sigY += 3.5;
+    sigY += 4.2;
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
+    doc.setFontSize(8.8);
     doc.setTextColor(71, 85, 105);
     doc.text(`Agreement No: ${snap.agreementNumber}  |  Account: ${snap.finance.accountCode}  |  Total Payable: ${formatPdfINR(snap.finance.totalPayable)}  |  Date: ${snap.agreementDate}`, pageWidth / 2, sigY, { align: 'center' });
-    sigY += 5;
+    sigY += 5.5;
 
     // A. CUSTOMER / BORROWER SIGNATURES (4 separate blocks in 2x2 grid)
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
+    doc.setFontSize(9.8);
     doc.setTextColor(30, 58, 138);
     doc.text('A. CUSTOMER / BORROWER, CO-BORROWERS & GUARANTOR SIGNATURES', margin, sigY);
-    sigY += 2.5;
+    sigY += 3;
 
     const halfW = (contentWidth - 4) / 2;
     const custBoxH = 38;
@@ -557,33 +557,33 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         try {
             doc.setDrawColor(148, 163, 184);
             doc.setLineWidth(0.25);
-            doc.rect(margin + halfW - 15.5, sigY + 6.8, 13, 15.5);
-            doc.addImage(snap.customer.photoData, detectPdfImgFmt(snap.customer.photoData), margin + halfW - 15, sigY + 7.3, 12, 14.5);
+            doc.rect(margin + halfW - 15.5, sigY + 7.2, 13, 15.5);
+            doc.addImage(snap.customer.photoData, detectPdfImgFmt(snap.customer.photoData), margin + halfW - 15, sigY + 7.7, 12, 14.5);
         } catch {
             // Skip invalid image data safely
         }
     }
     drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '2. CO-BORROWER 1', [
-        'Full Name: _______________________________________',
-        'Mobile No (Optional): _____________________________'
+        'Full Name: _____________________________',
+        'Mobile No (Opt.): _______________________'
     ]);
     sigY += custBoxH + 3.5;
     drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '3. CO-BORROWER 2', [
-        'Full Name: _______________________________________',
-        'Mobile No (Optional): _____________________________'
+        'Full Name: _____________________________',
+        'Mobile No (Opt.): _______________________'
     ]);
     drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '4. GUARANTOR / ADDITIONAL SIGNATORY', [
-        'Full Name: _______________________________________',
-        'Mobile No (Optional): _____________________________'
+        'Full Name: _____________________________',
+        'Mobile No (Opt.): _______________________'
     ]);
     sigY += custBoxH + 6;
 
     // B. FINANCIER / AUTHORIZED SIGNATORY + BUSINESS STAMP
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
+    doc.setFontSize(9.8);
     doc.setTextColor(30, 58, 138);
     doc.text('B. FINANCIER AUTHORIZATION & OFFICIAL SEAL / STAMP', margin, sigY);
-    sigY += 2.5;
+    sigY += 3;
 
     const finBoxH = 40;
     const finLeftW = contentWidth * 0.63;
@@ -598,32 +598,32 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     doc.roundedRect(margin + finLeftW + 4, sigY, sealW, finBoxH, 1.8, 1.8, 'S');
     doc.setLineDashPattern([], 0);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
+    doc.setFontSize(8.8);
     doc.setTextColor(100, 116, 139);
     doc.text('BUSINESS STAMP / SEAL', margin + finLeftW + 4 + sealW / 2, sigY + finBoxH / 2 + 1, { align: 'center' });
     sigY += finBoxH + 6;
 
     // C. WITNESS SIGNATURES (2 separate large blocks side-by-side / stacked)
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
+    doc.setFontSize(9.8);
     doc.setTextColor(30, 58, 138);
     doc.text('C. INDEPENDENT WITNESS SIGNATURES (TWO WITNESSES MANDATORY)', margin, sigY);
-    sigY += 2.5;
+    sigY += 3;
 
-    const witBoxH = 46;
+    const witBoxH = 48;
     drawSignatureBox(doc, margin, sigY, halfW, witBoxH, 'WITNESS 1 DETAILS & SIGNATURE', [
-        'Full Name: _______________________________________',
-        "Father's Name (Opt.): _____________________________",
-        'Mobile No: ___________________  PIN: ______________',
-        'Full Address: _____________________________________',
-        '_________________________________________________'
+        'Full Name: _____________________________',
+        "Father's Name (Opt.): ___________________",
+        'Mobile: _______________  PIN: ___________',
+        'Full Address: ___________________________',
+        '_______________________________________'
     ]);
     drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, witBoxH, 'WITNESS 2 DETAILS & SIGNATURE', [
-        'Full Name: _______________________________________',
-        "Father's Name (Opt.): _____________________________",
-        'Mobile No: ___________________  PIN: ______________',
-        'Full Address: _____________________________________',
-        '_________________________________________________'
+        'Full Name: _____________________________',
+        "Father's Name (Opt.): ___________________",
+        'Mobile: _______________  PIN: ___________',
+        'Full Address: ___________________________',
+        '_______________________________________'
     ]);
 
     // ---------- RUNNING HEADER (PAGES 2..N) & FOOTER (ALL PAGES 1..N) ----------
@@ -632,24 +632,24 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         doc.setPage(i);
         if (i > 1) {
             doc.setFillColor(248, 250, 252);
-            doc.rect(0, 0, pageWidth, 19, 'F');
+            doc.rect(0, 0, pageWidth, 20, 'F');
             doc.setDrawColor(203, 213, 225);
             doc.setLineWidth(0.3);
-            doc.line(margin, 19, pageWidth - margin, 19);
+            doc.line(margin, 20, pageWidth - margin, 20);
 
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8);
+            doc.setFontSize(9.2);
             doc.setTextColor(15, 23, 42);
-            doc.text(`${snap.financier.businessName} — EMI FINANCE AGREEMENT`, margin, 8.5);
+            doc.text(`${snap.financier.businessName} — EMI FINANCE AGREEMENT`, margin, 8.8);
 
             doc.setFont('helvetica', 'bold');
             doc.setTextColor(isCustomerCopy ? 37 : 5, isCustomerCopy ? 99 : 150, isCustomerCopy ? 235 : 105);
-            doc.text(normalizedCopy, pageWidth - margin, 8.5, { align: 'right' });
+            doc.text(normalizedCopy, pageWidth - margin, 8.8, { align: 'right' });
 
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7.2);
+            doc.setFontSize(8.4);
             doc.setTextColor(71, 85, 105);
-            doc.text(`Agreement No: ${snap.agreementNumber}   |   Borrower: ${snap.customer.name} (${snap.finance.accountCode})`, margin, 14.5);
+            doc.text(`Agreement No: ${snap.agreementNumber}   |   Borrower: ${snap.customer.name} (${snap.finance.accountCode})`, margin, 15.2);
         }
 
         // Consistent institutional footer on EVERY page
@@ -659,10 +659,10 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         doc.line(margin, footY - 4, pageWidth - margin, footY - 4);
 
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.9);
+        doc.setFontSize(8.2);
         doc.setTextColor(100, 116, 139);
         const contactLeft = [snap.financier.businessName, snap.financier.businessPhone].filter(Boolean).join(' · ');
-        doc.text(contactLeft.slice(0, 62), margin, footY);
+        doc.text(contactLeft.slice(0, 56), margin, footY);
         doc.text(`${snap.agreementNumber} (${normalizedCopy})`, pageWidth / 2, footY, { align: 'center' });
         doc.setFont('helvetica', 'bold');
         doc.text(`Page ${i} of ${totalPages}`, pageWidth - margin, footY, { align: 'right' });
@@ -722,72 +722,72 @@ export async function generateReceiptPdf(receipt) {
 
     // Top Navy Banner (matching Agreement PDF design)
     doc.setFillColor(15, 23, 42);
-    doc.rect(0, 0, pageWidth, 29, 'F');
+    doc.rect(0, 0, pageWidth, 31, 'F');
     doc.setFillColor(37, 99, 235);
-    doc.rect(0, 29, pageWidth, 1.4, 'F');
+    doc.rect(0, 31, pageWidth, 1.4, 'F');
 
     doc.setFillColor(255, 255, 255);
-    doc.roundedRect(margin, 6, 15, 15, 2, 2, 'F');
+    doc.roundedRect(margin, 6, 16, 16, 2, 2, 'F');
     if (logoDataUri) {
         try {
-            doc.addImage(logoDataUri, 'PNG', margin + 1.5, 7.5, 12, 12);
+            doc.addImage(logoDataUri, 'PNG', margin + 1.5, 7.5, 13, 13);
         } catch {
             doc.setTextColor(37, 99, 235);
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(7.5);
-            doc.text('BP', margin + 7.5, 14.5, { align: 'center' });
+            doc.setFontSize(8.5);
+            doc.text('BP', margin + 8, 15, { align: 'center' });
         }
     } else {
         doc.setTextColor(37, 99, 235);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.5);
-        doc.text('BP', margin + 7.5, 14.5, { align: 'center' });
+        doc.setFontSize(8.5);
+        doc.text('BP', margin + 8, 15, { align: 'center' });
     }
 
-    const titleX = margin + 19;
+    const titleX = margin + 20;
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13.5);
-    doc.text(bizName.toUpperCase(), titleX, 12.2, { maxWidth: contentWidth - 72 });
+    doc.setFontSize(15);
+    doc.text(bizName.toUpperCase(), titleX, 12.6, { maxWidth: contentWidth - 74 });
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.8);
+    doc.setFontSize(9);
     doc.setTextColor(203, 213, 225);
     const contactLine = [bizAddress, bizPhone ? `Ph: ${bizPhone}` : ''].filter(Boolean).join('  |  ');
     if (contactLine) {
-        doc.text(contactLine, titleX, 18.2, { maxWidth: contentWidth - 72 });
+        doc.text(contactLine, titleX, 18.8, { maxWidth: contentWidth - 74 });
     }
 
     const badgeFill = isForeclosure ? [217, 119, 6] : [5, 150, 105];
     doc.setFillColor(...badgeFill);
-    doc.roundedRect(pageWidth - margin - 46, 5.5, 46, 7.2, 1.5, 1.5, 'F');
+    doc.roundedRect(pageWidth - margin - 48, 5, 48, 7.8, 1.5, 1.5, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.8);
-    doc.text(isForeclosure ? 'FORECLOSURE RECEIPT' : 'PAYMENT RECEIPT', pageWidth - margin - 23, 10.2, { align: 'center' });
+    doc.setFontSize(8.8);
+    doc.text(isForeclosure ? 'FORECLOSURE RECEIPT' : 'PAYMENT RECEIPT', pageWidth - margin - 24, 10.2, { align: 'center' });
 
-    doc.setFontSize(7.4);
+    doc.setFontSize(8.5);
     doc.setTextColor(226, 232, 240);
-    doc.text(`RCPT: ${rcptNo}`, pageWidth - margin, 16.8, { align: 'right' });
-    doc.text(`DATE: ${receipt.paymentDate || '-'}`, pageWidth - margin, 21.4, { align: 'right' });
-    doc.text(`A/C: ${receipt.accountCode || '-'}`, pageWidth - margin, 26, { align: 'right' });
+    doc.text(`RCPT: ${rcptNo}`, pageWidth - margin, 17.6, { align: 'right' });
+    doc.text(`DATE: ${receipt.paymentDate || '-'}`, pageWidth - margin, 22.4, { align: 'right' });
+    doc.text(`A/C: ${receipt.accountCode || '-'}`, pageWidth - margin, 27.2, { align: 'right' });
 
     // Document Title
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text(isForeclosure ? 'OFFICIAL FORECLOSURE & SETTLEMENT RECEIPT' : 'OFFICIAL EMI PAYMENT RECEIPT', pageWidth / 2, 37.5, { align: 'center' });
+    doc.setFontSize(13);
+    doc.text(isForeclosure ? 'OFFICIAL FORECLOSURE & SETTLEMENT RECEIPT' : 'OFFICIAL EMI PAYMENT RECEIPT', pageWidth / 2, 39.5, { align: 'center' });
     doc.setDrawColor(203, 213, 225);
     doc.setLineWidth(0.35);
-    doc.line(margin, 40.5, pageWidth - margin, 40.5);
+    doc.line(margin, 42.5, pageWidth - margin, 42.5);
 
     const drawBanner = (label, yPos) => {
         doc.setFillColor(30, 58, 138);
-        doc.rect(margin, yPos, contentWidth, 6.2, 'F');
+        doc.rect(margin, yPos, contentWidth, 6.8, 'F');
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8.2);
-        doc.text(label, margin + 2.5, yPos + 4.3);
-        return yPos + 6.2;
+        doc.setFontSize(9.2);
+        doc.text(label, margin + 2.5, yPos + 4.7);
+        return yPos + 6.8;
     };
 
     const modeDisplay = [
@@ -797,17 +797,17 @@ export async function generateReceiptPdf(receipt) {
     ].filter(Boolean).join(' ');
 
     // Section 1: Customer & Transaction Details
-    const s1Y = drawBanner('1. RECEIPT, CUSTOMER & PAYMENT DETAILS', 43.5);
+    const s1Y = drawBanner('1. RECEIPT, CUSTOMER & PAYMENT DETAILS', 45.5);
     doc.autoTable({
         startY: s1Y,
         margin: { left: margin, right: margin },
         theme: 'grid',
-        styles: { font: 'helvetica', fontSize: 8.2, cellPadding: 2.3, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        styles: { font: 'helvetica', fontSize: 9.4, cellPadding: 2.5, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
         columnStyles: {
-            0: { fontStyle: 'bold', cellWidth: 33, fillColor: [248, 250, 252] },
-            1: { cellWidth: contentWidth / 2 - 33 },
-            2: { fontStyle: 'bold', cellWidth: 33, fillColor: [248, 250, 252] },
-            3: { cellWidth: contentWidth / 2 - 33 }
+            0: { fontStyle: 'bold', cellWidth: 36, fillColor: [248, 250, 252] },
+            1: { cellWidth: contentWidth / 2 - 36 },
+            2: { fontStyle: 'bold', cellWidth: 36, fillColor: [248, 250, 252] },
+            3: { cellWidth: contentWidth / 2 - 36 }
         },
         body: [
             ['Receipt Number', rcptNo, 'Payment Date', String(receipt.paymentDate || '-')],
@@ -843,10 +843,10 @@ export async function generateReceiptPdf(receipt) {
         startY: s2Y,
         margin: { left: margin, right: margin },
         theme: 'grid',
-        styles: { font: 'helvetica', fontSize: 8.2, cellPadding: 2.3, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
-        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold' },
+        styles: { font: 'helvetica', fontSize: 9.4, cellPadding: 2.5, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.4 },
         columnStyles: {
-            0: { fontStyle: 'bold', cellWidth: 44 },
+            0: { fontStyle: 'bold', cellWidth: 46 },
             1: { halign: 'right' },
             2: { halign: 'right' },
             3: { halign: 'right', fontStyle: 'bold' }
@@ -864,7 +864,7 @@ export async function generateReceiptPdf(receipt) {
         startY: s3Y,
         margin: { left: margin, right: margin },
         theme: 'grid',
-        styles: { font: 'helvetica', fontSize: 8.6, cellPadding: 2.8, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        styles: { font: 'helvetica', fontSize: 9.6, cellPadding: 3, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
         columnStyles: {
             0: { fontStyle: 'bold', cellWidth: 52, fillColor: [248, 250, 252] },
             1: { halign: 'right', fontStyle: 'bold' },
@@ -873,9 +873,9 @@ export async function generateReceiptPdf(receipt) {
         },
         body: [[
             'TOTAL AMOUNT PAID',
-            { content: formatPdfINR(receipt.amount || 0), styles: { fillColor: [220, 252, 231], textColor: [5, 150, 105], fontSize: 9.8 } },
+            { content: formatPdfINR(receipt.amount || 0), styles: { fillColor: [220, 252, 231], textColor: [5, 150, 105], fontSize: 10.8 } },
             'BALANCE AFTER PAYMENT',
-            { content: outAfter <= 0 ? `${formatPdfINR(0)} (CLOSED)` : formatPdfINR(outAfter), styles: { fillColor: [239, 246, 255], textColor: [37, 99, 235], fontSize: 9.4 } }
+            { content: outAfter <= 0 ? `${formatPdfINR(0)} (CLOSED)` : formatPdfINR(outAfter), styles: { fillColor: [239, 246, 255], textColor: [37, 99, 235], fontSize: 10.4 } }
         ]]
     });
 
@@ -884,7 +884,7 @@ export async function generateReceiptPdf(receipt) {
     // Section 4: Notes & Authorized Receiver Signatory Box
     const leftW = contentWidth * 0.58;
     const rightW = contentWidth - leftW - 4;
-    const boxH = 26;
+    const boxH = 28;
     doc.setDrawColor(203, 213, 225);
     doc.setFillColor(248, 250, 252);
     doc.roundedRect(margin, curY, leftW, boxH, 1.5, 1.5, 'FD');
@@ -892,28 +892,28 @@ export async function generateReceiptPdf(receipt) {
 
     doc.setTextColor(30, 58, 138);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.text('RECEIPT DECLARATION & NOTE', margin + 3, curY + 5);
+    doc.setFontSize(9);
+    doc.text('RECEIPT DECLARATION & NOTE', margin + 3, curY + 5.5);
     doc.setTextColor(71, 85, 105);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.6);
+    doc.setFontSize(8.8);
     const footerNote = String(receipt.receiptFooter || 'Thank you for your timely EMI payment.').trim();
-    doc.text(`${footerNote}\nThis receipt is system-verified against Finance Account ${receipt.accountCode || '-'}.`, margin + 3, curY + 10.5, { maxWidth: leftW - 6 });
+    doc.text(`${footerNote}\nThis receipt is system-verified against Finance Account ${receipt.accountCode || '-'}.`, margin + 3, curY + 11.5, { maxWidth: leftW - 6 });
 
     const rx = margin + leftW + 4;
     doc.setTextColor(30, 58, 138);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.text('AUTHORIZED RECEIVER / CASHIER', rx + 3, curY + 5);
+    doc.setFontSize(9);
+    doc.text('AUTHORIZED RECEIVER / CASHIER', rx + 3, curY + 5.5);
     doc.setTextColor(30, 41, 59);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.6);
-    doc.text(`Issued By: ${String(receipt.issuedBy || 'Staff')}`, rx + 3, curY + 10);
+    doc.setFontSize(8.8);
+    doc.text(`Issued By: ${String(receipt.issuedBy || 'Staff')}`, rx + 3, curY + 11);
     doc.setDrawColor(148, 163, 184);
-    doc.line(rx + 3, curY + 20.5, rx + rightW - 3, curY + 20.5);
-    doc.setFontSize(6.8);
+    doc.line(rx + 3, curY + 21.5, rx + rightW - 3, curY + 21.5);
+    doc.setFontSize(7.8);
     doc.setTextColor(100, 116, 139);
-    doc.text('Signature / Business Stamp', rx + 3, curY + 24);
+    doc.text('Signature / Business Stamp', rx + 3, curY + 25.5);
 
     // Page Footer
     const totalPages = doc.getNumberOfPages();
@@ -924,10 +924,10 @@ export async function generateReceiptPdf(receipt) {
         doc.setLineWidth(0.2);
         doc.line(margin, footY - 3, pageWidth - margin, footY - 3);
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7);
+        doc.setFontSize(8);
         doc.setTextColor(100, 116, 139);
         const leftTxt = [bizName, bizPhone].filter(Boolean).join(' · ');
-        doc.text(leftTxt.slice(0, 62), margin, footY);
+        doc.text(leftTxt.slice(0, 56), margin, footY);
         doc.text(`${rcptNo} (${receipt.accountCode || '-'})`, pageWidth / 2, footY, { align: 'center' });
         doc.setFont('helvetica', 'bold');
         doc.text(`Page ${i} of ${totalPages}`, pageWidth - margin, footY, { align: 'right' });

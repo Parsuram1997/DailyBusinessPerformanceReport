@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v153'; // Make Manage EMI top action buttons equal full-width 3-column grid on mobile
+const CACHE_NAME = 'biz-report-v154'; // Increase font sizes in EMI Agreement & Receipt PDFs for crisp readability
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
