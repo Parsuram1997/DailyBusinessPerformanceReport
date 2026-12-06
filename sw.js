@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v132'; // Sync combined Daily + Mobile Finance Pending on Add Entry without double counting
+const CACHE_NAME = 'biz-report-v133'; // Protect manually saved Daily Record entries from stale EMI link rollbacks
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

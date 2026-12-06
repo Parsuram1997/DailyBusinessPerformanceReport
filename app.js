@@ -506,6 +506,7 @@ async function saveEntry(entry) {
         // Ensure id property is a valid string if it exists in the object
         const dataToSave = { ...entry };
         dataToSave.id = id;
+        dataToSave.lastManualSaveAt = new Date().toISOString();
 
         await setDoc(docRef, dataToSave);
         return { message: "Entry saved" };

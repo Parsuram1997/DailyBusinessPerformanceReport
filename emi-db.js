@@ -153,6 +153,15 @@ function applyMultiDailyEntryDeltas(tx, entrySnap, entryRef, movements) {
     return true;
 }
 
+function shouldApplyRollbackToEntry(entrySnap, linkCreatedAt) {
+    if (!entrySnap || !entrySnap.exists()) return false;
+    const entryData = entrySnap.data() || {};
+    if (entryData.lastManualSaveAt && linkCreatedAt && String(linkCreatedAt) < String(entryData.lastManualSaveAt)) {
+        return false;
+    }
+    return true;
+}
+
 function applyDailyEntryDelta(tx, entrySnap, entryRef, delta, mode, onlineAccount) {
     return applyMultiDailyEntryDeltas(tx, entrySnap, entryRef, [{ delta, mode, onlineAccount, affectIncome: true }]);
 }
@@ -1641,7 +1650,10 @@ export async function reverseEmiPayment(paymentId, reason) {
                 nowIso
             }));
 
-            const revEntryUpdated = applyDailyEntryDelta(tx, entrySnap, entryRef, -round2(pay.amount), pay.mode, revOnlineAcct);
+            const canRevertEntry = shouldApplyRollbackToEntry(entrySnap, cashLinkPre.createdAt || pay.createdAt);
+            const revEntryUpdated = canRevertEntry
+                ? applyDailyEntryDelta(tx, entrySnap, entryRef, -round2(pay.amount), pay.mode, revOnlineAcct)
+                : false;
 
             tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_${revPaymentId}`), {
                 id: `link_${revPaymentId}`,
@@ -2183,7 +2195,8 @@ async function revertDailyLinksAndTxns(links, { extraDailyTxnIds = [], extraQuer
                 delta: -round2(link.amount || 0),
                 mode: link.mode,
                 onlineAccount: link.onlineAccount || '',
-                affectIncome: link.direction !== 'OUT'
+                affectIncome: link.direction !== 'OUT',
+                createdAt: link.createdAt || ''
             });
         }
     });
@@ -2193,7 +2206,10 @@ async function revertDailyLinksAndTxns(links, { extraDailyTxnIds = [], extraQuer
             const entryRef = doc(db, 'entries', entryId);
             const entrySnap = await tx.get(entryRef);
             if (entrySnap.exists()) {
-                applyMultiDailyEntryDeltas(tx, entrySnap, entryRef, movements);
+                const eligible = movements.filter(m => shouldApplyRollbackToEntry(entrySnap, m.createdAt));
+                if (eligible.length > 0) {
+                    applyMultiDailyEntryDeltas(tx, entrySnap, entryRef, eligible);
+                }
             }
         });
     }
