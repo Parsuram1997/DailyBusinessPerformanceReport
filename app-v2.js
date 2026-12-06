@@ -11268,7 +11268,17 @@ async function initDailyTxn() {
                                 if (accNumber) d2Arr.push(accNumber);
                                 if (txn.extraDetails) d2Arr.push(txn.extraDetails);
                                 if (txn.address) d2Arr.push(txn.address);
-                            } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txn.type)) {
+                            } else if (txn.type === 'EMI_DISBURSEMENT') {
+                                if (txn.customerName) {
+                                    d1 = `${txn.customerName}${txn.emiAccountCode ? ` (${txn.emiAccountCode})` : ''}`;
+                                    if (txn.dealerName) d2Arr.push(`Dealer: ${txn.dealerName}`);
+                                    if (txn.remark) d2Arr.push(txn.remark);
+                                } else {
+                                    d1 = txn.note || 'Shop Payout';
+                                    if (txn.remark) d2Arr.push(txn.remark);
+                                }
+                                if (txn.extraDetails) d2Arr.push(txn.extraDetails);
+                            } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_REVERSAL'].includes(txn.type)) {
                                 d1 = txn.note || txn.customerName || (txn.type === 'DAILY_EXPENSE' ? 'Daily Expense' : 'No Name');
                                 if (txn.remark) d2Arr.push(txn.remark);
                                 if (txn.extraDetails) d2Arr.push(txn.extraDetails);
@@ -11785,7 +11795,17 @@ async function initDailyTxn() {
             if (accNumber) d2Arr.push(accNumber);
             if (txn.extraDetails) d2Arr.push(txn.extraDetails);
             if (txn.address) d2Arr.push(txn.address);
-        } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txn.type)) {
+        } else if (txn.type === 'EMI_DISBURSEMENT') {
+            if (txn.customerName) {
+                d1 = `${txn.customerName}${txn.emiAccountCode ? ` (${txn.emiAccountCode})` : ''}`;
+                if (txn.dealerName) d2Arr.push(`Dealer: ${txn.dealerName}`);
+                if (txn.remark) d2Arr.push(txn.remark);
+            } else {
+                d1 = txn.note || 'Shop Payout';
+                if (txn.remark) d2Arr.push(txn.remark);
+            }
+            if (txn.extraDetails) d2Arr.push(txn.extraDetails);
+        } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_REVERSAL'].includes(txn.type)) {
             d1 = txn.note || txn.customerName || (txn.type === 'DAILY_EXPENSE' ? 'Daily Expense' : 'No Name');
             if (txn.remark) d2Arr.push(txn.remark);
             if (txn.extraDetails) d2Arr.push(txn.extraDetails);

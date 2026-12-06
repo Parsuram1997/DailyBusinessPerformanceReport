@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v146'; // Log Upfront Processing Fees as PROCESSING_FEE income in Daily Txn
+const CACHE_NAME = 'biz-report-v147'; // Show Borrower Name first on EMI_DISBURSEMENT Details column
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
