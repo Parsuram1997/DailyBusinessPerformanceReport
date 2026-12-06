@@ -109,7 +109,7 @@ async function renderActiveView() {
         case 'schedule': return renderScheduleView(container, ctx);
         default: {
             try {
-                const ops = await import('./emi-views-ops.js?v=158');
+                const ops = await import('./emi-views-ops.js?v=159');
                 if (ctx.activeView === 'agreements') return ops.renderAgreementsView(container, ctx);
                 if (ctx.activeView === 'collection') return ops.renderCollectionView(container, ctx);
                 if (ctx.activeView === 'overdue') return ops.renderOverdueView(container, ctx);

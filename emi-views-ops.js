@@ -41,6 +41,16 @@ function esc(str) {
         .replace(/"/g, '&quot;');
 }
 
+function renderCustomerAvatar(customerObj, fallbackName = '', fallbackPhoto = '', sizeCls = 'size-8 sm:size-9') {
+    const src = customerObj?.photoData || fallbackPhoto || '';
+    const label = String(customerObj?.name || fallbackName || '?').trim();
+    const initial = esc(label.charAt(0).toUpperCase() || '?');
+    if (src && src.startsWith('data:image/')) {
+        return `<img src="${src}" alt="${esc(label)}" class="${sizeCls} rounded-xl object-cover border border-blue-500/25 shrink-0">`;
+    }
+    return `<div class="${sizeCls} rounded-xl bg-blue-600/15 text-blue-500 font-black text-xs flex items-center justify-center border border-blue-500/25 shrink-0">${initial}</div>`;
+}
+
 function makeClientIdem() {
     const r = (typeof crypto !== 'undefined' && crypto.randomUUID)
         ? crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase()
@@ -284,6 +294,7 @@ export function renderCollectionView(container, ctx) {
                     <table class="w-full text-left text-xs border-collapse">
                         <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] uppercase text-slate-500">
                             <tr>
+                                <th class="py-2 px-2.5 w-9 text-center">#</th>
                                 <th class="py-2 px-2.5">Date / Receipt</th>
                                 <th class="py-2 px-2.5">Customer / Loan</th>
                                 <th class="py-2 px-2.5">Mode / Link</th>
@@ -382,22 +393,30 @@ export function renderCollectionView(container, ctx) {
             : state.payments;
 
         if (visiblePayments.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 font-bold">${payHistoryFilter === 'ACTIVE' ? 'No active posted EMI payments. Switch to "All History" to view reversed records.' : 'No EMI payments collected yet.'}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 font-bold">${payHistoryFilter === 'ACTIVE' ? 'No active posted EMI payments. Switch to "All History" to view reversed records.' : 'No EMI payments collected yet.'}</td></tr>`;
             return;
         }
 
-        tbody.innerHTML = visiblePayments.map(p => {
+        const payCustomerMap = new Map((state.customers || []).map(c => [c.id, c]));
+        tbody.innerHTML = visiblePayments.map((p, idx) => {
             const isRev = p.status === 'REVERSED' || p.isReversal;
+            const custObj = payCustomerMap.get(p.customerId);
             return `
                 <tr class="${isRev ? 'opacity-60 hover:opacity-100' : ''} hover:bg-blue-500/5 transition-opacity">
+                    <td class="py-2 px-2.5 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
                     <td class="py-2 px-2.5">
                         <div class="font-bold">${esc(p.paymentDate)}</div>
                         <div class="text-[10px] font-mono text-blue-500">${esc(p.receiptNo || p.paymentId)}</div>
                         ${p.isReversal && p.notes ? `<div class="text-[9px] text-rose-400 truncate max-w-[175px]">${esc(p.notes)}</div>` : ''}
                     </td>
                     <td class="py-2 px-2.5">
-                        <div class="font-black text-slate-900 dark:text-white">${esc(p.customerName)}</div>
-                        <div class="text-[10px] text-slate-500">${esc(p.accountCode)}</div>
+                        <div class="flex items-center gap-2">
+                            ${renderCustomerAvatar(custObj, p.customerName, '', 'size-8')}
+                            <div class="min-w-0">
+                                <div class="font-black text-slate-900 dark:text-white truncate">${esc(p.customerName)}</div>
+                                <div class="text-[10px] text-slate-500 truncate">${esc(p.accountCode)}</div>
+                            </div>
+                        </div>
                     </td>
                     <td class="py-2 px-2.5">
                         <span class="px-2 py-0.5 rounded text-[10px] font-black ${p.mode === 'CASH' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-blue-500/15 text-blue-500'}">${esc(p.mode)}${p.onlineAccount ? ` · ${esc(p.onlineAccount)}` : ''}</span>
@@ -719,11 +738,7 @@ export function renderOverdueView(container, ctx) {
         }
         tbody.innerHTML = list.map((r, idx) => {
             const custObj = customerMap.get(r.customerId);
-            const photoSrc = custObj?.photoData || '';
-            const custInitial = esc((r.customerName || '?').trim().charAt(0).toUpperCase() || '?');
-            const avatarHtml = photoSrc && photoSrc.startsWith('data:image/')
-                ? `<img src="${photoSrc}" alt="${esc(r.customerName)}" class="size-8 sm:size-9 rounded-xl object-cover border border-blue-500/25 shrink-0">`
-                : `<div class="size-8 sm:size-9 rounded-xl bg-blue-600/15 text-blue-500 font-black text-xs flex items-center justify-center border border-blue-500/25 shrink-0">${custInitial}</div>`;
+            const avatarHtml = renderCustomerAvatar(custObj, r.customerName);
             const diffDays = Math.round((tMs - new Date(r.dueDate).getTime()) / 86400000);
             const aging = diffDays > 0
                 ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 text-[10px] font-black">${diffDays}d Overdue</span>`
@@ -785,6 +800,7 @@ export function renderLedgerView(container, ctx) {
                 <table class="w-full text-left text-xs border-collapse">
                     <thead>
                         <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
+                            <th class="py-2 px-3 w-10 text-center">#</th>
                             <th class="py-2 px-3">Date</th>
                             <th class="py-2 px-3">Customer / Loan</th>
                             <th class="py-2 px-3">Entry Type</th>
@@ -800,25 +816,38 @@ export function renderLedgerView(container, ctx) {
         </div>
     `;
 
+    const customerMap = new Map((state.customers || []).map(c => [c.id, c]));
     const draw = () => {
         const custId = document.getElementById('ldg-cust-sel').value;
         const rows = state.ledger.filter(l => custId === 'ALL' || l.customerId === custId);
         const tbody = document.getElementById('ldg-tbody');
         if (rows.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 font-sans font-bold">No ledger entries recorded.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-400 font-sans font-bold">No ledger entries recorded.</td></tr>`;
             return;
         }
-        tbody.innerHTML = rows.map(l => `
+        tbody.innerHTML = rows.map((l, idx) => {
+            const custObj = customerMap.get(l.customerId);
+            return `
             <tr class="hover:bg-blue-500/5">
-                <td class="py-2 px-3">${esc(l.date)}</td>
-                <td class="py-2 px-3 font-sans"><div class="font-bold">${esc(l.customerName)}</div><div class="text-[10px] text-slate-500">${esc(l.accountCode)}</div></td>
-                <td class="py-2 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-800">${esc(l.type)}</span></td>
-                <td class="py-2 px-3 font-sans text-[11px]">${esc(l.description)}</td>
-                <td class="py-2 px-3 text-right text-rose-500 font-bold">${l.debit ? formatINR(l.debit) : '-'}</td>
-                <td class="py-2 px-3 text-right text-emerald-500 font-bold">${l.credit ? formatINR(l.credit) : '-'}</td>
-                <td class="py-2 px-3 text-right font-black">${formatINR(l.runningBalance)}</td>
+                <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
+                <td class="py-2.5 px-3 whitespace-nowrap">${esc(l.date)}</td>
+                <td class="py-2.5 px-3 font-sans">
+                    <div class="flex items-center gap-2.5">
+                        ${renderCustomerAvatar(custObj, l.customerName)}
+                        <div class="min-w-0">
+                            <div class="font-bold truncate">${esc(l.customerName)}</div>
+                            <div class="text-[10px] text-slate-500 truncate">${esc(l.accountCode)}</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-800">${esc(l.type)}</span></td>
+                <td class="py-2.5 px-3 font-sans text-[11px]">${esc(l.description)}</td>
+                <td class="py-2.5 px-3 text-right text-rose-500 font-bold">${l.debit ? formatINR(l.debit) : '-'}</td>
+                <td class="py-2.5 px-3 text-right text-emerald-500 font-bold">${l.credit ? formatINR(l.credit) : '-'}</td>
+                <td class="py-2.5 px-3 text-right font-black">${formatINR(l.runningBalance)}</td>
             </tr>
-        `).join('');
+        `;
+        }).join('');
     };
     draw();
     document.getElementById('ldg-cust-sel')?.addEventListener('change', draw);
@@ -835,12 +864,13 @@ export function renderReceiptsView(container, ctx) {
                     <span class="material-symbols-outlined text-blue-500">receipt</span>
                     Payment Receipts (${state.receipts.length})
                 </h2>
-                <input id="rcpt-search" type="search" placeholder="Search receipt #, customer, loan..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold w-60">
+                <input id="rcpt-search" type="search" placeholder="Search receipt #, customer, loan..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold w-full sm:w-60">
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs border-collapse">
                     <thead>
                         <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
+                            <th class="py-2 px-3 w-10 text-center">#</th>
                             <th class="py-2 px-3">Receipt No</th>
                             <th class="py-2 px-3">Date</th>
                             <th class="py-2 px-3">Customer / Account</th>
@@ -855,19 +885,31 @@ export function renderReceiptsView(container, ctx) {
         </div>
     `;
 
+    const rcptCustomerMap = new Map((state.customers || []).map(c => [c.id, c]));
     const draw = (q = '') => {
         const term = q.trim().toLowerCase();
         const rows = state.receipts.filter(r => !term || `${r.receiptNo} ${r.customerName} ${r.accountCode} ${r.mode}`.toLowerCase().includes(term));
         const tbody = document.getElementById('rcpt-tbody');
         if (rows.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 font-bold">No receipts issued yet.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 font-bold">No receipts issued yet.</td></tr>`;
             return;
         }
-        tbody.innerHTML = rows.map(r => `
+        tbody.innerHTML = rows.map((r, idx) => {
+            const custObj = rcptCustomerMap.get(r.customerId);
+            return `
             <tr class="hover:bg-blue-500/5">
+                <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
                 <td class="py-2.5 px-3 font-mono font-black text-blue-500">${esc(r.receiptNo)}</td>
-                <td class="py-2.5 px-3 font-mono">${esc(r.paymentDate)}</td>
-                <td class="py-2.5 px-3"><div class="font-bold">${esc(r.customerName)}</div><div class="text-[10px] text-slate-500">${esc(r.accountCode)} · ${esc(r.productName)}</div></td>
+                <td class="py-2.5 px-3 font-mono whitespace-nowrap">${esc(r.paymentDate)}</td>
+                <td class="py-2.5 px-3">
+                    <div class="flex items-center gap-2.5">
+                        ${renderCustomerAvatar(custObj, r.customerName)}
+                        <div class="min-w-0">
+                            <div class="font-bold truncate">${esc(r.customerName)}</div>
+                            <div class="text-[10px] text-slate-500 truncate">${esc(r.accountCode)} · ${esc(r.productName)}</div>
+                        </div>
+                    </div>
+                </td>
                 <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-800">${esc(r.mode)}${r.onlineAccount ? ` · ${esc(r.onlineAccount)}` : ''}</span></td>
                 <td class="py-2.5 px-3 text-right font-mono font-black text-emerald-500">${formatINR(r.amount)}</td>
                 <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
@@ -876,7 +918,8 @@ export function renderReceiptsView(container, ctx) {
                     ${isAdmin && r.paymentId ? `<button data-del-rcpt-pay="${esc(r.paymentId)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[11px] font-bold cursor-pointer">Delete</button>` : ''}
                 </td>
             </tr>
-        `).join('');
+        `;
+        }).join('');
 
         tbody.querySelectorAll('[data-open-rcpt]').forEach(b => {
             b.onclick = () => {
@@ -1398,11 +1441,7 @@ export function renderAgreementsView(container, ctx) {
         tbody.innerHTML = rows.map((a, idx) => {
             const snapFin = a.snapshot?.finance || {};
             const custObj = (state.customers || []).find(c => c.id === a.customerId);
-            const photoSrc = custObj?.photoData || a.snapshot?.customer?.photoData || '';
-            const custInitial = esc((a.customerName || '?').trim().charAt(0).toUpperCase() || '?');
-            const avatarHtml = photoSrc && photoSrc.startsWith('data:image/')
-                ? `<img src="${photoSrc}" alt="${esc(a.customerName)}" class="size-9 rounded-xl object-cover border border-blue-500/25 shrink-0">`
-                : `<div class="size-9 rounded-xl bg-blue-600/15 text-blue-500 font-black text-xs flex items-center justify-center border border-blue-500/25 shrink-0">${custInitial}</div>`;
+            const avatarHtml = renderCustomerAvatar(custObj, a.customerName, a.snapshot?.customer?.photoData || '', 'size-9');
             const highlightCls = ctx.selectedAgreementId === a.id ? 'bg-blue-500/10' : 'hover:bg-blue-500/5';
             return `
                 <tr class="${highlightCls} transition-colors">

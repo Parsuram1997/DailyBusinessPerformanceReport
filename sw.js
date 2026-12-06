@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v158'; // Show Serial Number & Customer Photo on Pending & Overdue Installments table
+const CACHE_NAME = 'biz-report-v159'; // Add Serial Number & Customer Photo across Ledger, Receipts, Collection & Overdue tables
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
