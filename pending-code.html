@@ -694,7 +694,7 @@
             });
     };
 
-    const isAdmin = () => ((window.authGet && window.authGet('userRole')) || localStorage.getItem('auth_userRole') || localStorage.getItem('userRole') || sessionStorage.getItem('userRole')) === 'admin';
+    const isAdmin = () => String((window.authGet && window.authGet('userRole')) || localStorage.getItem('auth_userRole') || localStorage.getItem('userRole') || sessionStorage.getItem('userRole') || '').trim().toLowerCase() === 'admin';
 
     // Format currency helper
     const formatINR = (val) => '₹ ' + (parseFloat(val) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -1570,6 +1570,9 @@
                             <button onclick="openCustomerDetail('${safeKey}')" class="p-1.5 text-slate-400 hover:text-amber-500 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors" title="View customer transactions">
                                 <span class="material-symbols-outlined text-base">visibility</span>
                             </button>
+                            <button onclick="deleteCustomerPendingGroup('${safeKey}')" class="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer" title="Delete all pending records for ${escapeAttr(g.name)}">
+                                <span class="material-symbols-outlined text-base">delete</span>
+                            </button>
                         </div>
                     </td>
                     ` : ''}
@@ -1865,6 +1868,39 @@
                 console.error("Delete error:", err);
                 Swal.fire('Error', 'Failed to delete record: ' + err.message, 'error');
             }
+        }
+    };
+
+    // Admin Delete All Pending Records for a Customer Group from Main Table
+    window.deleteCustomerPendingGroup = async (customerKey) => {
+        if (!isAdmin()) {
+            Swal.fire({ icon: 'warning', title: 'Permission Denied', text: 'Only administrators can delete pending records.' });
+            return;
+        }
+        const g = customerGroupsMap.get(customerKey);
+        if (!g || !Array.isArray(g.txns) || g.txns.length === 0) return;
+        const result = await Swal.fire({
+            title: `Delete ${g.name}?`,
+            text: `Permanently deletes all ${g.txns.length} pending transaction(s) for ${g.name} (Added: ${formatINR(g.totalAdded)}, Removed: ${formatINR(g.totalRemoved)}).`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#e11d48',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: `Yes, Delete All (${g.txns.length})`
+        });
+        if (!result.isConfirmed) return;
+        try {
+            await Promise.all(g.txns.map(t => deleteDoc(doc(db, "daily_transactions", t.id))));
+            Swal.fire({
+                icon: 'success',
+                title: 'Deleted!',
+                text: `All ${g.txns.length} pending record(s) for ${g.name} deleted.`,
+                timer: 1400,
+                showConfirmButton: false
+            });
+        } catch (err) {
+            console.error("Delete group error:", err);
+            Swal.fire('Error', 'Failed to delete customer pending records: ' + err.message, 'error');
         }
     };
 

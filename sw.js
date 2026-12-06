@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v147'; // Show Borrower Name first on EMI_DISBURSEMENT Details column
+const CACHE_NAME = 'biz-report-v148'; // Add Admin delete button directly on Pending Transactions main customer rows
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
