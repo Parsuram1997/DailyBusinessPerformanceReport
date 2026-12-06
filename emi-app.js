@@ -17,7 +17,7 @@ import {
     renderAddCustomerView,
     renderAllCustomersView,
     renderScheduleView
-} from './emi-views-core.js';
+} from './emi-views-core.js?v=143';
 
 export const EMI_TABS = [
     { id: 'dashboard', label: 'EMI Dashboard', icon: 'dashboard' },
@@ -109,7 +109,7 @@ async function renderActiveView() {
         case 'schedule': return renderScheduleView(container, ctx);
         default: {
             try {
-                const ops = await import('./emi-views-ops.js');
+                const ops = await import('./emi-views-ops.js?v=143');
                 if (ctx.activeView === 'agreements') return ops.renderAgreementsView(container, ctx);
                 if (ctx.activeView === 'collection') return ops.renderCollectionView(container, ctx);
                 if (ctx.activeView === 'overdue') return ops.renderOverdueView(container, ctx);

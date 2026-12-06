@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v142'; // Auto-decrypt & pre-fill PAN, Aadhaar and AutoPay account when Admin edits customer
+const CACHE_NAME = 'biz-report-v143'; // Bust stale ES module cache on Manage EMI & force no-cache network fetch for HTML/JS
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -74,7 +74,7 @@ self.addEventListener('fetch', (event) => {
   const isPageOrScript = event.request.mode === 'navigate' || urlPath.endsWith('.html') || urlPath.endsWith('.js') || urlPath === '/';
   if (isPageOrScript) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-cache' })
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const copy = networkResponse.clone();

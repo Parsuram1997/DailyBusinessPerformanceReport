@@ -208,7 +208,7 @@ export function renderCollectionView(container, ctx) {
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Collection Amount (₹) *</label>
-                            <input id="col-amount" type="number" step="0.01" min="1" required class="w-full rounded-xl border border-blue-500/30 bg-blue-500/5 px-3 py-2 text-sm font-mono font-black text-blue-600 dark:text-blue-400">
+                            <input id="col-amount" type="number" step="any" min="1" required class="w-full rounded-xl border border-blue-500/30 bg-blue-500/5 px-3 py-2 text-sm font-mono font-black text-blue-600 dark:text-blue-400">
                         </div>
                         <div>
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Payment Date *</label>
