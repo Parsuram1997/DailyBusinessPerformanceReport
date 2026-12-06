@@ -2733,6 +2733,14 @@
             const finAmtEl = document.getElementById('pm-finance-amt');
             const finSubEl = document.getElementById('pm-finance-sub');
             try {
+                const viewDate = document.getElementById('txn-view-date')?.value || new Date().toISOString().split('T')[0];
+                if (typeof window._computeLiveDailyPendingOpening === 'function') {
+                    const freshOp = await window._computeLiveDailyPendingOpening(viewDate, { pending_daily: base.op });
+                    const dayDelta = (base.cl || 0) - (base.op || 0);
+                    const freshCl = Math.round((freshOp + dayDelta) * 100) / 100;
+                    window._dailyPendingOnly = { ...base, op: freshOp, cl: freshCl };
+                    if (genEl) genEl.textContent = `₹ ${Math.round(freshCl).toLocaleString('en-IN')}`;
+                }
                 await refreshMobileFinancePendingCache();
                 const fin = getMobileFinancePendingMetrics();
                 if (finAmtEl) finAmtEl.textContent = `₹ ${Math.round(fin.finClosing).toLocaleString('en-IN')}`;

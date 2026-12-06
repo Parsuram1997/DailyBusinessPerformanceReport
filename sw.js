@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v150'; // Unify all 14 navigation buttons in Mobile PWA bottom-nav and All-Menu sheet
+const CACHE_NAME = 'biz-report-v151'; // Sync Daily/Bank Pending opening live from daily_transactions across Daily Txn & Add Entry
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

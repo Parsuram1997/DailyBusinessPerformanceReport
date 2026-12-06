@@ -1251,6 +1251,64 @@ function getDailyOnlyPending(details) {
     return parseFloat(details.pending || 0) || 0;
 }
 
+function normalizeToIsoDate(dStr, tsFallback = null) {
+    if (dStr) {
+        const s = String(dStr).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+        const dmy = s.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+        const parsed = new Date(s);
+        if (!isNaN(parsed.getTime())) {
+            const y = parsed.getFullYear();
+            const m = String(parsed.getMonth() + 1).padStart(2, '0');
+            const d = String(parsed.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+    }
+    if (tsFallback && typeof tsFallback.toDate === 'function') {
+        const parsed = tsFallback.toDate();
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    if (tsFallback && tsFallback.seconds) {
+        const parsed = new Date(tsFallback.seconds * 1000);
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    return '';
+}
+
+// Compute live Daily/Bank Pending opening balance directly from daily_transactions
+// so deleting/editing past pending records stays 100% synced with pending-code.html.
+async function computeLiveDailyPendingOpening(targetDateStr, fallbackDetails = null) {
+    try {
+        const targetIso = normalizeToIsoDate(targetDateStr);
+        if (!targetIso) return getDailyOnlyPending(fallbackDetails);
+        const snap = await getDocs(
+            query(collection(db, "daily_transactions"), where("type", "in", ["PENDING_ADD", "PENDING_REMOVE"]))
+        );
+        let net = 0;
+        snap.forEach(docSnap => {
+            const t = docSnap.data();
+            const tIso = normalizeToIsoDate(t.date, t.timestamp);
+            if (!tIso || tIso < targetIso) {
+                const amt = parseFloat(t.amount || 0);
+                if (t.type === 'PENDING_ADD') net += amt;
+                else if (t.type === 'PENDING_REMOVE') net -= amt;
+            }
+        });
+        return Math.round(net * 100) / 100;
+    } catch (e) {
+        console.warn('[PendingSync] Live pending calculation fallback:', e);
+        return getDailyOnlyPending(fallbackDetails);
+    }
+}
+window._computeLiveDailyPendingOpening = computeLiveDailyPendingOpening;
+
 async function fetchMobileFinancePendingSummary() {
     try {
         const snap = await getDocs(collection(db, 'emi_finance_accounts'));
@@ -1392,7 +1450,7 @@ async function initAddEntry() {
                 crgb_bc: opCgbTotal,
                 cgb_1: opCgb1Final,
                 cgb_2: opCgb2Final,
-                pending: getDailyOnlyPending(details),
+                pending: await computeLiveDailyPendingOpening(dateStr, details),
                 deposit: Number(details.deposit || 0),
                 capital: Number(details.capital || 0),
                 damaged: Number(details.damages || 0)
@@ -10926,7 +10984,7 @@ if (submitBtn) {
                 roinet: details.roinet || 0,
                 jio: details.jio || 0,
                 crgb: details.go2sms || details.crgb_bc || 0,
-                pending: getDailyOnlyPending(details),
+                pending: await computeLiveDailyPendingOpening(date, details),
                 expense: 0,
                 damaged: details.damages || 0,
                 'credit-ledger': details.credit || 0,

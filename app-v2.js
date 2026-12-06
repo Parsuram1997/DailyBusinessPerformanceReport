@@ -958,6 +958,70 @@ function formatStandardDate(dateStr) {
     return `${day}-${month}-${year}`;
 }
 
+function getDailyOnlyPending(details) {
+    if (!details) return 0;
+    if (details.pending_daily !== undefined && details.pending_daily !== null && details.pending_daily !== '') {
+        return parseFloat(details.pending_daily) || 0;
+    }
+    return parseFloat(details.pending || 0) || 0;
+}
+
+function normalizeToIsoDate(dStr, tsFallback = null) {
+    if (dStr) {
+        const s = String(dStr).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+        const dmy = s.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+        const parsed = new Date(s);
+        if (!isNaN(parsed.getTime())) {
+            const y = parsed.getFullYear();
+            const m = String(parsed.getMonth() + 1).padStart(2, '0');
+            const d = String(parsed.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+    }
+    if (tsFallback && typeof tsFallback.toDate === 'function') {
+        const parsed = tsFallback.toDate();
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    if (tsFallback && tsFallback.seconds) {
+        const parsed = new Date(tsFallback.seconds * 1000);
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    return '';
+}
+
+async function computeLiveDailyPendingOpening(targetDateStr, fallbackDetails = null) {
+    try {
+        const targetIso = normalizeToIsoDate(targetDateStr);
+        if (!targetIso) return getDailyOnlyPending(fallbackDetails);
+        const snap = await getDocs(
+            query(collection(db, "daily_transactions"), where("type", "in", ["PENDING_ADD", "PENDING_REMOVE"]))
+        );
+        let net = 0;
+        snap.forEach(docSnap => {
+            const t = docSnap.data();
+            const tIso = normalizeToIsoDate(t.date, t.timestamp);
+            if (!tIso || tIso < targetIso) {
+                const amt = parseFloat(t.amount || 0);
+                if (t.type === 'PENDING_ADD') net += amt;
+                else if (t.type === 'PENDING_REMOVE') net -= amt;
+            }
+        });
+        return Math.round(net * 100) / 100;
+    } catch (e) {
+        console.warn('[PendingSync] Live pending calculation fallback:', e);
+        return getDailyOnlyPending(fallbackDetails);
+    }
+}
+window._computeLiveDailyPendingOpening = computeLiveDailyPendingOpening;
+
 
 // Formula: Opening Balance = Previous Day Closing + Same Day Capital Add
 function calculateOpeningBalance(prevClosing, capitalAdd) {
@@ -1074,7 +1138,7 @@ async function initAddEntry() {
                 crgb_bc: opCgbTotal,
                 cgb_1: opCgb1Final,
                 cgb_2: opCgb2Final,
-                pending: Number(details.pending || 0),
+                pending: await computeLiveDailyPendingOpening(dateStr, details),
                 deposit: Number(details.deposit || 0),
                 capital: Number(details.capital || 0),
                 damaged: Number(details.damages || 0)
@@ -9778,7 +9842,7 @@ async function initDailyTxn() {
                 roinet: parseFloat(openingBalances.roinet || 0),
                 jio: parseFloat(openingBalances.jio || 0),
                 crgb: parseFloat(openingBalances.go2sms || 0),
-                pending: parseFloat(openingBalances.pending || 0),
+                pending: await computeLiveDailyPendingOpening(date, openingBalances),
                 expense: 0,
                 damaged: parseFloat(openingBalances.damaged || 0),
                 'credit-ledger': parseFloat(openingBalances['credit-ledger'] || 0),
@@ -10292,6 +10356,14 @@ async function initDailyTxn() {
                 if (o) o.innerText = `₹ ${parseFloat(opValues[id] || 0).toLocaleString('en-IN')}`;
                 if (c) c.innerText = `₹ ${(parseFloat(opValues[id] || 0) + (balances[id] || 0)).toLocaleString('en-IN')}`;
             });
+            window._dailyPendingOnly = {
+                op: parseFloat(opValues.pending || 0),
+                chg: lastChanges.pending || 0,
+                cl: parseFloat(opValues.pending || 0) + (balances.pending || 0)
+            };
+            if (typeof window.syncCombinedPendingCard === 'function') {
+                window.syncCombinedPendingCard();
+            }
             // Update global available balances for validation
             currentAvailableCash = (parseFloat(opValues.cash || 0) + (balances.cash || 0));
             currentAvailableOnline = (parseFloat(opValues.online || 0) + (balances.online || 0));
