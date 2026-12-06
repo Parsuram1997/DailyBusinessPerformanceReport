@@ -740,13 +740,13 @@ export function renderAddCustomerView(container, ctx) {
                         <div class="p-3 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <label class="flex items-center gap-2 font-black text-indigo-400 cursor-pointer">
-                                    <input id="fin-autopay-enabled" type="checkbox" class="rounded text-indigo-600">
+                                    <input id="fin-autopay-enabled" type="checkbox" checked class="rounded text-indigo-600">
                                     <span class="material-symbols-outlined text-sm">autorenew</span>
                                     <span class="text-[11px] uppercase tracking-wider">AutoPay Mandate (UPI AutoPay / eNACH)</span>
                                 </label>
                                 <span class="text-[10px] font-bold text-slate-400">Account & Holder Setup</span>
                             </div>
-                            <div id="fin-autopay-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                            <div id="fin-autopay-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                                 <div>
                                     <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">AutoPay Mode *</label>
                                     <select id="fin-autopay-type" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">

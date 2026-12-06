@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v125'; // Auto-generate Product Invoice Number (INV-YYYY-NNNN)
+const CACHE_NAME = 'biz-report-v126'; // Default-check AutoPay Mandate toggle on Finance form
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
