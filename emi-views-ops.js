@@ -661,6 +661,7 @@ export function renderOverdueView(container, ctx) {
     const { state } = ctx;
     const today = formatDateISO(new Date());
     const activeIds = new Set(state.accounts.filter(a => a.status === 'ACTIVE').map(a => a.id));
+    const customerMap = new Map((state.customers || []).map(c => [c.id, c]));
     const unpaid = state.installments.filter(i => activeIds.has(i.accountId) && Number(i.remainingAmount || 0) > 0.01)
         .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
 
@@ -678,13 +679,14 @@ export function renderOverdueView(container, ctx) {
                     <button data-ov-filter="OVERDUE" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Overdue</button>
                     <button data-ov-filter="TODAY" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Due Today</button>
                     <button data-ov-filter="WEEK" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Next 7 Days</button>
-                    <input id="ov-search" type="search" placeholder="Search customer/loan..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 font-semibold">
+                    <input id="ov-search" type="search" placeholder="Search customer/loan..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 font-semibold w-full sm:w-auto">
                 </div>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs border-collapse">
                     <thead>
                         <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
+                            <th class="py-2 px-3 w-10 text-center">#</th>
                             <th class="py-2 px-3">Customer</th>
                             <th class="py-2 px-3">Loan / EMI #</th>
                             <th class="py-2 px-3">Due Date</th>
@@ -712,10 +714,16 @@ export function renderOverdueView(container, ctx) {
         });
         const tbody = document.getElementById('ov-tbody');
         if (list.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 font-bold">No matching pending/overdue EMIs.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 font-bold">No matching pending/overdue EMIs.</td></tr>`;
             return;
         }
-        tbody.innerHTML = list.map(r => {
+        tbody.innerHTML = list.map((r, idx) => {
+            const custObj = customerMap.get(r.customerId);
+            const photoSrc = custObj?.photoData || '';
+            const custInitial = esc((r.customerName || '?').trim().charAt(0).toUpperCase() || '?');
+            const avatarHtml = photoSrc && photoSrc.startsWith('data:image/')
+                ? `<img src="${photoSrc}" alt="${esc(r.customerName)}" class="size-8 sm:size-9 rounded-xl object-cover border border-blue-500/25 shrink-0">`
+                : `<div class="size-8 sm:size-9 rounded-xl bg-blue-600/15 text-blue-500 font-black text-xs flex items-center justify-center border border-blue-500/25 shrink-0">${custInitial}</div>`;
             const diffDays = Math.round((tMs - new Date(r.dueDate).getTime()) / 86400000);
             const aging = diffDays > 0
                 ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 text-[10px] font-black">${diffDays}d Overdue</span>`
@@ -724,7 +732,16 @@ export function renderOverdueView(container, ctx) {
                     : `<span class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-500 text-[10px] font-black">In ${Math.abs(diffDays)}d</span>`;
             return `
                 <tr class="hover:bg-blue-500/5">
-                    <td class="py-2.5 px-3"><div class="font-black">${esc(r.customerName)}</div><div class="text-[10px] text-slate-500">${esc(r.customerMobile)}</div></td>
+                    <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
+                    <td class="py-2.5 px-3">
+                        <div class="flex items-center gap-2.5">
+                            ${avatarHtml}
+                            <div class="min-w-0">
+                                <div class="font-black truncate">${esc(r.customerName)}</div>
+                                <div class="text-[10px] text-slate-500 truncate">${esc(r.customerMobile)}</div>
+                            </div>
+                        </div>
+                    </td>
                     <td class="py-2.5 px-3 font-mono font-bold">${esc(r.accountCode)} · #${r.installmentNo}</td>
                     <td class="py-2.5 px-3 font-mono">${esc(r.dueDate)}</td>
                     <td class="py-2.5 px-3">${aging}</td>

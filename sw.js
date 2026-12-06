@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v157'; // Show Serial Number & Customer Photo thumbnail on EMI Finance Agreements Registry table
+const CACHE_NAME = 'biz-report-v158'; // Show Serial Number & Customer Photo on Pending & Overdue Installments table
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
