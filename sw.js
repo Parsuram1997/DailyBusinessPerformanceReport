@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v127'; // Disable number input Up/Down arrow, spinner & wheel +/- across Manage EMI
+const CACHE_NAME = 'biz-report-v128'; // Expand Audit Trail card in EMI Settings to use full column height
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -980,7 +980,7 @@ export function renderSettingsView(container, ctx) {
             </form>
 
             <!-- Security Vault, Database Backup & Audit Logs -->
-            <div class="xl:col-span-6 space-y-5 text-xs">
+            <div class="xl:col-span-6 flex flex-col space-y-5 text-xs">
                 <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-3">
                     <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                         <span class="material-symbols-outlined text-emerald-500">backup</span>
@@ -1005,9 +1005,9 @@ export function renderSettingsView(container, ctx) {
                     ` : ''}
                 </div>
 
-                <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-3">
-                    <h3 class="text-sm font-black uppercase text-slate-900 dark:text-white">Audit Trail (Latest ${state.auditLogs.length})</h3>
-                    <div class="max-h-72 overflow-y-auto space-y-2">
+                <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-3 flex-1 flex flex-col min-h-0">
+                    <h3 class="text-sm font-black uppercase text-slate-900 dark:text-white shrink-0">Audit Trail (Latest ${state.auditLogs.length})</h3>
+                    <div class="flex-1 min-h-[520px] max-h-[820px] overflow-y-auto space-y-2 pr-1">
                         ${state.auditLogs.length === 0 ? '<p class="text-slate-400">No audit events recorded yet.</p>' : state.auditLogs.map(a => `
                             <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5">
                                 <div class="flex justify-between font-bold"><span class="text-blue-500">${esc(a.action)}</span><span class="text-[10px] text-slate-400 font-mono">${esc(String(a.timestamp || '').slice(0, 19).replace('T', ' '))}</span></div>
