@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v117'; // Larger font sizes in Live Schedule Preview
+const CACHE_NAME = 'biz-report-v118'; // Enforce minimum 30% Down Payment
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

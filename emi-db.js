@@ -18,6 +18,7 @@ import {
 
 import {
     round2,
+    validateDownPayment,
     calculateEmiSchedule,
     calculateEarlySettlement,
     allocatePaymentToInstallments,
@@ -536,7 +537,17 @@ export async function createFinanceAccount(params) {
         }
     }
 
-    const basePrincipal = round2(Math.max(0, round2(params.productPrice || 0) - round2(params.downPayment || 0)));
+    const prodPrice = round2(params.productPrice || 0);
+    const downPay = round2(params.downPayment || 0);
+    if (prodPrice <= 0) {
+        throw new Error('Product Price must be greater than 0.');
+    }
+    const dpCheck = validateDownPayment(prodPrice, downPay);
+    if (!dpCheck.valid) {
+        throw new Error(dpCheck.error);
+    }
+
+    const basePrincipal = round2(Math.max(0, prodPrice - downPay));
     const computedPrincipal = feeTreatment === 'FINANCE' ? round2(basePrincipal + totalFees) : basePrincipal;
     const calcInput = { ...params, financePrincipal: computedPrincipal };
 

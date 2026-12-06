@@ -1,10 +1,43 @@
 // emi-calc.js - Deterministic EMI Financial Calculation Engine
 // Uses paisa/cent (integer * 100) rounding to prevent floating-point drift across schedules.
 
+export const MIN_DOWN_PAYMENT_PERCENT = 30;
+
 export function round2(val) {
     const n = Number(val);
     if (!Number.isFinite(n)) return 0;
     return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+export function getMinDownPayment(productPrice) {
+    const price = round2(productPrice || 0);
+    if (price <= 0) return 0;
+    return round2(price * (MIN_DOWN_PAYMENT_PERCENT / 100));
+}
+
+export function validateDownPayment(productPrice, downPayment) {
+    const price = round2(productPrice || 0);
+    const dp = round2(downPayment || 0);
+    const minDownPayment = getMinDownPayment(price);
+    const rawPct = price > 0 ? (dp / price) * 100 : 0;
+    const percent = price > 0 && dp < minDownPayment
+        ? Math.floor(rawPct * 10) / 10
+        : round2(rawPct);
+    if (dp < 0) {
+        return { minDownPayment, percent, valid: false, error: 'Down Payment cannot be negative.' };
+    }
+    if (price > 0 && dp >= price) {
+        return { minDownPayment, percent, valid: false, error: 'Down Payment must be less than Product Price.' };
+    }
+    if (price > 0 && dp < minDownPayment) {
+        return {
+            minDownPayment,
+            percent,
+            valid: false,
+            error: `Minimum Down Payment is ${MIN_DOWN_PAYMENT_PERCENT}% of Product Price (${formatINR(minDownPayment)}).`
+        };
+    }
+    return { minDownPayment, percent, valid: true, error: '' };
 }
 
 export function formatINR(val) {
@@ -114,11 +147,17 @@ export function calculateEmiSchedule(params) {
     const customDueDates = Array.isArray(params.customDueDates) ? params.customDueDates : null;
     const customAmounts = Array.isArray(params.customAmounts) ? params.customAmounts : null;
 
-    if (principal <= 0) {
-        throw new Error('Finance Principal must be greater than 0.');
-    }
     if (downPayment < 0) {
         throw new Error('Down Payment cannot be negative.');
+    }
+    if (productPrice > 0) {
+        const dpCheck = validateDownPayment(productPrice, downPayment);
+        if (!dpCheck.valid) {
+            throw new Error(dpCheck.error);
+        }
+    }
+    if (principal <= 0) {
+        throw new Error('Finance Principal must be greater than 0.');
     }
     if (interestRate < 0) {
         throw new Error('Interest Rate cannot be negative.');

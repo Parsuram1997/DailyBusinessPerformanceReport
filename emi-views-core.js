@@ -1,7 +1,10 @@
 // emi-views-core.js - Views 1 to 6: Dashboard, Unified Add Customer + Product + Finance, All Customers, EMI Schedule
 import {
+    MIN_DOWN_PAYMENT_PERCENT,
     round2,
     formatINR,
+    getMinDownPayment,
+    validateDownPayment,
     addFrequencyDate,
     calculateEmiSchedule,
     calculateEarlySettlement,
@@ -577,8 +580,9 @@ export function renderAddCustomerView(container, ctx) {
                                 <input id="fin-price" type="number" min="1" step="0.01" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Down Payment (₹)</label>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Down Payment (₹ · Min ${MIN_DOWN_PAYMENT_PERCENT}%) *</label>
                                 <input id="fin-dp" type="number" min="0" step="0.01" value="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
+                                <span id="fin-dp-hint" class="block text-[10px] font-bold text-slate-400 mt-1">Min ${MIN_DOWN_PAYMENT_PERCENT}% required</span>
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Finance Principal</label>
@@ -1028,6 +1032,7 @@ export function renderAddCustomerView(container, ctx) {
     const finBody = document.getElementById('fin-section-body');
     const priceInp = document.getElementById('fin-price');
     const dpInp = document.getElementById('fin-dp');
+    const dpHintEl = document.getElementById('fin-dp-hint');
     const prinInp = document.getElementById('fin-principal');
     const intTypeSel = document.getElementById('fin-int-type');
     const rateModeSel = document.getElementById('fin-rate-mode');
@@ -1058,6 +1063,7 @@ export function renderAddCustomerView(container, ctx) {
     const dealerRefWrap = document.getElementById('fin-dealer-ref-wrap');
     const dealerNoteEl = document.getElementById('fin-dealer-note');
     let dealerAmtTouched = false;
+    let dpTouched = false;
     let apHolderTouched = false;
     let lockerDevTouched = false;
 
@@ -1168,6 +1174,9 @@ export function renderAddCustomerView(container, ctx) {
         const nextPrice = opt?.dataset?.price ? Number(opt.dataset.price) : 0;
         if (nextPrice > 0) {
             priceInp.value = nextPrice;
+            if (!dpTouched && dpInp) {
+                dpInp.value = getMinDownPayment(nextPrice);
+            }
             refreshPreview(true);
         }
     };
@@ -1205,7 +1214,30 @@ export function renderAddCustomerView(container, ctx) {
         }
 
         const price = round2(priceInp.value || 0);
+        if (!dpTouched && dpInp) {
+            dpInp.value = price > 0 ? getMinDownPayment(price) : '0';
+        }
         const dp = round2(dpInp.value || 0);
+        const minDp = getMinDownPayment(price);
+        const dpCheck = validateDownPayment(price, dp);
+        if (dpInp) {
+            dpInp.min = minDp > 0 ? String(minDp) : '0';
+            dpInp.setCustomValidity(createFinanceEnabled && price > 0 && !dpCheck.valid ? dpCheck.error : '');
+            dpInp.classList.toggle('border-rose-500', price > 0 && !dpCheck.valid);
+            dpInp.classList.toggle('text-rose-500', price > 0 && !dpCheck.valid);
+        }
+        if (dpHintEl) {
+            if (price <= 0) {
+                dpHintEl.className = 'block text-[10px] font-bold text-slate-400 mt-1';
+                dpHintEl.textContent = `Min ${MIN_DOWN_PAYMENT_PERCENT}% of Product Price`;
+            } else if (!dpCheck.valid) {
+                dpHintEl.className = 'block text-[10px] font-black text-rose-500 mt-1';
+                dpHintEl.textContent = `Min ${MIN_DOWN_PAYMENT_PERCENT}% = ${formatINR(minDp)} (now ${dpCheck.percent}%)`;
+            } else {
+                dpHintEl.className = 'block text-[10px] font-bold text-emerald-500 mt-1';
+                dpHintEl.textContent = `${dpCheck.percent}% (Min ${formatINR(minDp)} OK)`;
+            }
+        }
         const basePrincipal = round2(Math.max(0, price - dp));
         const principal = fees.feeTreatment === 'FINANCE' ? round2(basePrincipal + fees.totalFees) : basePrincipal;
         prinInp.value = principal > 0 ? principal : '';
@@ -1356,7 +1388,9 @@ export function renderAddCustomerView(container, ctx) {
         // Section 3: Finance
         finBody?.classList.toggle('hidden', !createFinanceEnabled);
         setReq('fin-price', createFinanceEnabled);
+        setReq('fin-dp', createFinanceEnabled);
         setReq('fin-first-due', createFinanceEnabled);
+        if (!createFinanceEnabled) dpInp?.setCustomValidity('');
         const apActive = Boolean(createFinanceEnabled && apEnabledChk?.checked);
         apFieldsWrap?.classList.toggle('hidden', !apEnabledChk?.checked);
         apUpiWrap?.classList.toggle('hidden', apTypeSel?.value === 'ENACH');
@@ -1412,6 +1446,7 @@ export function renderAddCustomerView(container, ctx) {
         isVariableMode = varToggle.checked;
         refreshPreview(true);
     });
+    dpInp?.addEventListener('input', () => { dpTouched = dpInp.value !== ''; });
     [priceInp, dpInp, intTypeSel, rateModeSel, rateInp, tenureInp, freqSel, dueDayInp, startInp, firstDueInp, feeTreatSel, feeModeSel].forEach(el => {
         el?.addEventListener('input', () => refreshPreview(true));
         el?.addEventListener('change', () => refreshPreview(true));
@@ -1538,7 +1573,8 @@ export function renderAddCustomerView(container, ctx) {
                 lockerPayload = getLockerValues();
                 dealerPayload = getDealerPayoutValues();
                 if (finPrice <= 0) throw new Error('Finance Product Price must be greater than 0.');
-                if (finDp < 0 || finDp >= finPrice) throw new Error('Down Payment must be >= 0 and less than Product Price.');
+                const dpCheck = validateDownPayment(finPrice, finDp);
+                if (!dpCheck.valid) throw new Error(dpCheck.error);
                 if (financeFees.feeTreatment === 'UPFRONT' && financeFees.totalFees > 0 && financeFees.feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(financeFees.feeOnlineAccount)) {
                     throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for upfront fees.');
                 }
