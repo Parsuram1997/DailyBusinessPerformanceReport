@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v122'; // Institutional A4 Receipt PDF generation & working Print Receipt
+const CACHE_NAME = 'biz-report-v123'; // Admin Trial Delete controls with Daily Txn & Daily Cash/Online rollback
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

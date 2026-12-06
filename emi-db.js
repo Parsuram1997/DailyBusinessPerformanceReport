@@ -2149,3 +2149,348 @@ export async function restoreEmiBackup(backupJson) {
     await writeAuditLog('RESTORE_BACKUP', 'emi_database', 'full', `Restored ${restoredCount} EMI documents by ${actor.username}`);
     return { restoredCount };
 }
+
+// ==================== ADMIN TRIAL CLEANUP & DELETION ENGINE ====================
+async function commitBatchDeletes(docRefs) {
+    const unique = new Map();
+    docRefs.forEach(ref => {
+        if (ref && ref.path) unique.set(ref.path, ref);
+    });
+    const list = Array.from(unique.values());
+    for (let i = 0; i < list.length; i += 400) {
+        const batch = writeBatch(db);
+        list.slice(i, i + 400).forEach(ref => batch.delete(ref));
+        await batch.commit();
+    }
+    return list.length;
+}
+
+async function revertDailyLinksAndTxns(links, { extraDailyTxnIds = [], extraQueryAccountId = null, extraQueryPaymentIds = [] } = {}) {
+    // Group opposite movements by linked Daily Record (entries) document
+    const byEntryId = new Map();
+    const deleteRefs = [];
+
+    links.forEach(link => {
+        if (link.id) deleteRefs.push(doc(db, EMI_COLLECTIONS.dailyCashLinks, link.id));
+        if (link.dailyTxnDocId) deleteRefs.push(doc(db, 'daily_transactions', link.dailyTxnDocId));
+        if ((link.entryUpdated || link.cashUpdatedInEntry) && link.linkedEntryDocId && Number(link.amount || 0) !== 0) {
+            if (!byEntryId.has(link.linkedEntryDocId)) byEntryId.set(link.linkedEntryDocId, []);
+            byEntryId.get(link.linkedEntryDocId).push({
+                delta: -round2(link.amount || 0),
+                mode: link.mode,
+                onlineAccount: link.onlineAccount || '',
+                affectIncome: link.direction !== 'OUT'
+            });
+        }
+    });
+
+    for (const [entryId, movements] of byEntryId.entries()) {
+        await runTransaction(db, async (tx) => {
+            const entryRef = doc(db, 'entries', entryId);
+            const entrySnap = await tx.get(entryRef);
+            if (entrySnap.exists()) {
+                applyMultiDailyEntryDeltas(tx, entrySnap, entryRef, movements);
+            }
+        });
+    }
+
+    extraDailyTxnIds.forEach(tid => {
+        if (tid) deleteRefs.push(doc(db, 'daily_transactions', tid));
+    });
+
+    if (extraQueryAccountId) {
+        const qAcc = await getDocs(query(collection(db, 'daily_transactions'), where('emiAccountId', '==', extraQueryAccountId)));
+        qAcc.forEach(d => deleteRefs.push(d.ref));
+    }
+
+    for (const pid of extraQueryPaymentIds) {
+        if (!pid) continue;
+        const qPay = await getDocs(query(collection(db, 'daily_transactions'), where('emiPaymentId', '==', pid)));
+        qPay.forEach(d => deleteRefs.push(d.ref));
+    }
+
+    return commitBatchDeletes(deleteRefs);
+}
+
+/**
+ * Admin-only: Delete a Payment / Receipt transaction completely (with linked Daily Txn & Cash/Online rollback).
+ */
+export async function adminDeleteEmiPayment(paymentId, reason = 'Trial cleanup') {
+    const actor = requireAdminPermission('delete an EMI payment transaction');
+    if (!paymentId) throw new Error('Payment ID is required.');
+
+    const targetSnap = await getDoc(doc(db, EMI_COLLECTIONS.payments, paymentId));
+    if (!targetSnap.exists()) throw new Error('Payment record not found.');
+    const targetPay = { id: targetSnap.id, ...targetSnap.data() };
+
+    const origPayId = targetPay.isReversal && targetPay.reversedPaymentId ? targetPay.reversedPaymentId : targetPay.id;
+    const origSnap = origPayId === targetPay.id ? targetSnap : await getDoc(doc(db, EMI_COLLECTIONS.payments, origPayId));
+    const origPay = origSnap.exists() ? { id: origSnap.id, ...origSnap.data() } : null;
+
+    const revSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.payments), where('reversedPaymentId', '==', origPayId)));
+    const allPayIds = Array.from(new Set([paymentId, origPayId, ...revSnap.docs.map(d => d.id)].filter(Boolean)));
+
+    const allocSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.allocations), where('paymentId', '==', origPayId)));
+    const allocs = allocSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+    // Roll back Installment & Account balances ONLY if original payment is still POSTED (not already reversed)
+    if (origPay && origPay.status === 'POSTED' && !origPay.isReversal) {
+        const nowIso = new Date().toISOString();
+        await runTransaction(db, async (tx) => {
+            const accRef = doc(db, EMI_COLLECTIONS.accounts, origPay.accountId);
+            const accSnap = await tx.get(accRef);
+            const instDocs = [];
+            for (const al of allocs) {
+                const iSnap = await tx.get(doc(db, EMI_COLLECTIONS.installments, al.installmentId));
+                if (iSnap.exists()) instDocs.push({ alloc: al, inst: iSnap.data() });
+            }
+
+            for (const { alloc, inst } of instDocs) {
+                const newPaidAmt = round2(Math.max(0, round2(inst.paidAmount || 0) - round2(alloc.allocatedAmount || 0)));
+                const newPaidPrin = round2(Math.max(0, round2(inst.paidPrincipal || 0) - round2(alloc.allocatedPrincipal || 0)));
+                const newPaidInt = round2(Math.max(0, round2(inst.paidInterest || 0) - round2(alloc.allocatedInterest || 0)));
+                const newRem = round2(Math.max(0, round2(inst.totalInstallment || 0) - newPaidAmt));
+                const newStatus = newRem <= 0.009 ? 'PAID' : (newPaidAmt > 0 ? 'PARTIAL' : 'PENDING');
+                tx.update(doc(db, EMI_COLLECTIONS.installments, inst.id), {
+                    paidAmount: newPaidAmt,
+                    paidPrincipal: newPaidPrin,
+                    paidInterest: newPaidInt,
+                    remainingAmount: newRem,
+                    status: newStatus,
+                    updatedAt: nowIso
+                });
+            }
+
+            if (accSnap.exists()) {
+                const acc = accSnap.data();
+                const newPaidTotal = round2(Math.max(0, round2(acc.paidTotal || 0) - round2(origPay.amount || 0)));
+                const newPaidPrin = round2(Math.max(0, round2(acc.paidPrincipal || 0) - round2(origPay.allocatedPrincipal || 0)));
+                const newPaidInt = round2(Math.max(0, round2(acc.paidInterest || 0) - round2(origPay.allocatedInterest || 0)));
+                const newOutPrin = round2(Math.max(0, round2(acc.financePrincipal || 0) - newPaidPrin));
+                const newOutInt = round2(Math.max(0, round2(acc.totalInterest || 0) - newPaidInt));
+                const newOutTotal = round2(Math.max(0, round2(acc.totalPayable || 0) - newPaidTotal));
+                tx.update(accRef, {
+                    paidTotal: newPaidTotal,
+                    paidPrincipal: newPaidPrin,
+                    paidInterest: newPaidInt,
+                    outstandingPrincipal: newOutPrin,
+                    outstandingInterest: newOutInt,
+                    outstandingTotal: newOutTotal,
+                    status: 'ACTIVE',
+                    updatedAt: nowIso
+                });
+            }
+        });
+    }
+
+    // Gather & revert Daily Cash / Online links + Daily Transactions
+    const linkList = [];
+    for (const pid of allPayIds) {
+        const lSnap = await getDoc(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_${pid}`));
+        if (lSnap.exists()) linkList.push({ id: lSnap.id, ...lSnap.data() });
+        const qLinks = await getDocs(query(collection(db, EMI_COLLECTIONS.dailyCashLinks), where('paymentId', '==', pid)));
+        qLinks.forEach(d => {
+            if (!linkList.some(x => x.id === d.id)) linkList.push({ id: d.id, ...d.data() });
+        });
+    }
+    const extraDailyIds = [];
+    allPayIds.forEach(pid => {
+        extraDailyIds.push(`emi_${pid}`, `emi_rev_${pid}`);
+        if (origPay && origPay.id && !pid.startsWith('REV_')) extraDailyIds.push(`emi_rev_${origPay.id}`);
+    });
+    await revertDailyLinksAndTxns(linkList, { extraDailyTxnIds: extraDailyIds, extraQueryPaymentIds: allPayIds });
+
+    // Delete EMI payments, allocations, receipts & ledger records
+    const toDelete = [];
+    allPayIds.forEach(pid => toDelete.push(doc(db, EMI_COLLECTIONS.payments, pid)));
+    allocSnap.forEach(d => toDelete.push(d.ref));
+
+    const rcptSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.receipts), where('paymentId', '==', origPayId)));
+    rcptSnap.forEach(d => toDelete.push(d.ref));
+    if (origPay?.receiptNo) toDelete.push(doc(db, EMI_COLLECTIONS.receipts, origPay.receiptNo));
+
+    for (const pid of allPayIds) {
+        const ldgSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.ledger), where('paymentId', '==', pid)));
+        ldgSnap.forEach(d => toDelete.push(d.ref));
+    }
+
+    await commitBatchDeletes(toDelete);
+    await writeAuditLog(
+        'ADMIN_DELETE_EMI_PAYMENT',
+        'emi_payments',
+        origPayId,
+        `Deleted EMI payment ${origPay?.receiptNo || origPayId} (₹${origPay?.amount ?? targetPay.amount}) & linked Daily Txns: ${String(reason || 'Trial cleanup').trim()}`,
+        { paymentId: origPayId, amount: origPay?.amount ?? targetPay.amount, accountCode: origPay?.accountCode || targetPay.accountCode },
+        null
+    );
+    return { deletedPaymentIds: allPayIds };
+}
+
+/**
+ * Admin-only: Delete a Finance Account + Schedule, Payments, Receipts, Agreements, Ledger & all linked Daily Txns.
+ */
+export async function adminDeleteFinanceAccount(accountId, reason = 'Trial cleanup', { deleteLinkedProduct = false } = {}) {
+    const actor = requireAdminPermission('delete a Finance Account');
+    if (!accountId) throw new Error('Finance Account ID is required.');
+
+    const accSnap = await getDoc(doc(db, EMI_COLLECTIONS.accounts, accountId));
+    if (!accSnap.exists()) throw new Error('Finance Account not found.');
+    const acc = { id: accSnap.id, ...accSnap.data() };
+
+    const [instSnap, paySnap, allocSnap, rcptSnap, ldgSnap, adjSnap, agrSnap, agrDocSnap, accLinkSnap] = await Promise.all([
+        getDocs(query(collection(db, EMI_COLLECTIONS.installments), where('accountId', '==', accountId))),
+        getDocs(query(collection(db, EMI_COLLECTIONS.payments), where('accountId', '==', accountId))),
+        getDocs(query(collection(db, EMI_COLLECTIONS.allocations), where('accountId', '==', accountId))),
+        getDocs(query(collection(db, EMI_COLLECTIONS.receipts), where('accountId', '==', accountId))),
+        getDocs(query(collection(db, EMI_COLLECTIONS.ledger), where('accountId', '==', accountId))),
+        getDocs(query(collection(db, EMI_COLLECTIONS.adjustments), where('accountId', '==', accountId))),
+        getDocs(query(collection(db, EMI_COLLECTIONS.agreements), where('accountId', '==', accountId))),
+        getDocs(query(collection(db, EMI_COLLECTIONS.agreementDocuments), where('accountId', '==', accountId))),
+        getDocs(query(collection(db, EMI_COLLECTIONS.dailyCashLinks), where('accountId', '==', accountId)))
+    ]);
+
+    const payIds = paySnap.docs.map(d => d.id);
+    const linkList = accLinkSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    for (const extraLinkId of [`link_fee_${accountId}`, `link_disb_${accountId}`, ...payIds.map(pid => `link_${pid}`)]) {
+        if (!linkList.some(l => l.id === extraLinkId)) {
+            const s = await getDoc(doc(db, EMI_COLLECTIONS.dailyCashLinks, extraLinkId));
+            if (s.exists()) linkList.push({ id: s.id, ...s.data() });
+        }
+    }
+
+    const extraDailyIds = [
+        `emi_fee_${accountId}`,
+        `emi_fee_online_${accountId}`,
+        `emi_disb_${accountId}`,
+        ...payIds.flatMap(pid => [`emi_${pid}`, `emi_rev_${pid}`])
+    ];
+    await revertDailyLinksAndTxns(linkList, {
+        extraDailyTxnIds: extraDailyIds,
+        extraQueryAccountId: accountId,
+        extraQueryPaymentIds: payIds
+    });
+
+    const toDelete = [
+        doc(db, EMI_COLLECTIONS.accounts, accountId),
+        ...instSnap.docs.map(d => d.ref),
+        ...paySnap.docs.map(d => d.ref),
+        ...allocSnap.docs.map(d => d.ref),
+        ...rcptSnap.docs.map(d => d.ref),
+        ...ldgSnap.docs.map(d => d.ref),
+        ...adjSnap.docs.map(d => d.ref),
+        ...agrSnap.docs.map(d => d.ref),
+        ...agrDocSnap.docs.map(d => d.ref)
+    ];
+
+    if (acc.productId) {
+        const prodRef = doc(db, EMI_COLLECTIONS.products, acc.productId);
+        const prodSnap = await getDoc(prodRef);
+        if (prodSnap.exists()) {
+            if (deleteLinkedProduct) {
+                toDelete.push(prodRef);
+            } else {
+                await updateDoc(prodRef, {
+                    status: 'AVAILABLE',
+                    linkedAccountId: '',
+                    linkedCustomerId: '',
+                    updatedAt: new Date().toISOString()
+                });
+            }
+        }
+    }
+
+    await commitBatchDeletes(toDelete);
+    await writeAuditLog(
+        'ADMIN_DELETE_FINANCE_ACCOUNT',
+        'emi_finance_accounts',
+        accountId,
+        `Deleted Finance Account ${acc.accountId} (${acc.customerName}) + ${payIds.length} payments & linked Daily Txns: ${String(reason || 'Trial cleanup').trim()}`,
+        { accountId: acc.accountId, customerName: acc.customerName, financePrincipal: acc.financePrincipal },
+        null
+    );
+    return { deletedAccountId: accountId, deletedAccountCode: acc.accountId };
+}
+
+/**
+ * Admin-only: Delete a Customer + KYC + all Finance Accounts, Payments, Receipts, Agreements & Daily Txns.
+ */
+export async function adminDeleteCustomer(customerId, reason = 'Trial cleanup', { deleteProducts = true } = {}) {
+    requireAdminPermission('delete an EMI customer');
+    if (!customerId) throw new Error('Customer ID is required.');
+
+    const custSnap = await getDoc(doc(db, EMI_COLLECTIONS.customers, customerId));
+    if (!custSnap.exists()) throw new Error('Customer record not found.');
+    const cust = { id: custSnap.id, ...custSnap.data() };
+
+    const accSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.accounts), where('customerId', '==', customerId)));
+    for (const accDoc of accSnap.docs) {
+        await adminDeleteFinanceAccount(accDoc.id, reason, { deleteLinkedProduct: deleteProducts });
+    }
+
+    const kycSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.kyc), where('customerId', '==', customerId)));
+    const toDelete = [
+        doc(db, EMI_COLLECTIONS.customers, customerId),
+        doc(db, EMI_COLLECTIONS.kyc, `kyc_${customerId}`),
+        ...kycSnap.docs.map(d => d.ref)
+    ];
+
+    await commitBatchDeletes(toDelete);
+    await writeAuditLog(
+        'ADMIN_DELETE_CUSTOMER',
+        'emi_customers',
+        customerId,
+        `Deleted Customer ${cust.name} (${cust.customerId}) + ${accSnap.size} finance account(s) & Daily Txns: ${String(reason || 'Trial cleanup').trim()}`,
+        { customerId: cust.customerId, name: cust.name },
+        null
+    );
+    return { deletedCustomerId: customerId, deletedAccounts: accSnap.size };
+}
+
+/**
+ * Admin-only: Complete Trial Data Reset — clears all EMI records & reverts every EMI-linked Daily Txn / Daily Entry.
+ */
+export async function adminClearAllTrialEmiData(reason = 'Clear all trial EMI data') {
+    const actor = requireAdminPermission('clear all trial EMI data');
+
+    const linkSnap = await getDocs(collection(db, EMI_COLLECTIONS.dailyCashLinks));
+    const links = linkSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+    const emiDailySnap = await getDocs(query(
+        collection(db, 'daily_transactions'),
+        where('type', 'in', ['EMI_COLLECTION', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'])
+    ));
+    const extraDailyIds = emiDailySnap.docs.map(d => d.id);
+    await revertDailyLinksAndTxns(links, { extraDailyTxnIds: extraDailyIds });
+
+    const dataCols = [
+        EMI_COLLECTIONS.customers,
+        EMI_COLLECTIONS.kyc,
+        EMI_COLLECTIONS.products,
+        EMI_COLLECTIONS.accounts,
+        EMI_COLLECTIONS.installments,
+        EMI_COLLECTIONS.payments,
+        EMI_COLLECTIONS.allocations,
+        EMI_COLLECTIONS.ledger,
+        EMI_COLLECTIONS.receipts,
+        EMI_COLLECTIONS.agreements,
+        EMI_COLLECTIONS.agreementDocuments,
+        EMI_COLLECTIONS.adjustments,
+        EMI_COLLECTIONS.dailyCashLinks
+    ];
+
+    let totalDeletedDocs = 0;
+    for (const colName of dataCols) {
+        const snap = await getDocs(collection(db, colName));
+        if (!snap.empty) {
+            totalDeletedDocs += await commitBatchDeletes(snap.docs.map(d => d.ref));
+        }
+    }
+
+    await writeAuditLog(
+        'ADMIN_CLEAR_TRIAL_DATA',
+        'emi_database',
+        'all_trial',
+        `Cleared ${totalDeletedDocs} trial EMI docs & ${extraDailyIds.length} linked Daily Txns by ${actor.username}: ${String(reason || 'Trial cleanup').trim()}`
+    );
+    return { totalDeletedDocs, deletedDailyTxns: extraDailyIds.length };
+}

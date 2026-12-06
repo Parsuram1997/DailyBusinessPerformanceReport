@@ -20,7 +20,9 @@ import {
     generateAndSaveAgreementForAccount,
     regenerateAgreementCopy,
     updateAgreementStatusAndSignedDoc,
-    recordAgreementPrintAudit
+    recordAgreementPrintAudit,
+    adminDeleteEmiPayment,
+    adminClearAllTrialEmiData
 } from './emi-db.js';
 import {
     AGREEMENT_STATUSES,
@@ -405,7 +407,8 @@ export function renderCollectionView(container, ctx) {
                     </td>
                     <td class="py-2 px-2.5 text-right space-x-1 whitespace-nowrap">
                         ${p.receiptNo ? `<button data-view-rcpt="${esc(p.receiptNo)}" class="px-2 py-1 rounded bg-blue-600/15 text-blue-500 text-[10px] font-bold cursor-pointer">Receipt</button>` : ''}
-                        ${isAdmin && p.status === 'POSTED' && !p.isReversal ? `<button data-rev-pay="${esc(p.id)}" class="px-2 py-1 rounded bg-rose-500/15 text-rose-500 hover:bg-rose-500 hover:text-white text-[10px] font-bold cursor-pointer">Reverse</button>` : ''}
+                        ${isAdmin && p.status === 'POSTED' && !p.isReversal ? `<button data-rev-pay="${esc(p.id)}" class="px-2 py-1 rounded bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[10px] font-bold cursor-pointer">Reverse</button>` : ''}
+                        ${isAdmin ? `<button data-del-pay="${esc(p.id)}" class="px-2 py-1 rounded bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[10px] font-bold cursor-pointer">Delete</button>` : ''}
                     </td>
                 </tr>
             `;
@@ -441,6 +444,31 @@ export function renderCollectionView(container, ctx) {
                 } catch (err) {
                     b.disabled = false;
                     Swal.fire('Reversal Error', err.message, 'error');
+                }
+            };
+        });
+
+        tbody.querySelectorAll('[data-del-pay]').forEach(b => {
+            b.onclick = async () => {
+                if (b.disabled) return;
+                const conf = await Swal.fire({
+                    icon: 'warning',
+                    title: 'Delete Transaction Permanently?',
+                    text: 'Deletes this EMI payment, its receipt, ledger entry, any linked reversal AND removes its Daily Txn + Cash/Online balance adjustment.',
+                    showCancelButton: true,
+                    confirmButtonColor: '#e11d48',
+                    confirmButtonText: 'Yes, Delete & Clean Daily Txn'
+                });
+                if (!conf.isConfirmed) return;
+                b.disabled = true;
+                try {
+                    await adminDeleteEmiPayment(b.dataset.delPay, 'Admin trial transaction deletion');
+                    await reloadAll();
+                    Swal.fire({ icon: 'success', title: 'Transaction & Daily Txn Deleted', timer: 1400, showConfirmButton: false });
+                    renderCollectionView(container, ctx);
+                } catch (err) {
+                    b.disabled = false;
+                    Swal.fire('Delete Failed', err.message, 'error');
                 }
             };
         });
@@ -667,7 +695,8 @@ export function renderLedgerView(container, ctx) {
 
 // ==================== 10. PAYMENT RECEIPTS ====================
 export function renderReceiptsView(container, ctx) {
-    const { state } = ctx;
+    const { state, reloadAll } = ctx;
+    const isAdmin = getCurrentUserContext().isAdmin;
     container.innerHTML = `
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -710,9 +739,10 @@ export function renderReceiptsView(container, ctx) {
                 <td class="py-2.5 px-3"><div class="font-bold">${esc(r.customerName)}</div><div class="text-[10px] text-slate-500">${esc(r.accountCode)} · ${esc(r.productName)}</div></td>
                 <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-800">${esc(r.mode)}${r.onlineAccount ? ` · ${esc(r.onlineAccount)}` : ''}</span></td>
                 <td class="py-2.5 px-3 text-right font-mono font-black text-emerald-500">${formatINR(r.amount)}</td>
-                <td class="py-2.5 px-3 text-right space-x-1">
+                <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
                     <button data-open-rcpt="${esc(r.receiptNo)}" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold cursor-pointer">View / Print</button>
                     <button data-dl-rcpt="${esc(r.receiptNo)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">PDF</button>
+                    ${isAdmin && r.paymentId ? `<button data-del-rcpt-pay="${esc(r.paymentId)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[11px] font-bold cursor-pointer">Delete</button>` : ''}
                 </td>
             </tr>
         `).join('');
@@ -727,6 +757,29 @@ export function renderReceiptsView(container, ctx) {
             b.onclick = () => {
                 const rcpt = state.receipts.find(x => x.receiptNo === b.dataset.dlRcpt);
                 if (rcpt) downloadReceiptPdf(rcpt);
+            };
+        });
+        tbody.querySelectorAll('[data-del-rcpt-pay]').forEach(b => {
+            b.onclick = async () => {
+                const conf = await Swal.fire({
+                    icon: 'warning',
+                    title: 'Delete Receipt & Payment?',
+                    text: 'Deletes this receipt, its payment record, ledger entry, AND rolls back the Daily Txn + Cash/Online balance.',
+                    showCancelButton: true,
+                    confirmButtonColor: '#e11d48',
+                    confirmButtonText: 'Delete Receipt & Daily Txn'
+                });
+                if (!conf.isConfirmed) return;
+                b.disabled = true;
+                try {
+                    await adminDeleteEmiPayment(b.dataset.delRcptPay, 'Admin deleted receipt & trial payment');
+                    await reloadAll();
+                    Swal.fire({ icon: 'success', title: 'Receipt & Daily Txn Deleted', timer: 1400, showConfirmButton: false });
+                    renderReceiptsView(container, ctx);
+                } catch (err) {
+                    b.disabled = false;
+                    Swal.fire('Delete Failed', err.message, 'error');
+                }
             };
         });
     };
@@ -944,6 +997,12 @@ export function renderSettingsView(container, ctx) {
                         <input id="emi-vault-key-inp" type="password" placeholder="Local Encryption Vault Key (min 6 chars)" class="flex-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono">
                         <button id="emi-vault-key-btn" class="px-4 py-2 rounded-xl bg-slate-800 text-white font-bold cursor-pointer">Set Vault Key</button>
                     </div>
+                    ${isAdmin ? `
+                        <div class="pt-3 border-t border-rose-500/20 flex flex-wrap items-center justify-between gap-2">
+                            <div class="text-[11px] text-rose-500 font-bold">Trial Cleanup (Admin): Wipes all test Customers, Loans, Receipts & linked Daily Txns.</div>
+                            <button id="emi-clear-trial-btn" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black cursor-pointer">Clear All Trial EMI Data</button>
+                        </div>
+                    ` : ''}
                 </div>
 
                 <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-3">
@@ -1033,6 +1092,33 @@ export function renderSettingsView(container, ctx) {
             document.getElementById('emi-vault-key-inp').value = '';
         } else {
             Swal.fire('Invalid Key', 'Passphrase must be at least 6 characters.', 'warning');
+        }
+    });
+
+    document.getElementById('emi-clear-trial-btn')?.addEventListener('click', async () => {
+        const { value: confirmTxt } = await Swal.fire({
+            icon: 'warning',
+            title: 'Clear ALL Trial EMI Data?',
+            html: 'Deletes <b>ALL Customers, Products, Finance Accounts, Schedules, Payments, Receipts, Agreements</b> and removes every <b>EMI Daily Txn & Cash/Online adjustment</b>.<br><br>Type <b>DELETE TRIAL</b> to confirm:',
+            input: 'text',
+            inputPlaceholder: 'Type DELETE TRIAL',
+            showCancelButton: true,
+            confirmButtonColor: '#e11d48',
+            confirmButtonText: 'Clear All Trial Data',
+            inputValidator: (v) => v === 'DELETE TRIAL' ? null : 'Please type DELETE TRIAL exactly.'
+        });
+        if (confirmTxt !== 'DELETE TRIAL') return;
+        try {
+            const res = await adminClearAllTrialEmiData('Admin complete trial reset');
+            await reloadAll();
+            Swal.fire({
+                icon: 'success',
+                title: 'All Trial Data Cleared',
+                text: `Removed ${res.totalDeletedDocs} EMI docs and ${res.deletedDailyTxns} linked Daily Txns.`
+            });
+            renderSettingsView(container, ctx);
+        } catch (err) {
+            Swal.fire('Trial Cleanup Failed', err.message, 'error');
         }
     });
 }

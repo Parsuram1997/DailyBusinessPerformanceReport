@@ -26,7 +26,9 @@ import {
     createFinanceAccount,
     adjustInstallmentScheduleRow,
     updateFinanceDeviceLockStatus,
-    generateAndSaveAgreementForAccount
+    generateAndSaveAgreementForAccount,
+    adminDeleteCustomer,
+    adminDeleteFinanceAccount
 } from './emi-db.js';
 import {
     triggerDataUriDownload,
@@ -1879,6 +1881,7 @@ export function renderAllCustomersView(container, ctx) {
                         <button data-new-fin="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">+ Finance</button>
                         ${isAdmin ? `<button data-kyc-view="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-blue-600/15 text-blue-500 hover:bg-blue-600 hover:text-white text-[11px] font-bold cursor-pointer">Decrypt KYC</button>` : ''}
                         ${isAdmin ? `<button data-cust-edit="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[11px] font-bold cursor-pointer">Edit</button>` : ''}
+                        ${isAdmin ? `<button data-cust-del="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[11px] font-bold cursor-pointer">Delete</button>` : ''}
                     </td>
                 </tr>
             `;
@@ -1931,17 +1934,78 @@ export function renderAllCustomersView(container, ctx) {
                     html: list.length === 0 ? '<p class="text-xs text-slate-400">No finance accounts yet.</p>' : `
                         <div class="text-left space-y-2 max-h-80 overflow-y-auto">
                             ${list.map(a => `
-                                <div class="p-3 rounded-xl border border-slate-200 dark:border-white/10 flex justify-between items-center text-xs">
+                                <div class="p-3 rounded-xl border border-slate-200 dark:border-white/10 flex justify-between items-center text-xs gap-2">
                                     <div>
                                         <div class="font-black">${esc(a.accountId)} · ${esc(a.productName)}</div>
                                         <div class="text-[11px] text-slate-500">Status: <b>${esc(a.status)}</b> | Outstanding: <b>${formatINR(a.outstandingTotal)}</b></div>
                                     </div>
-                                    <button onclick="Swal.close(); window.emiOpenSchedule('${esc(a.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Schedule</button>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <button onclick="Swal.close(); window.emiOpenSchedule('${esc(a.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold cursor-pointer">Schedule</button>
+                                        ${isAdmin ? `<button type="button" data-popup-del-acc="${esc(a.id)}" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">Delete</button>` : ''}
+                                    </div>
                                 </div>
                             `).join('')}
                         </div>
-                    `
+                    `,
+                    didOpen: () => {
+                        document.querySelectorAll('[data-popup-del-acc]').forEach(delBtn => {
+                            delBtn.onclick = async () => {
+                                const accId = delBtn.dataset.popupDelAcc;
+                                const acc = list.find(x => x.id === accId);
+                                const conf = await Swal.fire({
+                                    icon: 'warning',
+                                    title: `Delete Finance Account ${acc?.accountId || ''}?`,
+                                    text: 'Removes loan schedule, payments, receipts, agreements AND linked Daily Txn + Cash/Online entries.',
+                                    showCancelButton: true,
+                                    confirmButtonColor: '#e11d48',
+                                    confirmButtonText: 'Yes, Delete Loan & Daily Txns'
+                                });
+                                if (!conf.isConfirmed) return;
+                                try {
+                                    await adminDeleteFinanceAccount(accId, 'Admin trial cleanup', { deleteLinkedProduct: false });
+                                    await ctx.reloadAll();
+                                    Swal.fire({ icon: 'success', title: 'Finance Account Deleted', timer: 1400, showConfirmButton: false });
+                                    renderAllCustomersView(container, ctx);
+                                } catch (err) {
+                                    Swal.fire('Delete Failed', err.message, 'error');
+                                }
+                            };
+                        });
+                    }
                 });
+            };
+        });
+        tbody.querySelectorAll('[data-cust-del]').forEach(b => {
+            b.onclick = async () => {
+                const cust = state.customers.find(x => x.id === b.dataset.custDel);
+                if (!cust) return;
+                const custAccs = accByCustomer.get(cust.id) || [];
+                const { value: formVals } = await Swal.fire({
+                    icon: 'warning',
+                    title: `Delete Customer ${cust.name}?`,
+                    html: `
+                        <div class="text-left text-xs space-y-2.5">
+                            <p>Permanently deletes <b>${esc(cust.name)} (${esc(cust.customerId)})</b>, KYC vault, <b>${custAccs.length}</b> finance account(s), schedules, payments, receipts, agreements, and <b>reverts all linked Daily Txn + Cash/Online entries</b>.</p>
+                            <label class="flex items-center gap-2 font-bold pt-1">
+                                <input id="del-cust-prods" type="checkbox" checked class="rounded text-rose-600">
+                                Also delete linked Product(s) created for this customer
+                            </label>
+                        </div>
+                    `,
+                    showCancelButton: true,
+                    confirmButtonColor: '#e11d48',
+                    confirmButtonText: 'Delete Customer & All Linked Txns',
+                    preConfirm: () => ({ deleteProducts: Boolean(document.getElementById('del-cust-prods')?.checked) })
+                });
+                if (!formVals) return;
+                try {
+                    await adminDeleteCustomer(cust.id, 'Admin customer & trial data deletion', { deleteProducts: formVals.deleteProducts });
+                    await ctx.reloadAll();
+                    Swal.fire({ icon: 'success', title: 'Customer & Daily Txns Deleted', timer: 1500, showConfirmButton: false });
+                    renderAllCustomersView(container, ctx);
+                } catch (err) {
+                    Swal.fire('Delete Customer Failed', err.message, 'error');
+                }
             };
         });
     };
@@ -1997,6 +2061,7 @@ export function renderScheduleView(container, ctx) {
                         <button id="sch-foreclose-btn" class="px-3 py-2 rounded-xl bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-xs font-black cursor-pointer">Early Settlement Quote</button>
                         <button onclick="window.emiQuickCollect('${esc(acc.id)}')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black cursor-pointer">Collect Payment</button>
                     ` : ''}
+                    ${isAdmin ? `<button id="sch-delete-acc-btn" class="px-3 py-2 rounded-xl bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-xs font-black cursor-pointer">Delete Account</button>` : ''}
                 </div>
             </div>
 
@@ -2149,6 +2214,36 @@ export function renderScheduleView(container, ctx) {
             ctx.preselectForeclosure = { accountId: acc.id, amount: quote.settlementPayable };
             ctx.selectedAccountId = acc.id;
             navigate('collection');
+        }
+    });
+
+    document.getElementById('sch-delete-acc-btn')?.addEventListener('click', async () => {
+        const { value: formVals } = await Swal.fire({
+            icon: 'warning',
+            title: `Delete Finance Account ${acc.accountId}?`,
+            html: `
+                <div class="text-left text-xs space-y-2.5">
+                    <p>Deletes <b>${esc(acc.accountId)} (${esc(acc.customerName)})</b>, its EMI schedule, receipts, payments, agreements, and <b>reverts linked Daily Txn + Cash/Online entries</b>.</p>
+                    <label class="flex items-center gap-2 font-bold pt-1">
+                        <input id="del-acc-prod" type="checkbox" class="rounded text-rose-600">
+                        Also delete linked Product (${esc(acc.productName || '-')})
+                    </label>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: '#e11d48',
+            confirmButtonText: 'Delete Finance Account',
+            preConfirm: () => ({ deleteLinkedProduct: Boolean(document.getElementById('del-acc-prod')?.checked) })
+        });
+        if (!formVals) return;
+        try {
+            await adminDeleteFinanceAccount(acc.id, 'Admin finance account deletion', formVals);
+            ctx.selectedAccountId = null;
+            await reloadAll();
+            Swal.fire({ icon: 'success', title: 'Finance Account & Daily Txns Deleted', timer: 1500, showConfirmButton: false });
+            renderScheduleView(container, ctx);
+        } catch (err) {
+            Swal.fire('Delete Failed', err.message, 'error');
         }
     });
 
