@@ -1682,20 +1682,72 @@ export function renderAddCustomerView(container, ctx) {
             if (createdAcc) {
                 if (generatedAgr) {
                     const agrNo = generatedAgr.agreement.agreementNumber;
+                    const isDark = document.documentElement.classList.contains('dark');
                     const res = await Swal.fire({
                         icon: 'success',
-                        title: 'Finance & Agreement Ready!',
-                        width: 560,
+                        title: '<span class="text-xl font-black tracking-tight">Finance & Agreement Ready!</span>',
+                        width: 580,
+                        background: isDark ? '#0f172a' : '#ffffff',
+                        color: isDark ? '#f8fafc' : '#0f172a',
+                        buttonsStyling: false,
+                        customClass: {
+                            popup: 'rounded-2xl border border-blue-500/25 shadow-2xl',
+                            actions: 'flex flex-wrap justify-center gap-3 w-full pt-2',
+                            confirmButton: 'px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black tracking-wide shadow-lg shadow-blue-600/25 transition-all cursor-pointer focus:outline-none',
+                            cancelButton: 'px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none'
+                        },
                         html: `
-                            <div class="text-left text-xs space-y-2.5">
-                                <p><b>Finance Account:</b> ${esc(createdAcc.accountId)} (${createdAcc.scheduleCount} EMIs)</p>
-                                <p><b>Agreement Number:</b> <span class="font-mono font-bold text-blue-500">${esc(agrNo)}</span></p>
-                                <p class="text-slate-400">Both <b>OFFICE COPY</b> and <b>CUSTOMER COPY</b> A4 PDFs have been permanently archived.</p>
-                                <div class="flex flex-wrap gap-2 pt-2">
-                                    <button type="button" id="sw-dl-office" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">Download Office Copy</button>
-                                    <button type="button" id="sw-dl-cust" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold cursor-pointer">Download Customer Copy</button>
-                                    <button type="button" id="sw-prn-office" class="px-3 py-1.5 rounded-lg bg-slate-700 text-white font-bold cursor-pointer">Print Office Copy</button>
-                                    <button type="button" id="sw-prn-cust" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold cursor-pointer">Print Customer Copy</button>
+                            <div class="text-left space-y-3.5 mt-1">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                                        <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Finance Account</span>
+                                        <span class="block text-sm font-black text-slate-900 dark:text-white mt-0.5">${esc(createdAcc.accountId)} <span class="text-xs font-bold text-emerald-500">(${createdAcc.scheduleCount} EMIs)</span></span>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                                        <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Agreement Number</span>
+                                        <span class="block text-sm font-mono font-black text-blue-600 dark:text-blue-400 mt-0.5">${esc(agrNo)}</span>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                    <span class="material-symbols-outlined text-base shrink-0">verified</span>
+                                    <span>Both <b>OFFICE COPY</b> and <b>CUSTOMER COPY</b> A4 PDFs have been permanently archived.</span>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                    <div class="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/25 space-y-2">
+                                        <div class="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                                            <span class="material-symbols-outlined text-sm">description</span>
+                                            Office Copy PDF
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <button type="button" id="sw-dl-office" class="flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all cursor-pointer">
+                                                <span class="material-symbols-outlined text-sm">download</span>
+                                                Download
+                                            </button>
+                                            <button type="button" id="sw-prn-office" class="flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-bold transition-all cursor-pointer">
+                                                <span class="material-symbols-outlined text-sm">print</span>
+                                                Print
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="p-3 rounded-xl bg-blue-500/5 border border-blue-500/25 space-y-2">
+                                        <div class="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                                            <span class="material-symbols-outlined text-sm">badge</span>
+                                            Customer Copy PDF
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <button type="button" id="sw-dl-cust" class="flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all cursor-pointer">
+                                                <span class="material-symbols-outlined text-sm">download</span>
+                                                Download
+                                            </button>
+                                            <button type="button" id="sw-prn-cust" class="flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all cursor-pointer">
+                                                <span class="material-symbols-outlined text-sm">print</span>
+                                                Print
+                                            </button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         `,

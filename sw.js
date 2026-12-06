@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v120'; // Add Row 0 (Starting Date / DP / Opening Principal) to schedule tables
+const CACHE_NAME = 'biz-report-v121'; // Dark-themed aligned Finance & Agreement Ready modal layout
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
