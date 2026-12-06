@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v148'; // Add Admin delete button directly on Pending Transactions main customer rows
+const CACHE_NAME = 'biz-report-v149'; // Restrict Pending customer row delete strictly to settled accounts
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

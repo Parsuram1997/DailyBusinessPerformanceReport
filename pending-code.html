@@ -1570,9 +1570,11 @@
                             <button onclick="openCustomerDetail('${safeKey}')" class="p-1.5 text-slate-400 hover:text-amber-500 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors" title="View customer transactions">
                                 <span class="material-symbols-outlined text-base">visibility</span>
                             </button>
-                            <button onclick="deleteCustomerPendingGroup('${safeKey}')" class="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer" title="Delete all pending records for ${escapeAttr(g.name)}">
-                                <span class="material-symbols-outlined text-base">delete</span>
-                            </button>
+                            ${g.isCleared ? `
+                                <button onclick="deleteCustomerPendingGroup('${safeKey}')" class="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer" title="Delete settled pending records for ${escapeAttr(g.name)}">
+                                    <span class="material-symbols-outlined text-base">delete</span>
+                                </button>
+                            ` : ''}
                         </div>
                     </td>
                     ` : ''}
@@ -1879,6 +1881,14 @@
         }
         const g = customerGroupsMap.get(customerKey);
         if (!g || !Array.isArray(g.txns) || g.txns.length === 0) return;
+        if (!g.isCleared) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Account Not Settled',
+                text: `${g.name} has an active pending balance of ${formatINR(g.netPending)}. Please settle/clear the pending amount first before deleting.`
+            });
+            return;
+        }
         const result = await Swal.fire({
             title: `Delete ${g.name}?`,
             text: `Permanently deletes all ${g.txns.length} pending transaction(s) for ${g.name} (Added: ${formatINR(g.totalAdded)}, Removed: ${formatINR(g.totalRemoved)}).`,
