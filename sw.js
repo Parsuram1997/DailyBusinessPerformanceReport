@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v118'; // Enforce minimum 30% Down Payment
+const CACHE_NAME = 'biz-report-v119'; // Expand Live Schedule Preview to show 24+ rows without empty space
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

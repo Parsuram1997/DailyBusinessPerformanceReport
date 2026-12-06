@@ -843,7 +843,7 @@ export function renderAddCustomerView(container, ctx) {
                             </h3>
                             <div id="fin-preview-summary" class="flex flex-wrap gap-2 text-xs sm:text-sm font-mono"></div>
                         </div>
-                        <div id="fin-preview-table-wrap" class="overflow-x-auto max-h-[460px] overflow-y-auto"></div>
+                        <div id="fin-preview-table-wrap" class="overflow-x-auto flex-1 max-h-[1160px] overflow-y-auto"></div>
                     </div>
                 </div>
             </section>
