@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v134'; // Dealer principal-only pending + separate INTEREST_INCOME Daily Txn entry on EMI collection
+const CACHE_NAME = 'biz-report-v135'; // Show EMI borrower name & code in Daily Txn Details column
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

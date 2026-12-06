@@ -12011,9 +12011,10 @@ if (submitBtn) {
                                 if (accNumber) d2Arr.push(accNumber);
                                 if (txn.extraDetails) d2Arr.push(txn.extraDetails);
                                 if (txn.address) d2Arr.push(txn.address);
-                            } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE'].includes(txn.type)) {
-                                d1 = txn.note || (txn.type === 'DAILY_EXPENSE' ? 'Daily Expense' : 'No Name');
+                            } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txn.type)) {
+                                d1 = txn.note || txn.customerName || (txn.type === 'DAILY_EXPENSE' ? 'Daily Expense' : 'No Name');
                                 if (txn.remark) d2Arr.push(txn.remark);
+                                if (txn.extraDetails) d2Arr.push(txn.extraDetails);
                             } else {
                                 d1 = txn.remark || txn.note || (txn.pages ? (txn.type === 'PHOTOCOPY' ? 'Photocopy' : (txn.type === 'PRINTOUT' ? 'Printout' : (txn.type === 'PASSPORT' ? 'Passport Photos' : 'Lamination'))) : (txn.type === 'QR_WITHDRAWAL' ? 'QR Withdrawal' : 'No Details'));
                                 if (txn.pages) d2Arr.push(txn.type === 'LAMINATION' && txn.laminationSize ? txn.laminationSize + ' (' + txn.pages + ')' : txn.pages + ' ' + (txn.type === 'PASSPORT' ? (txn.pages === 1 ? 'Piece' : 'Pieces') : (txn.type === 'LAMINATION' ? (txn.pages === 1 ? 'Item' : 'Items') : (txn.pages === 1 ? 'Page' : 'Pages'))));
@@ -13871,9 +13872,10 @@ if (submitBtn) {
             if (accNumber) d2Arr.push(accNumber);
             if (txn.extraDetails) d2Arr.push(txn.extraDetails);
             if (txn.address) d2Arr.push(txn.address);
-        } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE'].includes(txn.type)) {
-            d1 = txn.note || (txn.type === 'DAILY_EXPENSE' ? 'Daily Expense' : 'No Name');
+        } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txn.type)) {
+            d1 = txn.note || txn.customerName || (txn.type === 'DAILY_EXPENSE' ? 'Daily Expense' : 'No Name');
             if (txn.remark) d2Arr.push(txn.remark);
+            if (txn.extraDetails) d2Arr.push(txn.extraDetails);
         } else {
             d1 = txn.remark || txn.note || (txn.pages ? (txn.type === 'PHOTOCOPY' ? 'Photocopy' : (txn.type === 'PRINTOUT' ? 'Printout' : (txn.type === 'PASSPORT' ? 'Passport Photos' : 'Lamination'))) : (txn.type === 'QR_WITHDRAWAL' ? 'QR Withdrawal' : 'No Details'));
             if (txn.pages) d2Arr.push(txn.type === 'LAMINATION' && txn.laminationSize ? txn.laminationSize + ' (' + txn.pages + ')' : txn.pages + ' ' + (txn.type === 'PASSPORT' ? (txn.pages === 1 ? 'Piece' : 'Pieces') : (txn.type === 'LAMINATION' ? (txn.pages === 1 ? 'Item' : 'Items') : (txn.pages === 1 ? 'Page' : 'Pages'))));
