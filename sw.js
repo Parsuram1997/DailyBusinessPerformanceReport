@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v138'; // Visible progress bar + paint yield on Record Collection button
+const CACHE_NAME = 'biz-report-v139'; // Redesign Secure KYC Vault modal in dark theme
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

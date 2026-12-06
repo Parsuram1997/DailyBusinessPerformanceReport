@@ -1959,19 +1959,103 @@ export function renderAllCustomersView(container, ctx) {
                 try {
                     const kyc = await getCustomerKycDecrypted(b.dataset.kycView);
                     const cust = state.customers.find(x => x.id === b.dataset.kycView);
+                    const isDark = document.documentElement.classList.contains('dark');
+                    const panText = kyc?.pan || 'Not Provided';
+                    const aadhaarRaw = String(kyc?.aadhaar || '').replace(/\D/g, '');
+                    const aadhaarText = aadhaarRaw.length === 12
+                        ? `${aadhaarRaw.slice(0, 4)} ${aadhaarRaw.slice(4, 8)} ${aadhaarRaw.slice(8, 12)}`
+                        : (kyc?.aadhaar || 'Not Provided');
+                    const initials = (cust?.name || 'C').trim()[0].toUpperCase();
                     Swal.fire({
-                        title: `Secure KYC: ${cust?.name || ''}`,
-                        width: 560,
-                        html: `
-                            <div class="text-left text-xs space-y-2">
-                                <p><b>Customer ID:</b> ${esc(cust?.customerId)}</p>
-                                <p><b>Decrypted PAN:</b> <span class="font-mono font-bold">${esc(kyc?.pan || 'Not Provided')}</span></p>
-                                <p><b>Decrypted Aadhaar:</b> <span class="font-mono font-bold">${esc(kyc?.aadhaar || 'Not Provided')}</span></p>
-                                <p><b>KYC Ref:</b> ${esc(kyc?.kycRefCode || '-')}</p>
-                                ${kyc?.idDocData ? `<div><b>ID Proof:</b><br>${kyc.idDocData.startsWith('data:image') ? `<img src="${kyc.idDocData}" class="mt-1 max-h-48 rounded-lg border">` : `<a href="${kyc.idDocData}" download="id-proof.pdf" class="text-blue-500 underline">Download PDF</a>`}</div>` : ''}
-                                ${kyc?.addressDocData ? `<div><b>Address Proof:</b><br>${kyc.addressDocData.startsWith('data:image') ? `<img src="${kyc.addressDocData}" class="mt-1 max-h-48 rounded-lg border">` : `<a href="${kyc.addressDocData}" download="address-proof.pdf" class="text-blue-500 underline">Download PDF</a>`}</div>` : ''}
+                        width: 600,
+                        background: isDark ? '#0f172a' : '#ffffff',
+                        color: isDark ? '#f8fafc' : '#0f172a',
+                        buttonsStyling: false,
+                        customClass: {
+                            popup: 'rounded-2xl border border-blue-500/30 shadow-2xl',
+                            actions: 'flex justify-center w-full pt-3',
+                            confirmButton: 'px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black tracking-wide shadow-lg shadow-blue-600/25 transition-all cursor-pointer focus:outline-none'
+                        },
+                        title: `
+                            <div class="flex items-center justify-between gap-3 w-full text-left pt-1">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    ${cust?.photoData
+                                        ? `<img src="${esc(cust.photoData)}" class="size-12 rounded-xl object-cover border-2 border-blue-500/40 shrink-0">`
+                                        : `<div class="size-12 rounded-xl bg-blue-500/15 text-blue-500 border border-blue-500/30 flex items-center justify-center font-black text-lg shrink-0">${esc(initials)}</div>`}
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="text-lg font-black tracking-tight truncate">${esc(cust?.name || 'Customer')}</span>
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                                                <span class="material-symbols-outlined text-xs">verified_user</span>
+                                                AES-GCM Unlocked
+                                            </span>
+                                        </div>
+                                        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">${cust?.mobile ? `Ph: ${esc(cust.mobile)} · ` : ''}${esc(cust?.city || cust?.address || 'Verified Customer')}</p>
+                                    </div>
+                                </div>
                             </div>
-                        `
+                        `,
+                        html: `
+                            <div class="text-left space-y-3 mt-1">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                                        <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Customer ID</span>
+                                        <span class="block text-sm font-mono font-black text-blue-600 dark:text-blue-400 mt-0.5">${esc(cust?.customerId || '-')}</span>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                                        <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">KYC Vault Ref</span>
+                                        <span class="block text-sm font-mono font-black text-slate-900 dark:text-white mt-0.5">${esc(kyc?.kycRefCode || '-')}</span>
+                                    </div>
+                                    <div class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25">
+                                        <div class="flex items-center justify-between gap-1">
+                                            <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Decrypted PAN</span>
+                                            <span class="material-symbols-outlined text-sm text-indigo-500">badge</span>
+                                        </div>
+                                        <span class="block text-base font-mono font-black tracking-wider text-slate-900 dark:text-white mt-1">${esc(panText)}</span>
+                                    </div>
+                                    <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                                        <div class="flex items-center justify-between gap-1">
+                                            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Decrypted Aadhaar UID</span>
+                                            <span class="material-symbols-outlined text-sm text-emerald-500">fingerprint</span>
+                                        </div>
+                                        <span class="block text-base font-mono font-black tracking-wider text-slate-900 dark:text-white mt-1">${esc(aadhaarText)}</span>
+                                    </div>
+                                </div>
+
+                                ${(kyc?.idDocData || kyc?.addressDocData) ? `
+                                    <div class="grid grid-cols-1 ${kyc?.idDocData && kyc?.addressDocData ? 'sm:grid-cols-2' : ''} gap-2.5 pt-1">
+                                        ${kyc?.idDocData ? `
+                                            <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 space-y-2">
+                                                <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                                                    <span class="material-symbols-outlined text-sm text-blue-500">credit_card</span>
+                                                    ID Proof Document
+                                                </div>
+                                                ${kyc.idDocData.startsWith('data:image')
+                                                    ? `<img src="${kyc.idDocData}" class="w-full max-h-44 object-contain rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900">`
+                                                    : `<a href="${kyc.idDocData}" download="id-proof.pdf" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold"><span class="material-symbols-outlined text-sm">download</span>Download ID PDF</a>`}
+                                            </div>
+                                        ` : ''}
+                                        ${kyc?.addressDocData ? `
+                                            <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 space-y-2">
+                                                <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                                                    <span class="material-symbols-outlined text-sm text-emerald-500">home_pin</span>
+                                                    Address Proof Document
+                                                </div>
+                                                ${kyc.addressDocData.startsWith('data:image')
+                                                    ? `<img src="${kyc.addressDocData}" class="w-full max-h-44 object-contain rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900">`
+                                                    : `<a href="${kyc.addressDocData}" download="address-proof.pdf" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><span class="material-symbols-outlined text-sm">download</span>Download Address PDF</a>`}
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                ` : `
+                                    <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                        <span class="material-symbols-outlined text-sm">lock</span>
+                                        <span>PAN & Aadhaar are encrypted in Firestore vault and decrypted in-memory only for Admin viewing.</span>
+                                    </div>
+                                `}
+                            </div>
+                        `,
+                        confirmButtonText: 'Close Vault'
                     });
                 } catch (err) {
                     Swal.fire('KYC Decrypt Error', err.message, 'error');
