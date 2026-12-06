@@ -418,7 +418,7 @@ export function renderAddCustomerView(container, ctx) {
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
                             <div>
-                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Customer Photograph</label>
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Customer Photograph * <span class="text-[9px] text-blue-500 normal-case font-bold">(Required · Printed on PDF)</span></label>
                                 <input id="cust-photo-file" type="file" accept="image/*" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:font-bold">
                                 <img id="cust-photo-preview" src="${esc(photoBase64)}" class="${photoBase64 ? '' : 'hidden'} mt-2 size-16 rounded-xl object-cover border border-blue-500/30">
                             </div>
@@ -892,6 +892,7 @@ export function renderAddCustomerView(container, ctx) {
             photoBase64 = await compressImageFile(f, 360, 0.72);
             const prev = document.getElementById('cust-photo-preview');
             if (prev) { prev.src = photoBase64; prev.classList.remove('hidden'); }
+            syncSectionVisibility();
         }
     });
     document.getElementById('cust-id-file')?.addEventListener('change', async (e) => {
@@ -1330,6 +1331,7 @@ export function renderAddCustomerView(container, ctx) {
         setReq('cust-name', custMode === 'NEW');
         setReq('cust-mobile', custMode === 'NEW');
         setReq('cust-address', custMode === 'NEW');
+        setReq('cust-photo-file', custMode === 'NEW' && !photoBase64);
         setReq('cust-existing-select', custMode === 'EXISTING');
         if (custMode === 'EXISTING') renderExistingCustSummary();
 
@@ -1467,6 +1469,9 @@ export function renderAddCustomerView(container, ctx) {
                 if (!name || name.length < 2) throw new Error('Valid customer full name is required.');
                 if (!validateMobile(mobile)) throw new Error('Valid 10-digit mobile number starting with 6-9 is required.');
                 if (!address) throw new Error('Customer address is required.');
+                if (!photoBase64 || !String(photoBase64).startsWith('data:image/')) {
+                    throw new Error('Customer Photograph is mandatory. Please upload a photo.');
+                }
                 if (pan && !validatePAN(pan)) throw new Error('Invalid PAN format (expected e.g. ABCDE1234F).');
                 if (aadhaar && !validateAadhaar(aadhaar)) throw new Error('Invalid Aadhaar format (must be 12 digits).');
                 custPayload = {

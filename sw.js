@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v115'; // Duplicate/repeat submission prevention + active payment filter
+const CACHE_NAME = 'biz-report-v116'; // Mandatory Customer Photograph & embed in Agreement PDFs
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

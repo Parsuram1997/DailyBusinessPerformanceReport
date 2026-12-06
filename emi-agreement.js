@@ -166,7 +166,8 @@ export function buildAgreementSnapshot({
             address: addressParts.join(', '),
             maskedPan: String(customer.maskedPan || 'Not Provided'),
             maskedAadhaar: String(customer.maskedAadhaar || 'Not Provided'),
-            kycRefId: String(customer.kycRefId || '')
+            kycRefId: String(customer.kycRefId || ''),
+            photoData: String(customer.photoData || '')
         },
         product: {
             productDocId: product.id,
@@ -353,9 +354,17 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 }
     };
 
-    // ---------- 1. PARTIES & KYC TABLE ----------
+    const detectPdfImgFmt = (dataUri) => String(dataUri || '').toLowerCase().includes('image/png') ? 'PNG' : 'JPEG';
+
+    // ---------- 1. PARTIES & KYC TABLE (+ BORROWER PASSPORT PHOTO) ----------
+    const hasBorrowerPhoto = Boolean(snap.customer.photoData && snap.customer.photoData.startsWith('data:image/'));
+    const photoFrameW = 28;
+    const photoFrameH = 36;
+    const table1RightPad = hasBorrowerPhoto ? (margin + photoFrameW + 3) : margin;
+
     doc.autoTable({
         ...tableCommonOpts,
+        margin: { ...tableCommonOpts.margin, right: table1RightPad },
         startY: curY,
         head: [['1. FINANCIER & BORROWER (CUSTOMER KYC) DETAILS', '', '', '']],
         body: [
@@ -370,15 +379,35 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             if (data.section === 'body' && (data.column.index === 0 || data.column.index === 2)) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fillColor = [248, 250, 252];
-                data.cell.styles.cellWidth = 34;
+                data.cell.styles.cellWidth = hasBorrowerPhoto ? 29 : 34;
             }
         }
     });
 
+    if (hasBorrowerPhoto) {
+        const px = pageWidth - margin - photoFrameW;
+        const py = curY;
+        doc.setDrawColor(148, 163, 184);
+        doc.setFillColor(248, 250, 252);
+        doc.setLineWidth(0.35);
+        doc.roundedRect(px, py, photoFrameW, photoFrameH, 1.5, 1.5, 'FD');
+        try {
+            doc.addImage(snap.customer.photoData, detectPdfImgFmt(snap.customer.photoData), px + 1.5, py + 1.5, photoFrameW - 3, photoFrameH - 8.5);
+        } catch {
+            // Skip invalid image data safely
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.5);
+        doc.setTextColor(30, 58, 138);
+        doc.text('BORROWER PHOTO', px + photoFrameW / 2, py + photoFrameH - 2.3, { align: 'center' });
+    }
+
+    const afterSec1Y = Math.max(doc.lastAutoTable.finalY, hasBorrowerPhoto ? (curY + photoFrameH) : 0);
+
     // ---------- 2. PRODUCT & SECURITY LOCKER DETAILS ----------
     doc.autoTable({
         ...tableCommonOpts,
-        startY: doc.lastAutoTable.finalY + 4,
+        startY: afterSec1Y + 4,
         head: [['2. FINANCED PRODUCT & DEVICE SECURITY DETAILS', '', '', '']],
         body: [
             ['Product ID & Category', `${snap.product.productCode} — ${snap.product.category}`, 'Brand & Model', `${snap.product.brand} ${snap.product.model}`],
@@ -522,8 +551,18 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     const custBoxH = 38;
     drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '1. BORROWER / CUSTOMER', [
         `Full Name: ${snap.customer.name}`,
-        `Mobile No: ${snap.customer.mobile}   |   ID: ${snap.customer.customerCode}`
+        `Mobile No: ${snap.customer.mobile} | ID: ${snap.customer.customerCode}`
     ]);
+    if (hasBorrowerPhoto) {
+        try {
+            doc.setDrawColor(148, 163, 184);
+            doc.setLineWidth(0.25);
+            doc.rect(margin + halfW - 15.5, sigY + 6.8, 13, 15.5);
+            doc.addImage(snap.customer.photoData, detectPdfImgFmt(snap.customer.photoData), margin + halfW - 15, sigY + 7.3, 12, 14.5);
+        } catch {
+            // Skip invalid image data safely
+        }
+    }
     drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '2. CO-BORROWER 1', [
         'Full Name: _______________________________________',
         'Mobile No (Optional): _____________________________'

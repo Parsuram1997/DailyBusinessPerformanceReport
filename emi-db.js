@@ -326,6 +326,10 @@ export async function saveCustomerWithKyc(payload, existingId = null) {
     if (!name || name.length < 2) throw new Error('Valid customer full name is required.');
     if (!validateMobile(mobile)) throw new Error('Valid 10-digit mobile number starting with 6-9 is required.');
     if (!address) throw new Error('Customer address is required.');
+    const resolvedPhoto = String(payload.photoBase64 || payload.existingPhotoData || '').trim();
+    if (!resolvedPhoto || !resolvedPhoto.startsWith('data:image/')) {
+        throw new Error('Customer Photograph is mandatory.');
+    }
     if (panRaw && !validatePAN(panRaw)) throw new Error('Invalid PAN format (expected e.g. ABCDE1234F).');
     if (aadhaarRaw && !validateAadhaar(aadhaarRaw)) throw new Error('Invalid Aadhaar format (must be 12 digits).');
 
