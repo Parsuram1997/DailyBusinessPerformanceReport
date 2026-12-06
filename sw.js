@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v116'; // Mandatory Customer Photograph & embed in Agreement PDFs
+const CACHE_NAME = 'biz-report-v117'; // Larger font sizes in Live Schedule Preview
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

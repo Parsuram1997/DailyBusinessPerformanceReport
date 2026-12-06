@@ -832,12 +832,12 @@ export function renderAddCustomerView(container, ctx) {
 
                     <!-- Live Schedule Preview -->
                     <div class="xl:col-span-7 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-blue-500/15 flex flex-col space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 pb-2.5">
-                            <h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
+                            <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                                 <span class="material-symbols-outlined text-emerald-500">preview</span>
                                 Live Schedule Preview
                             </h3>
-                            <div id="fin-preview-summary" class="flex flex-wrap gap-2 text-[11px] font-mono"></div>
+                            <div id="fin-preview-summary" class="flex flex-wrap gap-2 text-xs sm:text-sm font-mono"></div>
                         </div>
                         <div id="fin-preview-table-wrap" class="overflow-x-auto max-h-[460px] overflow-y-auto"></div>
                     </div>
@@ -1221,7 +1221,7 @@ export function renderAddCustomerView(container, ctx) {
         if (principal <= 0) {
             lastPreview = null;
             sumEl.innerHTML = '';
-            wrap.innerHTML = `<div class="py-12 text-center text-xs text-slate-400 font-bold">Enter Product Price above (or Selling Price in Section 2) to preview complete EMI schedule.</div>`;
+            wrap.innerHTML = `<div class="py-12 text-center text-sm text-slate-400 font-bold">Enter Product Price in Finance Section 3 to preview complete EMI schedule.</div>`;
             return;
         }
 
@@ -1253,41 +1253,41 @@ export function renderAddCustomerView(container, ctx) {
             }
 
             sumEl.innerHTML = `
-                <span class="px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-500 font-black">EMI: ${formatINR(calc.installmentAmount)}</span>
-                <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500 font-black">Interest: ${formatINR(calc.totalInterest)}</span>
-                ${fees.totalFees > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-400 font-black">Fees (${fees.feeTreatment}): ${formatINR(fees.totalFees)}</span>` : ''}
-                <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-500 font-black">Total Payable: ${formatINR(calc.totalPayable)}</span>
+                <span class="px-3 py-1.5 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 font-black">EMI: ${formatINR(calc.installmentAmount)}</span>
+                <span class="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black">Interest: ${formatINR(calc.totalInterest)}</span>
+                ${fees.totalFees > 0 ? `<span class="px-3 py-1.5 rounded-lg bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 font-black">Fees (${fees.feeTreatment}): ${formatINR(fees.totalFees)}</span>` : ''}
+                <span class="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-black">Total Payable: ${formatINR(calc.totalPayable)}</span>
             `;
 
             wrap.innerHTML = `
-                <table class="w-full text-left text-xs border-collapse">
-                    <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] uppercase text-slate-500">
+                <table class="w-full text-left text-sm sm:text-[15px] border-collapse">
+                    <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                         <tr>
-                            <th class="py-2 px-2.5">#</th>
-                            <th class="py-2 px-2.5">Due Date</th>
-                            <th class="py-2 px-2.5 text-right">Principal</th>
-                            <th class="py-2 px-2.5 text-right">Interest</th>
-                            <th class="py-2 px-2.5 text-right">Installment</th>
-                            <th class="py-2 px-2.5 text-right">Bal. Principal</th>
+                            <th class="py-2.5 px-3">#</th>
+                            <th class="py-2.5 px-3">Due Date</th>
+                            <th class="py-2.5 px-3 text-right">Principal</th>
+                            <th class="py-2.5 px-3 text-right">Interest</th>
+                            <th class="py-2.5 px-3 text-right">Installment</th>
+                            <th class="py-2.5 px-3 text-right">Bal. Principal</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-white/5 font-mono">
                         ${calc.schedule.map((row, idx) => `
                             <tr class="hover:bg-blue-500/5">
-                                <td class="py-2 px-2.5 font-black">${row.installmentNo}</td>
-                                <td class="py-2 px-2.5">
+                                <td class="py-2.5 px-3 font-black">${row.installmentNo}</td>
+                                <td class="py-2.5 px-3">
                                     ${isVariableMode
-                                        ? `<input type="date" data-var-date="${idx}" value="${row.dueDate}" class="rounded border border-slate-300 dark:border-white/15 bg-transparent px-1.5 py-0.5 text-[11px]">`
+                                        ? `<input type="date" data-var-date="${idx}" value="${row.dueDate}" class="rounded border border-slate-300 dark:border-white/15 bg-transparent px-2 py-1 text-sm">`
                                         : esc(row.dueDate)}
                                 </td>
-                                <td class="py-2 px-2.5 text-right">${formatINR(row.principalComponent)}</td>
-                                <td class="py-2 px-2.5 text-right text-amber-500">${formatINR(row.interestComponent)}</td>
-                                <td class="py-2 px-2.5 text-right font-black">
+                                <td class="py-2.5 px-3 text-right font-semibold">${formatINR(row.principalComponent)}</td>
+                                <td class="py-2.5 px-3 text-right font-semibold text-amber-600 dark:text-amber-400">${formatINR(row.interestComponent)}</td>
+                                <td class="py-2.5 px-3 text-right font-black">
                                     ${isVariableMode
-                                        ? `<input type="number" step="0.01" data-var-amt="${idx}" value="${row.totalInstallment}" class="w-24 text-right rounded border border-slate-300 dark:border-white/15 bg-transparent px-1.5 py-0.5 text-[11px] font-black">`
+                                        ? `<input type="number" step="0.01" data-var-amt="${idx}" value="${row.totalInstallment}" class="w-28 text-right rounded border border-slate-300 dark:border-white/15 bg-transparent px-2 py-1 text-sm font-black">`
                                         : formatINR(row.totalInstallment)}
                                 </td>
-                                <td class="py-2 px-2.5 text-right text-slate-500">${formatINR(row.closingPrincipal)}</td>
+                                <td class="py-2.5 px-3 text-right font-semibold text-slate-600 dark:text-slate-300">${formatINR(row.closingPrincipal)}</td>
                             </tr>
                         `).join('')}
                     </tbody>
