@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v113'; // Remove redundant Purchase/Selling price from Product Details section
+const CACHE_NAME = 'biz-report-v114'; // Automatic EMI Agreements System (Office + Customer A4 PDFs & Registry)
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

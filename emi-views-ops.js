@@ -15,8 +15,19 @@ import {
     reverseEmiPayment,
     saveEmiSettings,
     exportFullEmiBackup,
-    restoreEmiBackup
+    restoreEmiBackup,
+    getAgreementDocument,
+    generateAndSaveAgreementForAccount,
+    regenerateAgreementCopy,
+    updateAgreementStatusAndSignedDoc,
+    recordAgreementPrintAudit
 } from './emi-db.js';
+import {
+    AGREEMENT_STATUSES,
+    AGREEMENT_STATUS_LABELS,
+    triggerDataUriDownload,
+    printPdfDataUri
+} from './emi-agreement.js';
 
 function esc(str) {
     return String(str ?? '')
@@ -943,6 +954,357 @@ export function renderSettingsView(container, ctx) {
             document.getElementById('emi-vault-key-inp').value = '';
         } else {
             Swal.fire('Invalid Key', 'Passphrase must be at least 6 characters.', 'warning');
+        }
+    });
+}
+
+// ==================== 13. EMI AGREEMENTS MANAGEMENT DASHBOARD ====================
+export function renderAgreementsView(container, ctx) {
+    const { state, reloadAll } = ctx;
+    const isAdmin = getCurrentUserContext().isAdmin;
+    const agreements = state.agreements || [];
+
+    const existingAgrAccIds = new Set(agreements.filter(a => a.status !== 'CANCELLED').map(a => a.accountId));
+    const accountsWithoutAgr = state.accounts.filter(a => !existingAgrAccIds.has(a.id));
+
+    const totalCount = agreements.length;
+    const signedCount = agreements.filter(a => a.status === 'FULLY_SIGNED').length;
+    const pendingCount = agreements.filter(a => ['GENERATED', 'PENDING_SIGNATURE', 'PARTIALLY_SIGNED'].includes(a.status)).length;
+
+    const statusBadge = (st) => {
+        if (st === 'FULLY_SIGNED') return 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/25';
+        if (st === 'PARTIALLY_SIGNED') return 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/25';
+        if (st === 'PENDING_SIGNATURE') return 'bg-amber-500/15 text-amber-500 border border-amber-500/25';
+        if (st === 'CANCELLED') return 'bg-rose-500/15 text-rose-500 border border-rose-500/25';
+        return 'bg-blue-500/15 text-blue-400 border border-blue-500/25';
+    };
+
+    container.innerHTML = `
+        <div class="space-y-5 text-xs">
+            <!-- Summary KPIs -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20">
+                    <div class="text-[10px] font-black uppercase text-slate-500">All Agreements</div>
+                    <div class="text-2xl font-black text-slate-900 dark:text-white mt-1">${totalCount}</div>
+                    <div class="text-[10px] text-slate-400">Versioned Office + Customer PDFs</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-emerald-500/20">
+                    <div class="text-[10px] font-black uppercase text-slate-500">Fully Signed</div>
+                    <div class="text-2xl font-black text-emerald-500 mt-1">${signedCount}</div>
+                    <div class="text-[10px] text-slate-400">Protected & Locked Originals</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-amber-500/20">
+                    <div class="text-[10px] font-black uppercase text-slate-500">Pending / Partial Sign</div>
+                    <div class="text-2xl font-black text-amber-500 mt-1">${pendingCount}</div>
+                    <div class="text-[10px] text-slate-400">Awaiting Borrower / Witness sign</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-indigo-500/20">
+                    <div class="text-[10px] font-black uppercase text-slate-500">Accounts Without Agreement</div>
+                    <div class="text-2xl font-black text-indigo-400 mt-1">${accountsWithoutAgr.length}</div>
+                    <div class="text-[10px] text-slate-400">Generate 1-click from saved data</div>
+                </div>
+            </div>
+
+            ${accountsWithoutAgr.length > 0 ? `
+                <div class="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="font-black text-slate-900 dark:text-white">Generate Agreement for Existing Finance Account</div>
+                        <div class="text-[11px] text-slate-500">Creates unique EMI-AGR-YYYY-NNNNNN with Office Copy & Customer Copy from saved records.</div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="agr-missing-acc-sel" class="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-semibold min-w-[260px]">
+                            ${accountsWithoutAgr.map(a => `<option value="${esc(a.id)}">${esc(a.accountId)} · ${esc(a.customerName)} (${esc(a.productName)})</option>`).join('')}
+                        </select>
+                        <button type="button" id="agr-generate-btn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-base">post_add</span>
+                            <span>Generate Agreement PDFs</span>
+                        </button>
+                    </div>
+                </div>
+            ` : ''}
+
+            <!-- Agreements List Table -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                            <span class="material-symbols-outlined text-blue-500">description</span>
+                            EMI Finance Agreements Registry
+                        </h2>
+                        <p class="text-[11px] text-slate-500">Workflow: Generated → Print Office + Customer Copy → Obtain Signatures → Upload Signed Copy → Fully Signed (Locked).</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="agr-status-filter" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold">
+                            <option value="ALL">All Statuses</option>
+                            ${AGREEMENT_STATUSES.map(st => `<option value="${esc(st)}">${esc(AGREEMENT_STATUS_LABELS[st] || st)}</option>`).join('')}
+                        </select>
+                        <input id="agr-search-inp" type="search" placeholder="Search Agreement #, FIN #, Customer..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold w-60">
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
+                                <th class="py-2.5 px-3">Agreement # / Ver</th>
+                                <th class="py-2.5 px-3">Customer / Finance A/C</th>
+                                <th class="py-2.5 px-3">Date & Financials</th>
+                                <th class="py-2.5 px-3 text-center">Status</th>
+                                <th class="py-2.5 px-3 text-center">PDF Copies (A4)</th>
+                                <th class="py-2.5 px-3 text-right">Workflow Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="agr-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    `;
+
+    const handleDocAction = async (agrId, docId, copyType, mode) => {
+        try {
+            if (!docId) throw new Error(`${copyType} document is not stored for this agreement.`);
+            const docRec = await getAgreementDocument(docId);
+            if (!docRec || !docRec.pdfDataUri) throw new Error('Stored PDF document could not be loaded.');
+
+            if (mode === 'PRINT') {
+                printPdfDataUri(docRec.pdfDataUri);
+                await recordAgreementPrintAudit(agrId, copyType, 'PRINT_AGREEMENT');
+            } else {
+                triggerDataUriDownload(docRec.pdfDataUri, docRec.filename || `${copyType}.pdf`);
+                await recordAgreementPrintAudit(agrId, copyType, 'DOWNLOAD_AGREEMENT');
+            }
+            await reloadAll();
+            drawRows();
+        } catch (err) {
+            Swal.fire('Document Error', err.message, 'error');
+        }
+    };
+
+    const drawRows = () => {
+        const tbody = document.getElementById('agr-tbody');
+        if (!tbody) return;
+        const term = (document.getElementById('agr-search-inp')?.value || '').trim().toLowerCase();
+        const stFilter = document.getElementById('agr-status-filter')?.value || 'ALL';
+
+        const rows = agreements.filter(a => {
+            if (stFilter !== 'ALL' && a.status !== stFilter) return false;
+            if (!term) return true;
+            return `${a.agreementNumber} ${a.accountCode} ${a.customerName} ${a.productName}`.toLowerCase().includes(term);
+        });
+
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="py-12 text-center text-slate-400 font-bold">No EMI Agreements match the selected filter. Create a Finance Account or click Generate above.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = rows.map(a => {
+            const snapFin = a.snapshot?.finance || {};
+            const highlightCls = ctx.selectedAgreementId === a.id ? 'bg-blue-500/10' : 'hover:bg-blue-500/5';
+            return `
+                <tr class="${highlightCls} transition-colors">
+                    <td class="py-3 px-3">
+                        <div class="font-mono font-black text-blue-500">${esc(a.agreementNumber)}</div>
+                        <div class="text-[10px] text-slate-400 font-bold">v${esc(a.version || 1)} · Prints: ${esc(a.reprintCount || 0)}</div>
+                        <div class="text-[9px] text-slate-500">By: ${esc(a.generatedBy || '-')}</div>
+                    </td>
+                    <td class="py-3 px-3">
+                        <div class="font-black text-slate-900 dark:text-white">${esc(a.customerName)}</div>
+                        <div class="text-[10px] text-slate-500 font-semibold">${esc(a.accountCode)} · ${esc(a.productName)}</div>
+                    </td>
+                    <td class="py-3 px-3">
+                        <div class="font-mono font-bold">${esc(a.agreementDate)}</div>
+                        <div class="text-[10px] text-slate-400">Prin: ${formatINR(snapFin.financePrincipal || 0)} | Payable: <b class="text-emerald-500">${formatINR(snapFin.totalPayable || 0)}</b></div>
+                    </td>
+                    <td class="py-3 px-3 text-center">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black ${statusBadge(a.status)}">${esc(AGREEMENT_STATUS_LABELS[a.status] || a.status)}</span>
+                        ${a.signedAt ? `<div class="text-[9px] text-emerald-500 font-bold mt-1">Signed: ${esc(String(a.signedAt).slice(0, 10))}</div>` : ''}
+                    </td>
+                    <td class="py-3 px-3 text-center space-y-1">
+                        <div class="flex items-center justify-center gap-1 flex-wrap">
+                            <button type="button" data-agr-dl-office="${esc(a.id)}" class="px-2 py-1 rounded-lg bg-emerald-600/15 text-emerald-500 hover:bg-emerald-600 hover:text-white text-[10px] font-black cursor-pointer">Office Copy PDF</button>
+                            <button type="button" data-agr-dl-cust="${esc(a.id)}" class="px-2 py-1 rounded-lg bg-blue-600/15 text-blue-500 hover:bg-blue-600 hover:text-white text-[10px] font-black cursor-pointer">Customer Copy PDF</button>
+                        </div>
+                        ${a.signedDocId ? `
+                            <div>
+                                <button type="button" data-agr-dl-signed="${esc(a.id)}" class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black cursor-pointer">Signed Original Scan ↓</button>
+                            </div>
+                        ` : ''}
+                    </td>
+                    <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
+                        <button type="button" data-agr-print="${esc(a.id)}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-blue-600 text-white text-[10px] font-bold cursor-pointer">Print</button>
+                        ${a.status !== 'CANCELLED' ? `<button type="button" data-agr-regen="${esc(a.id)}" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-400 hover:bg-indigo-600 hover:text-white text-[10px] font-bold cursor-pointer" title="Create new version printable copy without overwriting signed original">Reprint / New Ver</button>` : ''}
+                        <button type="button" data-agr-status="${esc(a.id)}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[10px] font-bold cursor-pointer">${a.status === 'FULLY_SIGNED' ? 'View Sign Status' : 'Sign / Status'}</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        tbody.querySelectorAll('[data-agr-dl-office]').forEach(btn => {
+            btn.onclick = () => {
+                const a = agreements.find(x => x.id === btn.dataset.agrDlOffice);
+                if (a) handleDocAction(a.id, a.officeDocId, 'OFFICE_COPY', 'DOWNLOAD');
+            };
+        });
+        tbody.querySelectorAll('[data-agr-dl-cust]').forEach(btn => {
+            btn.onclick = () => {
+                const a = agreements.find(x => x.id === btn.dataset.agrDlCust);
+                if (a) handleDocAction(a.id, a.customerDocId, 'CUSTOMER_COPY', 'DOWNLOAD');
+            };
+        });
+        tbody.querySelectorAll('[data-agr-dl-signed]').forEach(btn => {
+            btn.onclick = () => {
+                const a = agreements.find(x => x.id === btn.dataset.agrDlSigned);
+                if (a) handleDocAction(a.id, a.signedDocId, 'SIGNED_ORIGINAL', 'DOWNLOAD');
+            };
+        });
+        tbody.querySelectorAll('[data-agr-print]').forEach(btn => {
+            btn.onclick = async () => {
+                const a = agreements.find(x => x.id === btn.dataset.agrPrint);
+                if (!a) return;
+                const choice = await Swal.fire({
+                    title: `Print ${a.agreementNumber}`,
+                    text: 'Select which A4 Agreement copy to print:',
+                    showCancelButton: true,
+                    showDenyButton: true,
+                    confirmButtonText: 'Print Office Copy',
+                    denyButtonText: 'Print Customer Copy',
+                    confirmButtonColor: '#059669',
+                    denyButtonColor: '#2563eb'
+                });
+                if (choice.isConfirmed) await handleDocAction(a.id, a.officeDocId, 'OFFICE_COPY', 'PRINT');
+                else if (choice.isDenied) await handleDocAction(a.id, a.customerDocId, 'CUSTOMER_COPY', 'PRINT');
+            };
+        });
+        tbody.querySelectorAll('[data-agr-regen]').forEach(btn => {
+            btn.onclick = async () => {
+                const a = agreements.find(x => x.id === btn.dataset.agrRegen);
+                if (!a) return;
+                const ok = await Swal.fire({
+                    icon: 'question',
+                    title: `Regenerate Printable Copy (${a.agreementNumber})?`,
+                    text: a.signedDocId
+                        ? 'Creates a new version printable PDF copy while preserving your uploaded Signed Original untouched.'
+                        : `Generates Version ${Number(a.version || 1) + 1} Office & Customer Copy PDFs from saved account data.`,
+                    showCancelButton: true,
+                    confirmButtonText: 'Generate New Version'
+                });
+                if (!ok.isConfirmed) return;
+                try {
+                    const res = await regenerateAgreementCopy(a.id);
+                    await reloadAll();
+                    Swal.fire({ icon: 'success', title: `Version ${res.agreement.version} Ready`, timer: 1400, showConfirmButton: false });
+                    renderAgreementsView(container, ctx);
+                } catch (err) {
+                    Swal.fire('Regenerate Error', err.message, 'error');
+                }
+            };
+        });
+        tbody.querySelectorAll('[data-agr-status]').forEach(btn => {
+            btn.onclick = async () => {
+                const a = agreements.find(x => x.id === btn.dataset.agrStatus);
+                if (!a) return;
+                let uploadedDataUri = '';
+                let uploadedName = '';
+                let uploadedMime = '';
+                let uploadedSize = 0;
+
+                const isLocked = a.status === 'FULLY_SIGNED';
+                const { value: formVals } = await Swal.fire({
+                    title: `Agreement Status — ${a.agreementNumber}`,
+                    width: 520,
+                    html: `
+                        <div class="text-left text-xs space-y-3">
+                            <p><b>Customer:</b> ${esc(a.customerName)} (${esc(a.accountCode)})</p>
+                            ${isLocked ? `<div class="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-500 font-bold">This agreement is FULLY SIGNED and permanently locked against deletion or cancellation.</div>` : ''}
+                            <div>
+                                <label class="block font-bold mb-1">Agreement Status</label>
+                                <select id="agr-st-sel" ${isLocked ? 'disabled' : ''} class="swal2-input w-full !m-0">
+                                    ${AGREEMENT_STATUSES.map(st => {
+                                        if (st === 'CANCELLED' && (!isAdmin || a.signedDocId)) return '';
+                                        return `<option value="${st}" ${a.status === st ? 'selected' : ''}>${AGREEMENT_STATUS_LABELS[st]}</option>`;
+                                    }).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1">Upload Signed Agreement Copy (PDF / Scan Image)</label>
+                                <input id="agr-signed-file" type="file" accept=".pdf,image/*" ${isLocked ? 'disabled' : ''} class="w-full text-xs">
+                                <div id="agr-signed-file-st" class="text-[10px] text-emerald-500 font-bold mt-1">${a.signedDocId ? 'Signed document already archived cleanly.' : ''}</div>
+                            </div>
+                            <div id="agr-cancel-reason-wrap" class="${a.status === 'CANCELLED' ? '' : 'hidden'}">
+                                <label class="block font-bold mb-1">Cancellation Reason *</label>
+                                <input id="agr-cancel-reason" type="text" placeholder="Mandatory audit reason (min 4 chars)" class="swal2-input w-full !m-0">
+                            </div>
+                        </div>
+                    `,
+                    showCancelButton: true,
+                    showConfirmButton: !isLocked,
+                    confirmButtonText: 'Save Agreement Status',
+                    didOpen: () => {
+                        const stSel = document.getElementById('agr-st-sel');
+                        const cWrap = document.getElementById('agr-cancel-reason-wrap');
+                        stSel?.addEventListener('change', () => {
+                            cWrap?.classList.toggle('hidden', stSel.value !== 'CANCELLED');
+                        });
+                        document.getElementById('agr-signed-file')?.addEventListener('change', (ev) => {
+                            const f = ev.target.files?.[0];
+                            if (!f) return;
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                                uploadedDataUri = String(reader.result || '');
+                                uploadedName = f.name;
+                                uploadedMime = f.type || 'application/pdf';
+                                uploadedSize = f.size;
+                                const el = document.getElementById('agr-signed-file-st');
+                                if (el) el.textContent = `Ready: ${f.name} (${Math.round(f.size / 1024)} KB)`;
+                                if (stSel && !isLocked && stSel.value !== 'FULLY_SIGNED') {
+                                    stSel.value = 'FULLY_SIGNED';
+                                }
+                            };
+                            reader.readAsDataURL(f);
+                        });
+                    },
+                    preConfirm: () => ({
+                        status: document.getElementById('agr-st-sel')?.value || a.status,
+                        reason: document.getElementById('agr-cancel-reason')?.value || '',
+                        signedFileDataUri: uploadedDataUri,
+                        signedFilename: uploadedName,
+                        signedMimeType: uploadedMime,
+                        signedSizeBytes: uploadedSize
+                    })
+                });
+                if (!formVals || isLocked) return;
+                try {
+                    await updateAgreementStatusAndSignedDoc(a.id, formVals);
+                    await reloadAll();
+                    Swal.fire({ icon: 'success', title: 'Agreement Status Updated', timer: 1400, showConfirmButton: false });
+                    renderAgreementsView(container, ctx);
+                } catch (err) {
+                    Swal.fire('Update Failed', err.message, 'error');
+                }
+            };
+        });
+    };
+
+    drawRows();
+    document.getElementById('agr-search-inp')?.addEventListener('input', drawRows);
+    document.getElementById('agr-status-filter')?.addEventListener('change', drawRows);
+
+    document.getElementById('agr-generate-btn')?.addEventListener('click', async () => {
+        const sel = document.getElementById('agr-missing-acc-sel');
+        const btn = document.getElementById('agr-generate-btn');
+        if (!sel?.value) return;
+        btn.disabled = true;
+        try {
+            const res = await generateAndSaveAgreementForAccount(sel.value);
+            ctx.selectedAgreementId = res.agreement.id;
+            await reloadAll();
+            Swal.fire({ icon: 'success', title: 'Agreement Generated!', text: `${res.agreement.agreementNumber} saved with Office & Customer Copy PDFs.`, timer: 1600, showConfirmButton: false });
+            renderAgreementsView(container, ctx);
+        } catch (err) {
+            Swal.fire('Agreement Error', err.message, 'error');
+        } finally {
+            btn.disabled = false;
         }
     });
 }

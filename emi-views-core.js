@@ -22,8 +22,13 @@ import {
     saveProduct,
     createFinanceAccount,
     adjustInstallmentScheduleRow,
-    updateFinanceDeviceLockStatus
+    updateFinanceDeviceLockStatus,
+    generateAndSaveAgreementForAccount
 } from './emi-db.js';
+import {
+    triggerDataUriDownload,
+    printPdfDataUri
+} from './emi-agreement.js';
 
 let _dashboardChart = null;
 
@@ -1568,6 +1573,8 @@ export function renderAddCustomerView(container, ctx) {
             }
 
             let createdAcc = null;
+            let generatedAgr = null;
+            let agrGenError = null;
             if (createFinanceEnabled) {
                 createdAcc = await createFinanceAccount({
                     customerId: resolvedCustId,
@@ -1590,6 +1597,13 @@ export function renderAddCustomerView(container, ctx) {
                     ...(isVariableMode ? { customDueDates, customAmounts } : {})
                 });
                 ctx.selectedAccountId = createdAcc.id;
+                try {
+                    generatedAgr = await generateAndSaveAgreementForAccount(createdAcc.id);
+                    ctx.selectedAgreementId = generatedAgr.agreement.id;
+                } catch (gErr) {
+                    console.error('[Agreement Auto-Gen]', gErr);
+                    agrGenError = gErr.message;
+                }
             }
 
             ctx.editingCustomer = null;
@@ -1599,14 +1613,44 @@ export function renderAddCustomerView(container, ctx) {
             await reloadAll();
 
             if (createdAcc) {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Finance Account Created!',
-                    text: `${createdAcc.accountId} created with ${createdAcc.scheduleCount} EMI installments.`,
-                    timer: 2000,
-                    showConfirmButton: false
-                });
-                navigate('schedule');
+                if (generatedAgr) {
+                    const agrNo = generatedAgr.agreement.agreementNumber;
+                    const res = await Swal.fire({
+                        icon: 'success',
+                        title: 'Finance & Agreement Ready!',
+                        width: 560,
+                        html: `
+                            <div class="text-left text-xs space-y-2.5">
+                                <p><b>Finance Account:</b> ${esc(createdAcc.accountId)} (${createdAcc.scheduleCount} EMIs)</p>
+                                <p><b>Agreement Number:</b> <span class="font-mono font-bold text-blue-500">${esc(agrNo)}</span></p>
+                                <p class="text-slate-400">Both <b>OFFICE COPY</b> and <b>CUSTOMER COPY</b> A4 PDFs have been permanently archived.</p>
+                                <div class="flex flex-wrap gap-2 pt-2">
+                                    <button type="button" id="sw-dl-office" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">Download Office Copy</button>
+                                    <button type="button" id="sw-dl-cust" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold cursor-pointer">Download Customer Copy</button>
+                                    <button type="button" id="sw-prn-office" class="px-3 py-1.5 rounded-lg bg-slate-700 text-white font-bold cursor-pointer">Print Office Copy</button>
+                                    <button type="button" id="sw-prn-cust" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold cursor-pointer">Print Customer Copy</button>
+                                </div>
+                            </div>
+                        `,
+                        showCancelButton: true,
+                        confirmButtonText: 'Open EMI Agreements',
+                        cancelButtonText: 'View EMI Schedule',
+                        didOpen: () => {
+                            document.getElementById('sw-dl-office').onclick = () => triggerDataUriDownload(generatedAgr.officePdf.dataUri, generatedAgr.officePdf.filename);
+                            document.getElementById('sw-dl-cust').onclick = () => triggerDataUriDownload(generatedAgr.customerPdf.dataUri, generatedAgr.customerPdf.filename);
+                            document.getElementById('sw-prn-office').onclick = () => printPdfDataUri(generatedAgr.officePdf.dataUri);
+                            document.getElementById('sw-prn-cust').onclick = () => printPdfDataUri(generatedAgr.customerPdf.dataUri);
+                        }
+                    });
+                    navigate(res.isConfirmed ? 'agreements' : 'schedule');
+                } else {
+                    await Swal.fire({
+                        icon: 'warning',
+                        title: 'Finance Account Created',
+                        text: `${createdAcc.accountId} saved cleanly, but auto-agreement failed (${agrGenError}). You can generate it from EMI Schedule or EMI Agreements.`
+                    });
+                    navigate('schedule');
+                }
             } else {
                 Swal.fire({
                     icon: 'success',
@@ -1814,6 +1858,7 @@ export function renderScheduleView(container, ctx) {
     ctx.selectedAccountId = selId;
     const acc = state.accounts.find(a => a.id === selId);
     const rows = state.installments.filter(i => i.accountId === selId).sort((a, b) => (a.installmentNo || 0) - (b.installmentNo || 0));
+    const linkedAgr = (state.agreements || []).find(a => a.accountId === acc.id && a.status !== 'CANCELLED');
 
     container.innerHTML = `
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
@@ -1823,6 +1868,9 @@ export function renderScheduleView(container, ctx) {
                         ${state.accounts.map(a => `<option value="${esc(a.id)}" ${a.id === selId ? 'selected' : ''}>${esc(a.accountId)} · ${esc(a.customerName)} (${esc(a.productName)}) [${esc(a.status)}]</option>`).join('')}
                     </select>
                     <span class="px-2.5 py-1 rounded-lg text-[10px] font-black ${acc.status === 'ACTIVE' ? 'bg-blue-500/15 text-blue-500' : 'bg-emerald-500/15 text-emerald-500'}">${esc(acc.status)}</span>
+                    ${linkedAgr
+                        ? `<button type="button" onclick="window.emiOpenAgreement('${esc(linkedAgr.id)}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/25 text-indigo-400 text-[10px] font-black cursor-pointer hover:bg-indigo-600 hover:text-white">Agreement: ${esc(linkedAgr.agreementNumber)} (${esc(linkedAgr.status)})</button>`
+                        : `<button type="button" id="sch-gen-agr-btn" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/25 text-emerald-500 text-[10px] font-black cursor-pointer hover:bg-emerald-600 hover:text-white">+ Generate Agreement PDF</button>`}
                 </div>
                 <div class="flex flex-wrap gap-2">
                     ${acc.status === 'ACTIVE' ? `
@@ -1924,6 +1972,22 @@ export function renderScheduleView(container, ctx) {
             renderScheduleView(container, ctx);
         } catch (err) {
             Swal.fire('Locker Error', err.message, 'error');
+        }
+    });
+
+    document.getElementById('sch-gen-agr-btn')?.addEventListener('click', async () => {
+        const b = document.getElementById('sch-gen-agr-btn');
+        if (b) b.disabled = true;
+        try {
+            const res = await generateAndSaveAgreementForAccount(acc.id);
+            ctx.selectedAgreementId = res.agreement.id;
+            await reloadAll();
+            Swal.fire({ icon: 'success', title: 'Agreement Generated!', text: `${res.agreement.agreementNumber} (Office & Customer Copy saved)`, timer: 1600, showConfirmButton: false });
+            navigate('agreements');
+        } catch (err) {
+            Swal.fire('Agreement Error', err.message, 'error');
+        } finally {
+            if (b) b.disabled = false;
         }
     });
 

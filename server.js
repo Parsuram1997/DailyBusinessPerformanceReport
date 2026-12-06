@@ -3,6 +3,7 @@ const cors = require('cors');
 const bodyParser = require('body-parser');
 const db = require('./database');
 const path = require('path');
+const fs = require('fs');
 const sharp = require('sharp');
 const { writePsdBuffer } = require('ag-psd');
 
@@ -12,6 +13,11 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(bodyParser.json({ limit: '50mb' }));
 app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
+
+// Block direct public HTTP access to private signed agreement storage
+app.use('/private_agreements', (req, res) => {
+    res.status(403).json({ error: 'Direct access to private agreement vault is forbidden.' });
+});
 
 // Serve static files from the root directory
 app.use(express.static(__dirname));
@@ -637,6 +643,175 @@ app.post('/api/emi/validate-payment', (req, res) => {
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
+});
+
+// --- Manage EMI Agreements Persistent Storage & Immutability APIs ---
+function writePrivateAgreementFile(accountCode, filename, dataUri) {
+    if (!dataUri || !String(dataUri).includes(',')) return '';
+    const safeAcc = String(accountCode || 'GENERAL').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeFile = String(filename || 'agreement.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const dir = path.join(__dirname, 'private_agreements', safeAcc);
+    fs.mkdirSync(dir, { recursive: true });
+    const fullPath = path.join(dir, safeFile);
+    const b64 = String(dataUri).split(',')[1];
+    fs.writeFileSync(fullPath, Buffer.from(b64, 'base64'));
+    return fullPath;
+}
+
+app.get('/api/emi/agreements', (req, res) => {
+    db.all('SELECT * FROM emi_agreements ORDER BY generatedAt DESC', (err, rows) => {
+        if (err) return res.status(500).json({ error: err.message });
+        res.json(rows || []);
+    });
+});
+
+app.post('/api/emi/agreements/store', (req, res) => {
+    try {
+        const { agreement, documents = [], audit } = req.body || {};
+        if (!agreement || !agreement.id || !agreement.agreementNumber || !agreement.accountId) {
+            return res.status(400).json({ error: 'Invalid agreement payload.' });
+        }
+        db.get('SELECT status, signedDocId FROM emi_agreements WHERE id = ?', [agreement.id], (err, existing) => {
+            if (err) return res.status(500).json({ error: err.message });
+            if (existing && existing.status === 'FULLY_SIGNED' && Number(agreement.version || 1) <= 1 && !req.body.allowVersionAppend) {
+                return res.status(409).json({ error: 'Signed agreements cannot be overwritten.' });
+            }
+
+            const nowIso = new Date().toISOString();
+            db.serialize(() => {
+                db.run(
+                    `INSERT OR REPLACE INTO emi_agreements (id, agreementNumber, accountId, accountCode, customerId, customerName, agreementDate, status, version, snapshotJson, officeDocId, customerDocId, signedDocId, reprintCount, generatedBy, generatedAt, signedByUser, signedAt, updatedAt)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    [
+                        agreement.id,
+                        agreement.agreementNumber,
+                        agreement.accountId,
+                        agreement.accountCode || '',
+                        agreement.customerId || '',
+                        agreement.customerName || '',
+                        agreement.agreementDate || nowIso.slice(0, 10),
+                        agreement.status || 'GENERATED',
+                        Number(agreement.version || 1),
+                        JSON.stringify(agreement.snapshot || {}),
+                        agreement.officeDocId || '',
+                        agreement.customerDocId || '',
+                        (existing && existing.signedDocId) || agreement.signedDocId || '',
+                        Number(agreement.reprintCount || 0),
+                        agreement.generatedBy || '',
+                        agreement.generatedAt || nowIso,
+                        agreement.signedByUser || '',
+                        agreement.signedAt || '',
+                        nowIso
+                    ]
+                );
+
+                for (const d of documents) {
+                    const diskPath = writePrivateAgreementFile(agreement.accountCode || agreement.accountId, d.filename, d.pdfDataUri);
+                    db.run(
+                        `INSERT OR IGNORE INTO emi_agreement_documents (id, agreementId, agreementNumber, accountId, copyType, filename, mimeType, pdfDataUri, diskPath, sizeBytes, version, isSignedOriginal, createdBy, createdAt)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [
+                            d.id,
+                            agreement.id,
+                            agreement.agreementNumber,
+                            agreement.accountId,
+                            d.copyType,
+                            d.filename,
+                            d.mimeType || 'application/pdf',
+                            d.pdfDataUri || '',
+                            diskPath,
+                            Number(d.sizeBytes || 0),
+                            Number(d.version || 1),
+                            d.isSignedOriginal ? 1 : 0,
+                            d.createdBy || '',
+                            d.createdAt || nowIso
+                        ]
+                    );
+                }
+
+                if (audit && audit.id) {
+                    db.run(
+                        `INSERT OR IGNORE INTO emi_agreement_audit (id, agreementId, action, summary, actor, timestamp) VALUES (?, ?, ?, ?, ?, ?)`,
+                        [audit.id, agreement.id, audit.action || 'STORE_AGREEMENT', audit.summary || '', audit.actor || '', audit.timestamp || nowIso]
+                    );
+                }
+            });
+            res.json({ stored: true, agreementId: agreement.id, agreementNumber: agreement.agreementNumber });
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/emi/agreements/:id/status', (req, res) => {
+    const id = req.params.id;
+    const { status, actor, signedDoc, reason } = req.body || {};
+    const valid = ['GENERATED', 'PENDING_SIGNATURE', 'PARTIALLY_SIGNED', 'FULLY_SIGNED', 'CANCELLED'];
+    const nextSt = String(status || '').toUpperCase();
+    if (!valid.includes(nextSt)) return res.status(400).json({ error: 'Invalid agreement status.' });
+
+    db.get('SELECT * FROM emi_agreements WHERE id = ?', [id], (err, row) => {
+        if (err) return res.status(500).json({ error: err.message });
+        if (!row) return res.status(404).json({ error: 'Agreement not found.' });
+        if (row.status === 'FULLY_SIGNED' && nextSt !== 'FULLY_SIGNED') {
+            return res.status(409).json({ error: 'Fully signed agreements are immutable and cannot be reverted or cancelled.' });
+        }
+
+        const nowIso = new Date().toISOString();
+        const nextSignedId = (signedDoc && signedDoc.id) ? signedDoc.id : (row.signedDocId || '');
+        if (signedDoc && signedDoc.id) {
+            const diskPath = writePrivateAgreementFile(row.accountCode || row.accountId, signedDoc.filename, signedDoc.pdfDataUri);
+            db.run(
+                `INSERT OR IGNORE INTO emi_agreement_documents (id, agreementId, agreementNumber, accountId, copyType, filename, mimeType, pdfDataUri, diskPath, sizeBytes, version, isSignedOriginal, createdBy, createdAt)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+                [signedDoc.id, id, row.agreementNumber, row.accountId, 'SIGNED_ORIGINAL', signedDoc.filename, signedDoc.mimeType || 'application/pdf', signedDoc.pdfDataUri || '', diskPath, Number(signedDoc.sizeBytes || 0), Number(row.version || 1), actor || '', nowIso]
+            );
+        }
+
+        db.run(
+            `UPDATE emi_agreements SET status = ?, signedDocId = ?, signedByUser = COALESCE(NULLIF(?, ''), signedByUser), signedAt = COALESCE(NULLIF(?, ''), signedAt), updatedAt = ? WHERE id = ?`,
+            [nextSt, nextSignedId, nextSt === 'FULLY_SIGNED' ? (actor || '') : '', nextSt === 'FULLY_SIGNED' ? nowIso : '', nowIso, id],
+            (uErr) => {
+                if (uErr) return res.status(500).json({ error: uErr.message });
+                const audId = `AAUD-${Date.now()}`;
+                db.run(
+                    `INSERT INTO emi_agreement_audit (id, agreementId, action, summary, actor, timestamp) VALUES (?, ?, 'STATUS_CHANGE', ?, ?, ?)`,
+                    [audId, id, `Status changed ${row.status} -> ${nextSt}${reason ? ' (' + reason + ')' : ''}`, actor || 'System', nowIso]
+                );
+                res.json({ updated: true, status: nextSt, signedDocId: nextSignedId });
+            }
+        );
+    });
+});
+
+app.get('/api/emi/agreements/:id/document/:copyType', (req, res) => {
+    const { id, copyType } = req.params;
+    db.get(
+        `SELECT * FROM emi_agreement_documents WHERE agreementId = ? AND copyType = ? ORDER BY version DESC, createdAt DESC LIMIT 1`,
+        [id, String(copyType).toUpperCase()],
+        (err, docRow) => {
+            if (err) return res.status(500).json({ error: err.message });
+            if (!docRow) return res.status(404).json({ error: 'Agreement document copy not found.' });
+            if (docRow.pdfDataUri && docRow.pdfDataUri.includes(',')) {
+                const b64 = docRow.pdfDataUri.split(',')[1];
+                res.setHeader('Content-Type', docRow.mimeType || 'application/pdf');
+                res.setHeader('Content-Disposition', `attachment; filename="${docRow.filename}"`);
+                return res.send(Buffer.from(b64, 'base64'));
+            }
+            if (docRow.diskPath && fs.existsSync(docRow.diskPath)) {
+                return res.download(docRow.diskPath, docRow.filename);
+            }
+            return res.status(404).json({ error: 'PDF content unavailable.' });
+        }
+    );
+});
+
+app.delete('/api/emi/agreements/:id', (req, res) => {
+    db.get('SELECT status, signedDocId FROM emi_agreements WHERE id = ?', [req.params.id], (err, row) => {
+        if (err) return res.status(500).json({ error: err.message });
+        if (!row) return res.status(404).json({ error: 'Agreement not found.' });
+        return res.status(403).json({ error: 'Agreement deletion is blocked to preserve financial audit records.' });
+    });
 });
 
 // Root endpoint redirect to index.html

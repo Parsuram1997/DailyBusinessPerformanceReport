@@ -35,6 +35,12 @@ import {
     requireAdminPermission
 } from './emi-security.js';
 
+import {
+    AGREEMENT_STATUSES,
+    buildAgreementSnapshot,
+    generateBothAgreementCopies
+} from './emi-agreement.js';
+
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',
     kyc: 'emi_kyc',
@@ -45,6 +51,8 @@ export const EMI_COLLECTIONS = {
     allocations: 'emi_payment_allocations',
     ledger: 'emi_ledger',
     receipts: 'emi_receipts',
+    agreements: 'emi_agreements',
+    agreementDocuments: 'emi_agreement_documents',
     adjustments: 'emi_adjustments',
     dailyCashLinks: 'emi_daily_cash_links',
     auditLogs: 'emi_audit_logs',
@@ -1635,6 +1643,432 @@ export async function reverseEmiPayment(paymentId, reason) {
     });
 
     return { reversedPaymentId: paymentId, reversalPaymentId: revPaymentId };
+}
+
+// ==================== EMI AGREEMENTS & DOCUMENT VAULT ====================
+export async function listAgreements() {
+    const snap = await getDocs(collection(db, EMI_COLLECTIONS.agreements));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(b.generatedAt || '').localeCompare(String(a.generatedAt || '')));
+}
+
+export async function getAgreementDocument(docId) {
+    if (!docId) return null;
+    const snap = await getDoc(doc(db, EMI_COLLECTIONS.agreementDocuments, docId));
+    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+
+export async function generateAgreementNumber(agreementDate = '') {
+    const year = /^\d{4}/.test(String(agreementDate || '')) ? String(agreementDate).slice(0, 4) : String(new Date().getFullYear());
+    const prefix = `EMI-AGR-${year}-`;
+    const all = await listAgreements();
+    let maxSeq = 0;
+    all.forEach(a => {
+        const numStr = String(a.agreementNumber || '');
+        if (numStr.startsWith(prefix)) {
+            const seq = parseInt(numStr.slice(prefix.length), 10);
+            if (Number.isInteger(seq) && seq > maxSeq) maxSeq = seq;
+        }
+    });
+    return `${prefix}${String(maxSeq + 1).padStart(6, '0')}`;
+}
+
+async function syncAgreementToExpressBackend(endpoint, payload) {
+    try {
+        const active = await checkExpressBackend();
+        if (!active) return null;
+        const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        return res.ok ? await res.json() : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Generates Agreement record + both permanent OFFICE COPY & CUSTOMER COPY PDFs
+ * directly from saved Customer, Product, Finance Account, Installment Schedule & Settings records.
+ * Never recalculates or alters saved financial numbers.
+ */
+export async function generateAndSaveAgreementForAccount(accountDocId) {
+    const actor = getCurrentUserContext();
+    if (!accountDocId) throw new Error('Finance Account ID is required.');
+
+    // If an active non-cancelled agreement already exists for this account -> non-destructive version regenerate
+    const existingAll = await listAgreements();
+    const existing = existingAll.find(a => a.accountId === accountDocId && a.status !== 'CANCELLED');
+    if (existing) {
+        return regenerateAgreementCopy(existing.id);
+    }
+
+    const [accSnap, schedule, settings] = await Promise.all([
+        getDoc(doc(db, EMI_COLLECTIONS.accounts, accountDocId)),
+        listInstallmentsByAccount(accountDocId),
+        getEmiSettings()
+    ]);
+    if (!accSnap.exists()) throw new Error('Saved Finance Account not found.');
+    const account = { id: accSnap.id, ...accSnap.data() };
+
+    const [custSnap, prodSnap] = await Promise.all([
+        getDoc(doc(db, EMI_COLLECTIONS.customers, account.customerId)),
+        getDoc(doc(db, EMI_COLLECTIONS.products, account.productId))
+    ]);
+    if (!custSnap.exists()) throw new Error('Saved Customer record not found.');
+    if (!prodSnap.exists()) throw new Error('Saved Product record not found.');
+    const customer = { id: custSnap.id, ...custSnap.data() };
+    const product = { id: prodSnap.id, ...prodSnap.data() };
+
+    const agreementDate = account.startDate || todayISO();
+    const agreementNumber = await generateAgreementNumber(agreementDate);
+    const agreementId = makeShortUid('AGR');
+    const nowIso = new Date().toISOString();
+    const version = 1;
+
+    const snapshot = buildAgreementSnapshot({
+        account,
+        customer,
+        product,
+        schedule,
+        settings,
+        agreementNumber,
+        agreementDate,
+        version,
+        actorName: actor.username
+    });
+
+    const { officePdf, customerPdf } = await generateBothAgreementCopies(snapshot);
+
+    const officeDocId = `AGRDOC_${agreementId}_OFFICE_V${version}`;
+    const customerDocId = `AGRDOC_${agreementId}_CUST_V${version}`;
+
+    const officeDocRecord = {
+        id: officeDocId,
+        agreementId,
+        agreementNumber,
+        accountId: account.id,
+        accountCode: account.accountId,
+        copyType: 'OFFICE_COPY',
+        label: 'OFFICE COPY',
+        filename: officePdf.filename,
+        mimeType: 'application/pdf',
+        pdfDataUri: officePdf.dataUri,
+        sizeBytes: officePdf.sizeBytes,
+        pageCount: officePdf.pageCount,
+        version,
+        isSignedOriginal: false,
+        immutable: true,
+        createdBy: actor.username,
+        createdAt: nowIso
+    };
+
+    const customerDocRecord = {
+        id: customerDocId,
+        agreementId,
+        agreementNumber,
+        accountId: account.id,
+        accountCode: account.accountId,
+        copyType: 'CUSTOMER_COPY',
+        label: 'CUSTOMER COPY',
+        filename: customerPdf.filename,
+        mimeType: 'application/pdf',
+        pdfDataUri: customerPdf.dataUri,
+        sizeBytes: customerPdf.sizeBytes,
+        pageCount: customerPdf.pageCount,
+        version,
+        isSignedOriginal: false,
+        immutable: true,
+        createdBy: actor.username,
+        createdAt: nowIso
+    };
+
+    const agreementDoc = {
+        id: agreementId,
+        agreementNumber,
+        accountId: account.id,
+        accountCode: account.accountId,
+        customerId: customer.id,
+        customerCode: customer.customerId,
+        customerName: customer.name,
+        customerMobile: customer.mobile,
+        productName: `${product.brand} ${product.model}`,
+        agreementDate,
+        status: 'GENERATED',
+        version,
+        snapshot,
+        officeDocId,
+        customerDocId,
+        signedDocId: '',
+        versionHistory: [{ version, officeDocId, customerDocId, generatedBy: actor.username, generatedAt: nowIso }],
+        reprintCount: 0,
+        generatedBy: actor.username,
+        generatedByRole: actor.role,
+        generatedAt: nowIso,
+        updatedAt: nowIso
+    };
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, EMI_COLLECTIONS.agreementDocuments, officeDocId), officeDocRecord);
+    batch.set(doc(db, EMI_COLLECTIONS.agreementDocuments, customerDocId), customerDocRecord);
+    batch.set(doc(db, EMI_COLLECTIONS.agreements, agreementId), agreementDoc);
+    batch.update(doc(db, EMI_COLLECTIONS.accounts, account.id), {
+        agreementId,
+        agreementNumber,
+        agreementStatus: 'GENERATED',
+        updatedAt: nowIso
+    });
+    await batch.commit();
+
+    await writeAuditLog(
+        'GENERATE_AGREEMENT',
+        'emi_agreements',
+        agreementId,
+        `Generated Agreement ${agreementNumber} (v${version}) with Office & Customer PDF copies for ${account.accountId}`,
+        null,
+        { agreementNumber, accountCode: account.accountId, version, officeDocId, customerDocId }
+    );
+
+    await syncAgreementToExpressBackend('/api/emi/agreements/store', {
+        agreement: agreementDoc,
+        documents: [officeDocRecord, customerDocRecord],
+        audit: {
+            id: makeShortUid('AAUD'),
+            action: 'GENERATE_AGREEMENT',
+            summary: `Generated ${agreementNumber} v${version}`,
+            actor: actor.username,
+            timestamp: nowIso
+        }
+    });
+
+    return {
+        agreement: agreementDoc,
+        officePdf,
+        customerPdf
+    };
+}
+
+/**
+ * Non-destructive regeneration: creates a new version of printable Office & Customer PDFs
+ * from the saved snapshot WITHOUT overwriting any existing signed original agreement document.
+ */
+export async function regenerateAgreementCopy(agreementId) {
+    const actor = getCurrentUserContext();
+    const ref = doc(db, EMI_COLLECTIONS.agreements, agreementId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Agreement record not found.');
+    const agr = snap.data();
+    if (agr.status === 'CANCELLED') {
+        throw new Error('Cancelled agreements cannot be regenerated.');
+    }
+
+    const nextVersion = Number(agr.version || 1) + 1;
+    const nowIso = new Date().toISOString();
+    const versionedSnapshot = {
+        ...agr.snapshot,
+        version: nextVersion
+    };
+
+    const { officePdf, customerPdf } = await generateBothAgreementCopies(versionedSnapshot);
+    const officeDocId = `AGRDOC_${agreementId}_OFFICE_V${nextVersion}_${Date.now()}`;
+    const customerDocId = `AGRDOC_${agreementId}_CUST_V${nextVersion}_${Date.now()}`;
+
+    const officeDocRecord = {
+        id: officeDocId,
+        agreementId,
+        agreementNumber: agr.agreementNumber,
+        accountId: agr.accountId,
+        accountCode: agr.accountCode,
+        copyType: 'OFFICE_COPY',
+        label: 'OFFICE COPY',
+        filename: officePdf.filename,
+        mimeType: 'application/pdf',
+        pdfDataUri: officePdf.dataUri,
+        sizeBytes: officePdf.sizeBytes,
+        pageCount: officePdf.pageCount,
+        version: nextVersion,
+        isSignedOriginal: false,
+        immutable: true,
+        createdBy: actor.username,
+        createdAt: nowIso
+    };
+    const customerDocRecord = {
+        id: customerDocId,
+        agreementId,
+        agreementNumber: agr.agreementNumber,
+        accountId: agr.accountId,
+        accountCode: agr.accountCode,
+        copyType: 'CUSTOMER_COPY',
+        label: 'CUSTOMER COPY',
+        filename: customerPdf.filename,
+        mimeType: 'application/pdf',
+        pdfDataUri: customerPdf.dataUri,
+        sizeBytes: customerPdf.sizeBytes,
+        pageCount: customerPdf.pageCount,
+        version: nextVersion,
+        isSignedOriginal: false,
+        immutable: true,
+        createdBy: actor.username,
+        createdAt: nowIso
+    };
+
+    const nextHistory = [
+        ...(Array.isArray(agr.versionHistory) ? agr.versionHistory : []),
+        { version: nextVersion, officeDocId, customerDocId, generatedBy: actor.username, generatedAt: nowIso, note: agr.signedDocId ? 'Printable copy regenerated; original signed copy preserved' : 'Printable copy regenerated' }
+    ];
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, EMI_COLLECTIONS.agreementDocuments, officeDocId), officeDocRecord);
+    batch.set(doc(db, EMI_COLLECTIONS.agreementDocuments, customerDocId), customerDocRecord);
+    batch.update(ref, {
+        version: nextVersion,
+        officeDocId,
+        customerDocId,
+        versionHistory: nextHistory,
+        updatedAt: nowIso
+    });
+    await batch.commit();
+
+    await writeAuditLog(
+        'REGENERATE_AGREEMENT',
+        'emi_agreements',
+        agreementId,
+        `Regenerated ${agr.agreementNumber} v${nextVersion} printable copies (original signed document preserved: ${agr.signedDocId || 'none'})`,
+        { version: agr.version },
+        { version: nextVersion, officeDocId, customerDocId, preservedSignedDocId: agr.signedDocId || '' }
+    );
+
+    await syncAgreementToExpressBackend('/api/emi/agreements/store', {
+        allowVersionAppend: true,
+        agreement: { ...agr, version: nextVersion, officeDocId, customerDocId },
+        documents: [officeDocRecord, customerDocRecord],
+        audit: {
+            id: makeShortUid('AAUD'),
+            action: 'REGENERATE_AGREEMENT',
+            summary: `Regenerated ${agr.agreementNumber} v${nextVersion}`,
+            actor: actor.username,
+            timestamp: nowIso
+        }
+    });
+
+    return {
+        agreement: { ...agr, version: nextVersion, officeDocId, customerDocId, versionHistory: nextHistory },
+        officePdf,
+        customerPdf
+    };
+}
+
+export async function updateAgreementStatusAndSignedDoc(agreementId, payload = {}) {
+    const actor = getCurrentUserContext();
+    const ref = doc(db, EMI_COLLECTIONS.agreements, agreementId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Agreement record not found.');
+    const agr = snap.data();
+
+    const nextStatus = String(payload.status || agr.status).toUpperCase();
+    if (!AGREEMENT_STATUSES.includes(nextStatus)) {
+        throw new Error('Invalid agreement status.');
+    }
+
+    if (agr.status === 'FULLY_SIGNED' && nextStatus !== 'FULLY_SIGNED') {
+        throw new Error('Protected Record: Fully Signed agreements cannot be reverted or cancelled.');
+    }
+    if (nextStatus === 'CANCELLED') {
+        requireAdminPermission('cancel an EMI agreement');
+        if (agr.signedDocId) {
+            throw new Error('Protected Record: Agreements with an uploaded signed copy cannot be cancelled.');
+        }
+        if (!payload.reason || String(payload.reason).trim().length < 4) {
+            throw new Error('Cancellation reason (min 4 characters) is mandatory.');
+        }
+    }
+    if (nextStatus === 'FULLY_SIGNED' && !payload.signedFileDataUri && !agr.signedDocId) {
+        throw new Error('Please upload the signed agreement PDF or scan before marking as Fully Signed.');
+    }
+
+    const nowIso = new Date().toISOString();
+    let signedDocId = agr.signedDocId || '';
+    let signedDocRecord = null;
+    if (payload.signedFileDataUri) {
+        if (String(payload.signedFileDataUri).length > 900000) {
+            throw new Error('Uploaded signed scan is too large (max ~650 KB for cloud vault storage). Please compress PDF/image first.');
+        }
+        signedDocId = `AGRDOC_${agreementId}_SIGNED_${Date.now()}`;
+        signedDocRecord = {
+            id: signedDocId,
+            agreementId,
+            agreementNumber: agr.agreementNumber,
+            accountId: agr.accountId,
+            accountCode: agr.accountCode,
+            copyType: 'SIGNED_ORIGINAL',
+            label: 'SIGNED ORIGINAL',
+            filename: payload.signedFilename || `${agr.agreementNumber}_SIGNED.pdf`,
+            mimeType: payload.signedMimeType || 'application/pdf',
+            pdfDataUri: payload.signedFileDataUri,
+            sizeBytes: Number(payload.signedSizeBytes || String(payload.signedFileDataUri).length),
+            version: agr.version || 1,
+            isSignedOriginal: true,
+            immutable: true,
+            createdBy: actor.username,
+            createdAt: nowIso
+        };
+    }
+
+    const batch = writeBatch(db);
+    if (signedDocRecord) {
+        batch.set(doc(db, EMI_COLLECTIONS.agreementDocuments, signedDocId), signedDocRecord);
+    }
+    batch.update(ref, {
+        status: nextStatus,
+        signedDocId,
+        ...(nextStatus === 'FULLY_SIGNED' ? { signedByUser: actor.username, signedAt: nowIso } : {}),
+        ...(nextStatus === 'CANCELLED' ? { cancelledReason: String(payload.reason || '').trim(), cancelledBy: actor.username, cancelledAt: nowIso } : {}),
+        updatedAt: nowIso
+    });
+    batch.update(doc(db, EMI_COLLECTIONS.accounts, agr.accountId), {
+        agreementStatus: nextStatus,
+        updatedAt: nowIso
+    });
+    await batch.commit();
+
+    await writeAuditLog(
+        'UPDATE_AGREEMENT_STATUS',
+        'emi_agreements',
+        agreementId,
+        `${agr.agreementNumber} status: ${agr.status} → ${nextStatus}${signedDocRecord ? ` (Signed file: ${signedDocRecord.filename})` : ''}`,
+        { status: agr.status, signedDocId: agr.signedDocId || '' },
+        { status: nextStatus, signedDocId }
+    );
+
+    await syncAgreementToExpressBackend(`/api/emi/agreements/${agreementId}/status`, {
+        status: nextStatus,
+        actor: actor.username,
+        reason: payload.reason || '',
+        signedDoc: signedDocRecord
+    });
+
+    return { agreementId, status: nextStatus, signedDocId };
+}
+
+export async function recordAgreementPrintAudit(agreementId, copyType = 'OFFICE_COPY', actionType = 'PRINT_AGREEMENT') {
+    const actor = getCurrentUserContext();
+    const ref = doc(db, EMI_COLLECTIONS.agreements, agreementId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    const agr = snap.data();
+    const nextCount = actionType.includes('PRINT') ? Number(agr.reprintCount || 0) + 1 : Number(agr.reprintCount || 0);
+    await updateDoc(ref, {
+        reprintCount: nextCount,
+        lastPrintedAt: new Date().toISOString(),
+        lastPrintedBy: actor.username
+    });
+    await writeAuditLog(
+        actionType,
+        'emi_agreements',
+        agreementId,
+        `${actionType === 'DOWNLOAD_AGREEMENT' ? 'Downloaded' : 'Printed'} ${copyType} of ${agr.agreementNumber} (Reprint count: ${nextCount})`
+    );
 }
 
 // ==================== DATABASE BACKUP & RESTORE ====================

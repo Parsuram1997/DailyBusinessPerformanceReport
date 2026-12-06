@@ -71,6 +71,63 @@ function createTables() {
         )`, (err) => {
             if (err) console.error('Error creating accounts table:', err.message);
         });
+
+        // EMI Agreements table
+        db.run(`CREATE TABLE IF NOT EXISTS emi_agreements (
+            id TEXT PRIMARY KEY,
+            agreementNumber TEXT UNIQUE NOT NULL,
+            accountId TEXT NOT NULL,
+            accountCode TEXT,
+            customerId TEXT NOT NULL,
+            customerName TEXT,
+            agreementDate TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'GENERATED',
+            version INTEGER NOT NULL DEFAULT 1,
+            snapshotJson TEXT NOT NULL,
+            officeDocId TEXT,
+            customerDocId TEXT,
+            signedDocId TEXT,
+            reprintCount INTEGER NOT NULL DEFAULT 0,
+            generatedBy TEXT,
+            generatedAt TEXT,
+            signedByUser TEXT,
+            signedAt TEXT,
+            updatedAt TEXT
+        )`, (err) => {
+            if (err) console.error('Error creating emi_agreements table:', err.message);
+        });
+
+        // EMI Agreement Documents table (Office Copy, Customer Copy, Signed Original PDFs)
+        db.run(`CREATE TABLE IF NOT EXISTS emi_agreement_documents (
+            id TEXT PRIMARY KEY,
+            agreementId TEXT NOT NULL,
+            agreementNumber TEXT NOT NULL,
+            accountId TEXT NOT NULL,
+            copyType TEXT NOT NULL,
+            filename TEXT NOT NULL,
+            mimeType TEXT DEFAULT 'application/pdf',
+            pdfDataUri TEXT,
+            diskPath TEXT,
+            sizeBytes INTEGER DEFAULT 0,
+            version INTEGER DEFAULT 1,
+            isSignedOriginal INTEGER DEFAULT 0,
+            createdBy TEXT,
+            createdAt TEXT
+        )`, (err) => {
+            if (err) console.error('Error creating emi_agreement_documents table:', err.message);
+        });
+
+        // EMI Agreement Audit Trail
+        db.run(`CREATE TABLE IF NOT EXISTS emi_agreement_audit (
+            id TEXT PRIMARY KEY,
+            agreementId TEXT NOT NULL,
+            action TEXT NOT NULL,
+            summary TEXT,
+            actor TEXT,
+            timestamp TEXT
+        )`, (err) => {
+            if (err) console.error('Error creating emi_agreement_audit table:', err.message);
+        });
     });
 }
 

@@ -8,6 +8,7 @@ import {
     listPayments,
     listReceipts,
     listLedgerEntries,
+    listAgreements,
     listAuditLogs
 } from './emi-db.js';
 import { getCurrentUserContext } from './emi-security.js';
@@ -23,6 +24,7 @@ export const EMI_TABS = [
     { id: 'add-customer', label: 'Add Customer & Finance', icon: 'person_add' },
     { id: 'customers', label: 'All Customers', icon: 'groups' },
     { id: 'schedule', label: 'EMI Schedule', icon: 'calendar_month' },
+    { id: 'agreements', label: 'EMI Agreements', icon: 'description' },
     { id: 'collection', label: 'EMI Collection', icon: 'payments' },
     { id: 'overdue', label: 'Pending / Overdue', icon: 'warning' },
     { id: 'ledger', label: 'Customer Ledger', icon: 'menu_book' },
@@ -34,6 +36,7 @@ export const EMI_TABS = [
 const ctx = {
     activeView: 'dashboard',
     selectedAccountId: null,
+    selectedAgreementId: null,
     selectedCustomerId: null,
     preselectCustomerId: null,
     preselectProductId: null,
@@ -48,6 +51,7 @@ const ctx = {
         payments: [],
         receipts: [],
         ledger: [],
+        agreements: [],
         auditLogs: []
     },
     navigate: null,
@@ -55,7 +59,7 @@ const ctx = {
 };
 
 async function reloadAll() {
-    const [settings, customers, products, accounts, installments, payments, receipts, ledger, auditLogs] = await Promise.all([
+    const [settings, customers, products, accounts, installments, payments, receipts, ledger, agreements, auditLogs] = await Promise.all([
         getEmiSettings(),
         listCustomers(),
         listProducts(),
@@ -64,10 +68,11 @@ async function reloadAll() {
         listPayments(),
         listReceipts(),
         listLedgerEntries(),
+        listAgreements().catch(() => []),
         listAuditLogs(200).catch(() => [])
     ]);
     ctx.settings = settings;
-    ctx.state = { customers, products, accounts, installments, payments, receipts, ledger, auditLogs };
+    ctx.state = { customers, products, accounts, installments, payments, receipts, ledger, agreements, auditLogs };
 }
 
 function renderSubnav() {
@@ -105,6 +110,7 @@ async function renderActiveView() {
         default: {
             try {
                 const ops = await import('./emi-views-ops.js');
+                if (ctx.activeView === 'agreements') return ops.renderAgreementsView(container, ctx);
                 if (ctx.activeView === 'collection') return ops.renderCollectionView(container, ctx);
                 if (ctx.activeView === 'overdue') return ops.renderOverdueView(container, ctx);
                 if (ctx.activeView === 'ledger') return ops.renderLedgerView(container, ctx);
@@ -150,6 +156,11 @@ window.emiQuickCollect = (accountId) => {
 window.emiOpenSchedule = (accountId) => {
     ctx.selectedAccountId = accountId;
     navigate('schedule');
+};
+window.emiOpenAgreement = (agreementIdOrAccountId) => {
+    const match = (ctx.state.agreements || []).find(a => a.id === agreementIdOrAccountId || a.accountId === agreementIdOrAccountId);
+    ctx.selectedAgreementId = match ? match.id : null;
+    navigate('agreements');
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
