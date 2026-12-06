@@ -291,9 +291,7 @@ export function renderAddCustomerView(container, ctx) {
     let sessionSavedCustomerId = null;
     let sessionSavedProductId = null;
 
-    // Price auto-sync state & calculator state
-    let sellingPriceTouched = false;
-    let finPriceTouched = false;
+    // Calculator state
     let customDueDates = [];
     let customAmounts = [];
     let isVariableMode = false;
@@ -440,7 +438,7 @@ export function renderAddCustomerView(container, ctx) {
                             <span class="material-symbols-outlined text-indigo-400">devices</span>
                             Product Details (Mobile / Electronics)
                         </h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Purchase / Selling price automatically syncs to the Finance Calculator below.</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Category, Brand, Model, IMEI, Serial & Invoice details — enter Product Price in Finance Section 3 below.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <div class="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
@@ -502,15 +500,7 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-                            <div>
-                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Purchase Price (₹) *</label>
-                                <input id="prd-purchase-price" type="number" min="1" step="0.01" placeholder="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-mono font-bold">
-                            </div>
-                            <div>
-                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Selling / Finance Price (₹) *</label>
-                                <input id="prd-selling-price" type="number" min="1" step="0.01" placeholder="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-mono font-bold">
-                            </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">IMEI Number</label>
                                 <input id="prd-imei" type="text" placeholder="15-digit IMEI" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-mono font-semibold">
@@ -921,8 +911,6 @@ export function renderAddCustomerView(container, ctx) {
     const prdExistSel = document.getElementById('prd-existing-select');
     const prdModeNewBtn = document.getElementById('prd-mode-new');
     const prdModeExistBtn = document.getElementById('prd-mode-existing');
-    const pPriceInp = document.getElementById('prd-purchase-price');
-    const sPriceInp = document.getElementById('prd-selling-price');
     const prdEditBanner = document.getElementById('prd-edit-banner');
 
     const drawInventory = (q = '') => {
@@ -966,9 +954,8 @@ export function renderAddCustomerView(container, ctx) {
                 includeProductEnabled = true;
                 if (prdEnableChk) prdEnableChk.checked = true;
                 if (prdExistSel) prdExistSel.value = b.dataset.usePrd;
-                finPriceTouched = false;
                 syncSectionVisibility();
-                syncPriceFromProduct(true);
+                syncPriceFromProduct();
             };
         });
         tbody.querySelectorAll('[data-edit-prd]').forEach(b => {
@@ -981,9 +968,6 @@ export function renderAddCustomerView(container, ctx) {
                 document.getElementById('prd-category').value = editingProd.category;
                 document.getElementById('prd-brand').value = editingProd.brand;
                 document.getElementById('prd-model').value = editingProd.model;
-                pPriceInp.value = editingProd.purchasePrice;
-                sPriceInp.value = editingProd.sellingPrice;
-                sellingPriceTouched = true;
                 document.getElementById('prd-imei').value = editingProd.imei || '';
                 document.getElementById('prd-serial').value = editingProd.serialNumber || '';
                 document.getElementById('prd-invoice').value = editingProd.invoiceNumber || '';
@@ -1012,8 +996,8 @@ export function renderAddCustomerView(container, ctx) {
                 category: document.getElementById('prd-category').value,
                 brand: document.getElementById('prd-brand').value,
                 model: document.getElementById('prd-model').value,
-                purchasePrice: pPriceInp.value,
-                sellingPrice: sPriceInp.value,
+                purchasePrice: editingProd.purchasePrice || 0,
+                sellingPrice: editingProd.sellingPrice || editingProd.purchasePrice || 0,
                 imei: document.getElementById('prd-imei').value,
                 serialNumber: document.getElementById('prd-serial').value,
                 invoiceNumber: document.getElementById('prd-invoice').value,
@@ -1169,31 +1153,17 @@ export function renderAddCustomerView(container, ctx) {
         };
     };
 
-    const syncPriceFromProduct = (force = false) => {
-        if (!includeProductEnabled) return;
-        let nextPrice = '';
-        if (prdMode === 'EXISTING') {
-            const opt = prdExistSel?.options[prdExistSel.selectedIndex];
-            if (opt && opt.dataset.price) nextPrice = opt.dataset.price;
-        } else {
-            nextPrice = sPriceInp.value || pPriceInp.value || '';
-        }
-        if ((force || !finPriceTouched) && nextPrice) {
+    const syncPriceFromProduct = () => {
+        if (!includeProductEnabled || prdMode !== 'EXISTING') return;
+        const opt = prdExistSel?.options[prdExistSel.selectedIndex];
+        const nextPrice = opt?.dataset?.price ? Number(opt.dataset.price) : 0;
+        if (nextPrice > 0) {
             priceInp.value = nextPrice;
             refreshPreview(true);
         }
     };
 
-    pPriceInp?.addEventListener('input', () => {
-        if (!sellingPriceTouched) sPriceInp.value = pPriceInp.value;
-        syncPriceFromProduct();
-    });
-    sPriceInp?.addEventListener('input', () => {
-        sellingPriceTouched = Boolean(sPriceInp.value);
-        syncPriceFromProduct();
-    });
-    prdExistSel?.addEventListener('change', () => syncPriceFromProduct(true));
-    priceInp?.addEventListener('input', () => { finPriceTouched = Boolean(priceInp.value); });
+    prdExistSel?.addEventListener('change', syncPriceFromProduct);
 
     feeItems.forEach(item => {
         item.chk?.addEventListener('change', () => {
@@ -1370,8 +1340,6 @@ export function renderAddCustomerView(container, ctx) {
         setReq('prd-category', newPrdReq);
         setReq('prd-brand', newPrdReq);
         setReq('prd-model', newPrdReq);
-        setReq('prd-purchase-price', newPrdReq);
-        setReq('prd-selling-price', newPrdReq);
         setReq('prd-date', newPrdReq);
         setReq('prd-existing-select', includeProductEnabled && prdMode === 'EXISTING');
 
@@ -1410,8 +1378,8 @@ export function renderAddCustomerView(container, ctx) {
 
     custModeNewBtn?.addEventListener('click', () => { custMode = 'NEW'; syncSectionVisibility(); });
     custModeExistBtn?.addEventListener('click', () => { custMode = 'EXISTING'; syncSectionVisibility(); });
-    prdModeNewBtn?.addEventListener('click', () => { prdMode = 'NEW'; finPriceTouched = false; syncSectionVisibility(); syncPriceFromProduct(true); });
-    prdModeExistBtn?.addEventListener('click', () => { prdMode = 'EXISTING'; finPriceTouched = false; syncSectionVisibility(); syncPriceFromProduct(true); });
+    prdModeNewBtn?.addEventListener('click', () => { prdMode = 'NEW'; syncSectionVisibility(); });
+    prdModeExistBtn?.addEventListener('click', () => { prdMode = 'EXISTING'; syncSectionVisibility(); syncPriceFromProduct(); });
     prdEnableChk?.addEventListener('change', () => {
         includeProductEnabled = prdEnableChk.checked;
         if (!includeProductEnabled && createFinanceEnabled) {
@@ -1459,7 +1427,7 @@ export function renderAddCustomerView(container, ctx) {
     });
 
     syncSectionVisibility();
-    if (prdMode === 'EXISTING') syncPriceFromProduct(true);
+    if (prdMode === 'EXISTING') syncPriceFromProduct();
 
     if (ctx.focusSection === 'product') {
         document.getElementById('sec-product-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1523,16 +1491,14 @@ export function renderAddCustomerView(container, ctx) {
                     const category = document.getElementById('prd-category').value;
                     const brand = document.getElementById('prd-brand').value.trim();
                     const model = document.getElementById('prd-model').value.trim();
-                    const purchasePrice = round2(pPriceInp.value || 0);
-                    const sellingPrice = round2(sPriceInp.value || purchasePrice);
+                    const finProductPrice = createFinanceEnabled ? round2(priceInp.value || 0) : round2(editingProd?.sellingPrice || editingProd?.purchasePrice || 0);
                     if (!brand || !model || !category) throw new Error('Product Category, Brand, and Model are required.');
-                    if (purchasePrice <= 0) throw new Error('Product Purchase Price must be greater than 0.');
                     prdPayload = {
                         category,
                         brand,
                         model,
-                        purchasePrice,
-                        sellingPrice,
+                        purchasePrice: finProductPrice,
+                        sellingPrice: finProductPrice,
                         imei: document.getElementById('prd-imei').value.trim(),
                         serialNumber: document.getElementById('prd-serial').value.trim(),
                         invoiceNumber: document.getElementById('prd-invoice').value.trim(),

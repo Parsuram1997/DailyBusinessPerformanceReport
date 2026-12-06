@@ -427,7 +427,7 @@ export async function saveProduct(payload, existingId = null) {
     const invoiceNumber = String(payload.invoiceNumber || '').trim();
 
     if (!brand || !model || !category) throw new Error('Category, Brand, and Model are required.');
-    if (purchasePrice <= 0) throw new Error('Purchase price must be greater than 0.');
+    if (purchasePrice < 0 || sellingPrice < 0) throw new Error('Product price cannot be negative.');
 
     const allProducts = await listProducts();
     if (imei) {

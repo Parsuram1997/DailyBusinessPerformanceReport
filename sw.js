@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v112'; // Add AutoPay, Safe EMI Locker & Shop/Dealer Disbursement Debit
+const CACHE_NAME = 'biz-report-v113'; // Remove redundant Purchase/Selling price from Product Details section
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
