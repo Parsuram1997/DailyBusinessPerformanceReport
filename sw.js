@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v126'; // Default-check AutoPay Mandate toggle on Finance form
+const CACHE_NAME = 'biz-report-v127'; // Disable number input Up/Down arrow, spinner & wheel +/- across Manage EMI
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -164,6 +164,19 @@ window.emiOpenAgreement = (agreementIdOrAccountId) => {
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
+    // Prevent accidental +/- value changes on all number inputs via Up/Down keys or mouse wheel
+    document.addEventListener('keydown', (e) => {
+        if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target?.tagName === 'INPUT' && e.target.type === 'number') {
+            e.preventDefault();
+        }
+    });
+    document.addEventListener('wheel', () => {
+        const active = document.activeElement;
+        if (active?.tagName === 'INPUT' && active.type === 'number') {
+            active.blur();
+        }
+    }, { passive: true });
+
     const userCtx = getCurrentUserContext();
     const roleBadge = document.getElementById('emi-role-badge');
     if (roleBadge) {
