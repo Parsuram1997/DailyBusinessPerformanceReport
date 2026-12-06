@@ -2666,14 +2666,15 @@
             const viewDate = document.getElementById('txn-view-date')?.value || new Date().toISOString().split('T')[0];
             const finAccs = (cache.accounts || []).filter(a => (a.dealerPayout?.enabled && Number(a.dealerPayout?.amount || 0) > 0) || Number(a.financePrincipal || 0) > 0);
             const activeFinAccs = finAccs.filter(a => a.status === 'ACTIVE');
-            const finClosing = Math.round(activeFinAccs.reduce((s, a) => s + Number(a.outstandingTotal || 0), 0) * 100) / 100;
-            const totalDealerPaid = Math.round(finAccs.reduce((s, a) => s + Number(a.dealerPayout?.enabled ? (a.dealerPayout?.amount || 0) : (a.financePrincipal || 0)), 0) * 100) / 100;
+            const getDealerBase = (a) => Number(a.dealerPayout?.enabled ? (a.dealerPayout?.amount || 0) : (a.basePrincipal || a.financePrincipal || 0));
+            const finClosing = Math.round(activeFinAccs.reduce((s, a) => s + Math.max(0, getDealerBase(a) - Number(a.paidPrincipal || 0)), 0) * 100) / 100;
+            const totalDealerPaid = Math.round(finAccs.reduce((s, a) => s + getDealerBase(a), 0) * 100) / 100;
             const finTodayAdded = finAccs
                 .filter(a => (a.startDate || String(a.createdAt || '').slice(0, 10)) === viewDate)
-                .reduce((s, a) => s + Number(a.totalPayable || a.financePrincipal || 0), 0);
+                .reduce((s, a) => s + getDealerBase(a), 0);
             const finTodayPaid = (cache.payments || [])
                 .filter(p => !p.isReversal && p.status !== 'REVERSED' && p.paymentDate === viewDate)
-                .reduce((s, p) => s + Number(p.amount || 0), 0);
+                .reduce((s, p) => s + Number(p.allocatedPrincipal || 0), 0);
             const finTodayDelta = Math.round((finTodayAdded - finTodayPaid) * 100) / 100;
             const finOpening = Math.max(0, Math.round((finClosing - finTodayDelta) * 100) / 100);
             return { finAccs, activeFinAccs, finOpening, finTodayDelta, finClosing, totalDealerPaid };

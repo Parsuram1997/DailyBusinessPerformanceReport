@@ -560,7 +560,7 @@ async function fetchSystemCashForModal(dateStr) {
                 cashVal += amt;
             } else if (t.type === 'CASH_DEPOSIT') {
                 cashVal -= amt;
-            } else if (t.type === 'EMI_COLLECTION') {
+            } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME') {
                 if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal += amt;
             } else if (t.type === 'EMI_REVERSAL' || t.type === 'EMI_DISBURSEMENT') {
                 if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal -= amt;
@@ -1383,7 +1383,7 @@ async function initAddEntry() {
                     } else {
                         updateSubAccountDelta(destWallet, amt, true);
                     }
-                } else if (t.type === 'EMI_COLLECTION') {
+                } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) {
                         deltas.cash = (deltas.cash || 0) + amt;
                     } else {
@@ -7286,6 +7286,7 @@ const MASTER_TXN_TYPES = [
 
     { type: 'DAILY_EXPENSE', label: 'Daily Expense', icon: 'receipt', bg: 'bg-rose-50 dark:bg-rose-500/10', text: 'text-rose-700 dark:text-rose-400', borderLeft: 'bg-rose-500' },
     { type: 'OTHER_INCOME', label: 'Other Income', icon: 'add_circle', bg: 'bg-emerald-50 dark:bg-emerald-500/10', text: 'text-emerald-700 dark:text-emerald-400', borderLeft: 'bg-emerald-500' },
+    { type: 'INTEREST_INCOME', label: 'Interest Income', icon: 'trending_up', bg: 'bg-emerald-50 dark:bg-emerald-500/10', text: 'text-emerald-700 dark:text-emerald-400', borderLeft: 'bg-emerald-500' },
     { type: 'FREE_DEPOSIT', label: 'Free Deposit', icon: 'input', bg: 'bg-slate-50 dark:bg-slate-500/10', text: 'text-slate-700 dark:text-slate-400', borderLeft: 'bg-slate-500' },
     { type: 'FREE_WITHDRAWAL', label: 'Free Wdrl', icon: 'output', bg: 'bg-slate-50 dark:bg-slate-500/10', text: 'text-slate-700 dark:text-slate-400', borderLeft: 'bg-slate-500' },
     { type: 'CREDIT_GIVEN', label: 'Credit Given', icon: 'person_remove', bg: 'bg-fuchsia-50 dark:bg-fuchsia-500/10', text: 'text-fuchsia-700 dark:text-fuchsia-400', borderLeft: 'bg-fuchsia-500' },
@@ -10173,7 +10174,7 @@ async function initDailyTxn() {
                         balances.online += amt;
                         onlineBreakdown[getOnlineDest(t.depositBy)] += amt;
                     }
-                } else if (t.type === 'EMI_COLLECTION') {
+                } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash += amt;
                     else {
                         balances.online += amt;
@@ -10820,7 +10821,7 @@ async function initDailyTxn() {
                         } else {
                             modifyOnlineSub(getOnlineDest(t.depositBy || provider), amt);
                         }
-                    } else if (t.type === 'EMI_COLLECTION') {
+                    } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME') {
                         if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
                             currentCash += amt;
                         } else {
@@ -10920,7 +10921,7 @@ async function initDailyTxn() {
             return acc;
         }, {});
 
-        const excludedTypes = ['ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'JIO_RECHARGE', 'GOLD_SIP', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT', 'EMI_COLLECTION', 'EMI_REVERSAL', 'EMI_DISBURSEMENT'];
+        const excludedTypes = ['ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'JIO_RECHARGE', 'GOLD_SIP', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT', 'EMI_COLLECTION', 'INTEREST_INCOME', 'EMI_REVERSAL', 'EMI_DISBURSEMENT'];
         const includedVolumeTypes = ['AEPS', 'MATM', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'WITHDRAWAL', 'QR_WITHDRAWAL', 'AADHAAR_PAY'];
         
         const countableTxns = allTxnsForDate.filter(t => !excludedTypes.includes(t.type));
@@ -11147,7 +11148,7 @@ async function initDailyTxn() {
                 </td>
                 <td class="px-1.5 py-1">
                     <div class="flex flex-col items-center gap-0.5 mx-auto w-full max-w-[130px]">
-                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 w-full h-[22px] whitespace-nowrap ${txn.type === 'DEPOSIT' || txn.type === 'FREE_DEPOSIT' || txn.type === 'ADMIN_DEPOSIT' || txn.type === 'CREDIT_RECEIVED' || txn.type === 'CUST_MONEY_IN' || txn.type === 'OTHER_INCOME' || txn.type === 'PENDING_ADD' || txn.type === 'AADHAAR_DEPOSIT' || txn.type === 'EMI_COLLECTION' ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20' :
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 w-full h-[22px] whitespace-nowrap ${txn.type === 'DEPOSIT' || txn.type === 'FREE_DEPOSIT' || txn.type === 'ADMIN_DEPOSIT' || txn.type === 'CREDIT_RECEIVED' || txn.type === 'CUST_MONEY_IN' || txn.type === 'OTHER_INCOME' || txn.type === 'INTEREST_INCOME' || txn.type === 'PENDING_ADD' || txn.type === 'AADHAAR_DEPOSIT' || txn.type === 'EMI_COLLECTION' ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20' :
                     txn.type === 'WITHDRAWAL' || txn.type === 'FREE_WITHDRAWAL' || txn.type === 'ADMIN_WITHDRAWAL' || txn.type === 'CREDIT_GIVEN' || txn.type === 'DAMAGED_CURRENCY' || txn.type === 'CUST_MONEY_OUT' || txn.type === 'DAILY_EXPENSE' || txn.type === 'PENDING_REMOVE' || txn.type === 'EMI_REVERSAL' || txn.type === 'EMI_DISBURSEMENT' ? 'bg-rose-100 text-rose-600 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20' :
                         txn.type === 'OPEN_ACCOUNT' ? 'bg-cyan-100 text-cyan-800 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/20' :
                         txn.type === 'GOLD_SIP' ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20' :
@@ -11173,7 +11174,7 @@ async function initDailyTxn() {
                             }
                             if (txn.depositBy) {
                                 let prefix = '';
-                                if (['WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CUST_MONEY_IN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'PENDING_REMOVE', 'DAMAGED_RECOVERY', 'EMI_COLLECTION'].includes(txn.type)) prefix = 'Recv: ';
+                                if (['WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CUST_MONEY_IN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'PENDING_REMOVE', 'DAMAGED_RECOVERY', 'EMI_COLLECTION', 'INTEREST_INCOME'].includes(txn.type)) prefix = 'Recv: ';
                                 else if (['CUST_MONEY_OUT', 'CREDIT_GIVEN', 'SHARE_WITHDRAWN', 'JIO_TOPUP', 'DAILY_EXPENSE', 'CASH_WITHDRAWAL', 'PENDING_ADD', 'EMI_REVERSAL', 'EMI_DISBURSEMENT'].includes(txn.type)) prefix = 'Debit: ';
                                 else if (txn.type === 'CASH_DEPOSIT') prefix = 'Credit: ';
                                 else if (txn.type === 'ONLINE_WORK') prefix = 'Debit: ';
@@ -11340,7 +11341,7 @@ async function initDailyTxn() {
                 </td>
                 <td class="px-1 py-1 text-center charges-col-cell">
                     <div class="flex flex-col gap-0.5 w-full min-w-[65px] max-w-[85px] mx-auto">
-                        ${(['PENDING_ADD', 'PENDING_REMOVE'].includes(txn.type)) || ((['GOLD_SIP', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'JIO_RECHARGE', 'DISH_TV', 'JIO_TOPUP', 'SETTLEMENT', 'CSP_COMMISSION', 'OTHER_INCOME', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT'].includes(txn.type)) && parseFloat(txn.charges || 0) === 0) ? `
+                        ${(['PENDING_ADD', 'PENDING_REMOVE'].includes(txn.type)) || ((['GOLD_SIP', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'JIO_RECHARGE', 'DISH_TV', 'JIO_TOPUP', 'SETTLEMENT', 'CSP_COMMISSION', 'OTHER_INCOME', 'INTEREST_INCOME', 'EMI_COLLECTION', 'EMI_DISBURSEMENT', 'EMI_REVERSAL', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT'].includes(txn.type)) && parseFloat(txn.charges || 0) === 0) ? `
                             <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
                                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
                             </div>
@@ -11709,7 +11710,7 @@ async function initDailyTxn() {
         }
         if (txn.depositBy) {
             let prefix = '';
-            if (['WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CUST_MONEY_IN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'PENDING_REMOVE', 'DAMAGED_RECOVERY', 'EMI_COLLECTION'].includes(txn.type)) prefix = 'Recv: ';
+            if (['WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CUST_MONEY_IN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'PENDING_REMOVE', 'DAMAGED_RECOVERY', 'EMI_COLLECTION', 'INTEREST_INCOME'].includes(txn.type)) prefix = 'Recv: ';
             else if (['CUST_MONEY_OUT', 'CREDIT_GIVEN', 'SHARE_WITHDRAWN', 'JIO_TOPUP', 'DAILY_EXPENSE', 'CASH_WITHDRAWAL', 'PENDING_ADD', 'EMI_REVERSAL', 'EMI_DISBURSEMENT'].includes(txn.type)) prefix = 'Debit: ';
             else if (txn.type === 'CASH_DEPOSIT') prefix = 'Credit: ';
             else if (txn.type === 'ONLINE_WORK') prefix = 'Debit: ';
@@ -11847,7 +11848,7 @@ async function initDailyTxn() {
 
     const formatChargesHelper = (txn) => {
         const isNA = (['PENDING_ADD', 'PENDING_REMOVE'].includes(txn.type)) || 
-            ((['GOLD_SIP', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'JIO_RECHARGE', 'DISH_TV', 'JIO_TOPUP', 'SETTLEMENT', 'CSP_COMMISSION', 'OTHER_INCOME', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT'].includes(txn.type)) && parseFloat(txn.charges || 0) === 0);
+            ((['GOLD_SIP', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'JIO_RECHARGE', 'DISH_TV', 'JIO_TOPUP', 'SETTLEMENT', 'CSP_COMMISSION', 'OTHER_INCOME', 'INTEREST_INCOME', 'EMI_COLLECTION', 'EMI_DISBURSEMENT', 'EMI_REVERSAL', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT'].includes(txn.type)) && parseFloat(txn.charges || 0) === 0);
         
         if (isNA || parseFloat(txn.charges || 0) === 0) {
             return {

@@ -1308,7 +1308,11 @@ export async function recordEmiPayment(payload) {
             updatedAt: nowIso
         });
 
-        const dailyTxnDocId = shouldLinkDaily ? `emi_${mode === 'ONLINE' ? 'online' : 'cash'}_${paymentId}` : '';
+        const prinAmt = round2(allocResult.totalAllocatedPrincipal || 0);
+        const intAmt = round2(Math.max(0, round2(amount - prinAmt)));
+        const prinTxnDocId = (shouldLinkDaily && prinAmt > 0) ? `emi_${mode === 'ONLINE' ? 'online' : 'cash'}_${paymentId}` : '';
+        const intTxnDocId = (shouldLinkDaily && intAmt > 0) ? `emi_int_${mode === 'ONLINE' ? 'online' : 'cash'}_${paymentId}` : '';
+        const dailyTxnDocId = prinTxnDocId || intTxnDocId;
 
         const paymentDoc = {
             id: paymentId,
@@ -1415,26 +1419,59 @@ export async function recordEmiPayment(payload) {
         tx.set(doc(db, EMI_COLLECTIONS.receipts, receiptNo), receiptData);
 
         // Cash EMI collection -> updates Daily Cash ONLY; Online EMI collection -> updates chosen Online sub-account ONLY (never Daily Cash)
+        // Principal reduces Mobile Finance Pending (logged as EMI_COLLECTION); Interest is logged separately as INTEREST_INCOME!
         if (shouldLinkDaily) {
-            tx.set(doc(db, 'daily_transactions', dailyTxnDocId), buildDailyTxnRecord({
-                type: 'EMI_COLLECTION',
-                amount,
-                mode,
-                onlineAccount,
-                referenceNo,
-                note: `${acc.customerName} (${acc.accountId})`,
-                remark: `EMI Receipt: ${receiptNo}${acc.productName ? ' | ' + acc.productName : ''}`,
-                extraFields: {
-                    emiPaymentId: paymentId,
-                    emiAccountId: acc.id,
-                    emiAccountCode: acc.accountId,
-                    receiptNo
-                },
-                branch: acc.branch,
-                date: paymentDate,
-                tsSec,
-                nowIso
-            }));
+            if (prinTxnDocId) {
+                tx.set(doc(db, 'daily_transactions', prinTxnDocId), buildDailyTxnRecord({
+                    type: 'EMI_COLLECTION',
+                    amount: prinAmt,
+                    mode,
+                    onlineAccount,
+                    referenceNo,
+                    note: `${acc.customerName} (${acc.accountId})`,
+                    remark: `EMI Principal | Receipt: ${receiptNo}${acc.productName ? ' | ' + acc.productName : ''}`,
+                    extraFields: {
+                        emiPaymentId: paymentId,
+                        emiAccountId: acc.id,
+                        emiAccountCode: acc.accountId,
+                        receiptNo,
+                        emiComponent: 'PRINCIPAL',
+                        totalPaymentAmount: amount,
+                        allocatedPrincipal: prinAmt,
+                        allocatedInterest: intAmt
+                    },
+                    branch: acc.branch,
+                    date: paymentDate,
+                    tsSec,
+                    nowIso
+                }));
+            }
+
+            if (intTxnDocId) {
+                tx.set(doc(db, 'daily_transactions', intTxnDocId), buildDailyTxnRecord({
+                    type: 'INTEREST_INCOME',
+                    amount: intAmt,
+                    mode,
+                    onlineAccount,
+                    referenceNo,
+                    note: `${acc.customerName} (${acc.accountId})`,
+                    remark: `Interest Income | Receipt: ${receiptNo}${acc.productName ? ' | ' + acc.productName : ''}`,
+                    extraFields: {
+                        emiPaymentId: paymentId,
+                        emiAccountId: acc.id,
+                        emiAccountCode: acc.accountId,
+                        receiptNo,
+                        emiComponent: 'INTEREST',
+                        totalPaymentAmount: amount,
+                        allocatedPrincipal: prinAmt,
+                        allocatedInterest: intAmt
+                    },
+                    branch: acc.branch,
+                    date: paymentDate,
+                    tsSec: tsSec + 1,
+                    nowIso
+                }));
+            }
 
             const entryUpdated = applyDailyEntryDelta(tx, entrySnap, entryRef, amount, mode, onlineAccount);
 
@@ -1446,8 +1483,12 @@ export async function recordEmiPayment(payload) {
                 mode,
                 onlineAccount,
                 amount,
+                allocatedPrincipal: prinAmt,
+                allocatedInterest: intAmt,
                 date: paymentDate,
                 dailyTxnDocId,
+                interestTxnDocId: intTxnDocId,
+                allDailyTxnDocIds: [prinTxnDocId, intTxnDocId].filter(Boolean),
                 linkedEntryDocId: existingEntryDocId || null,
                 cashUpdatedInEntry: mode === 'CASH' && entryUpdated,
                 entryUpdated,
@@ -2189,6 +2230,10 @@ async function revertDailyLinksAndTxns(links, { extraDailyTxnIds = [], extraQuer
     links.forEach(link => {
         if (link.id) deleteRefs.push(doc(db, EMI_COLLECTIONS.dailyCashLinks, link.id));
         if (link.dailyTxnDocId) deleteRefs.push(doc(db, 'daily_transactions', link.dailyTxnDocId));
+        if (link.interestTxnDocId) deleteRefs.push(doc(db, 'daily_transactions', link.interestTxnDocId));
+        if (Array.isArray(link.allDailyTxnDocIds)) {
+            link.allDailyTxnDocIds.forEach(tid => tid && deleteRefs.push(doc(db, 'daily_transactions', tid)));
+        }
         if ((link.entryUpdated || link.cashUpdatedInEntry) && link.linkedEntryDocId && Number(link.amount || 0) !== 0) {
             if (!byEntryId.has(link.linkedEntryDocId)) byEntryId.set(link.linkedEntryDocId, []);
             byEntryId.get(link.linkedEntryDocId).push({

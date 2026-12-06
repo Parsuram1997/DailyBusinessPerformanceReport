@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v133'; // Protect manually saved Daily Record entries from stale EMI link rollbacks
+const CACHE_NAME = 'biz-report-v134'; // Dealer principal-only pending + separate INTEREST_INCOME Daily Txn entry on EMI collection
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -664,7 +664,9 @@
                     ? (acc.dealerPayout.mode === 'ONLINE' ? (acc.dealerPayout.onlineAccount || 'Online') : 'Cash')
                     : 'Not Disbursed';
                 const paidAmt = Number(acc.paidTotal || 0);
-                const pendingAmt = acc.status === 'ACTIVE' ? Number(acc.outstandingTotal ?? Math.max(0, dealerPaid - paidAmt)) : 0;
+                const paidPrincipal = Number(acc.paidPrincipal || 0);
+                const paidInterest = Number(acc.paidInterest || 0);
+                const pendingAmt = acc.status === 'ACTIVE' ? Math.max(0, Math.round((dealerPaid - paidPrincipal) * 100) / 100) : 0;
                 const isCleared = acc.status !== 'ACTIVE' || pendingAmt <= 0.01;
                 return {
                     id: acc.id,
@@ -683,6 +685,8 @@
                     dealerModeLabel,
                     dealerRef: acc.dealerPayout?.referenceNo || '',
                     paidAmt,
+                    paidPrincipal,
+                    paidInterest,
                     pendingAmt,
                     isCleared,
                     startDate: acc.startDate || String(acc.createdAt || '').slice(0, 10)
@@ -865,7 +869,8 @@
         const finCleared = finEntries.filter(e => e.isCleared);
         const finTotalPending = finActive.reduce((s, e) => s + e.pendingAmt, 0);
         const finTotalDealerPaid = finEntries.reduce((s, e) => s + e.dealerPaid, 0);
-        const finTotalRecovered = finEntries.reduce((s, e) => s + e.paidAmt, 0);
+        const finTotalRecovered = finEntries.reduce((s, e) => s + e.paidPrincipal, 0);
+        const finTotalInterestEarned = finEntries.reduce((s, e) => s + e.paidInterest, 0);
 
         const badgeGen = document.getElementById('mode-badge-general');
         const badgeFin = document.getElementById('mode-badge-finance');
@@ -893,13 +898,13 @@
 
         if (pendingCategory === 'finance') {
             if (lblBal) lblBal.textContent = 'Mobile Finance Pending';
-            if (subBal) subBal.textContent = 'Outstanding EMI balance across financed customers';
+            if (subBal) subBal.textContent = 'Dealer paid principal pending (interest excluded)';
             if (lblCnt) lblCnt.textContent = 'Financed Customers';
             if (unitCnt) unitCnt.textContent = 'accounts';
             if (lblAdd) lblAdd.textContent = 'Total Paid To Dealer';
             if (subAdd) subAdd.textContent = 'Finance amount disbursed to shop/dealer';
-            if (lblClr) lblClr.textContent = 'EMI Collected So Far';
-            if (subClr) subClr.textContent = 'Total recovered from customers';
+            if (lblClr) lblClr.textContent = 'Principal Recovered';
+            if (subClr) subClr.textContent = `Interest Income: ${formatINR(finTotalInterestEarned)}`;
 
             if (elActiveBal) elActiveBal.textContent = formatINR(finTotalPending);
             if (elActiveCount) elActiveCount.textContent = finEntries.length;
@@ -1114,12 +1119,12 @@
                                     <span class="text-[10px] text-slate-500 block">${acc.tenure || entry.installments.length} EMIs (${escapeHtml(acc.frequency || 'MONTHLY')})</span>
                                 </div>
                                 <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                                    <span class="text-[9px] font-black uppercase text-emerald-600 dark:text-emerald-400 block">EMI Recovered</span>
-                                    <span class="font-black font-mono text-sm text-emerald-600 dark:text-emerald-400">${formatINR(entry.paidAmt)}</span>
-                                    <span class="text-[10px] text-slate-500 block">Prin: ${formatINR(acc.paidPrincipal || 0)}</span>
+                                    <span class="text-[9px] font-black uppercase text-emerald-600 dark:text-emerald-400 block">Principal Recovered</span>
+                                    <span class="font-black font-mono text-sm text-emerald-600 dark:text-emerald-400">${formatINR(entry.paidPrincipal)}</span>
+                                    <span class="text-[10px] text-slate-500 block">Int Inc: ${formatINR(entry.paidInterest)}</span>
                                 </div>
                                 <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
-                                    <span class="text-[9px] font-black uppercase text-rose-600 dark:text-rose-400 block">Pending Balance</span>
+                                    <span class="text-[9px] font-black uppercase text-rose-600 dark:text-rose-400 block">Principal Pending</span>
                                     <span class="font-black font-mono text-sm text-rose-600 dark:text-rose-400">${formatINR(entry.pendingAmt)}</span>
                                     <span class="text-[10px] text-slate-500 block">${prod?.invoiceNumber ? `Inv: ${escapeHtml(prod.invoiceNumber)}` : (entry.dealerRef ? `Ref: ${escapeHtml(entry.dealerRef)}` : '')}</span>
                                 </div>
@@ -1189,7 +1194,7 @@
                     <th class="px-4 py-3.5 whitespace-nowrap">Customer Name</th>
                     <th class="px-4 py-3.5 whitespace-nowrap">Product & Dealer</th>
                     <th class="px-4 py-3.5 text-right whitespace-nowrap">Dealer Paid</th>
-                    <th class="px-4 py-3.5 text-right whitespace-nowrap">EMI Paid</th>
+                    <th class="px-4 py-3.5 text-right whitespace-nowrap">Principal Paid</th>
                     <th class="px-4 py-3.5 text-right whitespace-nowrap">Pending Balance</th>
                     <th class="px-4 py-3.5 text-center whitespace-nowrap">Status</th>
                     <th class="px-4 py-3.5 text-center whitespace-nowrap">Details</th>
@@ -1248,7 +1253,10 @@
                         <div class="text-[10px] text-slate-500 mt-0.5">Dealer: <b>${escapeHtml(e.dealerName)}</b> · <span class="px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-500 font-bold uppercase">${escapeHtml(e.dealerModeLabel)}</span></div>
                     </td>
                     <td class="px-4 py-3.5 text-right whitespace-nowrap font-mono font-black text-amber-600 dark:text-amber-400">${formatINR(e.dealerPaid)}</td>
-                    <td class="px-4 py-3.5 text-right whitespace-nowrap font-mono font-bold text-emerald-600 dark:text-emerald-400">${formatINR(e.paidAmt)}</td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap font-mono">
+                        <div class="font-bold text-emerald-600 dark:text-emerald-400">${formatINR(e.paidPrincipal)}</div>
+                        ${e.paidInterest > 0 ? `<div class="text-[10px] text-emerald-500/80 font-semibold">+Int: ${formatINR(e.paidInterest)}</div>` : ''}
+                    </td>
                     <td class="px-4 py-3.5 text-right whitespace-nowrap font-mono font-black ${e.isCleared ? 'text-emerald-500' : 'text-rose-500'}">${formatINR(e.pendingAmt)}</td>
                     <td class="px-4 py-3.5 text-center whitespace-nowrap">
                         <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${e.isCleared ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}">${e.isCleared ? 'Settled' : 'Pending Active'}</span>
