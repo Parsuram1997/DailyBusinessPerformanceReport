@@ -811,14 +811,14 @@ export async function createFinanceAccount(params) {
             if (shouldLinkFeeDaily) {
                 const feeTxnId = feePaymentMode === 'ONLINE' ? `emi_fee_online_${accountDocId}` : `emi_fee_${accountDocId}`;
                 tx.set(doc(db, 'daily_transactions', feeTxnId), buildDailyTxnRecord({
-                    type: 'EMI_COLLECTION',
+                    type: 'PROCESSING_FEE',
                     amount: totalFees,
                     mode: feePaymentMode,
                     onlineAccount: feeOnlineAccount,
                     referenceNo: feeReferenceNo,
                     note: `${cust.name} (${accountCode})`,
                     remark: `Upfront EMI Fees | Doc:₹${documentationFee} Lock:₹${deviceLockFee} Auto:₹${autoCollectionFee} Proc:₹${financeProcessingFee}`,
-                    extraFields: { emiAccountId: accountDocId, emiAccountCode: accountCode },
+                    extraFields: { emiAccountId: accountDocId, emiAccountCode: accountCode, customerName: cust.name, emiComponent: 'PROCESSING_FEE' },
                     date: startDate,
                     tsSec: tsSecBase + 1,
                     nowIso
@@ -1232,14 +1232,14 @@ export async function updateFinanceAccount(accountDocId, params) {
         if (shouldLinkFeeDaily) {
             const feeTxnId = feePaymentMode === 'ONLINE' ? `emi_fee_online_${accountDocId}` : `emi_fee_${accountDocId}`;
             tx.set(doc(db, 'daily_transactions', feeTxnId), buildDailyTxnRecord({
-                type: 'EMI_COLLECTION',
+                type: 'PROCESSING_FEE',
                 amount: totalFees,
                 mode: feePaymentMode,
                 onlineAccount: feeOnlineAccount,
                 referenceNo: feeReferenceNo,
                 note: `${cust.name} (${accountCode})`,
                 remark: `Upfront EMI Fees | Doc:₹${documentationFee} Lock:₹${deviceLockFee} Auto:₹${autoCollectionFee} Proc:₹${financeProcessingFee}`,
-                extraFields: { emiAccountId: accountDocId, emiAccountCode: accountCode },
+                extraFields: { emiAccountId: accountDocId, emiAccountCode: accountCode, customerName: cust.name, emiComponent: 'PROCESSING_FEE' },
                 date: startDate,
                 tsSec: tsSecBase + 1,
                 nowIso

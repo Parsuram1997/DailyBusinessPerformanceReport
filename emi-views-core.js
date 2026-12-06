@@ -1915,6 +1915,12 @@ export function renderAddCustomerView(container, ctx) {
                                 </span>
                                 <span class="font-mono font-black text-emerald-600 dark:text-emerald-400 shrink-0">${formatINR(previewCalc.totalPayable)} Total</span>
                             </div>
+                            ${financeFees?.feeTreatment === 'UPFRONT' && financeFees?.totalFees > 0 ? `
+                                <div class="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-between gap-2 text-xs">
+                                    <span class="font-bold text-cyan-500">Upfront Processing Fee Income (${esc(financeFees.feePaymentMode === 'ONLINE' ? financeFees.feeOnlineAccount : 'Daily Cash')})</span>
+                                    <span class="font-mono font-black text-cyan-400">+${formatINR(financeFees.totalFees)}</span>
+                                </div>
+                            ` : ''}
                         ` : ''}
                     </div>
                 `,

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v145'; // Show serial # and Finance Amount on All EMI Customers table
+const CACHE_NAME = 'biz-report-v146'; // Log Upfront Processing Fees as PROCESSING_FEE income in Daily Txn
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

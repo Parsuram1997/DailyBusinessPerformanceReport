@@ -387,6 +387,7 @@ const getTxnTypeColorClass = (type) => {
         case 'ADMIN_WITHDRAWAL': return 'bg-rose-300 text-rose-900 dark:bg-rose-600/10 border border-rose-400 dark:border-rose-600/20';
         case 'EMI_COLLECTION': return 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30';
         case 'INTEREST_INCOME': return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30';
+        case 'PROCESSING_FEE': return 'bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 border border-cyan-200 dark:border-cyan-500/30';
         case 'EMI_DISBURSEMENT': return 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30';
         case 'EMI_REVERSAL': return 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30';
         
@@ -837,7 +838,7 @@ async function fetchSystemCashForModal(dateStr) {
                 cashVal += amt;
             } else if (t.type === 'CASH_DEPOSIT') {
                 cashVal -= amt;
-            } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME') {
+            } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME' || t.type === 'PROCESSING_FEE') {
                 if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal += amt;
             } else if (t.type === 'EMI_REVERSAL' || t.type === 'EMI_DISBURSEMENT') {
                 if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal -= amt;
@@ -1698,7 +1699,7 @@ async function initAddEntry() {
                     } else {
                         updateSubAccountDelta(destWallet, amt, true);
                     }
-                } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME') {
+                } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME' || t.type === 'PROCESSING_FEE') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
                         deltas.cash = (deltas.cash || 0) + amt;
                     } else {
@@ -3896,7 +3897,7 @@ async function initCalculator() {
                     cashVal += amt;
                 } else if (t.type === 'CASH_DEPOSIT') {
                     cashVal -= amt;
-                } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME') {
+                } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME' || t.type === 'PROCESSING_FEE') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal += amt;
                 } else if (t.type === 'EMI_REVERSAL' || t.type === 'EMI_DISBURSEMENT') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal -= amt;
@@ -7286,7 +7287,7 @@ async function initReports() {
                     balances.pending -= amt;
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) balances.cash += amt;
                     else balances.online += amt;
-                } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME') {
+                } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME' || t.type === 'PROCESSING_FEE') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) balances.cash += amt;
                     else balances.online += amt;
                 } else if (t.type === 'EMI_REVERSAL' || t.type === 'EMI_DISBURSEMENT') {
@@ -8411,6 +8412,7 @@ const MASTER_TXN_TYPES = [
     { type: 'DAILY_EXPENSE', label: 'Daily Expense', icon: 'receipt', bg: 'bg-rose-50 dark:bg-rose-500/10', text: 'text-rose-700 dark:text-rose-400', borderLeft: 'bg-rose-500' },
     { type: 'OTHER_INCOME', label: 'Other Income', icon: 'add_circle', bg: 'bg-emerald-50 dark:bg-emerald-500/10', text: 'text-emerald-700 dark:text-emerald-400', borderLeft: 'bg-emerald-500' },
     { type: 'INTEREST_INCOME', label: 'Interest Income', icon: 'trending_up', bg: 'bg-emerald-50 dark:bg-emerald-500/10', text: 'text-emerald-700 dark:text-emerald-400', borderLeft: 'bg-emerald-500' },
+    { type: 'PROCESSING_FEE', label: 'Processing Fee', icon: 'receipt_long', bg: 'bg-cyan-50 dark:bg-cyan-500/10', text: 'text-cyan-700 dark:text-cyan-400', borderLeft: 'bg-cyan-500' },
     { type: 'FREE_DEPOSIT', label: 'Free Deposit', icon: 'input', bg: 'bg-slate-50 dark:bg-slate-500/10', text: 'text-slate-700 dark:text-slate-400', borderLeft: 'bg-slate-500' },
     { type: 'FREE_WITHDRAWAL', label: 'Free Wdrl', icon: 'output', bg: 'bg-slate-50 dark:bg-slate-500/10', text: 'text-slate-700 dark:text-slate-400', borderLeft: 'bg-slate-500' },
     { type: 'CREDIT_GIVEN', label: 'Credit Given', icon: 'person_remove', bg: 'bg-fuchsia-50 dark:bg-fuchsia-500/10', text: 'text-fuchsia-700 dark:text-fuchsia-400', borderLeft: 'bg-fuchsia-500' },
@@ -11240,7 +11242,7 @@ if (submitBtn) {
                         balances.online += amt;
                         onlineBreakdown[getOnlineDest(t.depositBy)] += amt;
                     }
-                } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME') {
+                } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME' || t.type === 'PROCESSING_FEE') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash += amt;
                     else {
                         balances.online += amt;
@@ -11614,7 +11616,7 @@ if (submitBtn) {
         }, {});
 
         // Types jo count/volume se exclude honge
-        const excludedTypes = ['FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'JIO_RECHARGE', 'GOLD_SIP', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'SETTLEMENT', 'PENDING_ADD', 'PENDING_REMOVE', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT', 'EMI_COLLECTION', 'INTEREST_INCOME', 'EMI_REVERSAL', 'EMI_DISBURSEMENT'];
+        const excludedTypes = ['FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'JIO_RECHARGE', 'GOLD_SIP', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'SETTLEMENT', 'PENDING_ADD', 'PENDING_REMOVE', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_REVERSAL', 'EMI_DISBURSEMENT'];
         const includedVolumeTypes = ['AEPS', 'MATM', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'WITHDRAWAL', 'QR_WITHDRAWAL', 'AADHAAR_PAY'];
 
         const countableTxns = txns.filter(t => !excludedTypes.includes(t.type));
@@ -11918,7 +11920,7 @@ if (submitBtn) {
                             }
                             if (txn.depositBy) {
                                 let prefix = '';
-                                if (['WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CUST_MONEY_IN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'PENDING_REMOVE', 'DAMAGED_RECOVERY', 'EMI_COLLECTION', 'INTEREST_INCOME'].includes(txn.type)) prefix = 'Recv: ';
+                                if (['WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CUST_MONEY_IN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'PENDING_REMOVE', 'DAMAGED_RECOVERY', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE'].includes(txn.type)) prefix = 'Recv: ';
                                 else if (['CUST_MONEY_OUT', 'CREDIT_GIVEN', 'SHARE_WITHDRAWN', 'JIO_TOPUP', 'DAILY_EXPENSE', 'CASH_WITHDRAWAL', 'PENDING_ADD', 'EMI_REVERSAL', 'EMI_DISBURSEMENT'].includes(txn.type)) prefix = 'Debit: ';
                                 else if (txn.type === 'CASH_DEPOSIT') prefix = 'Credit: ';
                                 else if (txn.type === 'ONLINE_WORK') prefix = 'Debit: ';
@@ -12011,7 +12013,7 @@ if (submitBtn) {
                                 if (accNumber) d2Arr.push(accNumber);
                                 if (txn.extraDetails) d2Arr.push(txn.extraDetails);
                                 if (txn.address) d2Arr.push(txn.address);
-                            } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txn.type)) {
+                            } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txn.type)) {
                                 d1 = txn.note || txn.customerName || (txn.type === 'DAILY_EXPENSE' ? 'Daily Expense' : 'No Name');
                                 if (txn.remark) d2Arr.push(txn.remark);
                                 if (txn.extraDetails) d2Arr.push(txn.extraDetails);
@@ -12086,7 +12088,7 @@ if (submitBtn) {
                 </td>
                 <td class="px-1 py-1 text-center charges-col-cell">
                     <div class="flex flex-col gap-0.5 w-full min-w-[65px] max-w-[85px] mx-auto">
-                        ${(['PENDING_ADD', 'PENDING_REMOVE'].includes(txn.type)) || ((['GOLD_SIP', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'JIO_RECHARGE', 'DISH_TV', 'JIO_TOPUP', 'SETTLEMENT', 'CSP_COMMISSION', 'OTHER_INCOME', 'INTEREST_INCOME', 'EMI_COLLECTION', 'EMI_DISBURSEMENT', 'EMI_REVERSAL', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT'].includes(txn.type)) && parseFloat(txn.charges || 0) === 0) ? `
+                        ${(['PENDING_ADD', 'PENDING_REMOVE'].includes(txn.type)) || ((['GOLD_SIP', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'JIO_RECHARGE', 'DISH_TV', 'JIO_TOPUP', 'SETTLEMENT', 'CSP_COMMISSION', 'OTHER_INCOME', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_COLLECTION', 'EMI_DISBURSEMENT', 'EMI_REVERSAL', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT'].includes(txn.type)) && parseFloat(txn.charges || 0) === 0) ? `
                             <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
                                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
                             </div>
@@ -12944,7 +12946,7 @@ if (submitBtn) {
                             curBank += amt;
                             modifyOnlineSub(getOnlineDest(t.depositBy || provider), amt);
                         }
-                    } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME') {
+                    } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME' || t.type === 'PROCESSING_FEE') {
                         if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
                             currentCash += amt;
                         } else {
@@ -13799,7 +13801,7 @@ if (submitBtn) {
         }
         if (txn.depositBy) {
             let prefix = '';
-            if (['WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CUST_MONEY_IN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'PENDING_REMOVE', 'DAMAGED_RECOVERY', 'EMI_COLLECTION', 'INTEREST_INCOME'].includes(txn.type)) prefix = 'Recv: ';
+            if (['WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CUST_MONEY_IN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'PENDING_REMOVE', 'DAMAGED_RECOVERY', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE'].includes(txn.type)) prefix = 'Recv: ';
             else if (['CUST_MONEY_OUT', 'CREDIT_GIVEN', 'SHARE_WITHDRAWN', 'JIO_TOPUP', 'DAILY_EXPENSE', 'CASH_WITHDRAWAL', 'PENDING_ADD', 'EMI_REVERSAL', 'EMI_DISBURSEMENT'].includes(txn.type)) prefix = 'Debit: ';
             else if (txn.type === 'CASH_DEPOSIT') prefix = 'Credit: ';
             else if (txn.type === 'ONLINE_WORK') prefix = 'Debit: ';
@@ -13872,7 +13874,7 @@ if (submitBtn) {
             if (accNumber) d2Arr.push(accNumber);
             if (txn.extraDetails) d2Arr.push(txn.extraDetails);
             if (txn.address) d2Arr.push(txn.address);
-        } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txn.type)) {
+        } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txn.type)) {
             d1 = txn.note || txn.customerName || (txn.type === 'DAILY_EXPENSE' ? 'Daily Expense' : 'No Name');
             if (txn.remark) d2Arr.push(txn.remark);
             if (txn.extraDetails) d2Arr.push(txn.extraDetails);
@@ -13948,7 +13950,7 @@ if (submitBtn) {
         }
 
         const isNA = (['PENDING_ADD', 'PENDING_REMOVE'].includes(txn.type)) || 
-            ((['GOLD_SIP', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'JIO_RECHARGE', 'DISH_TV', 'JIO_TOPUP', 'SETTLEMENT', 'CSP_COMMISSION', 'OTHER_INCOME', 'INTEREST_INCOME', 'EMI_COLLECTION', 'EMI_DISBURSEMENT', 'EMI_REVERSAL', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT'].includes(txn.type)) && parseFloat(txn.charges || 0) === 0);
+            ((['GOLD_SIP', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'DAMAGED_CURRENCY', 'DAMAGED_RECOVERY', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'JIO_RECHARGE', 'DISH_TV', 'JIO_TOPUP', 'SETTLEMENT', 'CSP_COMMISSION', 'OTHER_INCOME', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_COLLECTION', 'EMI_DISBURSEMENT', 'EMI_REVERSAL', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT'].includes(txn.type)) && parseFloat(txn.charges || 0) === 0);
         
         if (isNA || parseFloat(txn.charges || 0) === 0) {
             return {
