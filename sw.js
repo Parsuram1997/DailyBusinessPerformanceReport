@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v137'; // Live progress bar & percentage indicator on EMI Save & Collection buttons
+const CACHE_NAME = 'biz-report-v138'; // Visible progress bar + paint yield on Record Collection button
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

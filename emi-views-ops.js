@@ -258,8 +258,9 @@ export function renderCollectionView(container, ctx) {
                         <input id="col-notes" type="text" placeholder="Optional collection note" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
                     </div>
 
-                    <button type="submit" id="col-submit-btn" class="relative overflow-hidden w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-90 disabled:cursor-wait text-white font-black shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer transition-all">
-                        <span id="col-submit-progress" class="absolute inset-y-0 left-0 w-0 bg-white/25 transition-all duration-300 pointer-events-none"></span>
+                    <button type="submit" id="col-submit-btn" class="relative overflow-hidden w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-95 disabled:cursor-wait text-white font-black shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer transition-all">
+                        <span id="col-submit-progress" class="absolute inset-y-0 left-0 w-0 bg-emerald-400/35 transition-all duration-300 pointer-events-none"></span>
+                        <span id="col-submit-bar" class="absolute bottom-0 left-0 h-1 w-0 bg-emerald-300 transition-all duration-300 pointer-events-none"></span>
                         <span id="col-submit-icon" class="material-symbols-outlined relative z-10">verified</span>
                         <span id="col-submit-label" class="relative z-10">Record Collection & Generate Receipt</span>
                     </button>
@@ -514,10 +515,12 @@ export function renderCollectionView(container, ctx) {
         }
 
         const colProg = document.getElementById('col-submit-progress');
+        const colBar = document.getElementById('col-submit-bar');
         const colIcon = document.getElementById('col-submit-icon');
         const colLabel = document.getElementById('col-submit-label');
         const setColProgress = (pct, text) => {
             if (colProg) colProg.style.width = `${pct}%`;
+            if (colBar) colBar.style.width = `${pct}%`;
             if (colIcon) {
                 colIcon.textContent = pct >= 100 ? 'verified' : 'progress_activity';
                 colIcon.classList.toggle('animate-spin', pct < 100);
@@ -526,7 +529,9 @@ export function renderCollectionView(container, ctx) {
         };
         isCollecting = true;
         if (btn) btn.disabled = true;
-        setColProgress(35, 'Recording Payment & Updating Pending');
+        setColProgress(25, 'Validating & Preparing Payment');
+        await new Promise(r => setTimeout(r, 16));
+        setColProgress(45, 'Recording Payment & Updating Pending');
         try {
             const receipt = await recordEmiPayment({
                 idempotencyKey,
@@ -543,9 +548,11 @@ export function renderCollectionView(container, ctx) {
                 allowDuplicateSameDay
             });
             setColProgress(80, 'Syncing Daily Txn & Interest Income');
+            await new Promise(r => setTimeout(r, 16));
             idempotencyKey = makeClientIdem();
             await reloadAll();
             setColProgress(100, 'Completed');
+            await new Promise(r => setTimeout(r, 150));
             renderCollectionView(container, ctx);
             showReceiptModal(receipt);
         } catch (err) {
@@ -554,6 +561,7 @@ export function renderCollectionView(container, ctx) {
             isCollecting = false;
             if (btn) btn.disabled = false;
             if (colProg) colProg.style.width = '0%';
+            if (colBar) colBar.style.width = '0%';
             if (colIcon) {
                 colIcon.textContent = 'verified';
                 colIcon.classList.remove('animate-spin');
