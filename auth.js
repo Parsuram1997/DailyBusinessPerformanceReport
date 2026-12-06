@@ -254,6 +254,9 @@ window.authRemove = function(key) {
             });
         });
     }
+
+    // Store nav context for DOMContentLoaded unified mobile PWA navigation
+    window.__bizAuthNavCtx = { isLoggedIn, role, isIndexPage, isPublicTool };
 })();
 
 function handleLogin(event) {
@@ -385,8 +388,280 @@ function handleLogout(event) {
     });
 }
 
-// Attach triggers if buttons exist
-document.addEventListener('DOMContentLoaded', () => {
+function initUnifiedMobileNav() {
+    const ctx = window.__bizAuthNavCtx;
+    if (!ctx || !ctx.isLoggedIn || ctx.isIndexPage || ctx.isPublicTool) return;
+
+    const currentFile = (window.location.pathname.split('/').pop() || 'dashboard-code.html').split('?')[0];
+    const isAdmin = ctx.role === 'admin';
+
+    const NAV_ITEMS = [
+        { href: 'dashboard-code.html', icon: 'dashboard', label: 'Dashboard' },
+        { href: 'add-entry-code.html', icon: 'add_circle', label: 'Add Entry' },
+        { href: 'daily-txn.html', icon: 'point_of_sale', label: 'Daily Txn' },
+        { href: 'transactions-code.html', icon: 'receipt_long', label: 'Txn Table' },
+        { href: 'reports-code.html', icon: 'bar_chart', label: 'Analytics' },
+        { href: 'credit-ledger-code.html', icon: 'menu_book', label: 'Credit Book' },
+        { href: 'account-register-code.html', icon: 'how_to_reg', label: 'Acc Register' },
+        { href: 'customer-deposit-code.html', icon: 'savings', label: 'Cust Deposit' },
+        { href: 'pending-code.html', icon: 'pending_actions', label: 'Pending Txns' },
+        { href: 'manage-emi.html', icon: 'credit_score', label: 'Manage EMI' },
+        { href: 'bank-withdrawals-code.html', icon: 'account_balance', label: 'Bank Cashout' },
+        { href: 'quick-note-code.html', icon: 'sticky_note_2', label: 'Quick Note', match: ['quick-note-code.html', 'quick-note.html'] },
+        ...(isAdmin ? [{ href: 'settings-code.html', icon: 'settings', label: 'App Settings' }] : [])
+    ];
+
+    const isItemActive = (item) => {
+        if (item.match) return item.match.includes(currentFile);
+        return currentFile === item.href;
+    };
+
+    if (!document.getElementById('biz-mobile-nav-styles')) {
+        const styleEl = document.createElement('style');
+        styleEl.id = 'biz-mobile-nav-styles';
+        styleEl.textContent = `
+            .no-scrollbar::-webkit-scrollbar { display: none; }
+            .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+            @media (max-width: 1023px) {
+                main { padding-bottom: 6.25rem !important; }
+                #bottom-nav {
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: flex-start !important;
+                    gap: 0.5rem !important;
+                    padding: 0.5rem 0.75rem !important;
+                    position: fixed !important;
+                    bottom: 0.5rem !important;
+                    left: 0 !important;
+                    right: 0 !important;
+                    z-index: 50 !important;
+                    overflow-x: auto !important;
+                    scroll-behavior: smooth !important;
+                    background: transparent !important;
+                }
+                #bottom-nav .mob-nav-tile {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 0.2rem;
+                    width: 68px;
+                    height: 68px;
+                    border-radius: 1rem;
+                    flex-shrink: 0;
+                    text-decoration: none;
+                    cursor: pointer;
+                    font-family: Inter, sans-serif;
+                    transition: transform 0.15s ease, box-shadow 0.15s ease;
+                    backdrop-filter: blur(12px);
+                    -webkit-backdrop-filter: blur(12px);
+                }
+                #bottom-nav .mob-nav-tile:active { transform: scale(0.95); }
+                #bottom-nav .mob-nav-tile.is-inactive {
+                    background: rgba(255, 255, 255, 0.92);
+                    border: 1px solid rgba(127, 19, 236, 0.16);
+                    color: #64748b;
+                    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+                }
+                html.dark #bottom-nav .mob-nav-tile.is-inactive {
+                    background: rgba(15, 23, 42, 0.92);
+                    border-color: rgba(148, 163, 184, 0.18);
+                    color: #94a3b8;
+                    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+                }
+                #bottom-nav .mob-nav-tile.is-active {
+                    background: #7f13ec;
+                    border: 1px solid rgba(255, 255, 255, 0.2);
+                    color: #ffffff;
+                    box-shadow: 0 8px 20px rgba(127, 19, 236, 0.38);
+                }
+                #bottom-nav .mob-nav-tile.is-menu-btn {
+                    background: rgba(127, 19, 236, 0.12);
+                    border: 1px solid rgba(127, 19, 236, 0.32);
+                    color: #7f13ec;
+                    box-shadow: 0 4px 12px rgba(127, 19, 236, 0.14);
+                    position: sticky;
+                    left: 0;
+                    z-index: 2;
+                }
+                html.dark #bottom-nav .mob-nav-tile.is-menu-btn {
+                    background: rgba(30, 16, 52, 0.96);
+                    border-color: rgba(168, 85, 247, 0.45);
+                    color: #c084fc;
+                }
+                #bottom-nav .mob-nav-tile.is-logout {
+                    background: rgba(255, 241, 242, 0.94);
+                    border: 1px solid rgba(244, 63, 94, 0.25);
+                    color: #e11d48;
+                    box-shadow: 0 4px 12px rgba(244, 63, 94, 0.1);
+                }
+                html.dark #bottom-nav .mob-nav-tile.is-logout {
+                    background: rgba(45, 16, 28, 0.92);
+                    border-color: rgba(244, 63, 94, 0.35);
+                    color: #fb7185;
+                }
+                #bottom-nav .mob-nav-label {
+                    font-size: 9.5px;
+                    font-weight: 700;
+                    line-height: 1.1;
+                    text-align: center;
+                    white-space: nowrap;
+                    max-width: 62px;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+            }
+            @media (min-width: 1024px) {
+                #mobile-all-menu-sheet { display: none !important; }
+            }
+        `;
+        document.head.appendChild(styleEl);
+    }
+
+    let bottomNav = document.getElementById('bottom-nav');
+    if (!bottomNav) {
+        bottomNav = document.createElement('nav');
+        bottomNav.id = 'bottom-nav';
+        bottomNav.className = 'lg:hidden fixed bottom-2 left-0 right-0 z-50 flex items-center gap-2 px-3 py-2 overflow-x-auto no-scrollbar scroll-smooth bg-transparent';
+        document.body.appendChild(bottomNav);
+    }
+
+    const menuTriggerBtn = `
+        <button type="button" id="mobile-all-menu-btn" aria-label="Open All Navigation" class="mob-nav-tile is-menu-btn">
+            <span class="material-symbols-outlined text-xl">apps</span>
+            <span class="mob-nav-label">All Menu</span>
+        </button>
+    `;
+
+    const navTilesHtml = NAV_ITEMS.map(item => {
+        const active = isItemActive(item);
+        const stateCls = active
+            ? 'is-active bg-primary text-white shadow-lg shadow-primary/30'
+            : 'is-inactive text-slate-500 dark:text-slate-400';
+        const iconCls = active ? 'material-symbols-outlined text-xl fill-1' : 'material-symbols-outlined text-xl';
+        return `
+            <a href="${item.href}" data-page="${item.href}" class="mob-nav-tile ${stateCls}">
+                <span class="${iconCls}">${item.icon}</span>
+                <span class="mob-nav-label">${item.label}</span>
+            </a>
+        `;
+    }).join('');
+
+    const logoutTileHtml = `
+        <a href="#" class="logout-trigger mob-nav-tile is-logout">
+            <span class="material-symbols-outlined text-xl">logout</span>
+            <span class="mob-nav-label">Exit Portal</span>
+        </a>
+        <a id="back-to-login-bottom" href="index.html" class="hidden mob-nav-tile is-inactive">
+            <span class="material-symbols-outlined text-xl">arrow_back</span>
+            <span class="mob-nav-label">Back to Login</span>
+        </a>
+    `;
+
+    bottomNav.className = 'lg:hidden fixed bottom-2 left-0 right-0 z-50 flex items-center gap-2 px-3 py-2 overflow-x-auto no-scrollbar scroll-smooth bg-transparent';
+    bottomNav.innerHTML = menuTriggerBtn + navTilesHtml + logoutTileHtml;
+
+    // Build full All-Menu 3-column sheet so every button is visible at once on Mobile PWA
+    let sheet = document.getElementById('mobile-all-menu-sheet');
+    if (!sheet) {
+        sheet = document.createElement('div');
+        sheet.id = 'mobile-all-menu-sheet';
+        sheet.style.cssText = 'display:none;position:fixed;inset:0;z-index:99990;background:rgba(2,6,23,0.68);backdrop-filter:blur(6px);align-items:flex-end;justify-content:center;';
+        document.body.appendChild(sheet);
+    }
+
+    const closeSheet = () => {
+        sheet.style.display = 'none';
+    };
+
+    const renderSheetContent = () => {
+        const dark = document.documentElement.classList.contains('dark');
+        const panelBg = dark ? '#0f172a' : '#ffffff';
+        const borderCol = dark ? 'rgba(148,163,184,0.2)' : 'rgba(148,163,184,0.25)';
+        const textMain = dark ? '#f8fafc' : '#0f172a';
+        const subText = dark ? '#94a3b8' : '#64748b';
+        const sheetCardsHtml = NAV_ITEMS.map(item => {
+            const active = isItemActive(item);
+            return `
+                <a href="${item.href}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 6px;border-radius:14px;text-decoration:none;border:1px solid ${active ? 'rgba(127,19,236,0.55)' : 'rgba(148,163,184,0.18)'};background:${active ? '#7f13ec' : (dark ? 'rgba(30,41,59,0.85)' : '#f8fafc')};color:${active ? '#ffffff' : (dark ? '#e2e8f0' : '#334155')};box-shadow:${active ? '0 8px 18px rgba(127,19,236,0.35)' : 'none'};">
+                    <span class="material-symbols-outlined" style="font-size:22px;">${item.icon}</span>
+                    <span style="font-size:11px;font-weight:700;text-align:center;line-height:1.15;">${item.label}</span>
+                </a>
+            `;
+        }).join('');
+
+        sheet.innerHTML = `
+            <div style="width:100%;max-width:520px;max-height:85vh;overflow-y:auto;background:${panelBg};border-top:1px solid ${borderCol};border-radius:24px 24px 0 0;padding:18px 16px 24px;box-shadow:0 -12px 40px rgba(0,0,0,0.35);">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <img src="favicon.png" alt="BizPerform" style="width:32px;height:32px;border-radius:10px;object-fit:cover;">
+                        <div>
+                            <div style="font-size:14px;font-weight:800;color:${textMain};line-height:1.1;">BizPerform Menu</div>
+                            <div style="font-size:10px;font-weight:700;color:#7f13ec;text-transform:uppercase;letter-spacing:0.06em;">All Portal Modules (${NAV_ITEMS.length + 1})</div>
+                        </div>
+                    </div>
+                    <button type="button" id="mobile-sheet-close" style="width:34px;height:34px;border-radius:10px;border:1px solid ${borderCol};background:transparent;color:${subText};display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                        <span class="material-symbols-outlined" style="font-size:20px;">close</span>
+                    </button>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">
+                    ${sheetCardsHtml}
+                    <button type="button" class="logout-trigger" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 6px;border-radius:14px;border:1px solid rgba(244,63,94,0.35);background:${dark ? 'rgba(244,63,94,0.14)' : '#fff1f2'};color:${dark ? '#fb7185' : '#e11d48'};cursor:pointer;">
+                        <span class="material-symbols-outlined" style="font-size:22px;">logout</span>
+                        <span style="font-size:11px;font-weight:800;text-align:center;line-height:1.15;">Exit Portal</span>
+                    </button>
+                </div>
+                <div style="margin-top:14px;padding-top:12px;border-top:1px solid ${borderCol};display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                    <span style="font-size:11px;font-weight:600;color:${subText};">Role: <strong style="color:${textMain};text-transform:uppercase;">${isAdmin ? 'Admin' : 'Staff'}</strong></span>
+                    <button type="button" id="mobile-sheet-theme-btn" style="display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;border:1px solid ${borderCol};background:transparent;color:${textMain};font-size:11px;font-weight:700;cursor:pointer;">
+                        <span class="material-symbols-outlined" style="font-size:16px;">${dark ? 'light_mode' : 'dark_mode'}</span>
+                        <span>${dark ? 'Light Mode' : 'Dark Mode'}</span>
+                    </button>
+                </div>
+            </div>
+        `;
+
+        sheet.querySelector('#mobile-sheet-close')?.addEventListener('click', closeSheet);
+        sheet.querySelector('#mobile-sheet-theme-btn')?.addEventListener('click', () => {
+            const nextDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('biz_theme', nextDark ? 'dark' : 'light');
+            const sideIcon = document.getElementById('theme-icon');
+            if (sideIcon) sideIcon.textContent = nextDark ? 'light_mode' : 'dark_mode';
+            const sideLbl = document.getElementById('theme-label');
+            if (sideLbl) sideLbl.textContent = nextDark ? 'Light Mode' : 'Dark Mode';
+            renderSheetContent();
+        });
+        sheet.querySelectorAll('.logout-trigger').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                closeSheet();
+                handleLogout(e);
+            });
+        });
+    };
+
+    sheet.addEventListener('click', (e) => {
+        if (e.target === sheet) closeSheet();
+    });
+
+    document.getElementById('mobile-all-menu-btn')?.addEventListener('click', () => {
+        renderSheetContent();
+        sheet.style.display = 'flex';
+    });
+
+    // Auto-center active bottom-nav item after paint
+    const activeTile = bottomNav.querySelector('.is-active');
+    if (activeTile) {
+        setTimeout(() => {
+            const left = activeTile.offsetLeft - (bottomNav.clientWidth / 2) + (activeTile.clientWidth / 2);
+            bottomNav.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+        }, 120);
+    }
+}
+
+// Attach triggers & unified mobile nav cleanly whether script runs before or after DOMContentLoaded
+function bootstrapAuthUI() {
+    initUnifiedMobileNav();
+
     const logoutTriggers = document.querySelectorAll('#logout-btn, .logout-trigger');
     logoutTriggers.forEach(btn => {
         btn.addEventListener('click', handleLogout);
@@ -397,7 +672,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (form) {
         form.addEventListener('submit', handleLogin);
     }
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootstrapAuthUI);
+} else {
+    bootstrapAuthUI();
+}
 
 // Role-based global settings helper
 window.getAppSetting = function(key, defaultValue = true) {

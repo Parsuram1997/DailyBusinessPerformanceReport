@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v149'; // Restrict Pending customer row delete strictly to settled accounts
+const CACHE_NAME = 'biz-report-v150'; // Unify all 14 navigation buttons in Mobile PWA bottom-nav and All-Menu sheet
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
