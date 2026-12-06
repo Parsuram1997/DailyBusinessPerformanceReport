@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v111'; // Unified Add Customer + Product + Finance single-page workflow
+const CACHE_NAME = 'biz-report-v112'; // Add AutoPay, Safe EMI Locker & Shop/Dealer Disbursement Debit
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

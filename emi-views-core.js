@@ -21,7 +21,8 @@ import {
     getCustomerKycDecrypted,
     saveProduct,
     createFinanceAccount,
-    adjustInstallmentScheduleRow
+    adjustInstallmentScheduleRow,
+    updateFinanceDeviceLockStatus
 } from './emi-db.js';
 
 let _dashboardChart = null;
@@ -710,6 +711,125 @@ export function renderAddCustomerView(container, ctx) {
                             <input id="fin-variable-toggle" type="checkbox" class="rounded text-blue-600">
                             <span class="font-bold text-slate-700 dark:text-slate-200">Enable Custom Due Dates & Variable Installment Amounts</span>
                         </label>
+
+                        <!-- Customer AutoPay Mandate (UPI AutoPay / eNACH) -->
+                        <div class="p-3 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="flex items-center gap-2 font-black text-indigo-400 cursor-pointer">
+                                    <input id="fin-autopay-enabled" type="checkbox" class="rounded text-indigo-600">
+                                    <span class="material-symbols-outlined text-sm">autorenew</span>
+                                    <span class="text-[11px] uppercase tracking-wider">AutoPay Mandate (UPI AutoPay / eNACH)</span>
+                                </label>
+                                <span class="text-[10px] font-bold text-slate-400">Account & Holder Setup</span>
+                            </div>
+                            <div id="fin-autopay-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                                <div>
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">AutoPay Mode *</label>
+                                    <select id="fin-autopay-type" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                        <option value="UPI_AUTOPAY">UPI AutoPay</option>
+                                        <option value="ENACH">eNACH (Bank Mandate)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Mandate Status</label>
+                                    <select id="fin-autopay-status" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                        <option value="REGISTERED">Registered</option>
+                                        <option value="ACTIVE">Active / Verified</option>
+                                        <option value="PENDING">Pending Activation</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Account Number *</label>
+                                    <input id="fin-autopay-acct-no" type="text" placeholder="Bank Account No (masked & encrypted)" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono font-bold">
+                                </div>
+                                <div>
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Account Holder Name *</label>
+                                    <input id="fin-autopay-holder" type="text" placeholder="A/C Holder Full Name" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-semibold">
+                                </div>
+                                <div>
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Bank Name / IFSC</label>
+                                    <input id="fin-autopay-ifsc" type="text" placeholder="e.g. SBI / SBIN0001234" class="uppercase w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono">
+                                </div>
+                                <div id="fin-autopay-upi-wrap">
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">UPI ID / VPA</label>
+                                    <input id="fin-autopay-upi-id" type="text" placeholder="mobile@ybl / okaxis" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Mandate / UMRN Reference</label>
+                                    <input id="fin-autopay-ref" type="text" placeholder="Optional UMRN / AutoPay Reference ID" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Safe EMI Locker Registration -->
+                        <div class="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="flex items-center gap-2 font-black text-amber-500 cursor-pointer">
+                                    <input id="fin-locker-enabled" type="checkbox" ${(settings.lockerEnabled !== false && settings.lockerWarnBeforeDisburse !== false) ? 'checked' : ''} class="rounded text-amber-500">
+                                    <span class="material-symbols-outlined text-sm">phonelink_lock</span>
+                                    <span class="text-[11px] uppercase tracking-wider">${esc(settings.lockerProvider || 'Safe EMI Locker')}</span>
+                                </label>
+                                ${settings.lockerPortalUrl ? `<a href="${esc(settings.lockerPortalUrl)}" target="_blank" rel="noopener" class="text-[10px] font-bold text-amber-400 hover:underline">Open Locker Panel →</a>` : `<button type="button" onclick="window.emiNavigate('settings')" class="text-[10px] font-bold text-slate-400 hover:text-amber-400 cursor-pointer">Locker Settings ⚙</button>`}
+                            </div>
+                            <div id="fin-locker-fields" class="${(settings.lockerEnabled !== false && settings.lockerWarnBeforeDisburse !== false) ? '' : 'hidden'} grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                                <div>
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Locker Device / Key ID</label>
+                                    <input id="fin-locker-device-id" type="text" placeholder="Auto-fills IMEI or enter Locker ID" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono font-bold">
+                                </div>
+                                <div>
+                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Device Lock Status</label>
+                                    <select id="fin-locker-status" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                        <option value="REGISTERED">Registered (Ready)</option>
+                                        <option value="UNLOCKED">Unlocked</option>
+                                        <option value="LOCKED">Locked</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Shop / Dealer Payout (Debit Finance Amount to Daily Txn) -->
+                        <div class="p-3 rounded-xl bg-rose-500/5 border border-rose-500/20 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="flex items-center gap-2 font-black text-rose-400 cursor-pointer">
+                                    <input id="fin-dealer-pay-chk" type="checkbox" checked class="rounded text-rose-500">
+                                    <span class="material-symbols-outlined text-sm">storefront</span>
+                                    <span class="text-[11px] uppercase tracking-wider">Shop / Dealer Payout (Debit Daily Txn)</span>
+                                </label>
+                                <span class="text-[10px] font-bold text-slate-400">Sirf Finance Amount</span>
+                            </div>
+                            <div id="fin-dealer-pay-fields" class="space-y-2.5 pt-1">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <div>
+                                        <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Finance Payout Amount (₹)</label>
+                                        <input id="fin-dealer-pay-amt" type="number" min="0" step="0.01" placeholder="Price - Down Payment" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono font-black text-rose-400">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Paid To Shop Via</label>
+                                        <select id="fin-dealer-pay-mode" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                            <option value="CASH">Cash (Debit Daily Cash)</option>
+                                            <option value="ONLINE">Online (Select Account)</option>
+                                        </select>
+                                    </div>
+                                    <div id="fin-dealer-online-wrap" class="hidden">
+                                        <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Online Account (Debit) *</label>
+                                        <select id="fin-dealer-online-account" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                            ${EMI_ONLINE_ACCOUNTS.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <div id="fin-dealer-ref-wrap" class="hidden">
+                                        <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Payout UTR / Ref</label>
+                                        <input id="fin-dealer-ref" type="text" placeholder="Optional UTR / Ref" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono">
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Shop / Dealer Name</label>
+                                        <input id="fin-dealer-name" type="text" placeholder="e.g. Maa Mobile Shop (Optional)" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-semibold">
+                                    </div>
+                                </div>
+                                <div id="fin-dealer-note" class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-[10px] font-bold text-rose-400">
+                                    Debits ₹0.00 from Daily Cash & logs an EMI Disbursement row on Daily Transactions page.
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Live Schedule Preview -->
@@ -926,6 +1046,95 @@ export function renderAddCustomerView(container, ctx) {
     const firstDueInp = document.getElementById('fin-first-due');
     const varToggle = document.getElementById('fin-variable-toggle');
 
+    // AutoPay, Locker & Shop Payout DOM refs
+    const apEnabledChk = document.getElementById('fin-autopay-enabled');
+    const apFieldsWrap = document.getElementById('fin-autopay-fields');
+    const apTypeSel = document.getElementById('fin-autopay-type');
+    const apUpiWrap = document.getElementById('fin-autopay-upi-wrap');
+    const apAcctInp = document.getElementById('fin-autopay-acct-no');
+    const apHolderInp = document.getElementById('fin-autopay-holder');
+    const lockerEnabledChk = document.getElementById('fin-locker-enabled');
+    const lockerFieldsWrap = document.getElementById('fin-locker-fields');
+    const lockerDevInp = document.getElementById('fin-locker-device-id');
+    const dealerChk = document.getElementById('fin-dealer-pay-chk');
+    const dealerFieldsWrap = document.getElementById('fin-dealer-pay-fields');
+    const dealerAmtInp = document.getElementById('fin-dealer-pay-amt');
+    const dealerModeSel = document.getElementById('fin-dealer-pay-mode');
+    const dealerOnlineWrap = document.getElementById('fin-dealer-online-wrap');
+    const dealerOnlineSel = document.getElementById('fin-dealer-online-account');
+    const dealerRefWrap = document.getElementById('fin-dealer-ref-wrap');
+    const dealerNoteEl = document.getElementById('fin-dealer-note');
+    let dealerAmtTouched = false;
+    let apHolderTouched = false;
+    let lockerDevTouched = false;
+
+    const getAutoPayValues = () => ({
+        enabled: Boolean(apEnabledChk?.checked),
+        mandateType: apTypeSel?.value || 'UPI_AUTOPAY',
+        status: document.getElementById('fin-autopay-status')?.value || 'REGISTERED',
+        accountNumber: apAcctInp?.value || '',
+        accountHolderName: apHolderInp?.value || '',
+        bankIfsc: document.getElementById('fin-autopay-ifsc')?.value || '',
+        upiId: document.getElementById('fin-autopay-upi-id')?.value || '',
+        mandateRef: document.getElementById('fin-autopay-ref')?.value || ''
+    });
+
+    const getLockerValues = () => ({
+        enabled: Boolean(lockerEnabledChk?.checked),
+        provider: settings.lockerProvider || 'Safe EMI Locker',
+        deviceId: lockerDevInp?.value || '',
+        status: document.getElementById('fin-locker-status')?.value || 'REGISTERED',
+        autoLockOverdueDays: settings.lockerAutoLockOverdueDays ?? 5
+    });
+
+    const getDealerPayoutValues = () => {
+        const modeVal = dealerModeSel?.value || 'CASH';
+        return {
+            enabled: Boolean(dealerChk?.checked),
+            amount: round2(dealerAmtInp?.value || 0),
+            mode: modeVal,
+            onlineAccount: modeVal === 'ONLINE' ? (dealerOnlineSel?.value || '') : '',
+            referenceNo: document.getElementById('fin-dealer-ref')?.value || '',
+            dealerName: document.getElementById('fin-dealer-name')?.value || ''
+        };
+    };
+
+    const syncAuxiliaryFields = () => {
+        // Customer name -> AutoPay holder name hint
+        if (!apHolderTouched && apHolderInp) {
+            if (custMode === 'EXISTING') {
+                const found = state.customers.find(x => x.id === custExistSel?.value);
+                if (found?.name) apHolderInp.value = found.name;
+            } else {
+                const cname = document.getElementById('cust-name')?.value?.trim() || '';
+                if (cname) apHolderInp.value = cname;
+            }
+        }
+        // Product IMEI -> Locker device ID hint
+        if (!lockerDevTouched && lockerDevInp) {
+            if (prdMode === 'EXISTING') {
+                const found = state.products.find(x => x.id === prdExistSel?.value);
+                if (found) lockerDevInp.value = found.imei || found.serialNumber || found.productId || '';
+            } else {
+                const imei = document.getElementById('prd-imei')?.value?.trim() || document.getElementById('prd-serial')?.value?.trim() || '';
+                if (imei) lockerDevInp.value = imei;
+            }
+        }
+        // Refresh Dealer payout note
+        if (dealerNoteEl && dealerAmtInp && dealerModeSel) {
+            const dAmt = round2(dealerAmtInp.value || 0);
+            const dMode = dealerModeSel.value || 'CASH';
+            const isOnline = dMode === 'ONLINE';
+            if (dealerOnlineWrap) dealerOnlineWrap.classList.toggle('hidden', !isOnline);
+            if (dealerRefWrap) dealerRefWrap.classList.toggle('hidden', !isOnline);
+            if (dealerOnlineSel) dealerOnlineSel.required = Boolean(createFinanceEnabled && dealerChk?.checked && isOnline && dAmt > 0);
+            const acctLabel = isOnline ? (dealerOnlineSel?.value || 'Online Account') : 'Daily Cash';
+            dealerNoteEl.textContent = isOnline
+                ? `Debits ${formatINR(dAmt)} from ${acctLabel} & logs an EMI_DISBURSEMENT row on Daily Txns (Cash untouched).`
+                : `Debits ${formatINR(dAmt)} from Daily Cash & logs an EMI_DISBURSEMENT row on Daily Txns.`;
+        }
+    };
+
     const feeItems = [
         { chk: document.getElementById('fee-chk-doc'), amt: document.getElementById('fee-amt-doc'), def: 150 },
         { chk: document.getElementById('fee-chk-lock'), amt: document.getElementById('fee-amt-lock'), def: 150 },
@@ -1021,6 +1230,10 @@ export function renderAddCustomerView(container, ctx) {
         const basePrincipal = round2(Math.max(0, price - dp));
         const principal = fees.feeTreatment === 'FINANCE' ? round2(basePrincipal + fees.totalFees) : basePrincipal;
         prinInp.value = principal > 0 ? principal : '';
+        if (dealerAmtInp && !dealerAmtTouched) {
+            dealerAmtInp.value = basePrincipal > 0 ? basePrincipal : '';
+        }
+        syncAuxiliaryFields();
 
         const wrap = document.getElementById('fin-preview-table-wrap');
         const sumEl = document.getElementById('fin-preview-summary');
@@ -1166,6 +1379,14 @@ export function renderAddCustomerView(container, ctx) {
         finBody?.classList.toggle('hidden', !createFinanceEnabled);
         setReq('fin-price', createFinanceEnabled);
         setReq('fin-first-due', createFinanceEnabled);
+        const apActive = Boolean(createFinanceEnabled && apEnabledChk?.checked);
+        apFieldsWrap?.classList.toggle('hidden', !apEnabledChk?.checked);
+        apUpiWrap?.classList.toggle('hidden', apTypeSel?.value === 'ENACH');
+        setReq('fin-autopay-acct-no', apActive);
+        setReq('fin-autopay-holder', apActive);
+        lockerFieldsWrap?.classList.toggle('hidden', !lockerEnabledChk?.checked);
+        dealerFieldsWrap?.classList.toggle('hidden', !dealerChk?.checked);
+        syncAuxiliaryFields();
 
         // Submit button label & hint
         const submitLbl = document.getElementById('unified-submit-label');
@@ -1216,6 +1437,18 @@ export function renderAddCustomerView(container, ctx) {
     [priceInp, dpInp, intTypeSel, rateModeSel, rateInp, tenureInp, freqSel, dueDayInp, startInp, firstDueInp, feeTreatSel, feeModeSel].forEach(el => {
         el?.addEventListener('input', () => refreshPreview(true));
         el?.addEventListener('change', () => refreshPreview(true));
+    });
+
+    apHolderInp?.addEventListener('input', () => { apHolderTouched = Boolean(apHolderInp.value); });
+    lockerDevInp?.addEventListener('input', () => { lockerDevTouched = Boolean(lockerDevInp.value); });
+    dealerAmtInp?.addEventListener('input', () => { dealerAmtTouched = Boolean(dealerAmtInp.value); syncAuxiliaryFields(); });
+    document.getElementById('cust-name')?.addEventListener('input', syncAuxiliaryFields);
+    custExistSel?.addEventListener('change', syncAuxiliaryFields);
+    document.getElementById('prd-imei')?.addEventListener('input', syncAuxiliaryFields);
+    document.getElementById('prd-serial')?.addEventListener('input', syncAuxiliaryFields);
+    prdExistSel?.addEventListener('change', syncAuxiliaryFields);
+    [apEnabledChk, apTypeSel, lockerEnabledChk, dealerChk, dealerModeSel, dealerOnlineSel].forEach(el => {
+        el?.addEventListener('change', syncSectionVisibility);
     });
 
     document.getElementById('unified-cancel-btn')?.addEventListener('click', () => {
@@ -1310,16 +1543,29 @@ export function renderAddCustomerView(container, ctx) {
                 }
             }
 
-            // 3. Pre-validate Section 3 (Finance & Fees) BEFORE any DB writes!
+            // 3. Pre-validate Section 3 (Finance, Fees, AutoPay & Shop Payout) BEFORE any DB writes!
             let financeFees = null;
+            let autoPayPayload = null;
+            let lockerPayload = null;
+            let dealerPayload = null;
             if (createFinanceEnabled) {
                 const finPrice = round2(priceInp.value || 0);
                 const finDp = round2(dpInp.value || 0);
                 financeFees = getFeeValues();
+                autoPayPayload = getAutoPayValues();
+                lockerPayload = getLockerValues();
+                dealerPayload = getDealerPayoutValues();
                 if (finPrice <= 0) throw new Error('Finance Product Price must be greater than 0.');
                 if (finDp < 0 || finDp >= finPrice) throw new Error('Down Payment must be >= 0 and less than Product Price.');
                 if (financeFees.feeTreatment === 'UPFRONT' && financeFees.totalFees > 0 && financeFees.feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(financeFees.feeOnlineAccount)) {
                     throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for upfront fees.');
+                }
+                if (autoPayPayload.enabled) {
+                    if (!autoPayPayload.accountHolderName.trim()) throw new Error('Account Holder Name is required when AutoPay is enabled.');
+                    if (autoPayPayload.accountNumber.replace(/\s+/g, '').length < 4) throw new Error('Valid Bank Account Number is required when AutoPay is enabled.');
+                }
+                if (dealerPayload.enabled && dealerPayload.amount > 0 && dealerPayload.mode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(dealerPayload.onlineAccount)) {
+                    throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for Shop/Dealer payout.');
                 }
                 const calcPrincipal = financeFees.feeTreatment === 'FINANCE'
                     ? round2(finPrice - finDp + financeFees.totalFees)
@@ -1364,6 +1610,9 @@ export function renderAddCustomerView(container, ctx) {
                     downPayment: dpInp.value,
                     financePrincipal: prinInp.value,
                     fees: financeFees,
+                    autoPay: autoPayPayload,
+                    locker: lockerPayload,
+                    dealerPayout: dealerPayload,
                     interestType: intTypeSel.value,
                     rateMode: rateModeSel.value,
                     interestRate: rateInp.value,
@@ -1626,6 +1875,31 @@ export function renderScheduleView(container, ctx) {
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">OUTSTANDING</div><div class="font-black font-mono text-sm text-rose-500">${formatINR(acc.outstandingTotal)}</div></div>
             </div>
 
+            ${(acc.autoPay?.enabled || acc.locker?.enabled || acc.dealerPayout?.enabled) ? `
+                <div class="flex flex-wrap items-center gap-2.5 text-[11px]">
+                    ${acc.autoPay?.enabled ? `
+                        <div class="px-3 py-1.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-bold flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-sm">autorenew</span>
+                            <span>${esc(acc.autoPay.mandateType === 'ENACH' ? 'eNACH' : 'UPI AutoPay')}: ${esc(acc.autoPay.accountHolderName)} · ${esc(acc.autoPay.maskedAccountNumber)}${acc.autoPay.upiId ? ` (${esc(acc.autoPay.upiId)})` : ''} [${esc(acc.autoPay.status)}]</span>
+                        </div>
+                    ` : ''}
+                    ${acc.locker?.enabled ? `
+                        <div class="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 font-bold flex items-center gap-2">
+                            <span class="material-symbols-outlined text-sm">phonelink_lock</span>
+                            <span>${esc(acc.locker.provider || 'Safe EMI Locker')}: <b>${esc(acc.locker.status)}</b>${acc.locker.deviceId ? ` (${esc(acc.locker.deviceId)})` : ''}</span>
+                            ${isAdmin ? `<button type="button" id="sch-toggle-lock-btn" class="px-2 py-0.5 rounded bg-amber-500 text-white text-[10px] font-black cursor-pointer">${acc.locker.status === 'LOCKED' ? 'Unlock Device' : 'Lock Device'}</button>` : ''}
+                            ${settings.lockerPortalUrl ? `<a href="${esc(settings.lockerPortalUrl)}" target="_blank" rel="noopener" class="underline text-[10px]">Portal</a>` : ''}
+                        </div>
+                    ` : ''}
+                    ${acc.dealerPayout?.enabled ? `
+                        <div class="px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 font-bold flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-sm">storefront</span>
+                            <span>Shop Paid: ${formatINR(acc.dealerPayout.amount)} via ${esc(acc.dealerPayout.mode === 'ONLINE' ? acc.dealerPayout.onlineAccount : 'Cash')}${acc.dealerPayout.dealerName ? ` (${esc(acc.dealerPayout.dealerName)})` : ''}</span>
+                        </div>
+                    ` : ''}
+                </div>
+            ` : ''}
+
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs border-collapse">
                     <thead>
@@ -1673,6 +1947,18 @@ export function renderScheduleView(container, ctx) {
     document.getElementById('sch-account-select')?.addEventListener('change', (e) => {
         ctx.selectedAccountId = e.target.value;
         renderScheduleView(container, ctx);
+    });
+
+    document.getElementById('sch-toggle-lock-btn')?.addEventListener('click', async () => {
+        const nextSt = acc.locker?.status === 'LOCKED' ? 'UNLOCKED' : 'LOCKED';
+        try {
+            await updateFinanceDeviceLockStatus(acc.id, nextSt, 'Toggled from EMI Schedule');
+            await reloadAll();
+            Swal.fire({ icon: 'success', title: `Device ${nextSt}`, timer: 1300, showConfirmButton: false });
+            renderScheduleView(container, ctx);
+        } catch (err) {
+            Swal.fire('Locker Error', err.message, 'error');
+        }
     });
 
     document.getElementById('sch-foreclose-btn')?.addEventListener('click', async () => {

@@ -573,7 +573,7 @@ app.get('/api/emi/health', (req, res) => {
 
 app.post('/api/emi/validate-finance', (req, res) => {
     try {
-        const { customerId, productId, productPrice, downPayment, interestRate, tenure, interestType, rateMode, fees } = req.body || {};
+        const { customerId, productId, productPrice, downPayment, interestRate, tenure, interestType, rateMode, fees, dealerPayout } = req.body || {};
         const price = Number(productPrice);
         const dp = Number(downPayment || 0);
         const rate = Number(interestRate || 0);
@@ -591,6 +591,14 @@ app.post('/api/emi/validate-finance', (req, res) => {
         if (!Number.isFinite(totalFees) || totalFees < 0) return res.status(400).json({ error: 'Processing fees cannot be negative.' });
         if (feeTreatment === 'UPFRONT' && totalFees > 0 && feePaymentMode === 'ONLINE' && !allowedOnlineAccounts.includes(feeOnlineAccount)) {
             return res.status(400).json({ error: 'Upfront fee Online account must be online(parsu), online(dalai), or online(shop).' });
+        }
+        if (dealerPayout && dealerPayout.enabled) {
+            const dAmt = Number(dealerPayout.amount || 0);
+            const dMode = String(dealerPayout.mode || 'CASH').toUpperCase();
+            if (!Number.isFinite(dAmt) || dAmt < 0) return res.status(400).json({ error: 'Shop payout amount cannot be negative.' });
+            if (dAmt > 0 && dMode === 'ONLINE' && !allowedOnlineAccounts.includes(String(dealerPayout.onlineAccount || '').trim())) {
+                return res.status(400).json({ error: 'Shop payout Online account must be online(parsu), online(dalai), or online(shop).' });
+            }
         }
         if (!Number.isFinite(rate) || rate < 0 || rate > 200) return res.status(400).json({ error: 'Invalid Interest Rate.' });
         if (!Number.isInteger(n) || n < 1 || n > 360) return res.status(400).json({ error: 'Tenure must be 1 to 360 installments.' });

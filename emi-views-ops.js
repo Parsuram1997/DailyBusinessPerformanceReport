@@ -794,8 +794,44 @@ export function renderSettingsView(container, ctx) {
                     <div class="col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Receipt Footer Note</label><input id="set-footer" type="text" value="${esc(settings.receiptFooter)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
                 </div>
                 <div class="space-y-2">
-                    <label class="flex items-center gap-2 font-bold"><input id="set-auto-cash" type="checkbox" ${settings.autoLinkDailyCash !== false ? 'checked' : ''} class="rounded text-blue-600"> Auto-link Cash EMI Collections with Daily Record Cash</label>
+                    <label class="flex items-center gap-2 font-bold"><input id="set-auto-cash" type="checkbox" ${settings.autoLinkDailyCash !== false ? 'checked' : ''} class="rounded text-blue-600"> Auto-link Cash EMI Collections & Payouts with Daily Record</label>
                     <label class="flex items-center gap-2 font-bold"><input id="set-staff-col" type="checkbox" ${settings.allowStaffCollection !== false ? 'checked' : ''} class="rounded text-blue-600"> Allow Staff users to record EMI collections</label>
+                </div>
+
+                <!-- Safe EMI Locker Configuration -->
+                <div class="p-3.5 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-black uppercase tracking-wider text-amber-500 flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-base">phonelink_lock</span>
+                            Safe EMI Locker Settings
+                        </span>
+                        <label class="flex items-center gap-1.5 font-bold cursor-pointer">
+                            <input id="set-locker-enabled" type="checkbox" ${settings.lockerEnabled !== false ? 'checked' : ''} class="rounded text-amber-500">
+                            <span>Enabled</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Locker App / Provider Name</label>
+                            <input id="set-locker-provider" type="text" value="${esc(settings.lockerProvider || 'Safe EMI Locker')}" placeholder="Safe EMI Locker" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Auto-Lock Overdue Grace (Days)</label>
+                            <input id="set-locker-auto-days" type="number" min="0" value="${esc(settings.lockerAutoLockOverdueDays ?? 5)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Locker Panel / Portal URL</label>
+                            <input id="set-locker-portal-url" type="url" value="${esc(settings.lockerPortalUrl || '')}" placeholder="https://locker-panel.example.com" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Merchant / License Key</label>
+                            <input id="set-locker-merchant-key" type="text" value="${esc(settings.lockerMerchantKey || '')}" placeholder="Optional Merchant Key" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-mono">
+                        </div>
+                    </div>
+                    <label class="flex items-center gap-2 font-bold">
+                        <input id="set-locker-warn" type="checkbox" ${settings.lockerWarnBeforeDisburse !== false ? 'checked' : ''} class="rounded text-amber-500">
+                        Auto-check Safe EMI Locker registration during Finance creation
+                    </label>
                 </div>
                 ${isAdmin ? `<button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer">Save EMI Settings</button>` : ''}
             </form>
@@ -856,7 +892,13 @@ export function renderSettingsView(container, ctx) {
                 defaultFeeTreatment: document.getElementById('set-fee-treat').value,
                 receiptFooter: document.getElementById('set-footer').value.trim(),
                 autoLinkDailyCash: document.getElementById('set-auto-cash').checked,
-                allowStaffCollection: document.getElementById('set-staff-col').checked
+                allowStaffCollection: document.getElementById('set-staff-col').checked,
+                lockerEnabled: document.getElementById('set-locker-enabled').checked,
+                lockerProvider: document.getElementById('set-locker-provider').value.trim() || 'Safe EMI Locker',
+                lockerAutoLockOverdueDays: parseInt(document.getElementById('set-locker-auto-days').value || 5, 10),
+                lockerPortalUrl: document.getElementById('set-locker-portal-url').value.trim(),
+                lockerMerchantKey: document.getElementById('set-locker-merchant-key').value.trim(),
+                lockerWarnBeforeDisburse: document.getElementById('set-locker-warn').checked
             });
             await reloadAll();
             Swal.fire({ icon: 'success', title: 'Settings Saved', timer: 1400, showConfirmButton: false });
