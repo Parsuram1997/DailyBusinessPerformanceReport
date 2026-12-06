@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v152'; // Make all portal pages and Manage EMI tabs fully mobile responsive
+const CACHE_NAME = 'biz-report-v153'; // Make Manage EMI top action buttons equal full-width 3-column grid on mobile
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
