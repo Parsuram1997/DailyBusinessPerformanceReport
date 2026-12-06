@@ -2502,25 +2502,50 @@ export function renderScheduleView(container, ctx) {
             </div>
 
             ${(acc.autoPay?.enabled || acc.locker?.enabled || acc.dealerPayout?.enabled) ? `
-                <div class="flex flex-wrap items-center gap-2.5 text-[11px]">
+                <div class="w-full grid grid-cols-1 ${((acc.autoPay?.enabled ? 1 : 0) + (acc.locker?.enabled ? 1 : 0) + (acc.dealerPayout?.enabled ? 1 : 0)) === 1 ? 'md:grid-cols-1' : (((acc.autoPay?.enabled ? 1 : 0) + (acc.locker?.enabled ? 1 : 0) + (acc.dealerPayout?.enabled ? 1 : 0)) === 2 ? 'md:grid-cols-2' : 'lg:grid-cols-3')} gap-3 text-xs">
                     ${acc.autoPay?.enabled ? `
-                        <div class="px-3 py-1.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-bold flex items-center gap-1.5">
-                            <span class="material-symbols-outlined text-sm">autorenew</span>
-                            <span>${esc(acc.autoPay.mandateType === 'ENACH' ? 'eNACH' : 'UPI AutoPay')}: ${esc(acc.autoPay.accountHolderName)} · ${esc(acc.autoPay.maskedAccountNumber)}${acc.autoPay.upiId ? ` (${esc(acc.autoPay.upiId)})` : ''} [${esc(acc.autoPay.status)}]</span>
+                        <div class="w-full p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-indigo-400 flex items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="size-8 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-base">autorenew</span>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="text-[10px] font-black uppercase tracking-wider text-indigo-300">${esc(acc.autoPay.mandateType === 'ENACH' ? 'eNACH AutoPay' : 'UPI AutoPay')}</div>
+                                    <div class="font-bold text-[11px] text-slate-800 dark:text-slate-100 truncate">${esc(acc.autoPay.accountHolderName)} · ${esc(acc.autoPay.maskedAccountNumber)}${acc.autoPay.upiId ? ` (${esc(acc.autoPay.upiId)})` : ''}</div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-[10px] font-black shrink-0">${esc(acc.autoPay.status)}</span>
                         </div>
                     ` : ''}
                     ${acc.locker?.enabled ? `
-                        <div class="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 font-bold flex items-center gap-2">
-                            <span class="material-symbols-outlined text-sm">phonelink_lock</span>
-                            <span>${esc(acc.locker.provider || 'Safe EMI Locker')}: <b>${esc(acc.locker.status)}</b>${acc.locker.deviceId ? ` (${esc(acc.locker.deviceId)})` : ''}</span>
-                            ${isAdmin ? `<button type="button" id="sch-toggle-lock-btn" class="px-2 py-0.5 rounded bg-amber-500 text-white text-[10px] font-black cursor-pointer">${acc.locker.status === 'LOCKED' ? 'Unlock Device' : 'Lock Device'}</button>` : ''}
-                            ${settings.lockerPortalUrl ? `<a href="${esc(settings.lockerPortalUrl)}" target="_blank" rel="noopener" class="underline text-[10px]">Portal</a>` : ''}
+                        <div class="w-full p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-400 flex items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="size-8 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-base">phonelink_lock</span>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="text-[10px] font-black uppercase tracking-wider text-amber-400">${esc(acc.locker.provider || 'Safe EMI Locker')} · <b>${esc(acc.locker.status)}</b></div>
+                                    <div class="font-bold font-mono text-[11px] text-slate-800 dark:text-slate-100 truncate">${acc.locker.deviceId ? `Device ID: ${esc(acc.locker.deviceId)}` : 'Locker Active'}</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                ${isAdmin ? `<button type="button" id="sch-toggle-lock-btn" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black cursor-pointer transition-colors">${acc.locker.status === 'LOCKED' ? 'Unlock Device' : 'Lock Device'}</button>` : ''}
+                                ${settings.lockerPortalUrl ? `<a href="${esc(settings.lockerPortalUrl)}" target="_blank" rel="noopener" class="underline text-[10px] font-bold hover:text-amber-300">Portal</a>` : ''}
+                            </div>
                         </div>
                     ` : ''}
                     ${acc.dealerPayout?.enabled ? `
-                        <div class="px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 font-bold flex items-center gap-1.5">
-                            <span class="material-symbols-outlined text-sm">storefront</span>
-                            <span>Shop Paid: ${formatINR(acc.dealerPayout.amount)} via ${esc(acc.dealerPayout.mode === 'ONLINE' ? acc.dealerPayout.onlineAccount : 'Cash')}${acc.dealerPayout.dealerName ? ` (${esc(acc.dealerPayout.dealerName)})` : ''}</span>
+                        <div class="w-full p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-400 flex items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="size-8 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-base">storefront</span>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="text-[10px] font-black uppercase tracking-wider text-rose-400">Shop / Dealer Paid</div>
+                                    <div class="font-black font-mono text-xs text-slate-800 dark:text-slate-100 truncate">${formatINR(acc.dealerPayout.amount)} via ${esc(acc.dealerPayout.mode === 'ONLINE' ? acc.dealerPayout.onlineAccount : 'Cash')}${acc.dealerPayout.dealerName ? ` (${esc(acc.dealerPayout.dealerName)})` : ''}</div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-black uppercase shrink-0">${esc(acc.dealerPayout.mode || 'CASH')}</span>
                         </div>
                     ` : ''}
                 </div>
