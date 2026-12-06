@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v119'; // Expand Live Schedule Preview to show 24+ rows without empty space
+const CACHE_NAME = 'biz-report-v120'; // Add Row 0 (Starting Date / DP / Opening Principal) to schedule tables
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

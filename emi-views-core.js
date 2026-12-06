@@ -1304,6 +1304,20 @@ export function renderAddCustomerView(container, ctx) {
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-white/5 font-mono">
+                        <tr class="bg-blue-500/5 hover:bg-blue-500/10" data-start-row="0">
+                            <td class="py-2.5 px-3 font-black text-blue-600 dark:text-blue-400">0</td>
+                            <td class="py-2.5 px-3 font-semibold">
+                                ${esc(startInp.value || formatDateISO(new Date()))}
+                                <span class="ml-1.5 px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 font-sans text-[10px] font-black uppercase">Start</span>
+                            </td>
+                            <td class="py-2.5 px-3 text-right text-slate-400">₹0.00</td>
+                            <td class="py-2.5 px-3 text-right text-slate-400">₹0.00</td>
+                            <td class="py-2.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                                DP: ${formatINR(dp)}
+                                ${fees.feeTreatment === 'UPFRONT' && fees.totalFees > 0 ? `<span class="block text-[10px] font-semibold text-cyan-500">+ Fees ${formatINR(fees.totalFees)}</span>` : ''}
+                            </td>
+                            <td class="py-2.5 px-3 text-right font-black text-blue-600 dark:text-blue-400">${formatINR(calc.financePrincipal)}</td>
+                        </tr>
                         ${calc.schedule.map((row, idx) => `
                             <tr class="hover:bg-blue-500/5">
                                 <td class="py-2.5 px-3 font-black">${row.installmentNo}</td>
@@ -1984,6 +1998,20 @@ export function renderScheduleView(container, ctx) {
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-white/5 font-mono">
+                        <tr class="bg-blue-500/5 hover:bg-blue-500/10" data-start-row="0">
+                            <td class="py-2 px-2.5 font-black text-blue-600 dark:text-blue-400">0</td>
+                            <td class="py-2 px-2.5 font-semibold">
+                                ${esc(acc.startDate || formatDateISO(new Date()))}
+                                <span class="ml-1.5 px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 font-sans text-[9px] font-black uppercase">Start</span>
+                            </td>
+                            <td class="py-2 px-2.5 text-right text-slate-400">₹0.00</td>
+                            <td class="py-2 px-2.5 text-right text-slate-400">₹0.00</td>
+                            <td class="py-2 px-2.5 text-right font-bold text-emerald-500">DP: ${formatINR(acc.downPayment || 0)}</td>
+                            <td class="py-2 px-2.5 text-right text-emerald-500">${formatINR(acc.downPayment || 0)}</td>
+                            <td class="py-2 px-2.5 text-right font-black text-blue-500">${formatINR(acc.financePrincipal || 0)}</td>
+                            <td class="py-2 px-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-500/15 text-blue-500">START / DP</span></td>
+                            ${isAdmin && acc.status === 'ACTIVE' ? '<td class="py-2 px-2.5 text-right"></td>' : ''}
+                        </tr>
                         ${rows.map(r => {
                             const isLate = Number(r.remainingAmount || 0) > 0.01 && r.dueDate < today;
                             const st = isLate ? 'OVERDUE' : r.status;
