@@ -468,12 +468,13 @@
             <!-- Pending Field -->
             <div class="flex flex-col gap-1.5">
                 <label class="text-xs font-semibold flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-                    <span class="material-symbols-outlined text-primary text-xs">pending_actions</span> Pending
+                    <span class="material-symbols-outlined text-primary text-xs">pending_actions</span> Pending (Daily + Finance)
                 </label>
                 <div class="relative">
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm pointer-events-none select-none">₹</span>
                     <input id="pending" name="pending" class="w-full pl-8 pr-4 py-2 rounded-xl text-sm font-semibold border border-primary/20 bg-slate-50 dark:bg-background-dark/40 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all text-slate-800 dark:text-slate-100 shadow-inner" placeholder="0.00" type="number"/>
                 </div>
+                <span id="pending-split-hint" class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Daily: ₹0 + Mobile Finance: ₹0</span>
             </div>
             <!-- Customer Deposit Field -->
             <div class="flex flex-col gap-1.5">

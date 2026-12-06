@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v131'; // Combine Daily Pending + Mobile Finance Pending balance on Pending card
+const CACHE_NAME = 'biz-report-v132'; // Sync combined Daily + Mobile Finance Pending on Add Entry without double counting
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -1240,6 +1240,39 @@ function formatStandardDate(dateStr) {
     return `${day}-${month}-${year}`;
 }
 
+function getDailyOnlyPending(details) {
+    if (!details) return 0;
+    if (details.pending_daily !== undefined && details.pending_daily !== null && details.pending_daily !== '') {
+        return parseFloat(details.pending_daily) || 0;
+    }
+    return parseFloat(details.pending || 0) || 0;
+}
+
+async function fetchMobileFinancePendingSummary() {
+    try {
+        const snap = await getDocs(collection(db, 'emi_finance_accounts'));
+        let total = 0;
+        let dealerTotal = 0;
+        let activeCount = 0;
+        snap.forEach(d => {
+            const a = d.data();
+            const isEligible = (a.dealerPayout?.enabled && Number(a.dealerPayout?.amount || 0) > 0) || Number(a.financePrincipal || 0) > 0;
+            if (!isEligible) return;
+            dealerTotal += Number(a.dealerPayout?.enabled ? (a.dealerPayout?.amount || 0) : (a.financePrincipal || 0));
+            if (a.status === 'ACTIVE') {
+                activeCount++;
+                total += Number(a.outstandingTotal || 0);
+            }
+        });
+        total = Math.round(total * 100) / 100;
+        localStorage.setItem('EMI_FINANCE_TOTAL_PENDING', String(total));
+        return { total, dealerTotal: Math.round(dealerTotal * 100) / 100, activeCount };
+    } catch (e) {
+        console.warn('[PendingSync] Mobile Finance fetch failed:', e);
+        return { total: parseFloat(localStorage.getItem('EMI_FINANCE_TOTAL_PENDING')) || 0, dealerTotal: 0, activeCount: 0 };
+    }
+}
+
 // Formula: Opening Balance = Previous Day Closing + Same Day Capital Add
 function calculateOpeningBalance(prevClosing, capitalAdd) {
     return (parseFloat(prevClosing) || 0) + (parseFloat(capitalAdd) || 0);
@@ -1354,7 +1387,7 @@ async function initAddEntry() {
                 crgb_bc: opCgbTotal,
                 cgb_1: opCgb1Final,
                 cgb_2: opCgb2Final,
-                pending: Number(details.pending || 0),
+                pending: getDailyOnlyPending(details),
                 deposit: Number(details.deposit || 0),
                 capital: Number(details.capital || 0),
                 damaged: Number(details.damages || 0)
@@ -1687,6 +1720,12 @@ async function initAddEntry() {
                 data[key] = { closing: (opValues[key] || 0) + (deltas[key] || 0) };
             });
 
+            const dailyPendingClosing = Math.round(Number(data.pending?.closing || 0) * 100) / 100;
+            const finInfo = await fetchMobileFinancePendingSummary();
+            data.pending_daily = dailyPendingClosing;
+            data.pending_finance = finInfo.total;
+            data.pending = { closing: Math.round((dailyPendingClosing + finInfo.total) * 100) / 100 };
+
             const expectedOnline = ONLINE_FIELDS.reduce(
                 (sum, key) => sum + Number(data[key]?.closing || 0),
                 0
@@ -1774,6 +1813,23 @@ async function initAddEntry() {
         });
     };
 
+    const applyPendingSplitUI = (breakdown, dispatchInput = true) => {
+        if (!breakdown) return;
+        const daily = Number(breakdown.pending_daily || 0);
+        const finance = Number(breakdown.pending_finance || 0);
+        const combined = Number(breakdown.pending?.closing ?? (daily + finance));
+        window._addEntryPendingSplit = { daily, finance, combined };
+        const pHint = document.getElementById('pending-split-hint');
+        if (pHint) {
+            pHint.textContent = `Daily: ₹${Math.round(daily).toLocaleString('en-IN')} + Mobile Finance: ₹${Math.round(finance).toLocaleString('en-IN')}`;
+        }
+        const pInput = document.getElementById('pending');
+        if (pInput) {
+            pInput.value = combined;
+            if (dispatchInput) pInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    };
+
     const setupRealTimeSync = (dateStr) => {
         if (syncListenerUnsubscribe) {
             syncListenerUnsubscribe();
@@ -1790,13 +1846,14 @@ async function initAddEntry() {
         const dateQueriesTxn = getPossibleDateFormats(dateStr);
         const q = query(txnRef, where("date", "in", dateQueriesTxn));
 
-        syncListenerUnsubscribe = onSnapshot(q, async (snapshot) => {
+        const runSyncUpdate = async () => {
             const systemData = await fetchSystemOnline(dateStr);
             currentSystemOnline = systemData.total;
             const breakdown = systemData.breakdown;
             const pendingCredit = await updateCreditLedgerTotalPending();
 
             window._roinetBreakdown = breakdown;
+            applyPendingSplitUI(breakdown);
             
             if (breakdown.online) {
                 const expOnlineDisp = document.getElementById('expected-online-split-total-display');
@@ -1885,7 +1942,14 @@ async function initAddEntry() {
                 }
             }
             if (typeof updateRealTimeTotal === 'function') updateRealTimeTotal();
-        });
+        };
+
+        const unsubTxn = onSnapshot(q, () => { runSyncUpdate(); });
+        const unsubFin = onSnapshot(collection(db, 'emi_finance_accounts'), () => { runSyncUpdate(); });
+        syncListenerUnsubscribe = () => {
+            try { unsubTxn(); } catch {}
+            try { unsubFin(); } catch {}
+        };
     };
 
     async function checkExisting() {
@@ -1895,6 +1959,7 @@ async function initAddEntry() {
         const systemRes = await fetchSystemOnline(datePicker.value);
         currentSystemOnline = systemRes.total;
         window._roinetBreakdown = systemRes.breakdown;
+        applyPendingSplitUI(systemRes.breakdown, false);
         updateOnlineComparison();
 
         const entries = await loadEntries();
@@ -3017,6 +3082,11 @@ async function initAddEntry() {
                     income += val;
                 }
             });
+
+            if (window._addEntryPendingSplit) {
+                details['pending_daily'] = Number(window._addEntryPendingSplit.daily || 0);
+                details['pending_finance'] = Number(window._addEntryPendingSplit.finance || 0);
+            }
 
             let entryDate = new Date();
             if (datePicker && datePicker.value) {
@@ -7069,7 +7139,7 @@ async function initReports() {
                 roinet: parseFloat(details.roinet || 0),
                 crgb: parseFloat(details.go2sms || 0),
                 jio: parseFloat(details.jio || 0),
-                pending: parseFloat(details.pending || 0)
+                pending: getDailyOnlyPending(details)
             };
 
             const dayTxns = dailyTxnsByDateMap.get(date) || [];
@@ -10849,7 +10919,7 @@ if (submitBtn) {
                 roinet: details.roinet || 0,
                 jio: details.jio || 0,
                 crgb: details.go2sms || details.crgb_bc || 0,
-                pending: details.pending || 0,
+                pending: getDailyOnlyPending(details),
                 expense: 0,
                 damaged: details.damages || 0,
                 'credit-ledger': details.credit || 0,
