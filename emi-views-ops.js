@@ -25,6 +25,7 @@ import {
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
+    generateReceiptPdf,
     triggerDataUriDownload,
     printPdfDataUri
 } from './emi-agreement.js';
@@ -46,113 +47,114 @@ function makeClientIdem() {
 
 export function showReceiptModal(receipt) {
     if (!receipt) return;
+    const isDark = document.documentElement.classList.contains('dark');
+    let cachedPdf = null;
+    const pdfPromise = generateReceiptPdf(receipt)
+        .then(p => { cachedPdf = p; return p; })
+        .catch(err => { console.error('[Receipt PDF]', err); return null; });
+
     const allocHtml = Array.isArray(receipt.allocations) && receipt.allocations.length > 0
         ? receipt.allocations.map(a => `
             <tr class="border-b border-slate-200 dark:border-white/10">
-                <td class="py-1 text-left">EMI #${a.installmentNo}</td>
-                <td class="py-1 text-right">${formatINR(a.allocatedPrincipal)}</td>
-                <td class="py-1 text-right">${formatINR(a.allocatedInterest)}</td>
-                <td class="py-1 text-right font-bold">${formatINR(a.allocatedAmount)}</td>
+                <td class="py-1.5 text-left font-bold">EMI #${a.installmentNo}</td>
+                <td class="py-1.5 text-right">${formatINR(a.allocatedPrincipal)}</td>
+                <td class="py-1.5 text-right">${formatINR(a.allocatedInterest)}</td>
+                <td class="py-1.5 text-right font-black">${formatINR(a.allocatedAmount)}</td>
             </tr>
         `).join('')
         : '';
 
+    const modeBadgeText = [
+        receipt.mode || '-',
+        receipt.onlineAccount ? `(${receipt.onlineAccount})` : '',
+        receipt.referenceNo ? `· ${receipt.referenceNo}` : ''
+    ].filter(Boolean).join(' ');
+
     const html = `
         <div id="emi-receipt-box" class="text-left text-xs space-y-3 font-sans">
-            <div class="text-center border-b border-slate-200 dark:border-white/10 pb-2">
-                <div class="text-base font-black">${esc(receipt.businessName || 'BizPerform Electronics & Finance')}</div>
-                ${receipt.businessAddress ? `<div class="text-[10px] text-slate-500">${esc(receipt.businessAddress)}</div>` : ''}
-                ${receipt.businessPhone ? `<div class="text-[10px] text-slate-500">Ph: ${esc(receipt.businessPhone)}</div>` : ''}
-                <div class="mt-1 inline-block px-2 py-0.5 rounded bg-blue-600/15 text-blue-600 font-black text-[10px]">PAYMENT RECEIPT · ${esc(receipt.receiptNo)}</div>
+            <div class="text-center border-b border-slate-200 dark:border-white/10 pb-3">
+                <div class="text-base font-black text-slate-900 dark:text-white">${esc(receipt.businessName || 'BizPerform Electronics & Finance')}</div>
+                ${receipt.businessAddress ? `<div class="text-[11px] text-slate-500 dark:text-slate-400">${esc(receipt.businessAddress)}</div>` : ''}
+                ${receipt.businessPhone ? `<div class="text-[11px] text-slate-500 dark:text-slate-400">Ph: ${esc(receipt.businessPhone)}</div>` : ''}
+                <div class="mt-2 inline-block px-3 py-1 rounded-lg bg-blue-600/15 border border-blue-500/25 text-blue-600 dark:text-blue-400 font-black text-[11px] tracking-wide">PAYMENT RECEIPT · ${esc(receipt.receiptNo)}</div>
             </div>
-            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                <div><span class="text-slate-500">Customer:</span> <b>${esc(receipt.customerName)}</b></div>
-                <div><span class="text-slate-500">Date:</span> <b>${esc(receipt.paymentDate)}</b></div>
-                <div><span class="text-slate-500">Account:</span> <b class="font-mono">${esc(receipt.accountCode)}</b></div>
-                <div><span class="text-slate-500">Mode:</span> <b>${esc(receipt.mode)}</b> ${receipt.referenceNo ? `(${esc(receipt.referenceNo)})` : ''}</div>
-                <div class="col-span-2"><span class="text-slate-500">Product:</span> <b>${esc(receipt.productName || '-')}</b></div>
+            <div class="grid grid-cols-2 gap-2 p-3 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 text-[11px]">
+                <div><span class="text-slate-500 dark:text-slate-400 block text-[10px] uppercase font-bold">Customer</span> <b class="text-slate-900 dark:text-white">${esc(receipt.customerName)}</b></div>
+                <div><span class="text-slate-500 dark:text-slate-400 block text-[10px] uppercase font-bold">Date</span> <b class="font-mono text-slate-900 dark:text-white">${esc(receipt.paymentDate)}</b></div>
+                <div><span class="text-slate-500 dark:text-slate-400 block text-[10px] uppercase font-bold">Account</span> <b class="font-mono text-blue-600 dark:text-blue-400">${esc(receipt.accountCode)}</b></div>
+                <div><span class="text-slate-500 dark:text-slate-400 block text-[10px] uppercase font-bold">Mode</span> <b class="text-slate-900 dark:text-white">${esc(modeBadgeText)}</b></div>
+                <div class="col-span-2"><span class="text-slate-500 dark:text-slate-400">Product:</span> <b class="text-slate-900 dark:text-white">${esc(receipt.productName || '-')}</b></div>
             </div>
             ${allocHtml ? `
                 <table class="w-full text-[11px] font-mono border-t border-slate-200 dark:border-white/10">
-                    <thead><tr class="text-[9px] uppercase text-slate-500 border-b border-slate-200"><th class="py-1 text-left">Installment</th><th class="py-1 text-right">Prin</th><th class="py-1 text-right">Int</th><th class="py-1 text-right">Paid</th></tr></thead>
+                    <thead><tr class="text-[10px] uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-white/10"><th class="py-1.5 text-left">Installment</th><th class="py-1.5 text-right">Prin</th><th class="py-1.5 text-right">Int</th><th class="py-1.5 text-right">Paid</th></tr></thead>
                     <tbody>${allocHtml}</tbody>
                 </table>
             ` : ''}
-            <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex justify-between items-center">
-                <span class="font-black text-emerald-600">TOTAL PAID</span>
-                <span class="text-base font-black font-mono text-emerald-600">${formatINR(receipt.amount)}</span>
+            <div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex justify-between items-center">
+                <span class="font-black text-emerald-600 dark:text-emerald-400 tracking-wide">TOTAL PAID</span>
+                <span class="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400">${formatINR(receipt.amount)}</span>
             </div>
-            <div class="flex justify-between text-[11px] font-bold">
-                <span>Remaining Balance After Payment:</span>
-                <span class="font-mono">${formatINR(receipt.outstandingAfter)}</span>
+            <div class="flex justify-between text-[11px] font-bold px-1">
+                <span class="text-slate-500 dark:text-slate-400">Remaining Balance After Payment:</span>
+                <span class="font-mono text-slate-900 dark:text-white">${formatINR(receipt.outstandingAfter)}</span>
             </div>
-            <div class="text-center text-[10px] text-slate-400 pt-1 border-t border-slate-200 dark:border-white/10">
+            <div class="text-center text-[10px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-white/10">
                 ${esc(receipt.receiptFooter || 'Thank you for your payment.')} · Issued by ${esc(receipt.issuedBy || 'Staff')}
             </div>
         </div>
     `;
 
     Swal.fire({
-        width: 480,
+        width: 500,
+        background: isDark ? '#0f172a' : '#ffffff',
+        color: isDark ? '#f8fafc' : '#0f172a',
+        buttonsStyling: false,
+        customClass: {
+            popup: 'rounded-2xl border border-blue-500/25 shadow-2xl',
+            actions: 'flex flex-wrap justify-center gap-2.5 w-full pt-2',
+            confirmButton: 'px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black tracking-wide shadow-lg shadow-emerald-600/25 transition-all cursor-pointer focus:outline-none',
+            denyButton: 'px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black tracking-wide shadow-lg shadow-blue-600/25 transition-all cursor-pointer focus:outline-none',
+            cancelButton: 'px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none'
+        },
         html,
         showCancelButton: true,
         showDenyButton: true,
         confirmButtonText: 'Download PDF',
         denyButtonText: 'Print Receipt',
-        cancelButtonText: 'Close'
-    }).then((res) => {
-        if (res.isConfirmed) {
-            downloadReceiptPdf(receipt);
-        } else if (res.isDenied) {
-            const printArea = document.getElementById('emi-print-area');
-            if (printArea) {
-                printArea.innerHTML = html;
-                printArea.classList.remove('hidden');
-                window.print();
-                setTimeout(() => printArea.classList.add('hidden'), 500);
+        cancelButtonText: 'Close',
+        preConfirm: async () => {
+            try {
+                const pdf = cachedPdf || await pdfPromise || await generateReceiptPdf(receipt);
+                triggerDataUriDownload(pdf.dataUri, pdf.filename);
+            } catch (err) {
+                Swal.showValidationMessage(err.message || 'Receipt PDF generation failed.');
             }
+            return false;
+        },
+        preDeny: () => {
+            if (cachedPdf) {
+                printPdfDataUri(cachedPdf.dataUri, cachedPdf.filename);
+                return false;
+            }
+            pdfPromise.then(pdf => {
+                if (!pdf) throw new Error('Receipt PDF generation failed.');
+                printPdfDataUri(pdf.dataUri, pdf.filename);
+            }).catch(err => {
+                Swal.showValidationMessage(err.message || 'Receipt PDF print failed.');
+            });
+            return false;
         }
     });
 }
 
-function downloadReceiptPdf(r) {
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-        Swal.fire('PDF Error', 'jsPDF library is not loaded.', 'error');
-        return;
+async function downloadReceiptPdf(r) {
+    try {
+        const pdf = await generateReceiptPdf(r);
+        triggerDataUriDownload(pdf.dataUri, pdf.filename);
+    } catch (err) {
+        Swal.fire('PDF Error', err.message || 'Failed to generate receipt PDF.', 'error');
     }
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: 'pt', format: 'a5' });
-    doc.setFontSize(14);
-    doc.text(String(r.businessName || 'BizPerform EMI Finance'), 210, 35, { align: 'center' });
-    doc.setFontSize(9);
-    doc.text(`Payment Receipt: ${r.receiptNo} | Date: ${r.paymentDate}`, 210, 52, { align: 'center' });
-    doc.line(30, 62, 390, 62);
-
-    let y = 80;
-    const lines = [
-        `Customer: ${r.customerName} (${r.customerMobile || '-'})`,
-        `Loan Account: ${r.accountCode} | Product: ${r.productName || '-'}`,
-        `Payment Mode: ${r.mode}${r.referenceNo ? ' | Ref/UTR: ' + r.referenceNo : ''}`,
-        `Txn ID: ${r.paymentId}`
-    ];
-    lines.forEach(line => { doc.text(line, 30, y); y += 15; });
-
-    if (Array.isArray(r.allocations) && r.allocations.length > 0 && doc.autoTable) {
-        doc.autoTable({
-            startY: y + 5,
-            head: [['EMI #', 'Principal', 'Interest', 'Allocated']],
-            body: r.allocations.map(a => [`#${a.installmentNo}`, `Rs.${a.allocatedPrincipal}`, `Rs.${a.allocatedInterest}`, `Rs.${a.allocatedAmount}`]),
-            styles: { fontSize: 8 }
-        });
-        y = doc.lastAutoTable.finalY + 15;
-    }
-
-    doc.setFontSize(12);
-    doc.text(`Total Paid: Rs. ${Number(r.amount || 0).toFixed(2)}`, 30, y + 5);
-    doc.setFontSize(9);
-    doc.text(`Balance After Payment: Rs. ${Number(r.outstandingAfter || 0).toFixed(2)}`, 30, y + 22);
-    doc.text(String(r.receiptFooter || ''), 30, y + 45, { maxWidth: 360 });
-    doc.save(`${r.receiptNo}.pdf`);
 }
 
 // ==================== 7. EMI COLLECTION ====================
@@ -710,6 +712,7 @@ export function renderReceiptsView(container, ctx) {
                 <td class="py-2.5 px-3 text-right font-mono font-black text-emerald-500">${formatINR(r.amount)}</td>
                 <td class="py-2.5 px-3 text-right space-x-1">
                     <button data-open-rcpt="${esc(r.receiptNo)}" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold cursor-pointer">View / Print</button>
+                    <button data-dl-rcpt="${esc(r.receiptNo)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">PDF</button>
                 </td>
             </tr>
         `).join('');
@@ -718,6 +721,12 @@ export function renderReceiptsView(container, ctx) {
             b.onclick = () => {
                 const rcpt = state.receipts.find(x => x.receiptNo === b.dataset.openRcpt);
                 if (rcpt) showReceiptModal(rcpt);
+            };
+        });
+        tbody.querySelectorAll('[data-dl-rcpt]').forEach(b => {
+            b.onclick = () => {
+                const rcpt = state.receipts.find(x => x.receiptNo === b.dataset.dlRcpt);
+                if (rcpt) downloadReceiptPdf(rcpt);
             };
         });
     };

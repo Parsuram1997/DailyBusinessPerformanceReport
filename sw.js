@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v121'; // Dark-themed aligned Finance & Agreement Ready modal layout
+const CACHE_NAME = 'biz-report-v122'; // Institutional A4 Receipt PDF generation & working Print Receipt
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

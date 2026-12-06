@@ -694,6 +694,256 @@ export async function generateBothAgreementCopies(snap) {
     return { officePdf, customerPdf };
 }
 
+/**
+ * Generates an institutional-grade A4 Payment Receipt PDF (same visual standard as Agreements).
+ */
+export async function generateReceiptPdf(receipt) {
+    if (!receipt) throw new Error('Receipt record is required.');
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        throw new Error('jsPDF library is not loaded.');
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    if (typeof doc.autoTable !== 'function') {
+        throw new Error('jsPDF-AutoTable plugin is not loaded.');
+    }
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 13;
+    const contentWidth = pageWidth - margin * 2;
+    const logoDataUri = await getCompanyLogoDataUri();
+
+    const bizName = String(receipt.businessName || 'BizPerform Electronics & Finance').trim();
+    const bizAddress = String(receipt.businessAddress || '').trim();
+    const bizPhone = String(receipt.businessPhone || '').trim();
+    const rcptNo = String(receipt.receiptNo || 'RCPT');
+    const isForeclosure = Boolean(receipt.isForeclosure);
+
+    // Top Navy Banner (matching Agreement PDF design)
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, pageWidth, 29, 'F');
+    doc.setFillColor(37, 99, 235);
+    doc.rect(0, 29, pageWidth, 1.4, 'F');
+
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(margin, 6, 15, 15, 2, 2, 'F');
+    if (logoDataUri) {
+        try {
+            doc.addImage(logoDataUri, 'PNG', margin + 1.5, 7.5, 12, 12);
+        } catch {
+            doc.setTextColor(37, 99, 235);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.5);
+            doc.text('BP', margin + 7.5, 14.5, { align: 'center' });
+        }
+    } else {
+        doc.setTextColor(37, 99, 235);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.text('BP', margin + 7.5, 14.5, { align: 'center' });
+    }
+
+    const titleX = margin + 19;
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13.5);
+    doc.text(bizName.toUpperCase(), titleX, 12.2, { maxWidth: contentWidth - 72 });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(203, 213, 225);
+    const contactLine = [bizAddress, bizPhone ? `Ph: ${bizPhone}` : ''].filter(Boolean).join('  |  ');
+    if (contactLine) {
+        doc.text(contactLine, titleX, 18.2, { maxWidth: contentWidth - 72 });
+    }
+
+    const badgeFill = isForeclosure ? [217, 119, 6] : [5, 150, 105];
+    doc.setFillColor(...badgeFill);
+    doc.roundedRect(pageWidth - margin - 46, 5.5, 46, 7.2, 1.5, 1.5, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.8);
+    doc.text(isForeclosure ? 'FORECLOSURE RECEIPT' : 'PAYMENT RECEIPT', pageWidth - margin - 23, 10.2, { align: 'center' });
+
+    doc.setFontSize(7.4);
+    doc.setTextColor(226, 232, 240);
+    doc.text(`RCPT: ${rcptNo}`, pageWidth - margin, 16.8, { align: 'right' });
+    doc.text(`DATE: ${receipt.paymentDate || '-'}`, pageWidth - margin, 21.4, { align: 'right' });
+    doc.text(`A/C: ${receipt.accountCode || '-'}`, pageWidth - margin, 26, { align: 'right' });
+
+    // Document Title
+    doc.setTextColor(15, 23, 42);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text(isForeclosure ? 'OFFICIAL FORECLOSURE & SETTLEMENT RECEIPT' : 'OFFICIAL EMI PAYMENT RECEIPT', pageWidth / 2, 37.5, { align: 'center' });
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.35);
+    doc.line(margin, 40.5, pageWidth - margin, 40.5);
+
+    const drawBanner = (label, yPos) => {
+        doc.setFillColor(30, 58, 138);
+        doc.rect(margin, yPos, contentWidth, 6.2, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        doc.text(label, margin + 2.5, yPos + 4.3);
+        return yPos + 6.2;
+    };
+
+    const modeDisplay = [
+        receipt.mode || '-',
+        receipt.onlineAccount ? `(${receipt.onlineAccount})` : '',
+        receipt.bankOrUpiName ? `- ${receipt.bankOrUpiName}` : ''
+    ].filter(Boolean).join(' ');
+
+    // Section 1: Customer & Transaction Details
+    const s1Y = drawBanner('1. RECEIPT, CUSTOMER & PAYMENT DETAILS', 43.5);
+    doc.autoTable({
+        startY: s1Y,
+        margin: { left: margin, right: margin },
+        theme: 'grid',
+        styles: { font: 'helvetica', fontSize: 8.2, cellPadding: 2.3, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        columnStyles: {
+            0: { fontStyle: 'bold', cellWidth: 33, fillColor: [248, 250, 252] },
+            1: { cellWidth: contentWidth / 2 - 33 },
+            2: { fontStyle: 'bold', cellWidth: 33, fillColor: [248, 250, 252] },
+            3: { cellWidth: contentWidth / 2 - 33 }
+        },
+        body: [
+            ['Receipt Number', rcptNo, 'Payment Date', String(receipt.paymentDate || '-')],
+            ['Customer Name', `${receipt.customerName || '-'}${receipt.customerCode ? ` (${receipt.customerCode})` : ''}`, 'Mobile Number', String(receipt.customerMobile || '-')],
+            ['Finance Account', String(receipt.accountCode || '-'), 'Financed Product', String(receipt.productName || '-')],
+            ['Payment Mode', modeDisplay, 'Ref / UTR No.', String(receipt.referenceNo || 'N/A')],
+            ['Transaction ID', String(receipt.paymentId || '-'), 'Issued By', String(receipt.issuedBy || 'Staff')]
+        ]
+    });
+
+    let curY = doc.lastAutoTable.finalY + 5;
+
+    // Section 2: Installment Allocation Breakdown
+    const allocs = Array.isArray(receipt.allocations) ? receipt.allocations : [];
+    const s2Y = drawBanner(`2. INSTALLMENT ALLOCATION BREAKDOWN (${allocs.length} ${allocs.length === 1 ? 'ENTRY' : 'ENTRIES'})`, curY);
+    const allocRows = allocs.length > 0
+        ? allocs.map(a => [
+            `EMI #${a.installmentNo}`,
+            formatPdfINR(a.allocatedPrincipal || 0),
+            formatPdfINR(a.allocatedInterest || 0),
+            formatPdfINR(a.allocatedAmount || 0)
+        ])
+        : [[isForeclosure ? 'Full Foreclosure Settlement' : 'Account Payment', formatPdfINR(receipt.allocatedPrincipal || receipt.amount || 0), formatPdfINR(receipt.allocatedInterest || 0), formatPdfINR(receipt.amount || 0)]];
+
+    allocRows.push([
+        { content: 'TOTAL RECEIVED', styles: { fontStyle: 'bold', fillColor: [241, 245, 249], halign: 'right' } },
+        { content: formatPdfINR(receipt.allocatedPrincipal ?? allocs.reduce((s, a) => s + Number(a.allocatedPrincipal || 0), 0)), styles: { fontStyle: 'bold', fillColor: [241, 245, 249], halign: 'right' } },
+        { content: formatPdfINR(receipt.allocatedInterest ?? allocs.reduce((s, a) => s + Number(a.allocatedInterest || 0), 0)), styles: { fontStyle: 'bold', fillColor: [241, 245, 249], halign: 'right' } },
+        { content: formatPdfINR(receipt.amount || 0), styles: { fontStyle: 'bold', fillColor: [220, 252, 231], textColor: [5, 150, 105], halign: 'right' } }
+    ]);
+
+    doc.autoTable({
+        startY: s2Y,
+        margin: { left: margin, right: margin },
+        theme: 'grid',
+        styles: { font: 'helvetica', fontSize: 8.2, cellPadding: 2.3, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold' },
+        columnStyles: {
+            0: { fontStyle: 'bold', cellWidth: 44 },
+            1: { halign: 'right' },
+            2: { halign: 'right' },
+            3: { halign: 'right', fontStyle: 'bold' }
+        },
+        head: [['Installment / Particulars', 'Principal Paid', 'Interest Paid', 'Total Allocated']],
+        body: allocRows
+    });
+
+    curY = doc.lastAutoTable.finalY + 5;
+
+    // Section 3: Payment Highlight & Outstanding Summary
+    const s3Y = drawBanner('3. PAYMENT SUMMARY & REMAINING LOAN BALANCE', curY);
+    const outAfter = round2(receipt.outstandingAfter || 0);
+    doc.autoTable({
+        startY: s3Y,
+        margin: { left: margin, right: margin },
+        theme: 'grid',
+        styles: { font: 'helvetica', fontSize: 8.6, cellPadding: 2.8, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        columnStyles: {
+            0: { fontStyle: 'bold', cellWidth: 52, fillColor: [248, 250, 252] },
+            1: { halign: 'right', fontStyle: 'bold' },
+            2: { fontStyle: 'bold', cellWidth: 54, fillColor: [248, 250, 252] },
+            3: { halign: 'right', fontStyle: 'bold' }
+        },
+        body: [[
+            'TOTAL AMOUNT PAID',
+            { content: formatPdfINR(receipt.amount || 0), styles: { fillColor: [220, 252, 231], textColor: [5, 150, 105], fontSize: 9.8 } },
+            'BALANCE AFTER PAYMENT',
+            { content: outAfter <= 0 ? `${formatPdfINR(0)} (CLOSED)` : formatPdfINR(outAfter), styles: { fillColor: [239, 246, 255], textColor: [37, 99, 235], fontSize: 9.4 } }
+        ]]
+    });
+
+    curY = doc.lastAutoTable.finalY + 6;
+
+    // Section 4: Notes & Authorized Receiver Signatory Box
+    const leftW = contentWidth * 0.58;
+    const rightW = contentWidth - leftW - 4;
+    const boxH = 26;
+    doc.setDrawColor(203, 213, 225);
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(margin, curY, leftW, boxH, 1.5, 1.5, 'FD');
+    doc.roundedRect(margin + leftW + 4, curY, rightW, boxH, 1.5, 1.5, 'FD');
+
+    doc.setTextColor(30, 58, 138);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.text('RECEIPT DECLARATION & NOTE', margin + 3, curY + 5);
+    doc.setTextColor(71, 85, 105);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.6);
+    const footerNote = String(receipt.receiptFooter || 'Thank you for your timely EMI payment.').trim();
+    doc.text(`${footerNote}\nThis receipt is system-verified against Finance Account ${receipt.accountCode || '-'}.`, margin + 3, curY + 10.5, { maxWidth: leftW - 6 });
+
+    const rx = margin + leftW + 4;
+    doc.setTextColor(30, 58, 138);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.text('AUTHORIZED RECEIVER / CASHIER', rx + 3, curY + 5);
+    doc.setTextColor(30, 41, 59);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.6);
+    doc.text(`Issued By: ${String(receipt.issuedBy || 'Staff')}`, rx + 3, curY + 10);
+    doc.setDrawColor(148, 163, 184);
+    doc.line(rx + 3, curY + 20.5, rx + rightW - 3, curY + 20.5);
+    doc.setFontSize(6.8);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Signature / Business Stamp', rx + 3, curY + 24);
+
+    // Page Footer
+    const totalPages = doc.getNumberOfPages();
+    for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        const footY = pageHeight - 8.5;
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.2);
+        doc.line(margin, footY - 3, pageWidth - margin, footY - 3);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(100, 116, 139);
+        const leftTxt = [bizName, bizPhone].filter(Boolean).join(' · ');
+        doc.text(leftTxt.slice(0, 62), margin, footY);
+        doc.text(`${rcptNo} (${receipt.accountCode || '-'})`, pageWidth / 2, footY, { align: 'center' });
+        doc.setFont('helvetica', 'bold');
+        doc.text(`Page ${i} of ${totalPages}`, pageWidth - margin, footY, { align: 'right' });
+    }
+
+    const blob = doc.output('blob');
+    const dataUri = doc.output('datauristring');
+    return {
+        filename: `${rcptNo}_${receipt.accountCode || 'EMI'}.pdf`,
+        dataUri,
+        blob,
+        sizeBytes: blob.size,
+        pageCount: totalPages
+    };
+}
+
 export function triggerDataUriDownload(dataUri, filename) {
     const a = document.createElement('a');
     a.href = dataUri;
@@ -703,7 +953,7 @@ export function triggerDataUriDownload(dataUri, filename) {
     a.remove();
 }
 
-export function printPdfDataUri(dataUri) {
+export function printPdfDataUri(dataUri, fallbackFilename = 'EMI_Document_Print.pdf') {
     const parts = String(dataUri || '').split(',');
     if (parts.length < 2) throw new Error('Invalid PDF data URI.');
     const mime = parts[0].match(/:(.*?);/)?.[1] || 'application/pdf';
@@ -713,10 +963,15 @@ export function printPdfDataUri(dataUri) {
     const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
     const win = window.open(url, '_blank');
     if (win) {
-        win.addEventListener('load', () => {
+        let printed = false;
+        const trigger = () => {
+            if (printed) return;
+            printed = true;
             try { win.focus(); win.print(); } catch {}
-        });
+        };
+        win.addEventListener('load', trigger);
+        setTimeout(trigger, 500);
     } else {
-        triggerDataUriDownload(dataUri, 'EMI_Agreement_Print.pdf');
+        triggerDataUriDownload(dataUri, fallbackFilename);
     }
 }
