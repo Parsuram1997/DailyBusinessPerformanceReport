@@ -1660,6 +1660,20 @@ async function initAddEntry() {
                     } else {
                         updateSubAccountDelta(destWallet, amt, true);
                     }
+                } else if (t.type === 'EMI_COLLECTION') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                        deltas.cash = (deltas.cash || 0) + amt;
+                    } else {
+                        deltas.online += amt;
+                        updateOnlineSubDelta(t.depositBy || t.provider, amt, true);
+                    }
+                } else if (t.type === 'EMI_REVERSAL') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
+                        deltas.cash = (deltas.cash || 0) - amt;
+                    } else {
+                        deltas.online -= amt;
+                        updateOnlineSubDelta(t.depositBy || t.provider, amt, false);
+                    }
                 }
             });
 
@@ -7199,8 +7213,10 @@ async function initReports() {
                     else balances.online += amt;
                 } else if (t.type === 'EMI_COLLECTION') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) balances.cash += amt;
+                    else balances.online += amt;
                 } else if (t.type === 'EMI_REVERSAL') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) balances.cash -= amt;
+                    else balances.online -= amt;
                 }
             });
 
@@ -11150,8 +11166,16 @@ if (submitBtn) {
                     }
                 } else if (t.type === 'EMI_COLLECTION') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash += amt;
+                    else {
+                        balances.online += amt;
+                        onlineBreakdown[getOnlineDest(t.depositBy || provider)] += amt;
+                    }
                 } else if (t.type === 'EMI_REVERSAL') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash -= amt;
+                    else {
+                        balances.online -= amt;
+                        onlineBreakdown[getOnlineDest(t.depositBy || provider)] -= amt;
+                    }
                 } else if (t.type === 'SETTLEMENT') {
                     balances.online += amt;
                     if (t.depositBy || provider) onlineBreakdown[getOnlineDest(t.depositBy || provider)] += amt;
@@ -12837,10 +12861,16 @@ if (submitBtn) {
                     } else if (t.type === 'EMI_COLLECTION') {
                         if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
                             currentCash += amt;
+                        } else {
+                            curBank += amt;
+                            modifyOnlineSub(getOnlineDest(t.depositBy || provider), amt);
                         }
                     } else if (t.type === 'EMI_REVERSAL') {
                         if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
                             currentCash -= amt;
+                        } else {
+                            curBank -= amt;
+                            modifyOnlineSub(getOnlineDest(t.depositBy || provider), -amt);
                         }
                     } else if (t.type === 'ONLINE_EXCHANGE') {
                         let sourceDest = getOnlineDest(t.paymentApp || t.depositBy);

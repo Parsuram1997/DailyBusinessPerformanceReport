@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v109'; // Add 4 Processing & Setup Fee options in Manage EMI
+const CACHE_NAME = 'biz-report-v110'; // Cash & Online (3 sub-accounts) EMI collections & daily txn routing
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

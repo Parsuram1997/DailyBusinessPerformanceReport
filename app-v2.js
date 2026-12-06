@@ -1386,10 +1386,16 @@ async function initAddEntry() {
                 } else if (t.type === 'EMI_COLLECTION') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) {
                         deltas.cash = (deltas.cash || 0) + amt;
+                    } else {
+                        deltas.online += amt;
+                        updateOnlineSubDelta(t.depositBy || t.provider, amt, true);
                     }
                 } else if (t.type === 'EMI_REVERSAL') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) {
                         deltas.cash = (deltas.cash || 0) - amt;
+                    } else {
+                        deltas.online -= amt;
+                        updateOnlineSubDelta(t.depositBy || t.provider, amt, false);
                     }
                 }
             });
@@ -10169,8 +10175,16 @@ async function initDailyTxn() {
                     }
                 } else if (t.type === 'EMI_COLLECTION') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash += amt;
+                    else {
+                        balances.online += amt;
+                        onlineBreakdown[getOnlineDest(t.depositBy || provider)] += amt;
+                    }
                 } else if (t.type === 'EMI_REVERSAL') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) balances.cash -= amt;
+                    else {
+                        balances.online -= amt;
+                        onlineBreakdown[getOnlineDest(t.depositBy || provider)] -= amt;
+                    }
                 }
 
                 // Calculate exact deltas for Online breakdown if there was online movement
@@ -10809,10 +10823,16 @@ async function initDailyTxn() {
                     } else if (t.type === 'EMI_COLLECTION') {
                         if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
                             currentCash += amt;
+                        } else {
+                            currentOnline += amt;
+                            modifyOnlineSub(getOnlineDest(t.depositBy || provider), amt);
                         }
                     } else if (t.type === 'EMI_REVERSAL') {
                         if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) {
                             currentCash -= amt;
+                        } else {
+                            currentOnline -= amt;
+                            modifyOnlineSub(getOnlineDest(t.depositBy || provider), -amt);
                         }
                     }
                     return { 

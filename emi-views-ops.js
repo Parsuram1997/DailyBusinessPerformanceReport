@@ -10,6 +10,7 @@ import {
     setVaultPassphrase
 } from './emi-security.js';
 import {
+    EMI_ONLINE_ACCOUNTS,
     recordEmiPayment,
     reverseEmiPayment,
     saveEmiSettings,
@@ -198,15 +199,12 @@ export function renderCollectionView(container, ctx) {
 
                     <div id="col-quick-presets" class="flex flex-wrap gap-1.5"></div>
 
-                    <div class="grid grid-cols-3 gap-2">
+                    <div class="grid grid-cols-2 gap-2">
                         <label class="p-2.5 rounded-xl border cursor-pointer flex items-center justify-center gap-1.5 font-black has-[:checked]:bg-emerald-600/15 has-[:checked]:border-emerald-500 has-[:checked]:text-emerald-500 border-slate-200 dark:border-white/10">
                             <input type="radio" name="col-mode" value="CASH" checked class="sr-only"> Cash
                         </label>
                         <label class="p-2.5 rounded-xl border cursor-pointer flex items-center justify-center gap-1.5 font-black has-[:checked]:bg-blue-600/15 has-[:checked]:border-blue-500 has-[:checked]:text-blue-500 border-slate-200 dark:border-white/10">
-                            <input type="radio" name="col-mode" value="UPI" class="sr-only"> UPI
-                        </label>
-                        <label class="p-2.5 rounded-xl border cursor-pointer flex items-center justify-center gap-1.5 font-black has-[:checked]:bg-indigo-600/15 has-[:checked]:border-indigo-500 has-[:checked]:text-indigo-400 border-slate-200 dark:border-white/10">
-                            <input type="radio" name="col-mode" value="BANK" class="sr-only"> Bank
+                            <input type="radio" name="col-mode" value="ONLINE" class="sr-only"> Online
                         </label>
                     </div>
 
@@ -215,14 +213,20 @@ export function renderCollectionView(container, ctx) {
                         <span>Cash mode auto-increases Daily Record Cash & creates one linked Daily Txn atomically.</span>
                     </div>
 
-                    <div id="col-digital-fields" class="hidden grid-cols-2 gap-3">
+                    <div id="col-online-fields" class="hidden grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">UTR / Txn Reference *</label>
-                            <input id="col-ref" type="text" placeholder="UTR / Ref Number" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-semibold">
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Online Account *</label>
+                            <select id="col-online-account" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold">
+                                ${EMI_ONLINE_ACCOUNTS.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
+                            </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">App / Bank Account</label>
-                            <input id="col-bank-name" type="text" placeholder="PhonePe, SBI, HDFC..." class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">UTR / Txn Reference</label>
+                            <input id="col-ref" type="text" placeholder="Optional UTR / Ref" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-semibold">
+                        </div>
+                        <div class="col-span-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-[11px] font-bold flex items-center gap-2">
+                            <span class="material-symbols-outlined text-base">account_balance_wallet</span>
+                            <span>Online mode updates the selected Daily Record Online account & Txn — Daily Cash stays untouched.</span>
                         </div>
                     </div>
 
@@ -273,8 +277,8 @@ export function renderCollectionView(container, ctx) {
                                         <div class="text-[10px] text-slate-500">${esc(p.accountCode)}</div>
                                     </td>
                                     <td class="py-2 px-2.5">
-                                        <span class="px-2 py-0.5 rounded text-[10px] font-black ${p.mode === 'CASH' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-blue-500/15 text-blue-500'}">${esc(p.mode)}</span>
-                                        ${p.dailyCashLinkId ? `<div class="text-[9px] text-emerald-500 font-bold mt-0.5">Daily Cash Linked</div>` : ''}
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-black ${p.mode === 'CASH' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-blue-500/15 text-blue-500'}">${esc(p.mode)}${p.onlineAccount ? ` · ${esc(p.onlineAccount)}` : ''}</span>
+                                        ${p.dailyCashLinkId ? `<div class="text-[9px] ${p.mode === 'CASH' ? 'text-emerald-500' : 'text-blue-400'} font-bold mt-0.5">${p.mode === 'CASH' ? 'Daily Cash Linked' : 'Daily Online Linked'}</div>` : ''}
                                         ${p.referenceNo ? `<div class="text-[9px] text-slate-400 font-mono">${esc(p.referenceNo)}</div>` : ''}
                                     </td>
                                     <td class="py-2 px-2.5 text-right font-mono font-black ${p.amount < 0 ? 'text-rose-500' : 'text-emerald-500'}">${formatINR(p.amount)}</td>
@@ -348,18 +352,18 @@ export function renderCollectionView(container, ctx) {
         r.addEventListener('change', () => {
             const mode = document.querySelector('input[name="col-mode"]:checked')?.value || 'CASH';
             const cashNote = document.getElementById('col-cash-note');
-            const dig = document.getElementById('col-digital-fields');
-            const refInp = document.getElementById('col-ref');
+            const onlineFields = document.getElementById('col-online-fields');
+            const onlineSel = document.getElementById('col-online-account');
             if (mode === 'CASH') {
                 cashNote.classList.remove('hidden');
-                dig.classList.add('hidden');
-                dig.classList.remove('grid');
-                refInp.required = false;
+                onlineFields.classList.add('hidden');
+                onlineFields.classList.remove('grid');
+                if (onlineSel) onlineSel.required = false;
             } else {
                 cashNote.classList.add('hidden');
-                dig.classList.remove('hidden');
-                dig.classList.add('grid');
-                refInp.required = true;
+                onlineFields.classList.remove('hidden');
+                onlineFields.classList.add('grid');
+                if (onlineSel) onlineSel.required = true;
             }
         });
     });
@@ -370,14 +374,16 @@ export function renderCollectionView(container, ctx) {
         btn.disabled = true;
         try {
             const mode = document.querySelector('input[name="col-mode"]:checked')?.value || 'CASH';
+            const onlineAccount = mode === 'ONLINE' ? (document.getElementById('col-online-account')?.value || '') : '';
             const receipt = await recordEmiPayment({
                 idempotencyKey,
                 accountId: accSel.value,
                 amount: amtInp.value,
                 mode,
+                onlineAccount,
                 paymentDate: document.getElementById('col-date').value,
                 referenceNo: document.getElementById('col-ref')?.value || '',
-                bankOrUpiName: document.getElementById('col-bank-name')?.value || '',
+                bankOrUpiName: onlineAccount,
                 notes: document.getElementById('col-notes')?.value || '',
                 isForeclosure: foreChk.checked,
                 foreclosureFeePercent: settings.foreclosureFeePercent || 0
@@ -619,7 +625,7 @@ export function renderReceiptsView(container, ctx) {
                 <td class="py-2.5 px-3 font-mono font-black text-blue-500">${esc(r.receiptNo)}</td>
                 <td class="py-2.5 px-3 font-mono">${esc(r.paymentDate)}</td>
                 <td class="py-2.5 px-3"><div class="font-bold">${esc(r.customerName)}</div><div class="text-[10px] text-slate-500">${esc(r.accountCode)} · ${esc(r.productName)}</div></td>
-                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-800">${esc(r.mode)}</span></td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-800">${esc(r.mode)}${r.onlineAccount ? ` · ${esc(r.onlineAccount)}` : ''}</span></td>
                 <td class="py-2.5 px-3 text-right font-mono font-black text-emerald-500">${formatINR(r.amount)}</td>
                 <td class="py-2.5 px-3 text-right space-x-1">
                     <button data-open-rcpt="${esc(r.receiptNo)}" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold cursor-pointer">View / Print</button>
@@ -697,7 +703,7 @@ export function renderReportsView(container, ctx) {
                 g.int = round2(g.int + (p.allocatedInterest || 0));
                 g.total = round2(g.total + p.amount);
             });
-            currentCols = ['Month', 'Receipts', 'Cash', 'UPI/Bank', 'Principal', 'Interest', 'Total Collected'];
+            currentCols = ['Month', 'Receipts', 'Cash', 'Online', 'Principal', 'Interest', 'Total Collected'];
             currentRows = Array.from(byMonth.values()).sort((a, b) => b.month.localeCompare(a.month))
                 .map(g => [g.month, g.count, g.cash, g.digital, g.prin, g.int, g.total]);
             document.getElementById('rep-summary').innerHTML = `<span class="px-3 py-1 rounded-lg bg-blue-500/15 text-blue-500 font-black">Months Covered: ${currentRows.length}</span>`;

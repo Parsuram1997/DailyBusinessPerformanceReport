@@ -51,6 +51,8 @@ export const EMI_COLLECTIONS = {
     settings: 'emi_settings'
 };
 
+export const EMI_ONLINE_ACCOUNTS = ['online(parsu)', 'online(dalai)', 'online(shop)'];
+
 export const DEFAULT_EMI_SETTINGS = {
     businessName: 'BizPerform Electronics & Finance',
     businessPhone: '',
@@ -72,9 +74,66 @@ export const DEFAULT_EMI_SETTINGS = {
     defaultFeeTreatment: 'UPFRONT',
     autoLinkDailyCash: true,
     allowStaffCollection: true,
-    allowedModes: ['CASH', 'UPI', 'BANK'],
+    allowedModes: ['CASH', 'ONLINE'],
     backupScheduleHint: 'Manual + Local JSON Export'
 };
+
+function resolveOnlineSubKey(accountName) {
+    const s = String(accountName || '').trim().toLowerCase();
+    if (!s) return null;
+    if (s.includes('parsu')) return 'online_p1';
+    if (s.includes('shop')) return 'online_p2';
+    if (s.includes('dalai')) return 'online_p3';
+    return null;
+}
+
+function applyDailyEntryDelta(tx, entrySnap, entryRef, delta, mode, onlineAccount) {
+    if (!entrySnap || !entrySnap.exists() || !entryRef) return false;
+    const ed = entrySnap.data();
+    const oldDetails = ed.details || {};
+    const nextDetails = { ...oldDetails };
+
+    if (mode === 'CASH') {
+        nextDetails.cash = round2(Number(oldDetails.cash || 0) + delta);
+    } else if (mode === 'ONLINE') {
+        nextDetails.online = round2(Number(oldDetails.online || 0) + delta);
+        const subKey = resolveOnlineSubKey(onlineAccount);
+        if (subKey) {
+            nextDetails[subKey] = round2(Number(oldDetails[subKey] || 0) + delta);
+        }
+    } else {
+        return false;
+    }
+
+    tx.update(entryRef, {
+        income: round2(Number(ed.income || 0) + delta),
+        net: round2(Number(ed.net || 0) + delta),
+        totalCashFlow: round2(Number(ed.totalCashFlow || 0) + delta),
+        details: nextDetails
+    });
+    return true;
+}
+
+function buildDailyTxnRecord({ type, amount, mode, onlineAccount, referenceNo, note, remark, branch, date, tsSec, nowIso, extraFields }) {
+    const isOnline = mode === 'ONLINE';
+    return {
+        type,
+        amount: round2(amount),
+        charges: 0,
+        chargesType: isOnline ? 'Online' : 'Cash',
+        provider: isOnline ? 'Online' : 'cash',
+        depositBy: isOnline ? onlineAccount : 'Cash',
+        bankName: isOnline ? onlineAccount : '',
+        ...(referenceNo ? { extraDetails: referenceNo } : {}),
+        note,
+        remark,
+        ...(extraFields || {}),
+        branch: branch || localStorage.getItem('selected_branch') || 'Branch-1',
+        date,
+        timestamp: { seconds: tsSec, nanoseconds: 0 },
+        createdAt: nowIso
+    };
+}
 
 function todayISO() {
     return formatDateISO(new Date());
@@ -418,13 +477,18 @@ export async function createFinanceAccount(params) {
     const financeProcessingFee = round2(Math.max(0, Number(rawFees.financeProcessingFee || 0)));
     const totalFees = round2(documentationFee + deviceLockFee + autoCollectionFee + financeProcessingFee);
     const feeTreatment = (rawFees.feeTreatment || 'UPFRONT').toUpperCase() === 'FINANCE' ? 'FINANCE' : 'UPFRONT';
-    const feePaymentMode = ['CASH', 'UPI', 'BANK'].includes(String(rawFees.feePaymentMode || 'CASH').toUpperCase())
-        ? String(rawFees.feePaymentMode || 'CASH').toUpperCase()
-        : 'CASH';
+    const rawFeeMode = String(rawFees.feePaymentMode || 'CASH').toUpperCase();
+    const feePaymentMode = ['CASH', 'ONLINE', 'UPI', 'BANK'].includes(rawFeeMode) ? rawFeeMode : 'CASH';
+    const feeOnlineAccount = feePaymentMode === 'ONLINE' ? String(rawFees.feeOnlineAccount || '').trim() : '';
     const feeReferenceNo = String(rawFees.feeReferenceNo || '').trim();
 
-    if (feeTreatment === 'UPFRONT' && totalFees > 0 && (feePaymentMode === 'UPI' || feePaymentMode === 'BANK') && !feeReferenceNo) {
-        throw new Error(`Reference / UTR Number is required when collecting upfront fees via ${feePaymentMode}.`);
+    if (feeTreatment === 'UPFRONT' && totalFees > 0) {
+        if (feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(feeOnlineAccount)) {
+            throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for upfront fees.');
+        }
+        if ((feePaymentMode === 'UPI' || feePaymentMode === 'BANK') && !feeReferenceNo) {
+            throw new Error(`Reference / UTR Number is required when collecting upfront fees via ${feePaymentMode}.`);
+        }
     }
 
     const basePrincipal = round2(Math.max(0, round2(params.productPrice || 0) - round2(params.downPayment || 0)));
@@ -433,7 +497,7 @@ export async function createFinanceAccount(params) {
 
     await callServerValidation('/api/emi/validate-finance', {
         ...params,
-        fees: { documentationFee, deviceLockFee, autoCollectionFee, financeProcessingFee, totalFees, feeTreatment }
+        fees: { documentationFee, deviceLockFee, autoCollectionFee, financeProcessingFee, totalFees, feeTreatment, feePaymentMode, feeOnlineAccount }
     });
 
     const calc = calculateEmiSchedule(calcInput);
@@ -444,7 +508,8 @@ export async function createFinanceAccount(params) {
     const accountCode = await generateSequentialCode(EMI_COLLECTIONS.accounts, 'FIN');
     const nowIso = new Date().toISOString();
     const startDate = params.startDate || todayISO();
-    const existingEntryDocId = (feeTreatment === 'UPFRONT' && totalFees > 0 && feePaymentMode === 'CASH' && settings.autoLinkDailyCash !== false)
+    const shouldLinkFeeDaily = feeTreatment === 'UPFRONT' && totalFees > 0 && ['CASH', 'ONLINE'].includes(feePaymentMode) && settings.autoLinkDailyCash !== false;
+    const existingEntryDocId = shouldLinkFeeDaily
         ? await findDailyEntryDocIdForDate(startDate)
         : null;
 
@@ -478,6 +543,7 @@ export async function createFinanceAccount(params) {
             totalFees,
             feeTreatment,
             feePaymentMode: feeTreatment === 'UPFRONT' && totalFees > 0 ? feePaymentMode : '',
+            feeOnlineAccount: feeTreatment === 'UPFRONT' && totalFees > 0 && feePaymentMode === 'ONLINE' ? feeOnlineAccount : '',
             feeReferenceNo: feeTreatment === 'UPFRONT' && totalFees > 0 ? feeReferenceNo : ''
         };
 
@@ -570,9 +636,10 @@ export async function createFinanceAccount(params) {
             tsSeconds: Math.floor(Date.now() / 1000)
         });
 
-        // If Processing & Setup Fees collected Upfront -> log Fee ledger + Cash Daily Record link if CASH
+        // If Processing & Setup Fees collected Upfront -> log Fee ledger + Daily Record link (CASH or ONLINE)
         if (feeTreatment === 'UPFRONT' && totalFees > 0) {
             const feeLedgerId = makeShortUid('LDG');
+            const feeChannelLabel = feePaymentMode === 'ONLINE' ? `ONLINE - ${feeOnlineAccount}` : feePaymentMode;
             tx.set(doc(db, EMI_COLLECTIONS.ledger, feeLedgerId), {
                 id: feeLedgerId,
                 accountId: accountDocId,
@@ -588,52 +655,42 @@ export async function createFinanceAccount(params) {
                 runningBalance: calc.totalPayable,
                 refId: feeReferenceNo || accountCode,
                 mode: feePaymentMode,
-                description: `Upfront Fees (${feePaymentMode}): Doc ₹${documentationFee}, Lock ₹${deviceLockFee}, AutoPay ₹${autoCollectionFee}, Proc ₹${financeProcessingFee}`,
+                onlineAccount: feeOnlineAccount,
+                description: `Upfront Fees (${feeChannelLabel}): Doc ₹${documentationFee}, Lock ₹${deviceLockFee}, AutoPay ₹${autoCollectionFee}, Proc ₹${financeProcessingFee}`,
                 createdBy: actor.username,
                 createdAt: nowIso,
                 tsSeconds: Math.floor(Date.now() / 1000) + 1
             });
 
-            if (feePaymentMode === 'CASH' && settings.autoLinkDailyCash !== false) {
-                const feeTxnId = `emi_fee_${accountDocId}`;
+            if (shouldLinkFeeDaily) {
+                const feeTxnId = feePaymentMode === 'ONLINE' ? `emi_fee_online_${accountDocId}` : `emi_fee_${accountDocId}`;
                 const tsSec = Math.floor(Date.now() / 1000);
-                tx.set(doc(db, 'daily_transactions', feeTxnId), {
+                tx.set(doc(db, 'daily_transactions', feeTxnId), buildDailyTxnRecord({
                     type: 'EMI_COLLECTION',
                     amount: totalFees,
-                    charges: 0,
-                    chargesType: 'Cash',
-                    provider: 'cash',
-                    depositBy: 'Cash',
-                    bankName: '',
+                    mode: feePaymentMode,
+                    onlineAccount: feeOnlineAccount,
+                    referenceNo: feeReferenceNo,
                     note: `${cust.name} (${accountCode})`,
                     remark: `Upfront EMI Fees | Doc:₹${documentationFee} Lock:₹${deviceLockFee} Auto:₹${autoCollectionFee} Proc:₹${financeProcessingFee}`,
-                    emiAccountId: accountDocId,
-                    emiAccountCode: accountCode,
-                    branch: localStorage.getItem('selected_branch') || 'Branch-1',
+                    extraFields: { emiAccountId: accountDocId, emiAccountCode: accountCode },
                     date: startDate,
-                    timestamp: { seconds: tsSec, nanoseconds: 0 },
-                    createdAt: nowIso
-                });
-                if (entrySnap && entrySnap.exists() && entryRef) {
-                    const ed = entrySnap.data();
-                    const oldDetails = ed.details || {};
-                    tx.update(entryRef, {
-                        income: round2(Number(ed.income || 0) + totalFees),
-                        net: round2(Number(ed.net || 0) + totalFees),
-                        totalCashFlow: round2(Number(ed.totalCashFlow || 0) + totalFees),
-                        details: { ...oldDetails, cash: round2(Number(oldDetails.cash || 0) + totalFees) }
-                    });
-                }
+                    tsSec,
+                    nowIso
+                }));
+                const feeEntryUpdated = applyDailyEntryDelta(tx, entrySnap, entryRef, totalFees, feePaymentMode, feeOnlineAccount);
                 tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_fee_${accountDocId}`), {
                     id: `link_fee_${accountDocId}`,
                     paymentId: feeTxnId,
                     accountId: accountDocId,
                     direction: 'IN',
-                    mode: 'CASH',
+                    mode: feePaymentMode,
+                    onlineAccount: feeOnlineAccount,
                     amount: totalFees,
                     date: startDate,
                     dailyTxnDocId: feeTxnId,
                     linkedEntryDocId: existingEntryDocId || null,
+                    entryUpdated: feeEntryUpdated,
                     createdBy: actor.username,
                     createdAt: nowIso
                 });
@@ -838,9 +895,10 @@ export async function recordEmiPayment(payload) {
     const accountId = String(payload.accountId || '').trim();
     const amount = round2(payload.amount);
     const mode = String(payload.mode || 'CASH').toUpperCase();
+    const onlineAccount = mode === 'ONLINE' ? String(payload.onlineAccount || payload.bankOrUpiName || '').trim() : '';
     const paymentDate = payload.paymentDate || todayISO();
     const referenceNo = String(payload.referenceNo || '').trim();
-    const bankOrUpiName = String(payload.bankOrUpiName || '').trim();
+    const bankOrUpiName = mode === 'ONLINE' ? onlineAccount : String(payload.bankOrUpiName || '').trim();
     const notes = String(payload.notes || '').trim();
     const isForeclosure = Boolean(payload.isForeclosure);
     const discountAmount = round2(payload.discountAmount || 0);
@@ -848,28 +906,32 @@ export async function recordEmiPayment(payload) {
 
     if (!accountId) throw new Error('Finance Account is required.');
     if (!Number.isFinite(amount) || amount <= 0) throw new Error('Collection amount must be greater than 0.');
-    if (!['CASH', 'UPI', 'BANK'].includes(mode)) throw new Error('Payment mode must be CASH, UPI, or BANK.');
+    if (!['CASH', 'ONLINE', 'UPI', 'BANK'].includes(mode)) throw new Error('Payment mode must be CASH or ONLINE.');
+    if (mode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(onlineAccount)) {
+        throw new Error('Please select an Online account (online(parsu), online(dalai), or online(shop)).');
+    }
     if ((mode === 'UPI' || mode === 'BANK') && !referenceNo) {
         throw new Error(`Transaction/UTR Reference Number is required for ${mode} payments.`);
     }
 
     await callServerValidation('/api/emi/validate-payment', {
-        accountId, amount, mode, paymentDate, referenceNo, isForeclosure
+        accountId, amount, mode, onlineAccount, paymentDate, referenceNo, isForeclosure
     });
 
-    // Idempotency key prevents accidental double-clicks or network retries creating duplicate payments/Cash entries
+    // Idempotency key prevents accidental double-clicks or network retries creating duplicate payments/Daily Txn entries
     const idempotencyKey = payload.idempotencyKey || makeShortUid('IDEM');
     const paymentId = payload.paymentId || `EMIPAY_${idempotencyKey}`;
     const receiptNo = makeShortUid('RCPT');
 
     // Pre-fetch installment IDs and matching Daily Entry doc ID for this date so all writes execute inside Firestore Transaction
     const preInsts = await listInstallmentsByAccount(accountId);
-    const existingEntryDocId = (mode === 'CASH' && settings.autoLinkDailyCash !== false)
+    const shouldLinkDaily = ['CASH', 'ONLINE'].includes(mode) && settings.autoLinkDailyCash !== false;
+    const existingEntryDocId = shouldLinkDaily
         ? await findDailyEntryDocIdForDate(paymentDate)
         : null;
 
-    // Duplicate UTR guard for UPI/Bank
-    if (referenceNo && (mode === 'UPI' || mode === 'BANK')) {
+    // Duplicate UTR guard when a non-empty reference is provided for Online/UPI/Bank
+    if (referenceNo && ['ONLINE', 'UPI', 'BANK'].includes(mode)) {
         const dupSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.payments), where('referenceNo', '==', referenceNo)));
         const activeDup = dupSnap.docs.find(d => d.data().status !== 'REVERSED');
         if (activeDup) {
@@ -889,10 +951,10 @@ export async function recordEmiPayment(payload) {
         }
 
         const linkRef = doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_${paymentId}`);
-        if (mode === 'CASH') {
+        if (shouldLinkDaily) {
             const dupLinkSnap = await tx.get(linkRef);
             if (dupLinkSnap.exists()) {
-                throw new Error('Duplicate Cash entry blocked: Daily Cash link already exists for this payment.');
+                throw new Error('Duplicate Daily Record entry blocked: Daily link already exists for this payment.');
             }
         }
 
@@ -912,7 +974,7 @@ export async function recordEmiPayment(payload) {
 
         let entrySnap = null;
         let entryRef = null;
-        if (mode === 'CASH' && settings.autoLinkDailyCash !== false && existingEntryDocId) {
+        if (shouldLinkDaily && existingEntryDocId) {
             entryRef = doc(db, 'entries', existingEntryDocId);
             entrySnap = await tx.get(entryRef);
         }
@@ -1014,7 +1076,7 @@ export async function recordEmiPayment(payload) {
             updatedAt: nowIso
         });
 
-        const dailyTxnDocId = (mode === 'CASH' && settings.autoLinkDailyCash !== false) ? `emi_cash_${paymentId}` : '';
+        const dailyTxnDocId = shouldLinkDaily ? `emi_${mode === 'ONLINE' ? 'online' : 'cash'}_${paymentId}` : '';
 
         const paymentDoc = {
             id: paymentId,
@@ -1031,6 +1093,7 @@ export async function recordEmiPayment(payload) {
             allocatedPrincipal: allocResult.totalAllocatedPrincipal,
             allocatedInterest: allocResult.totalAllocatedInterest,
             mode,
+            onlineAccount,
             referenceNo,
             bankOrUpiName,
             paymentDate,
@@ -1061,6 +1124,9 @@ export async function recordEmiPayment(payload) {
             });
         }
 
+        const channelDesc = mode === 'ONLINE'
+            ? `ONLINE - ${onlineAccount}${referenceNo ? ' - ' + referenceNo : ''}`
+            : `${mode}${referenceNo ? ' - ' + referenceNo : ''}`;
         const ledgerId = makeShortUid('LDG');
         tx.set(doc(db, EMI_COLLECTIONS.ledger, ledgerId), {
             id: ledgerId,
@@ -1078,7 +1144,8 @@ export async function recordEmiPayment(payload) {
             refId: receiptNo,
             paymentId,
             mode,
-            description: `${isForeclosure ? 'Early Settlement' : 'EMI Payment'} (${mode}${referenceNo ? ' - ' + referenceNo : ''})`,
+            onlineAccount,
+            description: `${isForeclosure ? 'Early Settlement' : 'EMI Payment'} (${channelDesc})`,
             createdBy: actor.username,
             createdAt: nowIso,
             tsSeconds: tsSec
@@ -1099,6 +1166,7 @@ export async function recordEmiPayment(payload) {
             allocatedPrincipal: allocResult.totalAllocatedPrincipal,
             allocatedInterest: allocResult.totalAllocatedInterest,
             mode,
+            onlineAccount,
             referenceNo,
             bankOrUpiName,
             paymentDate,
@@ -1114,60 +1182,43 @@ export async function recordEmiPayment(payload) {
         };
         tx.set(doc(db, EMI_COLLECTIONS.receipts, receiptNo), receiptData);
 
-        // Requirement 8: Cash EMI collection -> atomically increase Daily Cash & link Daily Record; UPI/Bank MUST NOT touch Daily Cash!
-        if (mode === 'CASH' && settings.autoLinkDailyCash !== false) {
-            tx.set(doc(db, 'daily_transactions', dailyTxnDocId), {
+        // Cash EMI collection -> updates Daily Cash ONLY; Online EMI collection -> updates chosen Online sub-account ONLY (never Daily Cash)
+        if (shouldLinkDaily) {
+            tx.set(doc(db, 'daily_transactions', dailyTxnDocId), buildDailyTxnRecord({
                 type: 'EMI_COLLECTION',
                 amount,
-                charges: 0,
-                chargesType: 'Cash',
-                provider: 'cash',
-                depositBy: 'Cash',
-                bankName: '',
+                mode,
+                onlineAccount,
+                referenceNo,
                 note: `${acc.customerName} (${acc.accountId})`,
                 remark: `EMI Receipt: ${receiptNo}${acc.productName ? ' | ' + acc.productName : ''}`,
-                emiPaymentId: paymentId,
-                emiAccountId: acc.id,
-                emiAccountCode: acc.accountId,
-                receiptNo,
-                branch: acc.branch || localStorage.getItem('selected_branch') || 'Branch-1',
+                extraFields: {
+                    emiPaymentId: paymentId,
+                    emiAccountId: acc.id,
+                    emiAccountCode: acc.accountId,
+                    receiptNo
+                },
+                branch: acc.branch,
                 date: paymentDate,
-                timestamp: { seconds: tsSec, nanoseconds: 0 },
-                createdAt: nowIso
-            });
+                tsSec,
+                nowIso
+            }));
 
-            let entryCashUpdated = false;
-            if (entrySnap && entrySnap.exists() && entryRef) {
-                const ed = entrySnap.data();
-                const oldDetails = ed.details || {};
-                const oldCash = Number(oldDetails.cash || 0);
-                const newCash = round2(oldCash + amount);
-                const newIncome = round2(Number(ed.income || 0) + amount);
-                const newNet = round2(Number(ed.net || 0) + amount);
-                const newTCF = round2(Number(ed.totalCashFlow || 0) + amount);
-                tx.update(entryRef, {
-                    income: newIncome,
-                    net: newNet,
-                    totalCashFlow: newTCF,
-                    details: {
-                        ...oldDetails,
-                        cash: newCash
-                    }
-                });
-                entryCashUpdated = true;
-            }
+            const entryUpdated = applyDailyEntryDelta(tx, entrySnap, entryRef, amount, mode, onlineAccount);
 
             tx.set(linkRef, {
                 id: `link_${paymentId}`,
                 paymentId,
                 accountId: acc.id,
                 direction: 'IN',
-                mode: 'CASH',
+                mode,
+                onlineAccount,
                 amount,
                 date: paymentDate,
                 dailyTxnDocId,
                 linkedEntryDocId: existingEntryDocId || null,
-                cashUpdatedInEntry: entryCashUpdated,
+                cashUpdatedInEntry: mode === 'CASH' && entryUpdated,
+                entryUpdated,
                 createdBy: actor.username,
                 createdAt: nowIso
             });
@@ -1179,10 +1230,10 @@ export async function recordEmiPayment(payload) {
             action: isForeclosure ? 'FORECLOSE_FINANCE' : 'COLLECT_EMI',
             entityType: 'emi_payments',
             entityId: paymentId,
-            summary: `Collected ₹${amount} via ${mode} for ${acc.accountId} (${acc.customerName}) | Receipt ${receiptNo}`,
+            summary: `Collected ₹${amount} via ${channelDesc} for ${acc.accountId} (${acc.customerName}) | Receipt ${receiptNo}`,
             actor: actor.username,
             actorRole: actor.role,
-            after: { paymentId, receiptNo, amount, mode, newOutTotal, linkedDailyCash: mode === 'CASH' },
+            after: { paymentId, receiptNo, amount, mode, onlineAccount, newOutTotal, linkedDailyCash: mode === 'CASH', linkedDailyOnline: mode === 'ONLINE' },
             timestamp: nowIso,
             tsSeconds: tsSec
         });
@@ -1246,7 +1297,7 @@ export async function reverseEmiPayment(paymentId, reason) {
 
         let entryRef = null;
         let entrySnap = null;
-        if (pay.mode === 'CASH' && cashLinkPre && cashLinkPre.cashUpdatedInEntry && cashLinkPre.linkedEntryDocId) {
+        if (['CASH', 'ONLINE'].includes(pay.mode) && cashLinkPre && (cashLinkPre.entryUpdated || cashLinkPre.cashUpdatedInEntry) && cashLinkPre.linkedEntryDocId) {
             entryRef = doc(db, 'entries', cashLinkPre.linkedEntryDocId);
             entrySnap = await tx.get(entryRef);
         }
@@ -1308,6 +1359,7 @@ export async function reverseEmiPayment(paymentId, reason) {
             allocatedPrincipal: -round2(pay.allocatedPrincipal || 0),
             allocatedInterest: -round2(pay.allocatedInterest || 0),
             mode: pay.mode,
+            onlineAccount: pay.onlineAccount || '',
             referenceNo: pay.referenceNo ? `REV-${pay.referenceNo}` : '',
             paymentDate: revDate,
             notes: `Reversal of ${pay.receiptNo}: ${String(reason).trim()}`,
@@ -1342,43 +1394,31 @@ export async function reverseEmiPayment(paymentId, reason) {
             tsSeconds: tsSec
         });
 
-        // Reversal of Cash collection -> generate corresponding Daily Cash reversal entry!
-        if (pay.mode === 'CASH' && cashLinkPre) {
+        // Reversal of Cash / Online collection -> generate corresponding Daily Txn + Entry reversal!
+        if (['CASH', 'ONLINE'].includes(pay.mode) && cashLinkPre) {
             const revTxnId = `emi_rev_${paymentId}`;
-            tx.set(doc(db, 'daily_transactions', revTxnId), {
+            const revOnlineAcct = pay.onlineAccount || cashLinkPre.onlineAccount || pay.bankOrUpiName || '';
+            tx.set(doc(db, 'daily_transactions', revTxnId), buildDailyTxnRecord({
                 type: 'EMI_REVERSAL',
-                amount: round2(pay.amount),
-                charges: 0,
-                chargesType: 'Cash',
-                provider: 'cash',
-                depositBy: 'Cash',
-                bankName: '',
+                amount: pay.amount,
+                mode: pay.mode,
+                onlineAccount: revOnlineAcct,
+                referenceNo: pay.referenceNo ? `REV-${pay.referenceNo}` : '',
                 note: `EMI Reversal: ${acc.customerName} (${acc.accountId})`,
                 remark: `Reversal ${pay.receiptNo}: ${String(reason).trim()}`,
-                emiPaymentId: revPaymentId,
-                reversedPaymentId: paymentId,
-                emiAccountId: acc.id,
-                receiptNo: pay.receiptNo,
-                branch: acc.branch || localStorage.getItem('selected_branch') || 'Branch-1',
+                extraFields: {
+                    emiPaymentId: revPaymentId,
+                    reversedPaymentId: paymentId,
+                    emiAccountId: acc.id,
+                    receiptNo: pay.receiptNo
+                },
+                branch: acc.branch,
                 date: revDate,
-                timestamp: { seconds: tsSec, nanoseconds: 0 },
-                createdAt: nowIso
-            });
+                tsSec,
+                nowIso
+            }));
 
-            if (entrySnap && entrySnap.exists() && entryRef) {
-                const ed = entrySnap.data();
-                const oldDetails = ed.details || {};
-                const oldCash = Number(oldDetails.cash || 0);
-                tx.update(entryRef, {
-                    income: round2(Number(ed.income || 0) - pay.amount),
-                    net: round2(Number(ed.net || 0) - pay.amount),
-                    totalCashFlow: round2(Number(ed.totalCashFlow || 0) - pay.amount),
-                    details: {
-                        ...oldDetails,
-                        cash: round2(oldCash - pay.amount)
-                    }
-                });
-            }
+            const revEntryUpdated = applyDailyEntryDelta(tx, entrySnap, entryRef, -round2(pay.amount), pay.mode, revOnlineAcct);
 
             tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_${revPaymentId}`), {
                 id: `link_${revPaymentId}`,
@@ -1386,11 +1426,13 @@ export async function reverseEmiPayment(paymentId, reason) {
                 reversedPaymentId: paymentId,
                 accountId: acc.id,
                 direction: 'REVERSAL',
-                mode: 'CASH',
+                mode: pay.mode,
+                onlineAccount: revOnlineAcct,
                 amount: -round2(pay.amount),
                 date: revDate,
                 dailyTxnDocId: revTxnId,
                 linkedEntryDocId: cashLinkPre.linkedEntryDocId || null,
+                entryUpdated: revEntryUpdated,
                 createdBy: actor.username,
                 createdAt: nowIso
             });

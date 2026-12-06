@@ -13,6 +13,7 @@ import {
     maskAadhaar
 } from './emi-security.js';
 import {
+    EMI_ONLINE_ACCOUNTS,
     saveCustomerWithKyc,
     getCustomerKycDecrypted,
     saveProduct,
@@ -153,7 +154,7 @@ export function renderDashboardView(container, ctx) {
                     <div>
                         <h3 class="text-sm font-black uppercase tracking-wider text-slate-800 dark:text-white flex items-center gap-2">
                             <span class="material-symbols-outlined text-blue-500">bar_chart</span>
-                            Monthly EMI Collection (Cash vs UPI/Bank)
+                            Monthly EMI Collection (Cash vs Online)
                         </h3>
                         <p class="text-[11px] text-slate-500 dark:text-slate-400">6-month cashflow breakdown across posted receipts</p>
                     </div>
@@ -221,7 +222,7 @@ export function renderDashboardView(container, ctx) {
                             borderRadius: 6
                         },
                         {
-                            label: 'UPI / Bank',
+                            label: 'Online',
                             data: monthBuckets.map(m => m.digital),
                             backgroundColor: 'rgba(37, 99, 235, 0.85)',
                             borderRadius: 6
@@ -895,7 +896,7 @@ export function renderCreateFinanceView(container, ctx) {
                                 <input id="fee-amt-proc" type="number" min="0" step="1" value="${esc(settings.defaultFinanceProcessingFee || 0)}" placeholder="100-200" class="w-20 text-right rounded border border-slate-200 dark:border-white/15 bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold">
                             </label>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                             <div>
                                 <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Treatment</label>
                                 <select id="fee-treatment" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
@@ -907,13 +908,18 @@ export function renderCreateFinanceView(container, ctx) {
                                 <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Paid Via</label>
                                 <select id="fee-pay-mode" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
                                     <option value="CASH">Cash (Daily Cash)</option>
-                                    <option value="UPI">UPI</option>
-                                    <option value="BANK">Bank Transfer</option>
+                                    <option value="ONLINE">Online (Select Account)</option>
+                                </select>
+                            </div>
+                            <div id="fee-online-acct-wrap" class="hidden">
+                                <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Online Account *</label>
+                                <select id="fee-online-account" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                    ${EMI_ONLINE_ACCOUNTS.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
                                 </select>
                             </div>
                             <div id="fee-ref-wrap" class="hidden">
-                                <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Ref / UTR *</label>
-                                <input id="fee-pay-ref" type="text" placeholder="UTR / Ref" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono">
+                                <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Ref / UTR</label>
+                                <input id="fee-pay-ref" type="text" placeholder="Optional UTR / Ref" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono">
                             </div>
                         </div>
                     </div>
@@ -1019,6 +1025,8 @@ export function renderCreateFinanceView(container, ctx) {
     const feeTreatSel = document.getElementById('fee-treatment');
     const feeModeSel = document.getElementById('fee-pay-mode');
     const feeModeWrap = document.getElementById('fee-mode-wrap');
+    const feeOnlineWrap = document.getElementById('fee-online-acct-wrap');
+    const feeOnlineSel = document.getElementById('fee-online-account');
     const feeRefWrap = document.getElementById('fee-ref-wrap');
     const feeRefInp = document.getElementById('fee-pay-ref');
 
@@ -1028,6 +1036,7 @@ export function renderCreateFinanceView(container, ctx) {
         const autoCollectionFee = feeItems[2].chk?.checked ? round2(feeItems[2].amt?.value || 0) : 0;
         const financeProcessingFee = feeItems[3].chk?.checked ? round2(feeItems[3].amt?.value || 0) : 0;
         const totalFees = round2(documentationFee + deviceLockFee + autoCollectionFee + financeProcessingFee);
+        const modeVal = feeModeSel?.value || 'CASH';
         return {
             documentationFee,
             deviceLockFee,
@@ -1035,7 +1044,8 @@ export function renderCreateFinanceView(container, ctx) {
             financeProcessingFee,
             totalFees,
             feeTreatment: feeTreatSel?.value || 'UPFRONT',
-            feePaymentMode: feeModeSel?.value || 'CASH',
+            feePaymentMode: modeVal,
+            feeOnlineAccount: modeVal === 'ONLINE' ? (feeOnlineSel?.value || '') : '',
             feeReferenceNo: feeRefInp?.value || ''
         };
     };
@@ -1070,11 +1080,13 @@ export function renderCreateFinanceView(container, ctx) {
         if (feeBadge) feeBadge.textContent = `Total: ${formatINR(fees.totalFees)}`;
 
         const showUpfront = fees.feeTreatment === 'UPFRONT' && fees.totalFees > 0;
+        const isOnlineFee = showUpfront && fees.feePaymentMode === 'ONLINE';
         if (feeModeWrap) feeModeWrap.classList.toggle('hidden', !showUpfront);
+        if (feeOnlineWrap) feeOnlineWrap.classList.toggle('hidden', !isOnlineFee);
+        if (feeOnlineSel) feeOnlineSel.required = isOnlineFee;
         if (feeRefWrap) {
-            const needRef = showUpfront && (fees.feePaymentMode === 'UPI' || fees.feePaymentMode === 'BANK');
-            feeRefWrap.classList.toggle('hidden', !needRef);
-            if (feeRefInp) feeRefInp.required = needRef;
+            feeRefWrap.classList.toggle('hidden', !isOnlineFee);
+            if (feeRefInp) feeRefInp.required = false;
         }
 
         const price = round2(priceInp.value || 0);
