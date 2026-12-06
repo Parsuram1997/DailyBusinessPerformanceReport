@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v144'; // Full-width AutoPay, Locker & Dealer Payout cards on EMI Schedule header
+const CACHE_NAME = 'biz-report-v145'; // Show serial # and Finance Amount on All EMI Customers table
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

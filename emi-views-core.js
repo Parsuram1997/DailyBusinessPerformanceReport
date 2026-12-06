@@ -2163,10 +2163,12 @@ export function renderAllCustomersView(container, ctx) {
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase tracking-wider text-slate-500">
+                            <th class="py-2.5 px-3 w-12 text-center">#</th>
                             <th class="py-2.5 px-3">Customer</th>
                             <th class="py-2.5 px-3">Mobile & City</th>
                             <th class="py-2.5 px-3">Masked KYC</th>
                             <th class="py-2.5 px-3 text-center">Finance Accounts</th>
+                            <th class="py-2.5 px-3 text-right">Finance Amount</th>
                             <th class="py-2.5 px-3 text-right">Actions</th>
                         </tr>
                     </thead>
@@ -2186,14 +2188,20 @@ export function renderAllCustomersView(container, ctx) {
             (c.mobile || '').includes(q)
         );
         if (rows.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-slate-400 font-bold">No customers found.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 font-bold">No customers found.</td></tr>`;
             return;
         }
-        tbody.innerHTML = rows.map(c => {
+        tbody.innerHTML = rows.map((c, idx) => {
             const custAccs = accByCustomer.get(c.id) || [];
             const activeCnt = custAccs.filter(a => a.status === 'ACTIVE').length;
+            const totalFinanceAmt = round2(custAccs.reduce((s, a) => s + Number(a.dealerPayout?.enabled ? (a.dealerPayout.amount || 0) : (a.financePrincipal || 0)), 0));
+            const totalPendingAmt = round2(custAccs.filter(a => a.status === 'ACTIVE').reduce((s, a) => {
+                const base = Number(a.dealerPayout?.enabled ? (a.dealerPayout.amount || 0) : (a.basePrincipal || a.financePrincipal || 0));
+                return s + Math.max(0, round2(base - Number(a.paidPrincipal || 0)));
+            }, 0));
             return `
                 <tr class="hover:bg-blue-500/5 transition-colors">
+                    <td class="py-3 px-3 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
                     <td class="py-3 px-3">
                         <div class="flex items-center gap-2.5">
                             ${c.photoData
@@ -2217,6 +2225,14 @@ export function renderAllCustomersView(container, ctx) {
                         <button data-cust-accounts="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 text-xs font-black cursor-pointer">
                             ${custAccs.length} Loan(s) · ${activeCnt} Active
                         </button>
+                    </td>
+                    <td class="py-3 px-3 text-right font-mono whitespace-nowrap">
+                        ${custAccs.length > 0 ? `
+                            <div class="font-black text-amber-500">${formatINR(totalFinanceAmt)}</div>
+                            <div class="text-[10px] font-bold ${totalPendingAmt > 0.01 ? 'text-rose-400' : 'text-emerald-500'}">
+                                ${totalPendingAmt > 0.01 ? `Pending: ${formatINR(totalPendingAmt)}` : 'Settled ✓'}
+                            </div>
+                        ` : `<span class="text-slate-400 font-bold">₹0.00</span>`}
                     </td>
                     <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">
                         <button data-new-fin="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">+ Finance</button>
