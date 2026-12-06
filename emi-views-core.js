@@ -875,9 +875,10 @@ export function renderAddCustomerView(container, ctx) {
                 <p id="unified-flow-hint" class="text-xs font-semibold text-slate-500 dark:text-slate-400">All 3 sections save cleanly in one click: Customer KYC → Product → EMI Schedule.</p>
                 <div class="flex items-center gap-3 ml-auto">
                     <button type="button" id="unified-cancel-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer">Cancel</button>
-                    <button type="submit" id="unified-submit-btn" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer">
-                        <span class="material-symbols-outlined text-base">check_circle</span>
-                        <span id="unified-submit-label">Save Customer, Product & Create Finance Account</span>
+                    <button type="submit" id="unified-submit-btn" class="relative overflow-hidden px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-90 disabled:cursor-wait text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer transition-all">
+                        <span id="unified-submit-progress" class="absolute inset-y-0 left-0 w-0 bg-white/25 transition-all duration-300 pointer-events-none"></span>
+                        <span id="unified-submit-icon" class="material-symbols-outlined text-base relative z-10">check_circle</span>
+                        <span id="unified-submit-label" class="relative z-10">Save Customer, Product & Create Finance Account</span>
                     </button>
                 </div>
             </div>
@@ -1523,9 +1524,25 @@ export function renderAddCustomerView(container, ctx) {
         e.preventDefault();
         if (isUnifiedSubmitting) return;
         const btn = document.getElementById('unified-submit-btn');
+        const btnProg = document.getElementById('unified-submit-progress');
+        const btnIcon = document.getElementById('unified-submit-icon');
+        const btnLabel = document.getElementById('unified-submit-label');
+        const hintEl = document.getElementById('unified-flow-hint');
+        const origLabel = btnLabel ? btnLabel.textContent : 'Save Customer, Product & Create Finance Account';
+        const origHint = hintEl ? hintEl.textContent : '';
+        const setSubmitProgress = (pct, text) => {
+            if (btnProg) btnProg.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+            if (btnIcon) {
+                btnIcon.textContent = pct >= 100 ? 'check_circle' : 'progress_activity';
+                btnIcon.classList.toggle('animate-spin', pct < 100);
+            }
+            if (btnLabel) btnLabel.textContent = `${text} (${pct}%)`;
+            if (hintEl) hintEl.textContent = `${text} (${pct}%)`;
+        };
         if (btn?.disabled) return;
         isUnifiedSubmitting = true;
         if (btn) btn.disabled = true;
+        setSubmitProgress(15, 'Validating details');
         try {
             // 1. Pre-validate Section 1 (Customer) before writing anything
             let custPayload = null;
@@ -1645,6 +1662,8 @@ export function renderAddCustomerView(container, ctx) {
             // 4. Persist Customer -> Product -> Finance cleanly
             let savedCust = null;
             if (custMode === 'NEW' && !sessionSavedCustomerId) {
+                setSubmitProgress(35, 'Saving Customer & Encrypting KYC');
+                await new Promise(r => setTimeout(r, 16));
                 savedCust = await saveCustomerWithKyc(custPayload, c?.id || null);
                 resolvedCustId = savedCust.id;
                 sessionSavedCustomerId = resolvedCustId;
@@ -1652,6 +1671,7 @@ export function renderAddCustomerView(container, ctx) {
 
             let savedPrd = null;
             if (includeProductEnabled && prdMode === 'NEW' && !sessionSavedProductId) {
+                setSubmitProgress(55, 'Saving Product Details');
                 savedPrd = await saveProduct(prdPayload, editingProd?.id || null);
                 resolvedPrdId = savedPrd.id;
                 sessionSavedProductId = resolvedPrdId;
@@ -1662,6 +1682,7 @@ export function renderAddCustomerView(container, ctx) {
             let agrGenError = null;
             if (createFinanceEnabled) {
                 if (!createdAcc) {
+                    setSubmitProgress(72, 'Creating Finance Account & Schedule');
                     createdAcc = await createFinanceAccount({
                         customerId: resolvedCustId,
                         productId: resolvedPrdId,
@@ -1687,6 +1708,8 @@ export function renderAddCustomerView(container, ctx) {
                 ctx.selectedAccountId = createdAcc.id;
                 if (!generatedAgr) {
                     try {
+                        setSubmitProgress(88, 'Generating A4 PDF Agreements');
+                        await new Promise(r => setTimeout(r, 16));
                         generatedAgr = await generateAndSaveAgreementForAccount(createdAcc.id);
                         sessionGeneratedAgreement = generatedAgr;
                         ctx.selectedAgreementId = generatedAgr.agreement.id;
@@ -1701,7 +1724,9 @@ export function renderAddCustomerView(container, ctx) {
             ctx.preselectCustomerId = null;
             ctx.preselectProductId = null;
             ctx.focusSection = null;
+            setSubmitProgress(96, 'Refreshing balances & view');
             await reloadAll();
+            setSubmitProgress(100, 'Completed');
 
             if (createdAcc) {
                 if (generatedAgr) {
@@ -1809,6 +1834,13 @@ export function renderAddCustomerView(container, ctx) {
         } finally {
             isUnifiedSubmitting = false;
             if (btn) btn.disabled = false;
+            if (btnProg) btnProg.style.width = '0%';
+            if (btnIcon) {
+                btnIcon.textContent = 'check_circle';
+                btnIcon.classList.remove('animate-spin');
+            }
+            if (btnLabel) btnLabel.textContent = origLabel;
+            if (hintEl) hintEl.textContent = origHint;
         }
     });
 }

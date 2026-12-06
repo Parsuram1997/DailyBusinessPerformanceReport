@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v136'; // Redesign Early Settlement Quote modal in Manage EMI dark theme
+const CACHE_NAME = 'biz-report-v137'; // Live progress bar & percentage indicator on EMI Save & Collection buttons
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

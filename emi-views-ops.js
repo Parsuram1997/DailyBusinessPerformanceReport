@@ -258,9 +258,10 @@ export function renderCollectionView(container, ctx) {
                         <input id="col-notes" type="text" placeholder="Optional collection note" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
                     </div>
 
-                    <button type="submit" id="col-submit-btn" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer">
-                        <span class="material-symbols-outlined">verified</span>
-                        <span>Record Collection & Generate Receipt</span>
+                    <button type="submit" id="col-submit-btn" class="relative overflow-hidden w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-90 disabled:cursor-wait text-white font-black shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer transition-all">
+                        <span id="col-submit-progress" class="absolute inset-y-0 left-0 w-0 bg-white/25 transition-all duration-300 pointer-events-none"></span>
+                        <span id="col-submit-icon" class="material-symbols-outlined relative z-10">verified</span>
+                        <span id="col-submit-label" class="relative z-10">Record Collection & Generate Receipt</span>
                     </button>
                 `}
             </form>
@@ -512,8 +513,20 @@ export function renderCollectionView(container, ctx) {
             allowDuplicateSameDay = true;
         }
 
+        const colProg = document.getElementById('col-submit-progress');
+        const colIcon = document.getElementById('col-submit-icon');
+        const colLabel = document.getElementById('col-submit-label');
+        const setColProgress = (pct, text) => {
+            if (colProg) colProg.style.width = `${pct}%`;
+            if (colIcon) {
+                colIcon.textContent = pct >= 100 ? 'verified' : 'progress_activity';
+                colIcon.classList.toggle('animate-spin', pct < 100);
+            }
+            if (colLabel) colLabel.textContent = `${text} (${pct}%)`;
+        };
         isCollecting = true;
         if (btn) btn.disabled = true;
+        setColProgress(35, 'Recording Payment & Updating Pending');
         try {
             const receipt = await recordEmiPayment({
                 idempotencyKey,
@@ -529,8 +542,10 @@ export function renderCollectionView(container, ctx) {
                 foreclosureFeePercent: settings.foreclosureFeePercent || 0,
                 allowDuplicateSameDay
             });
+            setColProgress(80, 'Syncing Daily Txn & Interest Income');
             idempotencyKey = makeClientIdem();
             await reloadAll();
+            setColProgress(100, 'Completed');
             renderCollectionView(container, ctx);
             showReceiptModal(receipt);
         } catch (err) {
@@ -538,6 +553,12 @@ export function renderCollectionView(container, ctx) {
         } finally {
             isCollecting = false;
             if (btn) btn.disabled = false;
+            if (colProg) colProg.style.width = '0%';
+            if (colIcon) {
+                colIcon.textContent = 'verified';
+                colIcon.classList.remove('animate-spin');
+            }
+            if (colLabel) colLabel.textContent = 'Record Collection & Generate Receipt';
         }
     });
 }
