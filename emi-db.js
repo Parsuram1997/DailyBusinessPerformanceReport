@@ -845,7 +845,7 @@ export async function createFinanceAccount(params) {
                 referenceNo: dealerRef,
                 note: `Shop Payout: ${dealerName || 'Dealer'} (${accountCode} · ${cust.name})`,
                 remark: `Finance Amount Paid via ${shopChannelLabel} | ${prod.brand} ${prod.model}`,
-                extraFields: { emiAccountId: accountDocId, emiAccountCode: accountCode, dealerName },
+                extraFields: { emiAccountId: accountDocId, emiAccountCode: accountCode, customerId: cust.id, customerCode: cust.customerId, customerName: cust.name, dealerName, dealerAmount },
                 date: startDate,
                 tsSec: tsSecBase + 2,
                 nowIso

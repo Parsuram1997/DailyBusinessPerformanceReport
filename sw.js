@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v128'; // Expand Audit Trail card in EMI Settings to use full column height
+const CACHE_NAME = 'biz-report-v129'; // Add 2-category Pending modal & Mobile Finance Dealer-Paid Pending view
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

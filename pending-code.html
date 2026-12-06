@@ -212,10 +212,10 @@
                 </a>
                 <div>
                     <h1 class="text-lg md:text-xl font-black text-slate-800 dark:text-white flex items-center gap-2">
-                        <span>Pending Transactions</span>
+                        <span id="page-main-title">Pending Transactions</span>
                         <span id="active-pending-pill" class="px-2 py-0.5 text-xs font-black rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">Loading...</span>
                     </h1>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium hidden sm:block">Track and resolve stuck/pending bank transfers, AEPS & withdrawals</p>
+                    <p id="page-main-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 font-medium hidden sm:block">Track Daily/Bank Pending transfers and Mobile Finance Dealer-Paid customer receivables</p>
                 </div>
             </div>
 
@@ -234,12 +234,41 @@
 
         <!-- Full Width Content Container -->
         <div class="p-4 md:p-6 space-y-6 w-full">
+            <!-- Two Pending Category Switcher -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+                <button type="button" id="pending-mode-general" onclick="setPendingCategory('general')" class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all text-left cursor-pointer bg-amber-500/15 border-amber-500/40 shadow-sm">
+                    <div class="flex items-center gap-3">
+                        <div class="size-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                            <span class="material-symbols-outlined">pending_actions</span>
+                        </div>
+                        <div>
+                            <div class="text-xs sm:text-sm font-black text-slate-900 dark:text-white">1. Daily / Bank Pending</div>
+                            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">AEPS, Bank Transfers & General Pending Ledger</div>
+                        </div>
+                    </div>
+                    <span id="mode-badge-general" class="px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 font-mono text-xs font-black whitespace-nowrap">₹ 0</span>
+                </button>
+
+                <button type="button" id="pending-mode-finance" onclick="setPendingCategory('finance')" class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all text-left cursor-pointer bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-blue-500/40">
+                    <div class="flex items-center gap-3">
+                        <div class="size-10 rounded-xl bg-blue-600/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined">smartphone</span>
+                        </div>
+                        <div>
+                            <div class="text-xs sm:text-sm font-black text-slate-900 dark:text-white">2. Mobile Finance Pending</div>
+                            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Dealer Paid Entries by Customer Name (Click for Details)</div>
+                        </div>
+                    </div>
+                    <span id="mode-badge-finance" class="px-2.5 py-1 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 font-mono text-xs font-black whitespace-nowrap">₹ 0</span>
+                </button>
+            </div>
+
             <!-- 4 Summary KPI Cards -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 w-full">
                 <!-- Net Pending Balance -->
                 <div class="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 to-amber-500/5 dark:from-amber-500/15 dark:to-slate-900 border border-amber-500/20 shadow-sm flex flex-col justify-between">
                     <div class="flex items-center justify-between mb-2">
-                        <span class="text-[10px] md:text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">Net Pending Balance</span>
+                        <span id="kpi-label-bal" class="text-[10px] md:text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">Net Pending Balance</span>
                         <div class="size-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                             <span class="material-symbols-outlined text-lg">account_balance_wallet</span>
                         </div>
@@ -247,13 +276,13 @@
                     <div class="flex items-baseline gap-1">
                         <span id="summary-active-balance" class="text-xl md:text-2xl font-black text-amber-600 dark:text-amber-400 font-mono tracking-tight">₹ 0</span>
                     </div>
-                    <span class="text-[10px] font-bold text-slate-400 mt-1">Net pending amount (Added - Cleared)</span>
+                    <span id="kpi-sub-bal" class="text-[10px] font-bold text-slate-400 mt-1">Net pending amount (Added - Cleared)</span>
                 </div>
 
                 <!-- Total Count -->
                 <div class="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-orange-500/10 to-orange-500/5 dark:from-orange-500/15 dark:to-slate-900 border border-orange-500/20 shadow-sm flex flex-col justify-between">
                     <div class="flex items-center justify-between mb-2">
-                        <span class="text-[10px] md:text-xs font-black uppercase tracking-wider text-orange-700 dark:text-orange-400">Total Pending Records</span>
+                        <span id="kpi-label-cnt" class="text-[10px] md:text-xs font-black uppercase tracking-wider text-orange-700 dark:text-orange-400">Total Pending Records</span>
                         <div class="size-8 rounded-xl bg-orange-500/15 text-orange-600 dark:text-orange-400 flex items-center justify-center">
                             <span class="material-symbols-outlined text-lg">receipt_long</span>
                         </div>
@@ -268,7 +297,7 @@
                 <!-- Total Added -->
                 <div class="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-rose-500/10 to-rose-500/5 dark:from-rose-500/15 dark:to-slate-900 border border-rose-500/20 shadow-sm flex flex-col justify-between">
                     <div class="flex items-center justify-between mb-2">
-                        <span class="text-[10px] md:text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-400">Total Pending Added</span>
+                        <span id="kpi-label-add" class="text-[10px] md:text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-400">Total Pending Added</span>
                         <div class="size-8 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center">
                             <span class="material-symbols-outlined text-lg">add_card</span>
                         </div>
@@ -276,13 +305,13 @@
                     <div class="flex items-baseline gap-1">
                         <span id="summary-total-added" class="text-xl md:text-2xl font-black text-rose-600 dark:text-rose-400 font-mono tracking-tight">₹ 0</span>
                     </div>
-                    <span class="text-[10px] font-bold text-slate-400 mt-1">Total pending money in</span>
+                    <span id="kpi-sub-add" class="text-[10px] font-bold text-slate-400 mt-1">Total pending money in</span>
                 </div>
 
                 <!-- Total Cleared / Removed -->
                 <div class="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 to-emerald-500/5 dark:from-emerald-500/15 dark:to-slate-900 border border-emerald-500/20 shadow-sm flex flex-col justify-between">
                     <div class="flex items-center justify-between mb-2">
-                        <span class="text-[10px] md:text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Total Cleared / Settled</span>
+                        <span id="kpi-label-clr" class="text-[10px] md:text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Total Cleared / Settled</span>
                         <div class="size-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                             <span class="material-symbols-outlined text-lg">check_circle</span>
                         </div>
@@ -290,7 +319,7 @@
                     <div class="flex items-baseline gap-1">
                         <span id="summary-total-cleared" class="text-xl md:text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono tracking-tight">₹ 0</span>
                     </div>
-                    <span class="text-[10px] font-bold text-slate-400 mt-1">Total cleared / removed</span>
+                    <span id="kpi-sub-clr" class="text-[10px] font-bold text-slate-400 mt-1">Total cleared / removed</span>
                 </div>
             </div>
 
@@ -348,6 +377,9 @@
                     </div>
                     <span id="showing-entries-label" class="text-xs font-bold text-slate-400">Loading records...</span>
                 </div>
+
+                <!-- Selected Mobile Finance Customer Detail Header (Hidden in Main View) -->
+                <div id="finance-customer-header" class="hidden p-4 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-blue-500/10 via-transparent to-transparent space-y-4"></div>
 
                 <!-- Selected Customer Detail Header (Hidden in Main View) -->
                 <div id="ledger-customer-header" class="hidden p-4 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-amber-500/5 via-transparent to-transparent flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -613,6 +645,50 @@
     let customerGroupsMap = new Map();
     let currentFilterStatus = 'ALL'; // 'ALL', 'ACTIVE', 'CLEARED'
     let selectedCustomerKey = null; // null = Customer Summary View, string = Specific Customer Drill-down
+    let pendingCategory = new URLSearchParams(window.location.search).get('tab') === 'finance' ? 'finance' : 'general';
+    let selectedFinanceAccId = null;
+    let emiAccounts = [];
+    let emiCustomersMap = new Map();
+    let emiProductsMap = new Map();
+    let emiInstallmentsByAcc = new Map();
+
+    const getFinanceEntries = () => {
+        return (emiAccounts || [])
+            .filter(acc => acc && ((acc.dealerPayout?.enabled && Number(acc.dealerPayout?.amount || 0) > 0) || Number(acc.financePrincipal || 0) > 0))
+            .map(acc => {
+                const cust = emiCustomersMap.get(acc.customerId) || null;
+                const prod = emiProductsMap.get(acc.productId) || null;
+                const insts = emiInstallmentsByAcc.get(acc.id) || [];
+                const dealerPaid = acc.dealerPayout?.enabled ? Number(acc.dealerPayout?.amount || 0) : Number(acc.basePrincipal || acc.financePrincipal || 0);
+                const dealerModeLabel = acc.dealerPayout?.enabled
+                    ? (acc.dealerPayout.mode === 'ONLINE' ? (acc.dealerPayout.onlineAccount || 'Online') : 'Cash')
+                    : 'Not Disbursed';
+                const paidAmt = Number(acc.paidTotal || 0);
+                const pendingAmt = acc.status === 'ACTIVE' ? Number(acc.outstandingTotal ?? Math.max(0, dealerPaid - paidAmt)) : 0;
+                const isCleared = acc.status !== 'ACTIVE' || pendingAmt <= 0.01;
+                return {
+                    id: acc.id,
+                    accountId: acc.accountId || acc.id,
+                    account: acc,
+                    customer: cust,
+                    product: prod,
+                    installments: insts,
+                    customerName: acc.customerName || cust?.name || 'Customer',
+                    customerMobile: acc.customerMobile || cust?.mobile || '',
+                    customerCode: acc.customerCode || cust?.customerId || '',
+                    photoData: cust?.photoData || '',
+                    productName: acc.productName || (prod ? `${prod.brand} ${prod.model}` : 'Product'),
+                    dealerName: acc.dealerPayout?.dealerName || 'Dealer / Shop',
+                    dealerPaid,
+                    dealerModeLabel,
+                    dealerRef: acc.dealerPayout?.referenceNo || '',
+                    paidAmt,
+                    pendingAmt,
+                    isCleared,
+                    startDate: acc.startDate || String(acc.createdAt || '').slice(0, 10)
+                };
+            });
+    };
 
     const isAdmin = () => ((window.authGet && window.authGet('userRole')) || localStorage.getItem('auth_userRole') || localStorage.getItem('userRole') || sessionStorage.getItem('userRole')) === 'admin';
 
@@ -784,27 +860,160 @@
         const activeCustomersCount = groups.filter(g => !g.isCleared).length;
         const clearedCustomersCount = groups.filter(g => g.isCleared).length;
 
+        const finEntries = getFinanceEntries();
+        const finActive = finEntries.filter(e => !e.isCleared);
+        const finCleared = finEntries.filter(e => e.isCleared);
+        const finTotalPending = finActive.reduce((s, e) => s + e.pendingAmt, 0);
+        const finTotalDealerPaid = finEntries.reduce((s, e) => s + e.dealerPaid, 0);
+        const finTotalRecovered = finEntries.reduce((s, e) => s + e.paidAmt, 0);
+
+        const badgeGen = document.getElementById('mode-badge-general');
+        const badgeFin = document.getElementById('mode-badge-finance');
+        if (badgeGen) badgeGen.textContent = formatINR(netBalance);
+        if (badgeFin) badgeFin.textContent = `${finActive.length} · ${formatINR(finTotalPending)}`;
+
         const elActiveBal = document.getElementById('summary-active-balance');
         const elActiveCount = document.getElementById('summary-active-count');
         const elRecordsSub = document.getElementById('summary-records-sub');
         const elTotalAdded = document.getElementById('summary-total-added');
         const elTotalCleared = document.getElementById('summary-total-cleared');
         const elActivePill = document.getElementById('active-pending-pill');
-
-        if (elActiveBal) elActiveBal.textContent = formatINR(netBalance);
-        if (elActiveCount) elActiveCount.textContent = groups.length;
-        if (elRecordsSub) elRecordsSub.textContent = `${activeCustomersCount} active • ${allPendingTxns.length} total txns`;
-        if (elTotalAdded) elTotalAdded.textContent = formatINR(totalAdded);
-        if (elTotalCleared) elTotalCleared.textContent = formatINR(totalCleared);
-        if (elActivePill) elActivePill.textContent = `${groups.length} Customers • ${allPendingTxns.length} Records`;
+        const lblBal = document.getElementById('kpi-label-bal');
+        const subBal = document.getElementById('kpi-sub-bal');
+        const lblCnt = document.getElementById('kpi-label-cnt');
+        const unitCnt = document.getElementById('summary-active-count-unit');
+        const lblAdd = document.getElementById('kpi-label-add');
+        const subAdd = document.getElementById('kpi-sub-add');
+        const lblClr = document.getElementById('kpi-label-clr');
+        const subClr = document.getElementById('kpi-sub-clr');
 
         const elCountAll = document.getElementById('count-status-all');
         const elCountActive = document.getElementById('count-status-active');
         const elCountCleared = document.getElementById('count-status-cleared');
 
-        if (elCountAll) elCountAll.textContent = groups.length;
-        if (elCountActive) elCountActive.textContent = activeCustomersCount;
-        if (elCountCleared) elCountCleared.textContent = clearedCustomersCount;
+        if (pendingCategory === 'finance') {
+            if (lblBal) lblBal.textContent = 'Mobile Finance Pending';
+            if (subBal) subBal.textContent = 'Outstanding EMI balance across financed customers';
+            if (lblCnt) lblCnt.textContent = 'Financed Customers';
+            if (unitCnt) unitCnt.textContent = 'accounts';
+            if (lblAdd) lblAdd.textContent = 'Total Paid To Dealer';
+            if (subAdd) subAdd.textContent = 'Finance amount disbursed to shop/dealer';
+            if (lblClr) lblClr.textContent = 'EMI Collected So Far';
+            if (subClr) subClr.textContent = 'Total recovered from customers';
+
+            if (elActiveBal) elActiveBal.textContent = formatINR(finTotalPending);
+            if (elActiveCount) elActiveCount.textContent = finEntries.length;
+            if (elRecordsSub) elRecordsSub.textContent = `${finActive.length} active • Dealer Paid: ${formatINR(finTotalDealerPaid)}`;
+            if (elTotalAdded) elTotalAdded.textContent = formatINR(finTotalDealerPaid);
+            if (elTotalCleared) elTotalCleared.textContent = formatINR(finTotalRecovered);
+            if (elActivePill) elActivePill.textContent = `${finEntries.length} Finance Accounts • Dealer: ${formatINR(finTotalDealerPaid)}`;
+
+            if (elCountAll) elCountAll.textContent = finEntries.length;
+            if (elCountActive) elCountActive.textContent = finActive.length;
+            if (elCountCleared) elCountCleared.textContent = finCleared.length;
+        } else {
+            if (lblBal) lblBal.textContent = 'Net Pending Balance';
+            if (subBal) subBal.textContent = 'Net pending amount (Added - Cleared)';
+            if (lblCnt) lblCnt.textContent = 'Total Pending Records';
+            if (unitCnt) unitCnt.textContent = 'customers';
+            if (lblAdd) lblAdd.textContent = 'Total Pending Added';
+            if (subAdd) subAdd.textContent = 'Total pending money in';
+            if (lblClr) lblClr.textContent = 'Total Cleared / Settled';
+            if (subClr) subClr.textContent = 'Total cleared / removed';
+
+            if (elActiveBal) elActiveBal.textContent = formatINR(netBalance);
+            if (elActiveCount) elActiveCount.textContent = groups.length;
+            if (elRecordsSub) elRecordsSub.textContent = `${activeCustomersCount} active • ${allPendingTxns.length} total txns`;
+            if (elTotalAdded) elTotalAdded.textContent = formatINR(totalAdded);
+            if (elTotalCleared) elTotalCleared.textContent = formatINR(totalCleared);
+            if (elActivePill) elActivePill.textContent = `${groups.length} Customers • ${allPendingTxns.length} Records`;
+
+            if (elCountAll) elCountAll.textContent = groups.length;
+            if (elCountActive) elCountActive.textContent = activeCustomersCount;
+            if (elCountCleared) elCountCleared.textContent = clearedCustomersCount;
+        }
+    }
+
+    function syncCategoryButtonsUI() {
+        const gBtn = document.getElementById('pending-mode-general');
+        const fBtn = document.getElementById('pending-mode-finance');
+        const titleEl = document.getElementById('page-main-title');
+        const finHeader = document.getElementById('finance-customer-header');
+        if (pendingCategory === 'finance') {
+            if (gBtn) gBtn.className = 'flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all text-left cursor-pointer bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-amber-500/40';
+            if (fBtn) fBtn.className = 'flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all text-left cursor-pointer bg-blue-500/15 border-blue-500/40 shadow-sm';
+            if (titleEl) titleEl.textContent = 'Mobile Finance Pending';
+        } else {
+            if (gBtn) gBtn.className = 'flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all text-left cursor-pointer bg-amber-500/15 border-amber-500/40 shadow-sm';
+            if (fBtn) fBtn.className = 'flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all text-left cursor-pointer bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-blue-500/40';
+            if (titleEl) titleEl.textContent = 'Pending Transactions';
+            if (finHeader) finHeader.classList.add('hidden');
+        }
+    }
+
+    window.setPendingCategory = (cat) => {
+        pendingCategory = cat === 'finance' ? 'finance' : 'general';
+        selectedCustomerKey = null;
+        selectedFinanceAccId = null;
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', pendingCategory);
+        window.history.replaceState({}, '', url);
+        syncCategoryButtonsUI();
+        updatePendingKPIs();
+        renderPendingTable();
+    };
+
+    window.openFinanceCustomerDetail = (accId) => {
+        selectedFinanceAccId = accId;
+        renderPendingTable();
+    };
+
+    window.backToFinanceList = () => {
+        selectedFinanceAccId = null;
+        renderPendingTable();
+    };
+
+    function fetchMobileFinancePendingData() {
+        const refreshFin = () => {
+            updatePendingKPIs();
+            if (pendingCategory === 'finance') renderPendingTable();
+        };
+
+        try {
+            onSnapshot(collection(db, 'emi_finance_accounts'), (snap) => {
+                emiAccounts = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+                refreshFin();
+            }, (err) => console.warn('[PendingEMI] Accounts listener error:', err));
+
+            onSnapshot(collection(db, 'emi_customers'), (snap) => {
+                const m = new Map();
+                snap.docs.forEach(d => m.set(d.id, { id: d.id, ...d.data() }));
+                emiCustomersMap = m;
+                refreshFin();
+            }, (err) => console.warn('[PendingEMI] Customers listener error:', err));
+
+            onSnapshot(collection(db, 'emi_products'), (snap) => {
+                const m = new Map();
+                snap.docs.forEach(d => m.set(d.id, { id: d.id, ...d.data() }));
+                emiProductsMap = m;
+                refreshFin();
+            }, (err) => console.warn('[PendingEMI] Products listener error:', err));
+
+            onSnapshot(collection(db, 'emi_installments'), (snap) => {
+                const m = new Map();
+                snap.docs.forEach(d => {
+                    const row = { id: d.id, ...d.data() };
+                    if (!m.has(row.accountId)) m.set(row.accountId, []);
+                    m.get(row.accountId).push(row);
+                });
+                m.forEach(list => list.sort((a, b) => Number(a.installmentNo || 0) - Number(b.installmentNo || 0)));
+                emiInstallmentsByAcc = m;
+                refreshFin();
+            }, (err) => console.warn('[PendingEMI] Installments listener error:', err));
+        } catch (err) {
+            console.warn('[PendingEMI] Init error:', err);
+        }
     }
 
     // Drill-down handlers
@@ -825,12 +1034,234 @@
         const tableHead = document.getElementById('pending-table-head');
         const mainHeader = document.getElementById('ledger-main-header');
         const custHeader = document.getElementById('ledger-customer-header');
+        const finHeader = document.getElementById('finance-customer-header');
         if (!tableBody || !tableHead) return;
 
         const admin = isAdmin();
         const searchVal = (document.getElementById('pending-search-input')?.value || '').toLowerCase().trim();
         const accountFilter = document.getElementById('account-filter')?.value || 'ALL';
         const dateFilter = document.getElementById('date-filter')?.value || '';
+
+        if (pendingCategory === 'finance') {
+            if (custHeader) custHeader.classList.add('hidden');
+            const finEntries = getFinanceEntries();
+
+            if (selectedFinanceAccId) {
+                const entry = finEntries.find(e => e.id === selectedFinanceAccId);
+                if (!entry) {
+                    selectedFinanceAccId = null;
+                } else {
+                    if (mainHeader) mainHeader.classList.add('hidden');
+                    if (finHeader) {
+                        const acc = entry.account;
+                        const cust = entry.customer;
+                        const prod = entry.product;
+                        const fullAddr = [cust?.address, cust?.city, cust?.pincode].filter(Boolean).join(', ');
+                        finHeader.classList.remove('hidden');
+                        finHeader.innerHTML = `
+                            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                                <div class="flex items-center gap-3">
+                                    <button onclick="backToFinanceList()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-blue-600 hover:text-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold transition-all shadow-sm cursor-pointer">
+                                        <span class="material-symbols-outlined text-base">arrow_back</span>
+                                        <span>Back</span>
+                                    </button>
+                                    ${entry.photoData
+                                        ? `<img src="${escapeHtml(entry.photoData)}" class="size-12 rounded-xl object-cover border border-blue-500/30 shrink-0">`
+                                        : `<div class="size-12 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black text-lg shrink-0">${escapeHtml((entry.customerName[0] || '?').toUpperCase())}</div>`}
+                                    <div>
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <h2 class="text-base md:text-lg font-black text-slate-900 dark:text-white">${escapeHtml(entry.customerName)}</h2>
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-black bg-blue-500/15 text-blue-500">${escapeHtml(entry.accountId)}</span>
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${entry.isCleared ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}">${escapeHtml(acc.status || 'ACTIVE')}</span>
+                                        </div>
+                                        <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                                            ${entry.customerCode ? `ID: ${escapeHtml(entry.customerCode)} • ` : ''}${entry.customerMobile ? `Ph: ${escapeHtml(entry.customerMobile)} • ` : ''}${escapeHtml(entry.productName)}${prod?.imei ? ` (IMEI: ${escapeHtml(prod.imei)})` : ''}
+                                        </p>
+                                        ${fullAddr ? `<p class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(fullAddr)}</p>` : ''}
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <a href="manage-emi.html#collection" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm flex items-center gap-1.5">
+                                        <span class="material-symbols-outlined text-sm">payments</span>
+                                        <span>Collect EMI</span>
+                                    </a>
+                                    <a href="manage-emi.html#schedule" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm flex items-center gap-1.5">
+                                        <span class="material-symbols-outlined text-sm">calendar_month</span>
+                                        <span>Open in Manage EMI</span>
+                                    </a>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
+                                <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                                    <span class="text-[9px] font-black uppercase text-amber-600 dark:text-amber-400 block">Dealer Paid Amount</span>
+                                    <span class="font-black font-mono text-sm text-amber-600 dark:text-amber-400">${formatINR(entry.dealerPaid)}</span>
+                                    <span class="text-[10px] text-slate-500 block truncate">${escapeHtml(entry.dealerName)} (${escapeHtml(entry.dealerModeLabel)})</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10">
+                                    <span class="text-[9px] font-black uppercase text-slate-500 block">Product / Down Pay</span>
+                                    <span class="font-black font-mono text-sm">${formatINR(acc.productPrice || 0)}</span>
+                                    <span class="text-[10px] text-emerald-500 block">DP: ${formatINR(acc.downPayment || 0)}</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10">
+                                    <span class="text-[9px] font-black uppercase text-slate-500 block">Finance Principal</span>
+                                    <span class="font-black font-mono text-sm">${formatINR(acc.financePrincipal || 0)}</span>
+                                    <span class="text-[10px] text-slate-500 block">${escapeHtml(acc.interestType || '')} @ ${acc.interestRate || 0}%</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10">
+                                    <span class="text-[9px] font-black uppercase text-slate-500 block">Total Payable</span>
+                                    <span class="font-black font-mono text-sm">${formatINR(acc.totalPayable || 0)}</span>
+                                    <span class="text-[10px] text-slate-500 block">${acc.tenure || entry.installments.length} EMIs (${escapeHtml(acc.frequency || 'MONTHLY')})</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                                    <span class="text-[9px] font-black uppercase text-emerald-600 dark:text-emerald-400 block">EMI Recovered</span>
+                                    <span class="font-black font-mono text-sm text-emerald-600 dark:text-emerald-400">${formatINR(entry.paidAmt)}</span>
+                                    <span class="text-[10px] text-slate-500 block">Prin: ${formatINR(acc.paidPrincipal || 0)}</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                                    <span class="text-[9px] font-black uppercase text-rose-600 dark:text-rose-400 block">Pending Balance</span>
+                                    <span class="font-black font-mono text-sm text-rose-600 dark:text-rose-400">${formatINR(entry.pendingAmt)}</span>
+                                    <span class="text-[10px] text-slate-500 block">${prod?.invoiceNumber ? `Inv: ${escapeHtml(prod.invoiceNumber)}` : (entry.dealerRef ? `Ref: ${escapeHtml(entry.dealerRef)}` : '')}</span>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    tableHead.innerHTML = `
+                        <tr>
+                            <th class="px-4 py-3 text-center w-12">#</th>
+                            <th class="px-4 py-3">Due Date</th>
+                            <th class="px-4 py-3 text-right">Principal</th>
+                            <th class="px-4 py-3 text-right">Interest</th>
+                            <th class="px-4 py-3 text-right">Total EMI</th>
+                            <th class="px-4 py-3 text-right">Paid</th>
+                            <th class="px-4 py-3 text-right">Remaining</th>
+                            <th class="px-4 py-3 text-center">Status</th>
+                        </tr>
+                    `;
+
+                    const startRow = `
+                        <tr class="bg-blue-500/5">
+                            <td class="px-4 py-3 text-center font-black text-blue-500">0</td>
+                            <td class="px-4 py-3 font-mono font-bold">${formatDateDisplay(entry.startDate)} <span class="ml-1 px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 text-[9px] font-black uppercase">Dealer Paid / Start</span></td>
+                            <td class="px-4 py-3 text-right font-mono text-slate-400">₹ 0</td>
+                            <td class="px-4 py-3 text-right font-mono text-slate-400">₹ 0</td>
+                            <td class="px-4 py-3 text-right font-mono font-bold text-amber-500">Dealer: ${formatINR(entry.dealerPaid)}</td>
+                            <td class="px-4 py-3 text-right font-mono text-emerald-500">DP: ${formatINR(entry.account.downPayment || 0)}</td>
+                            <td class="px-4 py-3 text-right font-mono font-black text-blue-500">${formatINR(entry.account.financePrincipal || 0)}</td>
+                            <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-500/15 text-blue-500">${escapeHtml(entry.dealerModeLabel)}</span></td>
+                        </tr>
+                    `;
+                    const todayIso = new Date().toISOString().split('T')[0];
+                    tableBody.innerHTML = startRow + (entry.installments.length === 0 ? '' : entry.installments.map(r => {
+                        const isLate = Number(r.remainingAmount || 0) > 0.01 && r.dueDate < todayIso;
+                        const st = isLate ? 'OVERDUE' : (r.status || 'PENDING');
+                        const badge = st === 'PAID' || st === 'FORECLOSED'
+                            ? 'bg-emerald-500/15 text-emerald-500'
+                            : st === 'PARTIAL' ? 'bg-amber-500/15 text-amber-500'
+                            : st === 'OVERDUE' ? 'bg-rose-500/15 text-rose-500'
+                            : 'bg-slate-500/15 text-slate-400';
+                        return `
+                            <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                                <td class="px-4 py-3 text-center font-mono font-black">${r.installmentNo}</td>
+                                <td class="px-4 py-3 font-mono">${formatDateDisplay(r.dueDate)}</td>
+                                <td class="px-4 py-3 text-right font-mono">${formatINR(r.principalComponent)}</td>
+                                <td class="px-4 py-3 text-right font-mono text-amber-500">${formatINR(r.interestComponent)}</td>
+                                <td class="px-4 py-3 text-right font-mono font-black">${formatINR(r.totalInstallment)}</td>
+                                <td class="px-4 py-3 text-right font-mono text-emerald-500">${formatINR(r.paidAmount)}</td>
+                                <td class="px-4 py-3 text-right font-mono font-black">${formatINR(r.remainingAmount)}</td>
+                                <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${badge}">${escapeHtml(st)}</span></td>
+                            </tr>
+                        `;
+                    }).join(''));
+                    return;
+                }
+            }
+
+            // Main Mobile Finance Pending Customer List
+            if (finHeader) finHeader.classList.add('hidden');
+            if (mainHeader) mainHeader.classList.remove('hidden');
+
+            tableHead.innerHTML = `
+                <tr>
+                    <th class="px-4 py-3.5 w-12 text-center">#</th>
+                    <th class="px-4 py-3.5 whitespace-nowrap">Start Date</th>
+                    <th class="px-4 py-3.5 whitespace-nowrap">Customer Name</th>
+                    <th class="px-4 py-3.5 whitespace-nowrap">Product & Dealer</th>
+                    <th class="px-4 py-3.5 text-right whitespace-nowrap">Dealer Paid</th>
+                    <th class="px-4 py-3.5 text-right whitespace-nowrap">EMI Paid</th>
+                    <th class="px-4 py-3.5 text-right whitespace-nowrap">Pending Balance</th>
+                    <th class="px-4 py-3.5 text-center whitespace-nowrap">Status</th>
+                    <th class="px-4 py-3.5 text-center whitespace-nowrap">Details</th>
+                </tr>
+            `;
+
+            const filteredFin = finEntries.filter(e => {
+                if (currentFilterStatus === 'ACTIVE' && e.isCleared) return false;
+                if (currentFilterStatus === 'CLEARED' && !e.isCleared) return false;
+                if (accountFilter !== 'ALL' && !e.dealerModeLabel.toLowerCase().includes(accountFilter.toLowerCase())) return false;
+                if (dateFilter && e.startDate !== dateFilter) return false;
+                if (searchVal) {
+                    const hay = `${e.customerName} ${e.customerMobile} ${e.customerCode} ${e.accountId} ${e.productName} ${e.dealerName} ${e.product?.imei || ''}`.toLowerCase();
+                    if (!hay.includes(searchVal)) return false;
+                }
+                return true;
+            });
+
+            const showingLabel = document.getElementById('showing-entries-label');
+            if (showingLabel) showingLabel.textContent = `Showing ${filteredFin.length} of ${finEntries.length} financed customers`;
+
+            if (filteredFin.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="px-6 py-12 text-center text-slate-400 font-semibold">
+                            <div class="flex flex-col items-center justify-center gap-2">
+                                <span class="material-symbols-outlined text-4xl text-slate-300 dark:text-slate-600">smartphone</span>
+                                <p class="text-sm">No Mobile Finance dealer-paid pending records found.</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tableBody.innerHTML = filteredFin.map((e, idx) => `
+                <tr onclick="openFinanceCustomerDetail('${escapeAttr(e.id)}')" class="cursor-pointer hover:bg-blue-50/70 dark:hover:bg-blue-500/5 transition-colors group" title="Click to view ${escapeHtml(e.customerName)}'s finance details">
+                    <td class="px-4 py-3.5 text-center text-slate-400 font-mono text-xs">${idx + 1}</td>
+                    <td class="px-4 py-3.5 whitespace-nowrap font-mono font-bold text-slate-700 dark:text-slate-200">${formatDateDisplay(e.startDate)}</td>
+                    <td class="px-4 py-3.5">
+                        <div class="flex items-center gap-2.5">
+                            ${e.photoData
+                                ? `<img src="${escapeHtml(e.photoData)}" class="size-8 rounded-lg object-cover border border-blue-500/20 shrink-0">`
+                                : `<div class="size-8 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black text-xs shrink-0">${escapeHtml((e.customerName[0] || '?').toUpperCase())}</div>`}
+                            <div>
+                                <div class="font-extrabold text-slate-900 dark:text-white group-hover:text-blue-500 transition-colors flex items-center gap-1">
+                                    <span class="underline decoration-dotted underline-offset-4">${escapeHtml(e.customerName)}</span>
+                                    <span class="material-symbols-outlined text-sm text-slate-400 group-hover:text-blue-500">chevron_right</span>
+                                </div>
+                                <div class="text-[10px] text-slate-500 font-mono">${escapeHtml(e.accountId)}${e.customerMobile ? ` · ${escapeHtml(e.customerMobile)}` : ''}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3.5">
+                        <div class="font-bold text-slate-800 dark:text-slate-200">${escapeHtml(e.productName)}</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">Dealer: <b>${escapeHtml(e.dealerName)}</b> · <span class="px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-500 font-bold uppercase">${escapeHtml(e.dealerModeLabel)}</span></div>
+                    </td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap font-mono font-black text-amber-600 dark:text-amber-400">${formatINR(e.dealerPaid)}</td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap font-mono font-bold text-emerald-600 dark:text-emerald-400">${formatINR(e.paidAmt)}</td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap font-mono font-black ${e.isCleared ? 'text-emerald-500' : 'text-rose-500'}">${formatINR(e.pendingAmt)}</td>
+                    <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${e.isCleared ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}">${e.isCleared ? 'Settled' : 'Pending Active'}</span>
+                    </td>
+                    <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                        <button type="button" class="px-2.5 py-1 rounded-lg bg-blue-600/15 text-blue-500 hover:bg-blue-600 hover:text-white text-[11px] font-bold cursor-pointer">View Details</button>
+                    </td>
+                </tr>
+            `).join('');
+            return;
+        }
+
+        if (finHeader) finHeader.classList.add('hidden');
 
         // If selectedCustomerKey no longer exists (e.g. all their txns deleted), return to main list
         if (selectedCustomerKey && !customerGroupsMap.has(selectedCustomerKey)) {
@@ -1143,6 +1574,7 @@
     window.setFilterStatus = (status) => {
         currentFilterStatus = status;
         selectedCustomerKey = null;
+        selectedFinanceAccId = null;
         document.querySelectorAll('.filter-tab').forEach(btn => {
             btn.className = "filter-tab px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-white transition-all";
         });
@@ -1434,12 +1866,39 @@
             const resM = document.getElementById('resolve-pending-modal');
             if (addM && !addM.classList.contains('hidden')) closeAddPendingModal();
             else if (resM && !resM.classList.contains('hidden')) closeResolveModal();
+            else if (selectedFinanceAccId) backToFinanceList();
             else if (selectedCustomerKey) backToCustomerList();
         }
     });
 
     // Export Excel
     window.exportToExcel = () => {
+        if (pendingCategory === 'finance') {
+            const finEntries = getFinanceEntries();
+            if (finEntries.length === 0) {
+                Swal.fire('No Data', 'No Mobile Finance pending records available to export.', 'info');
+                return;
+            }
+            const data = finEntries.map((e, idx) => ({
+                "S.No": idx + 1,
+                "Date": e.startDate,
+                "Account ID": e.accountId,
+                "Customer Name": e.customerName,
+                "Mobile": e.customerMobile,
+                "Product": e.productName,
+                "Dealer": e.dealerName,
+                "Dealer Mode": e.dealerModeLabel,
+                "Dealer Paid (Rs)": e.dealerPaid,
+                "EMI Paid (Rs)": e.paidAmt,
+                "Pending Balance (Rs)": e.pendingAmt,
+                "Status": e.isCleared ? 'Settled' : 'Pending Active'
+            }));
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Mobile_Finance_Pending");
+            XLSX.writeFile(wb, `Mobile_Finance_Pending_${new Date().toISOString().split('T')[0]}.xlsx`);
+            return;
+        }
         if (!allPendingTxns || allPendingTxns.length === 0) {
             Swal.fire('No Data', 'No pending records available to export.', 'info');
             return;
@@ -1467,6 +1926,36 @@
 
     // Export PDF
     window.exportToPDF = () => {
+        if (pendingCategory === 'finance') {
+            const finEntries = getFinanceEntries();
+            if (finEntries.length === 0) {
+                Swal.fire('No Data', 'No Mobile Finance pending records available to export.', 'info');
+                return;
+            }
+            const { jsPDF } = window.jspdf;
+            const docPDF = new jsPDF('p', 'pt', 'a4');
+            docPDF.setFontSize(16);
+            docPDF.text("BizPerform - Mobile Finance Pending Report", 40, 40);
+            docPDF.setFontSize(10);
+            docPDF.text(`Generated on: ${new Date().toLocaleString()}`, 40, 56);
+            docPDF.autoTable({
+                head: [['#', 'Date', 'Customer', 'Account / Product', 'Dealer Paid', 'EMI Paid', 'Pending']],
+                body: finEntries.map((e, idx) => [
+                    idx + 1,
+                    e.startDate,
+                    `${e.customerName}${e.customerMobile ? ' (' + e.customerMobile + ')' : ''}`,
+                    `${e.accountId} - ${e.productName}`,
+                    'Rs ' + e.dealerPaid.toLocaleString('en-IN'),
+                    'Rs ' + e.paidAmt.toLocaleString('en-IN'),
+                    'Rs ' + e.pendingAmt.toLocaleString('en-IN')
+                ]),
+                startY: 70,
+                theme: 'grid',
+                headStyles: { fillColor: [37, 99, 235] }
+            });
+            docPDF.save(`Mobile_Finance_Pending_${new Date().toISOString().split('T')[0]}.pdf`);
+            return;
+        }
         if (!allPendingTxns || allPendingTxns.length === 0) {
             Swal.fire('No Data', 'No pending records available to export.', 'info');
             return;
@@ -1519,7 +2008,11 @@
         if (icon) icon.textContent = isDark ? 'light_mode' : 'dark_mode';
         if (lbl) lbl.textContent = isDark ? 'Light Mode' : 'Dark Mode';
 
+        syncCategoryButtonsUI();
+        updatePendingKPIs();
+        renderPendingTable();
         fetchPendingTransactions();
+        fetchMobileFinancePendingData();
     }
 
     if (document.readyState === 'loading') {
