@@ -1127,6 +1127,22 @@ export async function recordEmiPayment(payload) {
         }
     }
 
+    // Repeat / rapid double-submit guard on same account
+    const acctPaySnap = await getDocs(query(collection(db, EMI_COLLECTIONS.payments), where('accountId', '==', accountId)));
+    const activeSameAcct = acctPaySnap.docs
+        .map(d => d.data())
+        .filter(p => !p.isReversal && p.status === 'POSTED' && round2(p.amount) === amount && p.mode === mode && p.paymentDate === paymentDate);
+    if (activeSameAcct.length > 0) {
+        const nowMs = Date.now();
+        const rapidDup = activeSameAcct.find(p => p.createdAt && (nowMs - Date.parse(p.createdAt)) < 60000);
+        if (rapidDup) {
+            throw new Error(`Duplicate entry blocked: An identical ₹${amount} (${mode}) payment (${rapidDup.receiptNo}) was just recorded.`);
+        }
+        if (!payload.allowDuplicateSameDay) {
+            throw new Error(`Duplicate entry blocked: ₹${amount} (${mode}) is already posted for ${paymentDate} (${activeSameAcct[0].receiptNo}). Confirm duplicate only if intentional.`);
+        }
+    }
+
     const nowIso = new Date().toISOString();
     const tsSec = Math.floor(Date.now() / 1000);
     let receiptData = null;

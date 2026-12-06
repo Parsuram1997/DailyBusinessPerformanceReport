@@ -170,6 +170,9 @@ export function renderCollectionView(container, ctx) {
             : (activeAccounts[0]?.id || '');
 
     let idempotencyKey = makeClientIdem();
+    let isCollecting = false;
+    const activePayCount = state.payments.filter(p => p.status === 'POSTED' && !p.isReversal).length;
+    let payHistoryFilter = activePayCount > 0 ? 'ACTIVE' : 'ALL';
 
     container.innerHTML = `
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -260,9 +263,15 @@ export function renderCollectionView(container, ctx) {
 
             <!-- Recent Payments & Protected Reversal Table -->
             <div class="xl:col-span-7 p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-base font-black text-slate-900 dark:text-white">Payment Transactions (${state.payments.length})</h3>
-                    <span class="text-[10px] font-bold text-slate-400">Payments are immutable; corrections use audit-logged Reversals</span>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">Payment Transactions (${state.payments.length})</h3>
+                        <span class="text-[10px] font-bold text-slate-400">Payments are immutable; reversed rows are dimmed for audit traceability</span>
+                    </div>
+                    <div class="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
+                        <button type="button" id="col-flt-active" class="px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer ${payHistoryFilter === 'ACTIVE' ? 'bg-blue-600 text-white' : 'text-slate-500'}">Active Only (${activePayCount})</button>
+                        <button type="button" id="col-flt-all" class="px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer ${payHistoryFilter === 'ALL' ? 'bg-blue-600 text-white' : 'text-slate-500'}">All History (${state.payments.length})</button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto max-h-[540px] overflow-y-auto">
                     <table class="w-full text-left text-xs border-collapse">
@@ -276,33 +285,7 @@ export function renderCollectionView(container, ctx) {
                                 <th class="py-2 px-2.5 text-right">Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="col-history-tbody" class="divide-y divide-slate-100 dark:divide-white/5">
-                            ${state.payments.length === 0 ? `<tr><td colspan="6" class="py-10 text-center text-slate-400 font-bold">No EMI payments collected yet.</td></tr>` : state.payments.map(p => `
-                                <tr class="hover:bg-blue-500/5">
-                                    <td class="py-2 px-2.5">
-                                        <div class="font-bold">${esc(p.paymentDate)}</div>
-                                        <div class="text-[10px] font-mono text-blue-500">${esc(p.receiptNo || p.paymentId)}</div>
-                                    </td>
-                                    <td class="py-2 px-2.5">
-                                        <div class="font-black text-slate-900 dark:text-white">${esc(p.customerName)}</div>
-                                        <div class="text-[10px] text-slate-500">${esc(p.accountCode)}</div>
-                                    </td>
-                                    <td class="py-2 px-2.5">
-                                        <span class="px-2 py-0.5 rounded text-[10px] font-black ${p.mode === 'CASH' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-blue-500/15 text-blue-500'}">${esc(p.mode)}${p.onlineAccount ? ` · ${esc(p.onlineAccount)}` : ''}</span>
-                                        ${p.dailyCashLinkId ? `<div class="text-[9px] ${p.mode === 'CASH' ? 'text-emerald-500' : 'text-blue-400'} font-bold mt-0.5">${p.mode === 'CASH' ? 'Daily Cash Linked' : 'Daily Online Linked'}</div>` : ''}
-                                        ${p.referenceNo ? `<div class="text-[9px] text-slate-400 font-mono">${esc(p.referenceNo)}</div>` : ''}
-                                    </td>
-                                    <td class="py-2 px-2.5 text-right font-mono font-black ${p.amount < 0 ? 'text-rose-500' : 'text-emerald-500'}">${formatINR(p.amount)}</td>
-                                    <td class="py-2 px-2.5 text-center">
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${p.status === 'REVERSED' || p.isReversal ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'}">${p.isReversal ? 'REV ENTRY' : esc(p.status)}</span>
-                                    </td>
-                                    <td class="py-2 px-2.5 text-right space-x-1 whitespace-nowrap">
-                                        ${p.receiptNo ? `<button data-view-rcpt="${esc(p.receiptNo)}" class="px-2 py-1 rounded bg-blue-600/15 text-blue-500 text-[10px] font-bold cursor-pointer">Receipt</button>` : ''}
-                                        ${isAdmin && p.status === 'POSTED' && !p.isReversal ? `<button data-rev-pay="${esc(p.id)}" class="px-2 py-1 rounded bg-rose-500/15 text-rose-500 hover:bg-rose-500 hover:text-white text-[10px] font-bold cursor-pointer">Reverse</button>` : ''}
-                                    </td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
+                        <tbody id="col-history-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
                     </table>
                 </div>
             </div>
@@ -379,25 +362,142 @@ export function renderCollectionView(container, ctx) {
         });
     });
 
+    const drawHistoryTable = () => {
+        const tbody = document.getElementById('col-history-tbody');
+        const fltActive = document.getElementById('col-flt-active');
+        const fltAll = document.getElementById('col-flt-all');
+        if (fltActive) fltActive.className = `px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer ${payHistoryFilter === 'ACTIVE' ? 'bg-blue-600 text-white' : 'text-slate-500'}`;
+        if (fltAll) fltAll.className = `px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer ${payHistoryFilter === 'ALL' ? 'bg-blue-600 text-white' : 'text-slate-500'}`;
+        if (!tbody) return;
+
+        const visiblePayments = payHistoryFilter === 'ACTIVE'
+            ? state.payments.filter(p => p.status === 'POSTED' && !p.isReversal)
+            : state.payments;
+
+        if (visiblePayments.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 font-bold">${payHistoryFilter === 'ACTIVE' ? 'No active posted EMI payments. Switch to "All History" to view reversed records.' : 'No EMI payments collected yet.'}</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = visiblePayments.map(p => {
+            const isRev = p.status === 'REVERSED' || p.isReversal;
+            return `
+                <tr class="${isRev ? 'opacity-60 hover:opacity-100' : ''} hover:bg-blue-500/5 transition-opacity">
+                    <td class="py-2 px-2.5">
+                        <div class="font-bold">${esc(p.paymentDate)}</div>
+                        <div class="text-[10px] font-mono text-blue-500">${esc(p.receiptNo || p.paymentId)}</div>
+                        ${p.isReversal && p.notes ? `<div class="text-[9px] text-rose-400 truncate max-w-[175px]">${esc(p.notes)}</div>` : ''}
+                    </td>
+                    <td class="py-2 px-2.5">
+                        <div class="font-black text-slate-900 dark:text-white">${esc(p.customerName)}</div>
+                        <div class="text-[10px] text-slate-500">${esc(p.accountCode)}</div>
+                    </td>
+                    <td class="py-2 px-2.5">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-black ${p.mode === 'CASH' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-blue-500/15 text-blue-500'}">${esc(p.mode)}${p.onlineAccount ? ` · ${esc(p.onlineAccount)}` : ''}</span>
+                        ${p.dailyCashLinkId ? `<div class="text-[9px] ${p.mode === 'CASH' ? 'text-emerald-500' : 'text-blue-400'} font-bold mt-0.5">${p.mode === 'CASH' ? 'Daily Cash Linked' : 'Daily Online Linked'}</div>` : ''}
+                        ${p.referenceNo ? `<div class="text-[9px] text-slate-400 font-mono">${esc(p.referenceNo)}</div>` : ''}
+                    </td>
+                    <td class="py-2 px-2.5 text-right font-mono font-black ${p.amount < 0 ? 'text-rose-500' : 'text-emerald-500'}">${formatINR(p.amount)}</td>
+                    <td class="py-2 px-2.5 text-center">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isRev ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'}">${p.isReversal ? 'REV ENTRY' : esc(p.status)}</span>
+                    </td>
+                    <td class="py-2 px-2.5 text-right space-x-1 whitespace-nowrap">
+                        ${p.receiptNo ? `<button data-view-rcpt="${esc(p.receiptNo)}" class="px-2 py-1 rounded bg-blue-600/15 text-blue-500 text-[10px] font-bold cursor-pointer">Receipt</button>` : ''}
+                        ${isAdmin && p.status === 'POSTED' && !p.isReversal ? `<button data-rev-pay="${esc(p.id)}" class="px-2 py-1 rounded bg-rose-500/15 text-rose-500 hover:bg-rose-500 hover:text-white text-[10px] font-bold cursor-pointer">Reverse</button>` : ''}
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        tbody.querySelectorAll('[data-view-rcpt]').forEach(b => {
+            b.onclick = () => {
+                const rcpt = state.receipts.find(x => x.receiptNo === b.dataset.viewRcpt);
+                if (rcpt) showReceiptModal(rcpt);
+            };
+        });
+
+        tbody.querySelectorAll('[data-rev-pay]').forEach(b => {
+            b.onclick = async () => {
+                if (b.disabled) return;
+                const { value: reason } = await Swal.fire({
+                    title: 'Reverse EMI Payment?',
+                    text: 'This creates an accounting reversal entry and also reverses Daily Cash / Online if linked.',
+                    input: 'text',
+                    inputPlaceholder: 'Enter mandatory reversal reason...',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#e11d48',
+                    inputValidator: (v) => (!v || v.trim().length < 4) ? 'Reason (min 4 chars) is required.' : null
+                });
+                if (!reason) return;
+                b.disabled = true;
+                try {
+                    await reverseEmiPayment(b.dataset.revPay, reason);
+                    await reloadAll();
+                    Swal.fire({ icon: 'success', title: 'Payment Reversed', timer: 1500, showConfirmButton: false });
+                    renderCollectionView(container, ctx);
+                } catch (err) {
+                    b.disabled = false;
+                    Swal.fire('Reversal Error', err.message, 'error');
+                }
+            };
+        });
+    };
+
+    document.getElementById('col-flt-active')?.addEventListener('click', () => { payHistoryFilter = 'ACTIVE'; drawHistoryTable(); });
+    document.getElementById('col-flt-all')?.addEventListener('click', () => { payHistoryFilter = 'ALL'; drawHistoryTable(); });
+    drawHistoryTable();
+
     document.getElementById('emi-collect-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (isCollecting) return;
         const btn = document.getElementById('col-submit-btn');
-        btn.disabled = true;
+        if (btn?.disabled) return;
+
+        const mode = document.querySelector('input[name="col-mode"]:checked')?.value || 'CASH';
+        const onlineAccount = mode === 'ONLINE' ? (document.getElementById('col-online-account')?.value || '') : '';
+        const paymentDate = document.getElementById('col-date').value;
+        const amtVal = round2(amtInp.value);
+
+        // Check same-day identical active payment BEFORE calling recordEmiPayment
+        let allowDuplicateSameDay = false;
+        const existingDup = state.payments.find(p =>
+            !p.isReversal && p.status === 'POSTED' &&
+            p.accountId === accSel.value &&
+            p.paymentDate === paymentDate &&
+            round2(p.amount) === amtVal &&
+            p.mode === mode
+        );
+        if (existingDup) {
+            const conf = await Swal.fire({
+                icon: 'warning',
+                title: 'Repeat Entry Warning!',
+                text: `${formatINR(amtVal)} (${mode}) is ALREADY posted on ${paymentDate} (${existingDup.receiptNo}). Are you sure you want to record a second identical payment?`,
+                showCancelButton: true,
+                confirmButtonText: 'Yes, Record Second Payment',
+                cancelButtonText: 'No, Cancel',
+                confirmButtonColor: '#d97706'
+            });
+            if (!conf.isConfirmed) return;
+            allowDuplicateSameDay = true;
+        }
+
+        isCollecting = true;
+        if (btn) btn.disabled = true;
         try {
-            const mode = document.querySelector('input[name="col-mode"]:checked')?.value || 'CASH';
-            const onlineAccount = mode === 'ONLINE' ? (document.getElementById('col-online-account')?.value || '') : '';
             const receipt = await recordEmiPayment({
                 idempotencyKey,
                 accountId: accSel.value,
-                amount: amtInp.value,
+                amount: amtVal,
                 mode,
                 onlineAccount,
-                paymentDate: document.getElementById('col-date').value,
+                paymentDate,
                 referenceNo: document.getElementById('col-ref')?.value || '',
                 bankOrUpiName: onlineAccount,
                 notes: document.getElementById('col-notes')?.value || '',
                 isForeclosure: foreChk.checked,
-                foreclosureFeePercent: settings.foreclosureFeePercent || 0
+                foreclosureFeePercent: settings.foreclosureFeePercent || 0,
+                allowDuplicateSameDay
             });
             idempotencyKey = makeClientIdem();
             await reloadAll();
@@ -406,39 +506,9 @@ export function renderCollectionView(container, ctx) {
         } catch (err) {
             Swal.fire('Collection Error', err.message, 'error');
         } finally {
+            isCollecting = false;
             if (btn) btn.disabled = false;
         }
-    });
-
-    container.querySelectorAll('[data-view-rcpt]').forEach(b => {
-        b.onclick = () => {
-            const rcpt = state.receipts.find(x => x.receiptNo === b.dataset.viewRcpt);
-            if (rcpt) showReceiptModal(rcpt);
-        };
-    });
-
-    container.querySelectorAll('[data-rev-pay]').forEach(b => {
-        b.onclick = async () => {
-            const { value: reason } = await Swal.fire({
-                title: 'Reverse EMI Payment?',
-                text: 'This creates an accounting reversal entry and also reverses Daily Cash if paid in Cash.',
-                input: 'text',
-                inputPlaceholder: 'Enter mandatory reversal reason...',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#e11d48',
-                inputValidator: (v) => (!v || v.trim().length < 4) ? 'Reason (min 4 chars) is required.' : null
-            });
-            if (!reason) return;
-            try {
-                await reverseEmiPayment(b.dataset.revPay, reason);
-                await reloadAll();
-                Swal.fire({ icon: 'success', title: 'Payment Reversed', timer: 1500, showConfirmButton: false });
-                renderCollectionView(container, ctx);
-            } catch (err) {
-                Swal.fire('Reversal Error', err.message, 'error');
-            }
-        };
     });
 }
 

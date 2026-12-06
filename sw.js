@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v114'; // Automatic EMI Agreements System (Office + Customer A4 PDFs & Registry)
+const CACHE_NAME = 'biz-report-v115'; // Duplicate/repeat submission prevention + active payment filter
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS_TO_CACHE = [
   './pending-code.html',
   './manage-emi.html',
   './emi-app.js',
+  './emi-agreement.js',
   './emi-db.js',
   './emi-calc.js',
   './emi-security.js',

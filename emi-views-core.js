@@ -292,9 +292,12 @@ export function renderAddCustomerView(container, ctx) {
     let createFinanceEnabled = !c;
     let includeProductEnabled = !c;
 
-    // Session cache prevents orphan duplicate customer/product creation if user retries after downstream error
+    // Session cache prevents orphan duplicate customer/product/account creation if user retries after downstream error
     let sessionSavedCustomerId = null;
     let sessionSavedProductId = null;
+    let sessionCreatedAccount = null;
+    let sessionGeneratedAgreement = null;
+    let isUnifiedSubmitting = false;
 
     // Calculator state
     let customDueDates = [];
@@ -1443,8 +1446,11 @@ export function renderAddCustomerView(container, ctx) {
     // ---------- Unified Submit Flow (Pre-validate all -> Atomic sequential save -> Navigate) ----------
     document.getElementById('emi-unified-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (isUnifiedSubmitting) return;
         const btn = document.getElementById('unified-submit-btn');
-        btn.disabled = true;
+        if (btn?.disabled) return;
+        isUnifiedSubmitting = true;
+        if (btn) btn.disabled = true;
         try {
             // 1. Pre-validate Section 1 (Customer) before writing anything
             let custPayload = null;
@@ -1572,37 +1578,43 @@ export function renderAddCustomerView(container, ctx) {
                 sessionSavedProductId = resolvedPrdId;
             }
 
-            let createdAcc = null;
-            let generatedAgr = null;
+            let createdAcc = sessionCreatedAccount;
+            let generatedAgr = sessionGeneratedAgreement;
             let agrGenError = null;
             if (createFinanceEnabled) {
-                createdAcc = await createFinanceAccount({
-                    customerId: resolvedCustId,
-                    productId: resolvedPrdId,
-                    productPrice: priceInp.value,
-                    downPayment: dpInp.value,
-                    financePrincipal: prinInp.value,
-                    fees: financeFees,
-                    autoPay: autoPayPayload,
-                    locker: lockerPayload,
-                    dealerPayout: dealerPayload,
-                    interestType: intTypeSel.value,
-                    rateMode: rateModeSel.value,
-                    interestRate: rateInp.value,
-                    tenure: tenureInp.value,
-                    frequency: freqSel.value,
-                    startDate: startInp.value,
-                    firstDueDate: firstDueInp.value,
-                    customDueDay: dueDayInp.value || null,
-                    ...(isVariableMode ? { customDueDates, customAmounts } : {})
-                });
+                if (!createdAcc) {
+                    createdAcc = await createFinanceAccount({
+                        customerId: resolvedCustId,
+                        productId: resolvedPrdId,
+                        productPrice: priceInp.value,
+                        downPayment: dpInp.value,
+                        financePrincipal: prinInp.value,
+                        fees: financeFees,
+                        autoPay: autoPayPayload,
+                        locker: lockerPayload,
+                        dealerPayout: dealerPayload,
+                        interestType: intTypeSel.value,
+                        rateMode: rateModeSel.value,
+                        interestRate: rateInp.value,
+                        tenure: tenureInp.value,
+                        frequency: freqSel.value,
+                        startDate: startInp.value,
+                        firstDueDate: firstDueInp.value,
+                        customDueDay: dueDayInp.value || null,
+                        ...(isVariableMode ? { customDueDates, customAmounts } : {})
+                    });
+                    sessionCreatedAccount = createdAcc;
+                }
                 ctx.selectedAccountId = createdAcc.id;
-                try {
-                    generatedAgr = await generateAndSaveAgreementForAccount(createdAcc.id);
-                    ctx.selectedAgreementId = generatedAgr.agreement.id;
-                } catch (gErr) {
-                    console.error('[Agreement Auto-Gen]', gErr);
-                    agrGenError = gErr.message;
+                if (!generatedAgr) {
+                    try {
+                        generatedAgr = await generateAndSaveAgreementForAccount(createdAcc.id);
+                        sessionGeneratedAgreement = generatedAgr;
+                        ctx.selectedAgreementId = generatedAgr.agreement.id;
+                    } catch (gErr) {
+                        console.error('[Agreement Auto-Gen]', gErr);
+                        agrGenError = gErr.message;
+                    }
                 }
             }
 
@@ -1664,7 +1676,8 @@ export function renderAddCustomerView(container, ctx) {
         } catch (err) {
             Swal.fire('Validation / Save Error', err.message, 'error');
         } finally {
-            btn.disabled = false;
+            isUnifiedSubmitting = false;
+            if (btn) btn.disabled = false;
         }
     });
 }
