@@ -124,6 +124,19 @@ export function renderDashboardView(container, ctx) {
 
     const activeCustomerIds = new Set(activeAccounts.map(a => a.customerId));
 
+    // Processing & Setup Fees aggregations across finance accounts
+    const totalDocFee = round2(state.accounts.reduce((s, a) => s + Number(a.fees?.documentationFee || 0), 0));
+    const totalLockFee = round2(state.accounts.reduce((s, a) => s + Number(a.fees?.deviceLockFee || 0), 0));
+    const totalAutoFee = round2(state.accounts.reduce((s, a) => s + Number(a.fees?.autoCollectionFee || 0), 0));
+    const totalProcFee = round2(state.accounts.reduce((s, a) => s + Number(a.fees?.financeProcessingFee || 0), 0));
+    const totalAllFees = round2(state.accounts.reduce((s, a) => s + Number(a.totalFees ?? a.fees?.totalFees ?? 0), 0));
+    const upfrontFees = round2(state.accounts.filter(a => (a.fees?.feeTreatment || 'UPFRONT') === 'UPFRONT').reduce((s, a) => s + Number(a.totalFees ?? a.fees?.totalFees ?? 0), 0));
+    const financedFees = round2(state.accounts.filter(a => a.fees?.feeTreatment === 'FINANCE').reduce((s, a) => s + Number(a.totalFees ?? a.fees?.totalFees ?? 0), 0));
+    const docFeeCount = state.accounts.filter(a => Number(a.fees?.documentationFee || 0) > 0).length;
+    const lockFeeCount = state.accounts.filter(a => Number(a.fees?.deviceLockFee || 0) > 0).length;
+    const autoFeeCount = state.accounts.filter(a => Number(a.fees?.autoCollectionFee || 0) > 0).length;
+    const procFeeCount = state.accounts.filter(a => Number(a.fees?.financeProcessingFee || 0) > 0).length;
+
     // Build last 6 months collection series
     const monthBuckets = [];
     const now = new Date();
@@ -159,6 +172,11 @@ export function renderDashboardView(container, ctx) {
             ${kpiCard('Overdue Amount', formatINR(overdueAmount), 'warning', 'rose', `${overdueRows.length} overdue EMI(s)`)}
             ${kpiCard('Active Customers', String(activeCustomerIds.size), 'group', 'blue', `${state.customers.length} total registered`)}
             ${kpiCard('Closed Accounts', String(closedAccounts.length), 'task_alt', 'slate', `${activeAccounts.length} currently active`)}
+            ${kpiCard('Total Processing Fees', formatINR(totalAllFees), 'receipt_long', 'emerald', `Upfront: ${formatINR(upfrontFees)} · Financed: ${formatINR(financedFees)}`)}
+            ${kpiCard('Documentation Fee', formatINR(totalDocFee), 'description', 'blue', `${docFeeCount} account(s) · KYC & Agreement`)}
+            ${kpiCard('Mobile Lock / Security Fee', formatINR(totalLockFee), 'phonelink_lock', 'indigo', `${lockFeeCount} account(s) · Device Security`)}
+            ${kpiCard('Auto Collection Setup Fee', formatINR(totalAutoFee), 'autorenew', 'cyan', `${autoFeeCount} account(s) · eNACH / AutoPay`)}
+            ${kpiCard('Finance Processing Fee', formatINR(totalProcFee), 'settings', 'amber', `${procFeeCount} account(s) · Account Setup`)}
         </div>
 
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">

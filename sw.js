@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v123'; // Admin Trial Delete controls with Daily Txn & Daily Cash/Online rollback
+const CACHE_NAME = 'biz-report-v124'; // Add 5 Processing & Setup Fee KPI cards to EMI Dashboard
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
