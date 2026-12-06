@@ -24,14 +24,14 @@ import {
     recordAgreementPrintAudit,
     adminDeleteEmiPayment,
     adminClearAllTrialEmiData
-} from './emi-db.js';
+} from './emi-db.js?v=156';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
     generateReceiptPdf,
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js';
+} from './emi-agreement.js?v=156';
 
 function esc(str) {
     return String(str ?? '')

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v155'; // Place Borrower Photo inside full-width Section 1 KYC table box on Agreements
+const CACHE_NAME = 'biz-report-v156'; // Add Customer Signature & Acknowledgment box on every Agreement page + cache-bust EMI ES modules
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

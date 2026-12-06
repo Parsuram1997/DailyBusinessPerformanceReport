@@ -348,7 +348,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     curY += 4;
 
     const tableCommonOpts = {
-        margin: { top: 26, bottom: 18, left: margin, right: margin },
+        margin: { top: 26, bottom: 30, left: margin, right: margin },
         theme: 'grid',
         styles: { font: 'helvetica', fontSize: 9.4, cellPadding: 2.3, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
         headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.5 }
@@ -682,11 +682,44 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             doc.text(`Agreement No: ${snap.agreementNumber}   |   Borrower: ${snap.customer.name} (${snap.finance.accountCode})`, margin, 15.2);
         }
 
+        // Mandatory Per-Page Borrower Signature & Acknowledgment Strip above Footer (Pages 1..N)
+        const sigStripY = pageHeight - 28;
+        const sigBoxW = 54;
+        const ackTextW = contentWidth - sigBoxW - 3;
+
+        doc.setDrawColor(203, 213, 225);
+        doc.setFillColor(248, 250, 252);
+        doc.setLineWidth(0.28);
+        doc.roundedRect(margin, sigStripY, contentWidth, 12.5, 1.2, 1.2, 'FD');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.6);
+        doc.setTextColor(30, 58, 138);
+        doc.text(`BORROWER PAGE ACKNOWLEDGMENT (PAGE ${i} OF ${totalPages})`, margin + 2.5, sigStripY + 4.3);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.4);
+        doc.setTextColor(51, 65, 85);
+        const ackTxt = `I, ${snap.customer.name}, confirm that I have read, understood & accepted all details/clauses on this page.`;
+        doc.text(doc.splitTextToSize(ackTxt, ackTextW - 3), margin + 2.5, sigStripY + 8.3);
+
+        const sigX = margin + contentWidth - sigBoxW;
+        doc.setDrawColor(148, 163, 184);
+        doc.setFillColor(255, 255, 255);
+        doc.roundedRect(sigX, sigStripY + 1, sigBoxW - 1.5, 10.5, 1, 1, 'FD');
+        doc.setDrawColor(100, 116, 139);
+        doc.setLineWidth(0.22);
+        doc.line(sigX + 3, sigStripY + 8.1, sigX + sigBoxW - 4.5, sigStripY + 8.1);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.6);
+        doc.setTextColor(71, 85, 105);
+        doc.text('Customer / Borrower Sign', sigX + (sigBoxW - 1.5) / 2, sigStripY + 10.6, { align: 'center' });
+
         // Consistent institutional footer on EVERY page
-        const footY = pageHeight - 10;
+        const footY = pageHeight - 9;
         doc.setDrawColor(203, 213, 225);
         doc.setLineWidth(0.3);
-        doc.line(margin, footY - 4, pageWidth - margin, footY - 4);
+        doc.line(margin, footY - 3.8, pageWidth - margin, footY - 3.8);
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.2);
