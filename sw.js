@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v129'; // Add 2-category Pending modal & Mobile Finance Dealer-Paid Pending view
+const CACHE_NAME = 'biz-report-v130'; // Network-First for HTML & JS so UI updates appear immediately without stale SW cache
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -66,6 +66,24 @@ self.addEventListener('fetch', (event) => {
 
   // Skip API calls - always go to network for fresh data
   if (event.request.url.includes('/api/')) {
+    return;
+  }
+
+  // Network-First for HTML pages & JS scripts so UI updates appear immediately without stale SW cache
+  const urlPath = new URL(event.request.url).pathname;
+  const isPageOrScript = event.request.mode === 'navigate' || urlPath.endsWith('.html') || urlPath.endsWith('.js') || urlPath === '/';
+  if (isPageOrScript) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html')))
+    );
     return;
   }
 
