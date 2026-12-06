@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v154'; // Increase font sizes in EMI Agreement & Receipt PDFs for crisp readability
+const CACHE_NAME = 'biz-report-v155'; // Place Borrower Photo inside full-width Section 1 KYC table box on Agreements
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

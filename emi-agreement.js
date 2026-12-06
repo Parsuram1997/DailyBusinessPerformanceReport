@@ -356,53 +356,83 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
 
     const detectPdfImgFmt = (dataUri) => String(dataUri || '').toLowerCase().includes('image/png') ? 'PNG' : 'JPEG';
 
-    // ---------- 1. PARTIES & KYC TABLE (+ BORROWER PASSPORT PHOTO) ----------
+    // ---------- 1. PARTIES & KYC TABLE (+ BORROWER PASSPORT PHOTO INSIDE FULL-WIDTH TABLE) ----------
     const hasBorrowerPhoto = Boolean(snap.customer.photoData && snap.customer.photoData.startsWith('data:image/'));
-    const photoFrameW = 30;
-    const photoFrameH = 40;
-    const table1RightPad = hasBorrowerPhoto ? (margin + photoFrameW + 3) : margin;
+    const photoColW = hasBorrowerPhoto ? 34 : 0;
+    const sec1Cols = hasBorrowerPhoto ? 5 : 4;
+    const sec1Body = [
+        [
+            'Financier Name',
+            snap.financier.businessName,
+            'Agreement Number',
+            snap.agreementNumber,
+            ...(hasBorrowerPhoto ? [{ content: '', rowSpan: 5, styles: { fillColor: [248, 250, 252], cellWidth: photoColW } }] : [])
+        ],
+        ['Financier Contact', `${snap.financier.businessPhone || 'N/A'} | ${snap.financier.businessAddress || 'N/A'}`, 'Finance Account ID', `${snap.finance.accountCode} (${snap.agreementDate})`],
+        ['Borrower Name', `${snap.customer.name} (${snap.customer.customerCode})`, 'Mobile / Alt Mobile', `${snap.customer.mobile}${snap.customer.altMobile ? ' / ' + snap.customer.altMobile : ''}`],
+        ['Father / Guardian', snap.customer.guardianName || 'N/A', 'KYC Reference ID', snap.customer.kycRefId || 'On File'],
+        ['Masked PAN / Aadhaar', `PAN: ${snap.customer.maskedPan}  |  UID: ${snap.customer.maskedAadhaar}`, 'Full Address', snap.customer.address || 'N/A']
+    ];
 
     doc.autoTable({
         ...tableCommonOpts,
-        margin: { ...tableCommonOpts.margin, right: table1RightPad },
         startY: curY,
-        head: [['1. FINANCIER & BORROWER (CUSTOMER KYC) DETAILS', '', '', '']],
-        body: [
-            ['Financier Name', snap.financier.businessName, 'Agreement Number', snap.agreementNumber],
-            ['Financier Contact', `${snap.financier.businessPhone || 'N/A'} | ${snap.financier.businessAddress || 'N/A'}`, 'Finance Account ID', `${snap.finance.accountCode} (${snap.agreementDate})`],
-            ['Borrower Name', `${snap.customer.name} (${snap.customer.customerCode})`, 'Mobile / Alt Mobile', `${snap.customer.mobile}${snap.customer.altMobile ? ' / ' + snap.customer.altMobile : ''}`],
-            ['Father / Guardian', snap.customer.guardianName || 'N/A', 'KYC Reference ID', snap.customer.kycRefId || 'On File'],
-            ['Masked PAN / Aadhaar', `PAN: ${snap.customer.maskedPan}  |  UID: ${snap.customer.maskedAadhaar}`, 'Full Address', snap.customer.address || 'N/A']
-        ],
+        head: [[
+            '1. FINANCIER & BORROWER (CUSTOMER KYC) DETAILS',
+            '',
+            '',
+            '',
+            ...(hasBorrowerPhoto ? [''] : [])
+        ]],
+        body: sec1Body,
         didParseCell: (data) => {
-            if (data.section === 'head' && data.column.index === 0) data.cell.colSpan = 4;
+            if (data.section === 'head' && data.column.index === 0) data.cell.colSpan = sec1Cols;
             if (data.section === 'body' && (data.column.index === 0 || data.column.index === 2)) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fillColor = [248, 250, 252];
                 data.cell.styles.cellWidth = hasBorrowerPhoto ? 31 : 37;
             }
+            if (hasBorrowerPhoto && data.section === 'body' && data.column.index === 1) {
+                data.cell.styles.cellWidth = 44;
+            }
+            if (hasBorrowerPhoto && data.section === 'body' && data.column.index === 3) {
+                data.cell.styles.cellWidth = 42;
+            }
+        },
+        didDrawCell: (data) => {
+            if (hasBorrowerPhoto && data.section === 'body' && data.row.index === 0 && data.column.index === 4) {
+                const cell = data.cell;
+                const innerPad = 2.0;
+                const frameW = Math.min(cell.width - innerPad * 2, 30);
+                const frameH = Math.min(cell.height - innerPad * 2, 40);
+                const fx = cell.x + (cell.width - frameW) / 2;
+                const fy = cell.y + (cell.height - frameH) / 2;
+
+                doc.setDrawColor(148, 163, 184);
+                doc.setFillColor(255, 255, 255);
+                doc.setLineWidth(0.35);
+                doc.roundedRect(fx, fy, frameW, frameH, 1.5, 1.5, 'FD');
+                try {
+                    doc.addImage(
+                        snap.customer.photoData,
+                        detectPdfImgFmt(snap.customer.photoData),
+                        fx + 1.2,
+                        fy + 1.2,
+                        frameW - 2.4,
+                        Math.max(12, frameH - 7.8)
+                    );
+                } catch {
+                    // Skip invalid image data safely
+                }
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7.2);
+                doc.setTextColor(30, 58, 138);
+                doc.text('BORROWER PHOTO', fx + frameW / 2, fy + frameH - 2.1, { align: 'center' });
+            }
         }
     });
 
-    if (hasBorrowerPhoto) {
-        const px = pageWidth - margin - photoFrameW;
-        const py = curY;
-        doc.setDrawColor(148, 163, 184);
-        doc.setFillColor(248, 250, 252);
-        doc.setLineWidth(0.35);
-        doc.roundedRect(px, py, photoFrameW, photoFrameH, 1.5, 1.5, 'FD');
-        try {
-            doc.addImage(snap.customer.photoData, detectPdfImgFmt(snap.customer.photoData), px + 1.5, py + 1.5, photoFrameW - 3, photoFrameH - 9);
-        } catch {
-            // Skip invalid image data safely
-        }
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.4);
-        doc.setTextColor(30, 58, 138);
-        doc.text('BORROWER PHOTO', px + photoFrameW / 2, py + photoFrameH - 2.4, { align: 'center' });
-    }
-
-    const afterSec1Y = Math.max(doc.lastAutoTable.finalY, hasBorrowerPhoto ? (curY + photoFrameH) : 0);
+    const afterSec1Y = doc.lastAutoTable.finalY;
 
     // ---------- 2. PRODUCT & SECURITY LOCKER DETAILS ----------
     doc.autoTable({
