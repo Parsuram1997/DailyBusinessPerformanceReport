@@ -5,6 +5,7 @@ import {
     formatINR,
     getMinDownPayment,
     validateDownPayment,
+    buildNextInvoiceNumber,
     addFrequencyDate,
     calculateEmiSchedule,
     calculateEarlySettlement,
@@ -298,6 +299,7 @@ export function renderAddCustomerView(container, ctx) {
     const nextCustCode = c ? c.customerId : `EMI-C-${String(state.customers.length + 1).padStart(4, '0')}`;
     const availableProducts = state.products.filter(p => p.status === 'AVAILABLE');
     const today = formatDateISO(new Date());
+    const nextInvoiceNo = buildNextInvoiceNumber(state.products, today);
     const defaultFirstDue = addFrequencyDate(today, 1, settings.defaultFrequency || 'MONTHLY');
 
     let photoBase64 = c ? (c.photoData || '') : '';
@@ -541,8 +543,8 @@ export function renderAddCustomerView(container, ctx) {
                                 <input id="prd-serial" type="text" placeholder="Device Serial No" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-mono font-semibold">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Invoice Number</label>
-                                <input id="prd-invoice" type="text" placeholder="INV-..." class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold">
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Invoice Number (Auto)</label>
+                                <input id="prd-invoice" type="text" value="${esc(nextInvoiceNo)}" placeholder="Auto-generated if blank" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-mono font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Purchase Date *</label>
@@ -1021,6 +1023,8 @@ export function renderAddCustomerView(container, ctx) {
         editingProd = null;
         prdEditBanner.classList.add('hidden');
         prdEditBanner.classList.remove('flex');
+        const invEl = document.getElementById('prd-invoice');
+        if (invEl) invEl.value = nextInvoiceNo;
     });
     document.getElementById('prd-save-edit-only-btn')?.addEventListener('click', async () => {
         if (!editingProd) return;

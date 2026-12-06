@@ -40,6 +40,20 @@ export function validateDownPayment(productPrice, downPayment) {
     return { minDownPayment, percent, valid: true, error: '' };
 }
 
+export function buildNextInvoiceNumber(products = [], dateStr = '') {
+    const year = /^\d{4}/.test(String(dateStr || '')) ? String(dateStr).slice(0, 4) : String(new Date().getFullYear());
+    const prefix = `INV-${year}-`;
+    let maxSeq = Array.isArray(products) ? products.length : 0;
+    (products || []).forEach(p => {
+        const inv = String(p?.invoiceNumber || '');
+        if (inv.startsWith(prefix)) {
+            const seq = parseInt(inv.slice(prefix.length), 10);
+            if (Number.isInteger(seq) && seq > maxSeq) maxSeq = seq;
+        }
+    });
+    return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
+}
+
 export function formatINR(val) {
     const n = round2(val);
     const sign = n < 0 ? '-' : '';

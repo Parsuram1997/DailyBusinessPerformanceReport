@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v124'; // Add 5 Processing & Setup Fee KPI cards to EMI Dashboard
+const CACHE_NAME = 'biz-report-v125'; // Auto-generate Product Invoice Number (INV-YYYY-NNNN)
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

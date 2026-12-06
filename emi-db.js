@@ -19,6 +19,7 @@ import {
 import {
     round2,
     validateDownPayment,
+    buildNextInvoiceNumber,
     calculateEmiSchedule,
     calculateEarlySettlement,
     allocatePaymentToInstallments,
@@ -437,12 +438,15 @@ export async function saveProduct(payload, existingId = null) {
     const sellingPrice = round2(payload.sellingPrice || purchasePrice);
     const imei = String(payload.imei || '').trim();
     const serialNumber = String(payload.serialNumber || '').trim();
-    const invoiceNumber = String(payload.invoiceNumber || '').trim();
+    let invoiceNumber = String(payload.invoiceNumber || '').trim();
 
     if (!brand || !model || !category) throw new Error('Category, Brand, and Model are required.');
     if (purchasePrice < 0 || sellingPrice < 0) throw new Error('Product price cannot be negative.');
 
     const allProducts = await listProducts();
+    if (!invoiceNumber) {
+        invoiceNumber = buildNextInvoiceNumber(allProducts, payload.purchaseDate || todayISO());
+    }
     if (imei) {
         const dupImei = allProducts.find(p => p.imei && p.imei.toLowerCase() === imei.toLowerCase() && p.id !== existingId);
         if (dupImei) throw new Error(`Product ${dupImei.productId} (${dupImei.brand} ${dupImei.model}) already uses IMEI ${imei}.`);
