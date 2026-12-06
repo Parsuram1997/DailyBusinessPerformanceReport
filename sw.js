@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v140'; // Dark-themed confirmation modals before Create Finance & Collect EMI
+const CACHE_NAME = 'biz-report-v141'; // Full Customer + Product + Finance Account edit support
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -25,6 +25,7 @@ import {
     getCustomerKycDecrypted,
     saveProduct,
     createFinanceAccount,
+    updateFinanceAccount,
     adjustInstallmentScheduleRow,
     updateFinanceDeviceLockStatus,
     generateAndSaveAgreementForAccount,
@@ -307,15 +308,21 @@ export function renderAddCustomerView(container, ctx) {
     let addressDocBase64 = '';
 
     // Initial workflow modes:
-    // - If editingCustomer -> Edit Customer only by default (Product/Finance optional via toggle)
+    // - If editingCustomer -> load their linked Finance Account & Product automatically so Customer + Product + Finance all edit together
     // - If preselectCustomerId -> Existing Customer + Product + Finance ON
     // - If preselectProductId -> Product EXISTING + Finance ON
     // - Otherwise (fresh Add Customer) -> New Customer + New Product + Finance ON
+    const custAccounts = c ? (state.accounts || []).filter(a => a.customerId === c.id) : [];
+    const editingAcc = c
+        ? (custAccounts.find(a => a.id === ctx.editingAccountId) || custAccounts.find(a => a.status === 'ACTIVE') || custAccounts[0] || null)
+        : null;
+    const editingAccPaidTotal = editingAcc ? Number(editingAcc.paidTotal || 0) : 0;
+    const editingAccHasPayments = editingAccPaidTotal > 0.009;
     let custMode = (!c && ctx.preselectCustomerId) ? 'EXISTING' : 'NEW';
-    let prdMode = (ctx.preselectProductId && availableProducts.some(p => p.id === ctx.preselectProductId)) ? 'EXISTING' : 'NEW';
-    let editingProd = null;
-    let createFinanceEnabled = !c;
-    let includeProductEnabled = !c;
+    let prdMode = (!editingAcc && ctx.preselectProductId && availableProducts.some(p => p.id === ctx.preselectProductId)) ? 'EXISTING' : 'NEW';
+    let editingProd = editingAcc ? (state.products.find(p => p.id === editingAcc.productId) || null) : null;
+    let createFinanceEnabled = !c || Boolean(editingAcc);
+    let includeProductEnabled = !c || Boolean(editingAcc || editingProd);
 
     // Session cache prevents orphan duplicate customer/product/account creation if user retries after downstream error
     let sessionSavedCustomerId = null;
@@ -343,11 +350,19 @@ export function renderAddCustomerView(container, ctx) {
                         <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                             <span class="size-7 rounded-lg bg-blue-600 text-white text-xs font-black flex items-center justify-center">1</span>
                             <span class="material-symbols-outlined text-blue-500">person_add</span>
-                            ${c ? `Edit Customer (${esc(c.customerId)})` : 'Customer & KYC Details'}
+                            ${c ? (editingAcc ? `Edit Customer, Product & Finance (${esc(c.customerId)} · ${esc(editingAcc.accountId)})` : `Edit Customer (${esc(c.customerId)})`) : 'Customer & KYC Details'}
                         </h2>
                         <p class="text-xs text-slate-500 dark:text-slate-400">PAN, Aadhaar & KYC Documents are AES-GCM encrypted before saving to vault.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        ${c && custAccounts.length > 1 ? `
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-black uppercase text-amber-500">Editing Account:</span>
+                                <select id="edit-acc-switcher" class="rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400 px-2.5 py-1.5 text-xs font-black">
+                                    ${custAccounts.map(a => `<option value="${esc(a.id)}" ${editingAcc && editingAcc.id === a.id ? 'selected' : ''}>${esc(a.accountId)} · ${esc(a.productName)} (${esc(a.status)})</option>`).join('')}
+                                </select>
+                            </div>
+                        ` : ''}
                         ${!c ? `
                             <div class="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
                                 <button type="button" id="cust-mode-new" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer ${custBtnCls(custMode === 'NEW')}">+ New Customer</button>
@@ -1431,9 +1446,10 @@ export function renderAddCustomerView(container, ctx) {
         setReq('fin-first-due', createFinanceEnabled);
         if (!createFinanceEnabled) dpInp?.setCustomValidity('');
         const apActive = Boolean(createFinanceEnabled && apEnabledChk?.checked);
+        const hasPrevApAcct = Boolean(editingAcc?.autoPay?.accountNumberEncrypted || editingAcc?.autoPay?.maskedAccountNumber);
         apFieldsWrap?.classList.toggle('hidden', !apEnabledChk?.checked);
         apUpiWrap?.classList.toggle('hidden', apTypeSel?.value === 'ENACH');
-        setReq('fin-autopay-acct-no', apActive);
+        setReq('fin-autopay-acct-no', apActive && !hasPrevApAcct);
         setReq('fin-autopay-holder', apActive);
         lockerFieldsWrap?.classList.toggle('hidden', !lockerEnabledChk?.checked);
         dealerFieldsWrap?.classList.toggle('hidden', !dealerChk?.checked);
@@ -1445,6 +1461,11 @@ export function renderAddCustomerView(container, ctx) {
         if (c && !includeProductEnabled && !createFinanceEnabled) {
             if (submitLbl) submitLbl.textContent = 'Update Customer & KYC';
             if (hintEl) hintEl.textContent = 'Updates customer profile and encrypted KYC documents.';
+        } else if (c && editingAcc) {
+            if (submitLbl) submitLbl.textContent = 'Update Customer, Product & Finance Account';
+            if (hintEl) hintEl.textContent = editingAccHasPayments
+                ? `₹${editingAccPaidTotal.toLocaleString('en-IN')} EMI paid — Customer, Product, AutoPay & Locker update directly.`
+                : 'Updates Customer KYC, Product details, and Finance Schedule in one click.';
         } else if (createFinanceEnabled && custMode === 'NEW' && prdMode === 'NEW') {
             if (submitLbl) submitLbl.textContent = 'Save Customer, Product & Create Finance Account';
             if (hintEl) hintEl.textContent = 'All 3 sections save together in one click: Customer KYC → Product → EMI Schedule.';
@@ -1505,10 +1526,137 @@ export function renderAddCustomerView(container, ctx) {
 
     document.getElementById('unified-cancel-btn')?.addEventListener('click', () => {
         ctx.editingCustomer = null;
+        ctx.editingAccountId = null;
         ctx.preselectCustomerId = null;
         ctx.preselectProductId = null;
         navigate('customers');
     });
+
+    document.getElementById('edit-acc-switcher')?.addEventListener('change', (e) => {
+        ctx.editingAccountId = e.target.value;
+        renderAddCustomerView(container, ctx);
+    });
+
+    // Pre-fill Section 2 (Product) & Section 3 (Finance Account) when editing existing customer + loan
+    if (c && editingAcc) {
+        // Section 2 Product fields
+        const catSel = document.getElementById('prd-category');
+        const brandInp = document.getElementById('prd-brand');
+        const modelInp = document.getElementById('prd-model');
+        const imeiInp = document.getElementById('prd-imei');
+        const serialInp = document.getElementById('prd-serial');
+        const invInp = document.getElementById('prd-invoice');
+        const prdDateInp = document.getElementById('prd-date');
+        if (editingProd) {
+            if (catSel && editingProd.category) catSel.value = editingProd.category;
+            if (brandInp) brandInp.value = editingProd.brand || '';
+            if (modelInp) modelInp.value = editingProd.model || '';
+            if (imeiInp) imeiInp.value = editingProd.imei || '';
+            if (serialInp) serialInp.value = editingProd.serialNumber || '';
+            if (invInp) invInp.value = editingProd.invoiceNumber || '';
+            if (prdDateInp && editingProd.purchaseDate) prdDateInp.value = editingProd.purchaseDate;
+        } else if (editingAcc.productName) {
+            const parts = String(editingAcc.productName || '').trim().split(/\s+/);
+            if (catSel && editingAcc.productCategory) catSel.value = editingAcc.productCategory;
+            if (brandInp) brandInp.value = parts[0] || '';
+            if (modelInp) modelInp.value = parts.slice(1).join(' ') || parts[0] || '';
+            if (imeiInp) imeiInp.value = editingAcc.productImei || '';
+        }
+
+        // Section 3 Finance fields
+        dpTouched = true;
+        dealerAmtTouched = true;
+        apHolderTouched = Boolean(editingAcc.autoPay?.accountHolderName);
+        lockerDevTouched = Boolean(editingAcc.locker?.deviceId);
+
+        if (priceInp) priceInp.value = editingAcc.productPrice ?? '';
+        if (dpInp) dpInp.value = editingAcc.downPayment ?? '0';
+        if (intTypeSel && editingAcc.interestType) intTypeSel.value = editingAcc.interestType;
+        if (rateModeSel && editingAcc.rateMode) rateModeSel.value = editingAcc.rateMode;
+        if (rateInp && editingAcc.interestRate !== undefined) rateInp.value = editingAcc.interestRate;
+        if (tenureInp && editingAcc.tenure !== undefined) tenureInp.value = editingAcc.tenure;
+        if (freqSel && editingAcc.frequency) freqSel.value = editingAcc.frequency;
+        if (startInp && editingAcc.startDate) startInp.value = editingAcc.startDate;
+        if (firstDueInp && editingAcc.firstDueDate) firstDueInp.value = editingAcc.firstDueDate;
+        if (dueDayInp) dueDayInp.value = editingAcc.customDueDay || '';
+
+        // Fees
+        const f = editingAcc.fees || {};
+        const feePairs = [
+            [feeItems[0], f.documentationFee],
+            [feeItems[1], f.deviceLockFee],
+            [feeItems[2], f.autoCollectionFee],
+            [feeItems[3], f.financeProcessingFee]
+        ];
+        feePairs.forEach(([item, val]) => {
+            const num = round2(val || 0);
+            if (item?.chk) item.chk.checked = num > 0;
+            if (item?.amt) item.amt.value = String(num);
+        });
+        if (feeTreatSel && f.feeTreatment) feeTreatSel.value = f.feeTreatment;
+        if (feeModeSel && f.feePaymentMode) feeModeSel.value = f.feePaymentMode;
+        if (feeOnlineSel && f.feeOnlineAccount) feeOnlineSel.value = f.feeOnlineAccount;
+        if (feeRefInp) feeRefInp.value = f.feeReferenceNo || '';
+
+        // Variable schedule
+        if (editingAcc.isVariable && varToggle) {
+            isVariableMode = true;
+            varToggle.checked = true;
+            const existingRows = (state.installments || [])
+                .filter(i => i.accountId === editingAcc.id)
+                .sort((a, b) => (a.installmentNo || 0) - (b.installmentNo || 0));
+            if (existingRows.length > 0) {
+                customDueDates = existingRows.map(r => r.dueDate);
+                customAmounts = existingRows.map(r => r.totalInstallment);
+            }
+        }
+
+        // AutoPay
+        const ap = editingAcc.autoPay || {};
+        if (apEnabledChk) apEnabledChk.checked = Boolean(ap.enabled);
+        if (apTypeSel && ap.mandateType) apTypeSel.value = ap.mandateType;
+        const apStSel = document.getElementById('fin-autopay-status');
+        if (apStSel && ap.status && ap.status !== 'NONE') apStSel.value = ap.status;
+        if (apAcctInp) {
+            apAcctInp.value = '';
+            if (ap.maskedAccountNumber) {
+                apAcctInp.placeholder = `${ap.maskedAccountNumber} (Leave blank to keep)`;
+            }
+        }
+        if (apHolderInp) apHolderInp.value = ap.accountHolderName || c.name || '';
+        const apIfscInp = document.getElementById('fin-autopay-ifsc');
+        if (apIfscInp) apIfscInp.value = ap.bankIfsc || '';
+        const apUpiInp = document.getElementById('fin-autopay-upi-id');
+        if (apUpiInp) apUpiInp.value = ap.upiId || '';
+        const apRefInp = document.getElementById('fin-autopay-ref');
+        if (apRefInp) apRefInp.value = ap.mandateRef || '';
+
+        // Locker
+        const lk = editingAcc.locker || {};
+        if (lockerEnabledChk) lockerEnabledChk.checked = Boolean(lk.enabled);
+        if (lockerDevInp) lockerDevInp.value = lk.deviceId || editingProd?.imei || '';
+        const lkStSel = document.getElementById('fin-locker-status');
+        if (lkStSel && lk.status && lk.status !== 'DISABLED') lkStSel.value = lk.status;
+
+        // Dealer Payout
+        const dpObj = editingAcc.dealerPayout || {};
+        if (dealerChk) dealerChk.checked = Boolean(dpObj.enabled);
+        if (dealerAmtInp) dealerAmtInp.value = dpObj.enabled ? (dpObj.amount ?? '') : (editingAcc.basePrincipal ?? '');
+        if (dealerModeSel && dpObj.mode) dealerModeSel.value = dpObj.mode;
+        if (dealerOnlineSel && dpObj.onlineAccount) dealerOnlineSel.value = dpObj.onlineAccount;
+        const dealerRefInp = document.getElementById('fin-dealer-ref');
+        if (dealerRefInp) dealerRefInp.value = dpObj.referenceNo || '';
+        const dealerNameInp = document.getElementById('fin-dealer-name');
+        if (dealerNameInp) dealerNameInp.value = dpObj.dealerName || '';
+
+        // Inline banner if payments already posted
+        if (editingAccHasPayments && finBody) {
+            const noteBanner = document.createElement('div');
+            noteBanner.className = 'xl:col-span-12 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs font-bold text-amber-400 flex items-center gap-2';
+            noteBanner.innerHTML = `<span class="material-symbols-outlined text-base shrink-0">info</span><span>${formatINR(editingAccPaidTotal)} EMI payment(s) already posted on ${esc(editingAcc.accountId)}. Customer, Product, AutoPay, Safe Locker & Dealer Name/Ref can be edited directly; reverse payments first if you need to change Price, Interest Rate, Tenure, or Dealer Payout amount.</span>`;
+            finBody.prepend(noteBanner);
+        }
+    }
 
     syncSectionVisibility();
     if (prdMode === 'EXISTING') syncPriceFromProduct();
@@ -1634,8 +1782,11 @@ export function renderAddCustomerView(container, ctx) {
                     throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for upfront fees.');
                 }
                 if (autoPayPayload.enabled) {
+                    const hasExistingApAcct = Boolean(editingAcc?.autoPay?.accountNumberEncrypted || editingAcc?.autoPay?.maskedAccountNumber);
                     if (!autoPayPayload.accountHolderName.trim()) throw new Error('Account Holder Name is required when AutoPay is enabled.');
-                    if (autoPayPayload.accountNumber.replace(/\s+/g, '').length < 4) throw new Error('Valid Bank Account Number is required when AutoPay is enabled.');
+                    if (autoPayPayload.accountNumber.replace(/\s+/g, '').length < 4 && !(editingAcc && hasExistingApAcct && !autoPayPayload.accountNumber.trim())) {
+                        throw new Error('Valid Bank Account Number is required when AutoPay is enabled.');
+                    }
                 }
                 if (dealerPayload.enabled && dealerPayload.amount > 0 && dealerPayload.mode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(dealerPayload.onlineAccount)) {
                     throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for Shop/Dealer payout.');
@@ -1686,7 +1837,7 @@ export function renderAddCustomerView(container, ctx) {
                             <span class="size-9 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center border border-emerald-500/30">
                                 <span class="material-symbols-outlined text-xl">task_alt</span>
                             </span>
-                            <span class="text-xl font-black tracking-tight">${createFinanceEnabled ? 'Confirm Finance Creation' : 'Confirm Save'}</span>
+                            <span class="text-xl font-black tracking-tight">${editingAcc ? 'Confirm Update (Customer, Product & Finance)' : (createFinanceEnabled ? 'Confirm Finance Creation' : 'Confirm Save')}</span>
                         </div>
                         <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Please verify details before saving permanently</p>
                     </div>
@@ -1695,7 +1846,7 @@ export function renderAddCustomerView(container, ctx) {
                     <div class="text-left space-y-3 mt-1">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                                <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Customer (${custMode === 'NEW' ? 'New + KYC' : 'Existing'})</span>
+                                <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Customer (${c ? 'Edit' : (custMode === 'NEW' ? 'New + KYC' : 'Existing')})</span>
                                 <span class="block text-sm font-black text-slate-900 dark:text-white mt-0.5 truncate">${esc(custLabel)}</span>
                             </div>
                             <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
@@ -1723,9 +1874,11 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                             <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between gap-2 text-xs">
                                 <span class="font-bold text-emerald-600 dark:text-emerald-400">
-                                    ${dealerPayload?.enabled && dealerPayload.amount > 0
-                                        ? `Debits ${formatINR(dealerPayload.amount)} (${esc(dealerChannel)}) & adds to Mobile Finance Pending`
-                                        : 'Creates Finance Schedule & generates Office/Customer A4 Agreement PDFs'}
+                                    ${editingAcc
+                                        ? `Updates ${esc(editingAcc.accountId)} (${esc(dealerChannel)}) & syncs Mobile Finance Pending`
+                                        : (dealerPayload?.enabled && dealerPayload.amount > 0
+                                            ? `Debits ${formatINR(dealerPayload.amount)} (${esc(dealerChannel)}) & adds to Mobile Finance Pending`
+                                            : 'Creates Finance Schedule & generates Office/Customer A4 Agreement PDFs')}
                                 </span>
                                 <span class="font-mono font-black text-emerald-600 dark:text-emerald-400 shrink-0">${formatINR(previewCalc.totalPayable)} Total</span>
                             </div>
@@ -1733,7 +1886,7 @@ export function renderAddCustomerView(container, ctx) {
                     </div>
                 `,
                 showCancelButton: true,
-                confirmButtonText: createFinanceEnabled ? 'Confirm & Create Finance' : 'Confirm & Save',
+                confirmButtonText: editingAcc ? 'Confirm & Update All' : (createFinanceEnabled ? 'Confirm & Create Finance' : 'Confirm & Save'),
                 cancelButtonText: 'Cancel'
             });
             if (!confSave.isConfirmed) return;
@@ -1763,8 +1916,7 @@ export function renderAddCustomerView(container, ctx) {
             let agrGenError = null;
             if (createFinanceEnabled) {
                 if (!createdAcc) {
-                    setSubmitProgress(72, 'Creating Finance Account & Schedule');
-                    createdAcc = await createFinanceAccount({
+                    const finPayload = {
                         customerId: resolvedCustId,
                         productId: resolvedPrdId,
                         productPrice: priceInp.value,
@@ -1783,11 +1935,18 @@ export function renderAddCustomerView(container, ctx) {
                         firstDueDate: firstDueInp.value,
                         customDueDay: dueDayInp.value || null,
                         ...(isVariableMode ? { customDueDates, customAmounts } : {})
-                    });
+                    };
+                    if (editingAcc) {
+                        setSubmitProgress(72, 'Updating Finance Account & Schedule');
+                        createdAcc = await updateFinanceAccount(editingAcc.id, finPayload);
+                    } else {
+                        setSubmitProgress(72, 'Creating Finance Account & Schedule');
+                        createdAcc = await createFinanceAccount(finPayload);
+                    }
                     sessionCreatedAccount = createdAcc;
                 }
                 ctx.selectedAccountId = createdAcc.id;
-                if (!generatedAgr) {
+                if (!editingAcc && !generatedAgr) {
                     try {
                         setSubmitProgress(88, 'Generating A4 PDF Agreements');
                         await new Promise(r => setTimeout(r, 16));
@@ -1801,7 +1960,9 @@ export function renderAddCustomerView(container, ctx) {
                 }
             }
 
+            const wasEditingFinance = Boolean(editingAcc);
             ctx.editingCustomer = null;
+            ctx.editingAccountId = null;
             ctx.preselectCustomerId = null;
             ctx.preselectProductId = null;
             ctx.focusSection = null;
@@ -1810,7 +1971,19 @@ export function renderAddCustomerView(container, ctx) {
             setSubmitProgress(100, 'Completed');
 
             if (createdAcc) {
-                if (generatedAgr) {
+                if (wasEditingFinance) {
+                    const isDarkUpd = document.documentElement.classList.contains('dark');
+                    await Swal.fire({
+                        icon: 'success',
+                        title: 'Customer, Product & Finance Updated!',
+                        text: `${createdAcc.accountId} (${createdAcc.scheduleCount} EMIs) updated cleanly.`,
+                        background: isDarkUpd ? '#0f172a' : '#ffffff',
+                        color: isDarkUpd ? '#f8fafc' : '#0f172a',
+                        timer: 1800,
+                        showConfirmButton: false
+                    });
+                    navigate('schedule');
+                } else if (generatedAgr) {
                     const agrNo = generatedAgr.agreement.agreementNumber;
                     const isDark = document.documentElement.classList.contains('dark');
                     const res = await Swal.fire({
@@ -2032,6 +2205,8 @@ export function renderAllCustomersView(container, ctx) {
         tbody.querySelectorAll('[data-cust-edit]').forEach(b => {
             b.onclick = () => {
                 ctx.editingCustomer = state.customers.find(x => x.id === b.dataset.custEdit) || null;
+                ctx.editingAccountId = null;
+                ctx.focusSection = null;
                 navigate('add-customer');
             };
         });

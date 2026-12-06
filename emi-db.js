@@ -899,6 +899,426 @@ export async function createFinanceAccount(params) {
     return { id: accountDocId, accountId: accountCode, scheduleCount: calc.schedule.length, totalPayable: calc.totalPayable };
 }
 
+export async function updateFinanceAccount(accountDocId, params) {
+    const actor = requireAdminPermission('edit an existing finance account');
+    if (!accountDocId) throw new Error('Finance account ID is required for update.');
+    const settings = await getEmiSettings();
+
+    const accRefPre = doc(db, EMI_COLLECTIONS.accounts, accountDocId);
+    const accSnapPre = await getDoc(accRefPre);
+    if (!accSnapPre.exists()) throw new Error('Finance account not found.');
+    const prevAcc = accSnapPre.data();
+    const accountCode = prevAcc.accountId || accountDocId;
+
+    const rawFees = params.fees || {};
+    const documentationFee = round2(Math.max(0, Number(rawFees.documentationFee || 0)));
+    const deviceLockFee = round2(Math.max(0, Number(rawFees.deviceLockFee || 0)));
+    const autoCollectionFee = round2(Math.max(0, Number(rawFees.autoCollectionFee || 0)));
+    const financeProcessingFee = round2(Math.max(0, Number(rawFees.financeProcessingFee || 0)));
+    const totalFees = round2(documentationFee + deviceLockFee + autoCollectionFee + financeProcessingFee);
+    const feeTreatment = (rawFees.feeTreatment || 'UPFRONT').toUpperCase() === 'FINANCE' ? 'FINANCE' : 'UPFRONT';
+    const rawFeeMode = String(rawFees.feePaymentMode || 'CASH').toUpperCase();
+    const feePaymentMode = ['CASH', 'ONLINE', 'UPI', 'BANK'].includes(rawFeeMode) ? rawFeeMode : 'CASH';
+    const feeOnlineAccount = feePaymentMode === 'ONLINE' ? String(rawFees.feeOnlineAccount || '').trim() : '';
+    const feeReferenceNo = String(rawFees.feeReferenceNo || '').trim();
+
+    if (feeTreatment === 'UPFRONT' && totalFees > 0) {
+        if (feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(feeOnlineAccount)) {
+            throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for upfront fees.');
+        }
+        if ((feePaymentMode === 'UPI' || feePaymentMode === 'BANK') && !feeReferenceNo) {
+            throw new Error(`Reference / UTR Number is required when collecting upfront fees via ${feePaymentMode}.`);
+        }
+    }
+
+    const prodPrice = round2(params.productPrice || 0);
+    const downPay = round2(params.downPayment || 0);
+    if (prodPrice <= 0) throw new Error('Product Price must be greater than 0.');
+    const dpCheck = validateDownPayment(prodPrice, downPay);
+    if (!dpCheck.valid) throw new Error(dpCheck.error);
+
+    const basePrincipal = round2(Math.max(0, prodPrice - downPay));
+    const computedPrincipal = feeTreatment === 'FINANCE' ? round2(basePrincipal + totalFees) : basePrincipal;
+    const calcInput = { ...params, financePrincipal: computedPrincipal };
+
+    // AutoPay Mandate (keep existing encrypted account no if left blank on edit)
+    const rawAp = params.autoPay || {};
+    const autoPayEnabled = Boolean(rawAp.enabled);
+    const apMandateType = ['UPI_AUTOPAY', 'ENACH'].includes(String(rawAp.mandateType || 'UPI_AUTOPAY').toUpperCase())
+        ? String(rawAp.mandateType || 'UPI_AUTOPAY').toUpperCase()
+        : 'UPI_AUTOPAY';
+    const apAcctNo = String(rawAp.accountNumber || '').replace(/\s+/g, '');
+    const apHolder = String(rawAp.accountHolderName || '').trim();
+    const apIfsc = String(rawAp.bankIfsc || '').trim().toUpperCase();
+    const apUpiId = String(rawAp.upiId || '').trim();
+    const apMandateRef = String(rawAp.mandateRef || '').trim();
+    const apStatus = String(rawAp.status || 'REGISTERED').toUpperCase();
+    const hasPrevApAcct = Boolean(prevAcc.autoPay?.accountNumberEncrypted || prevAcc.autoPay?.maskedAccountNumber);
+
+    if (autoPayEnabled) {
+        if (!apHolder) throw new Error('Account Holder Name is required when AutoPay is enabled.');
+        if (!apAcctNo && !hasPrevApAcct) throw new Error('Valid Bank Account Number is required when AutoPay is enabled.');
+        if (apAcctNo && apAcctNo.length < 4) throw new Error('Valid Bank Account Number is required when AutoPay is enabled.');
+    }
+    const apAcctEncrypted = (autoPayEnabled && apAcctNo)
+        ? await encryptSensitive(apAcctNo)
+        : (autoPayEnabled ? (prevAcc.autoPay?.accountNumberEncrypted || '') : '');
+    const apMaskedAcct = (autoPayEnabled && apAcctNo)
+        ? maskAccountNumber(apAcctNo)
+        : (autoPayEnabled ? (prevAcc.autoPay?.maskedAccountNumber || '') : '');
+    const apLast4 = (autoPayEnabled && apAcctNo)
+        ? apAcctNo.slice(-4)
+        : (autoPayEnabled ? (prevAcc.autoPay?.accountNumberLast4 || '') : '');
+
+    // Safe EMI Locker
+    const rawLocker = params.locker || {};
+    const lockerEnabled = Boolean(rawLocker.enabled);
+    const lockerObj = {
+        enabled: lockerEnabled,
+        provider: String(rawLocker.provider || settings.lockerProvider || 'Safe EMI Locker').trim(),
+        deviceId: String(rawLocker.deviceId || '').trim(),
+        status: lockerEnabled ? (String(rawLocker.status || 'REGISTERED').toUpperCase()) : 'DISABLED',
+        autoLockOverdueDays: Number(rawLocker.autoLockOverdueDays ?? settings.lockerAutoLockOverdueDays ?? 5),
+        updatedAt: new Date().toISOString()
+    };
+
+    // Dealer / Shop Payout
+    const rawDealer = params.dealerPayout || {};
+    const dealerEnabled = Boolean(rawDealer.enabled);
+    const dealerAmount = round2(rawDealer.amount !== undefined && rawDealer.amount !== '' ? rawDealer.amount : basePrincipal);
+    const rawDealerMode = String(rawDealer.mode || 'CASH').toUpperCase();
+    const dealerMode = ['CASH', 'ONLINE'].includes(rawDealerMode) ? rawDealerMode : 'CASH';
+    const dealerOnlineAccount = dealerMode === 'ONLINE' ? String(rawDealer.onlineAccount || '').trim() : '';
+    const dealerName = String(rawDealer.dealerName || '').trim();
+    const dealerRef = String(rawDealer.referenceNo || '').trim();
+
+    if (dealerEnabled && dealerAmount > 0) {
+        if (dealerMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(dealerOnlineAccount)) {
+            throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for Shop/Dealer payout.');
+        }
+    }
+
+    const calc = calculateEmiSchedule(calcInput);
+    const custIdToUse = params.customerId || prevAcc.customerId;
+    const prodIdToUse = params.productId || prevAcc.productId;
+
+    const acctPaySnap = await getDocs(query(collection(db, EMI_COLLECTIONS.payments), where('accountId', '==', accountDocId)));
+    const activePayments = acctPaySnap.docs.map(d => d.data()).filter(p => !p.isReversal && p.status !== 'REVERSED');
+    const hasPayments = Number(prevAcc.paidTotal || 0) > 0.009 || activePayments.length > 0;
+
+    const priceChanged = round2(prevAcc.productPrice || 0) !== round2(calc.productPrice);
+    const dpChanged = round2(prevAcc.downPayment || 0) !== round2(calc.downPayment);
+    const rateChanged = round2(prevAcc.interestRate || 0) !== round2(calc.interestRate)
+        || (prevAcc.interestType || '') !== calc.interestType
+        || (prevAcc.rateMode || '') !== calc.rateMode;
+    const tenureChanged = Number(prevAcc.tenure || 0) !== Number(calc.tenure)
+        || (prevAcc.frequency || '') !== calc.frequency;
+    const feeChanged = round2(prevAcc.totalFees || 0) !== totalFees
+        || (prevAcc.fees?.feeTreatment || 'UPFRONT') !== feeTreatment;
+    const dealerCoreChanged = Boolean(prevAcc.dealerPayout?.enabled) !== dealerEnabled
+        || round2(prevAcc.dealerPayout?.amount || 0) !== (dealerEnabled ? dealerAmount : 0)
+        || (prevAcc.dealerPayout?.mode || '') !== (dealerEnabled ? dealerMode : '')
+        || (prevAcc.dealerPayout?.onlineAccount || '') !== (dealerEnabled ? dealerOnlineAccount : '');
+    const scheduleDateChanged = (params.startDate || prevAcc.startDate) !== prevAcc.startDate
+        || (params.firstDueDate || prevAcc.firstDueDate) !== prevAcc.firstDueDate;
+
+    if (hasPayments && (priceChanged || dpChanged || rateChanged || tenureChanged || feeChanged || dealerCoreChanged || scheduleDateChanged)) {
+        throw new Error(`EMI payments (${round2(prevAcc.paidTotal || 0)}) are already recorded on ${accountCode}. Reverse payments first to change Price, Down Payment, Rate, Tenure, Dates, or Dealer Payout (Customer, Product, Locker & AutoPay can be saved directly).`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const startDate = params.startDate || prevAcc.startDate || todayISO();
+
+    const feeSummaryObj = {
+        documentationFee,
+        deviceLockFee,
+        autoCollectionFee,
+        financeProcessingFee,
+        totalFees,
+        feeTreatment,
+        feePaymentMode: feeTreatment === 'UPFRONT' && totalFees > 0 ? feePaymentMode : '',
+        feeOnlineAccount: feeTreatment === 'UPFRONT' && totalFees > 0 && feePaymentMode === 'ONLINE' ? feeOnlineAccount : '',
+        feeReferenceNo: feeTreatment === 'UPFRONT' && totalFees > 0 ? feeReferenceNo : ''
+    };
+
+    const autoPayObj = {
+        enabled: autoPayEnabled,
+        mandateType: autoPayEnabled ? apMandateType : '',
+        accountHolderName: autoPayEnabled ? apHolder : '',
+        maskedAccountNumber: autoPayEnabled ? apMaskedAcct : '',
+        accountNumberLast4: autoPayEnabled ? apLast4 : '',
+        accountNumberEncrypted: apAcctEncrypted,
+        bankIfsc: autoPayEnabled ? apIfsc : '',
+        upiId: autoPayEnabled ? apUpiId : '',
+        mandateRef: autoPayEnabled ? apMandateRef : '',
+        status: autoPayEnabled ? apStatus : 'NONE'
+    };
+
+    const dealerPayoutObj = {
+        enabled: dealerEnabled,
+        amount: dealerEnabled ? dealerAmount : 0,
+        mode: dealerEnabled ? dealerMode : '',
+        onlineAccount: dealerEnabled ? dealerOnlineAccount : '',
+        dealerName: dealerEnabled ? dealerName : '',
+        referenceNo: dealerEnabled ? dealerRef : ''
+    };
+
+    const existingInsts = await listInstallmentsByAccount(accountDocId);
+
+    if (hasPayments) {
+        await runTransaction(db, async (tx) => {
+            const custSnap = await tx.get(doc(db, EMI_COLLECTIONS.customers, custIdToUse));
+            const prodSnap = await tx.get(doc(db, EMI_COLLECTIONS.products, prodIdToUse));
+            const accSnap = await tx.get(accRefPre);
+            if (!custSnap.exists()) throw new Error('Customer record not found.');
+            if (!prodSnap.exists()) throw new Error('Product record not found.');
+            if (!accSnap.exists()) throw new Error('Finance account not found.');
+            const cust = custSnap.data();
+            const prod = prodSnap.data();
+
+            tx.update(accRefPre, {
+                customerName: cust.name,
+                customerMobile: cust.mobile,
+                productName: `${prod.brand} ${prod.model}`,
+                productCategory: prod.category,
+                productImei: prod.imei || prod.serialNumber || '',
+                autoPay: autoPayObj,
+                locker: lockerObj,
+                'dealerPayout.dealerName': dealerEnabled ? dealerName : '',
+                'dealerPayout.referenceNo': dealerEnabled ? dealerRef : '',
+                notes: String(params.notes ?? prevAcc.notes ?? '').trim(),
+                updatedBy: actor.username,
+                updatedAt: nowIso
+            });
+
+            for (const row of existingInsts) {
+                tx.update(doc(db, EMI_COLLECTIONS.installments, row.id), {
+                    customerName: cust.name,
+                    customerMobile: cust.mobile,
+                    updatedAt: nowIso
+                });
+            }
+
+            const auditId = makeShortUid('AUD');
+            tx.set(doc(db, EMI_COLLECTIONS.auditLogs, auditId), {
+                id: auditId,
+                action: 'UPDATE_FINANCE_ACCOUNT',
+                entityType: 'emi_finance_accounts',
+                entityId: accountDocId,
+                summary: `Updated metadata on ${accountCode} (${cust.name} · ${prod.brand} ${prod.model})`,
+                actor: actor.username,
+                actorRole: actor.role,
+                timestamp: nowIso,
+                tsSeconds: Math.floor(Date.now() / 1000)
+            });
+        });
+        return { id: accountDocId, accountId: accountCode, scheduleCount: existingInsts.length, totalPayable: prevAcc.totalPayable, metadataOnly: true };
+    }
+
+    // Full schedule & daily-cash re-sync (when zero payments recorded yet)
+    const oldLinks = [];
+    for (const lid of [`link_disb_${accountDocId}`, `link_fee_${accountDocId}`]) {
+        const lSnap = await getDoc(doc(db, EMI_COLLECTIONS.dailyCashLinks, lid));
+        if (lSnap.exists()) oldLinks.push({ id: lSnap.id, ...lSnap.data() });
+    }
+    await revertDailyLinksAndTxns(oldLinks, {
+        extraDailyTxnIds: [`emi_disb_${accountDocId}`, `emi_fee_${accountDocId}`, `emi_fee_online_${accountDocId}`]
+    });
+
+    const shouldLinkFeeDaily = feeTreatment === 'UPFRONT' && totalFees > 0 && ['CASH', 'ONLINE'].includes(feePaymentMode) && settings.autoLinkDailyCash !== false;
+    const shouldLinkDealerDaily = dealerEnabled && dealerAmount > 0 && settings.autoLinkDailyCash !== false;
+    const existingEntryDocId = (shouldLinkFeeDaily || shouldLinkDealerDaily)
+        ? await findDailyEntryDocIdForDate(startDate)
+        : null;
+
+    await runTransaction(db, async (tx) => {
+        const custRef = doc(db, EMI_COLLECTIONS.customers, custIdToUse);
+        const prodRef = doc(db, EMI_COLLECTIONS.products, prodIdToUse);
+        const custSnap = await tx.get(custRef);
+        const prodSnap = await tx.get(prodRef);
+        const accSnap = await tx.get(accRefPre);
+
+        if (!custSnap.exists()) throw new Error('Selected customer record was not found.');
+        if (!prodSnap.exists()) throw new Error('Selected product record was not found.');
+        if (!accSnap.exists()) throw new Error('Finance account not found.');
+
+        const cust = custSnap.data();
+        const prod = prodSnap.data();
+
+        let entryRef = null;
+        let entrySnap = null;
+        if (existingEntryDocId) {
+            entryRef = doc(db, 'entries', existingEntryDocId);
+            entrySnap = await tx.get(entryRef);
+        }
+
+        if (prevAcc.productId && prevAcc.productId !== prod.id) {
+            tx.update(doc(db, EMI_COLLECTIONS.products, prevAcc.productId), {
+                status: 'AVAILABLE',
+                linkedAccountId: '',
+                linkedCustomerId: '',
+                updatedAt: nowIso
+            });
+        }
+        tx.update(prodRef, {
+            status: 'FINANCED',
+            linkedAccountId: accountCode,
+            linkedCustomerId: cust.id,
+            updatedAt: nowIso
+        });
+
+        tx.update(accRefPre, {
+            customerId: cust.id,
+            customerCode: cust.customerId,
+            customerName: cust.name,
+            customerMobile: cust.mobile,
+            productId: prod.id,
+            productCode: prod.productId,
+            productName: `${prod.brand} ${prod.model}`,
+            productCategory: prod.category,
+            productImei: prod.imei || prod.serialNumber || '',
+            interestType: calc.interestType,
+            rateMode: calc.rateMode,
+            interestRate: calc.interestRate,
+            tenure: calc.tenure,
+            frequency: calc.frequency,
+            productPrice: calc.productPrice,
+            downPayment: calc.downPayment,
+            basePrincipal,
+            totalFees,
+            fees: feeSummaryObj,
+            autoPay: autoPayObj,
+            locker: lockerObj,
+            dealerPayout: dealerPayoutObj,
+            financePrincipal: calc.financePrincipal,
+            totalInterest: calc.totalInterest,
+            totalPayable: calc.totalPayable,
+            installmentAmount: calc.installmentAmount,
+            outstandingPrincipal: calc.financePrincipal,
+            outstandingInterest: calc.totalInterest,
+            outstandingTotal: calc.totalPayable,
+            startDate,
+            firstDueDate: calc.schedule[0]?.dueDate || startDate,
+            customDueDay: params.customDueDay || null,
+            isVariable: calc.isVariable || false,
+            notes: String(params.notes ?? prevAcc.notes ?? '').trim(),
+            updatedBy: actor.username,
+            updatedAt: nowIso
+        });
+
+        for (const oldRow of existingInsts) {
+            tx.delete(doc(db, EMI_COLLECTIONS.installments, oldRow.id));
+        }
+        for (const row of calc.schedule) {
+            const instId = `${accountDocId}_inst_${String(row.installmentNo).padStart(3, '0')}`;
+            tx.set(doc(db, EMI_COLLECTIONS.installments, instId), {
+                id: instId,
+                accountId: accountDocId,
+                accountCode,
+                customerId: cust.id,
+                customerName: cust.name,
+                customerMobile: cust.mobile,
+                ...row,
+                lateFee: 0,
+                adjusted: false,
+                createdAt: nowIso,
+                updatedAt: nowIso
+            });
+        }
+
+        const entryMovements = [];
+        const tsSecBase = Math.floor(Date.now() / 1000);
+
+        if (shouldLinkFeeDaily) {
+            const feeTxnId = feePaymentMode === 'ONLINE' ? `emi_fee_online_${accountDocId}` : `emi_fee_${accountDocId}`;
+            tx.set(doc(db, 'daily_transactions', feeTxnId), buildDailyTxnRecord({
+                type: 'EMI_COLLECTION',
+                amount: totalFees,
+                mode: feePaymentMode,
+                onlineAccount: feeOnlineAccount,
+                referenceNo: feeReferenceNo,
+                note: `${cust.name} (${accountCode})`,
+                remark: `Upfront EMI Fees | Doc:₹${documentationFee} Lock:₹${deviceLockFee} Auto:₹${autoCollectionFee} Proc:₹${financeProcessingFee}`,
+                extraFields: { emiAccountId: accountDocId, emiAccountCode: accountCode },
+                date: startDate,
+                tsSec: tsSecBase + 1,
+                nowIso
+            }));
+            entryMovements.push({ delta: totalFees, mode: feePaymentMode, onlineAccount: feeOnlineAccount, affectIncome: true });
+            tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_fee_${accountDocId}`), {
+                id: `link_fee_${accountDocId}`,
+                paymentId: feeTxnId,
+                accountId: accountDocId,
+                direction: 'IN',
+                mode: feePaymentMode,
+                onlineAccount: feeOnlineAccount,
+                amount: totalFees,
+                date: startDate,
+                dailyTxnDocId: feeTxnId,
+                linkedEntryDocId: existingEntryDocId || null,
+                entryUpdated: Boolean(entrySnap && entrySnap.exists()),
+                createdBy: actor.username,
+                createdAt: nowIso
+            });
+        }
+
+        if (shouldLinkDealerDaily) {
+            const disbTxnId = `emi_disb_${accountDocId}`;
+            const shopChannelLabel = dealerMode === 'ONLINE' ? `ONLINE - ${dealerOnlineAccount}` : 'CASH';
+            tx.set(doc(db, 'daily_transactions', disbTxnId), buildDailyTxnRecord({
+                type: 'EMI_DISBURSEMENT',
+                amount: dealerAmount,
+                mode: dealerMode,
+                onlineAccount: dealerOnlineAccount,
+                referenceNo: dealerRef,
+                note: `Shop Payout: ${dealerName || 'Dealer'} (${accountCode} · ${cust.name})`,
+                remark: `Finance Amount Paid via ${shopChannelLabel} | ${prod.brand} ${prod.model}`,
+                extraFields: { emiAccountId: accountDocId, emiAccountCode: accountCode, customerId: cust.id, customerCode: cust.customerId, customerName: cust.name, dealerName, dealerAmount },
+                date: startDate,
+                tsSec: tsSecBase + 2,
+                nowIso
+            }));
+            entryMovements.push({ delta: -dealerAmount, mode: dealerMode, onlineAccount: dealerOnlineAccount, affectIncome: false });
+            tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_disb_${accountDocId}`), {
+                id: `link_disb_${accountDocId}`,
+                paymentId: disbTxnId,
+                accountId: accountDocId,
+                direction: 'OUT',
+                mode: dealerMode,
+                onlineAccount: dealerOnlineAccount,
+                amount: -dealerAmount,
+                date: startDate,
+                dailyTxnDocId: disbTxnId,
+                linkedEntryDocId: existingEntryDocId || null,
+                entryUpdated: Boolean(entrySnap && entrySnap.exists()),
+                createdBy: actor.username,
+                createdAt: nowIso
+            });
+        }
+
+        if (entryMovements.length > 0) {
+            applyMultiDailyEntryDeltas(tx, entrySnap, entryRef, entryMovements);
+        }
+
+        const auditId = makeShortUid('AUD');
+        tx.set(doc(db, EMI_COLLECTIONS.auditLogs, auditId), {
+            id: auditId,
+            action: 'UPDATE_FINANCE_ACCOUNT',
+            entityType: 'emi_finance_accounts',
+            entityId: accountDocId,
+            summary: `Updated finance ${accountCode} for ${cust.name} — ₹${calc.financePrincipal} (${calc.tenure} EMIs)`,
+            actor: actor.username,
+            actorRole: actor.role,
+            before: { financePrincipal: prevAcc.financePrincipal, totalPayable: prevAcc.totalPayable, tenure: prevAcc.tenure },
+            after: { financePrincipal: calc.financePrincipal, totalPayable: calc.totalPayable, tenure: calc.tenure },
+            timestamp: nowIso,
+            tsSeconds: Math.floor(Date.now() / 1000)
+        });
+    });
+
+    return { id: accountDocId, accountId: accountCode, scheduleCount: calc.schedule.length, totalPayable: calc.totalPayable, updated: true };
+}
+
 export async function updateFinanceDeviceLockStatus(accountId, nextStatus, reason = '') {
     const actor = requireAdminPermission('update Safe EMI Locker status');
     const valid = ['REGISTERED', 'UNLOCKED', 'LOCKED', 'DISABLED'];
