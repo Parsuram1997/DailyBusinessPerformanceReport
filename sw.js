@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v151'; // Sync Daily/Bank Pending opening live from daily_transactions across Daily Txn & Add Entry
+const CACHE_NAME = 'biz-report-v152'; // Make all portal pages and Manage EMI tabs fully mobile responsive
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

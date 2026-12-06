@@ -205,7 +205,7 @@ export function renderCollectionView(container, ctx) {
 
                     <div id="col-account-snapshot" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 space-y-1"></div>
 
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Collection Amount (₹) *</label>
                             <input id="col-amount" type="number" step="any" min="1" required class="w-full rounded-xl border border-blue-500/30 bg-blue-500/5 px-3 py-2 text-sm font-mono font-black text-blue-600 dark:text-blue-400">
@@ -232,7 +232,7 @@ export function renderCollectionView(container, ctx) {
                         <span>Cash mode auto-increases Daily Record Cash & creates one linked Daily Txn atomically.</span>
                     </div>
 
-                    <div id="col-online-fields" class="hidden grid-cols-2 gap-3">
+                    <div id="col-online-fields" class="hidden grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Online Account *</label>
                             <select id="col-online-account" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold">
@@ -243,7 +243,7 @@ export function renderCollectionView(container, ctx) {
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">UTR / Txn Reference</label>
                             <input id="col-ref" type="text" placeholder="Optional UTR / Ref" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-semibold">
                         </div>
-                        <div class="col-span-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-[11px] font-bold flex items-center gap-2">
+                        <div class="sm:col-span-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-[11px] font-bold flex items-center gap-2">
                             <span class="material-symbols-outlined text-base">account_balance_wallet</span>
                             <span>Online mode updates the selected Daily Record Online account & Txn — Daily Cash stays untouched.</span>
                         </div>
@@ -759,7 +759,7 @@ export function renderLedgerView(container, ctx) {
                     <span class="material-symbols-outlined text-blue-500">menu_book</span>
                     Customer EMI Ledger
                 </h2>
-                <select id="ldg-cust-sel" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-bold min-w-[240px]">
+                <select id="ldg-cust-sel" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-bold w-full sm:w-auto sm:min-w-[240px] max-w-full min-w-0">
                     <option value="ALL">All Customers & Accounts</option>
                     ${state.customers.map(c => `<option value="${esc(c.id)}" ${c.id === selectedCust ? 'selected' : ''}>${esc(c.name)} (${esc(c.customerId)})</option>`).join('')}
                 </select>
@@ -1033,10 +1033,10 @@ export function renderSettingsView(container, ctx) {
                     EMI Configuration & Financial Rules
                 </h2>
                 ${!isAdmin ? `<div class="p-3 rounded-xl bg-amber-500/10 text-amber-500 font-bold">Read-only view: Admin permission required to modify settings.</div>` : ''}
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Name</label><input id="set-biz-name" type="text" value="${esc(settings.businessName)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Phone</label><input id="set-biz-phone" type="text" value="${esc(settings.businessPhone)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
-                    <div class="col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Address</label><input id="set-biz-addr" type="text" value="${esc(settings.businessAddress)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
+                    <div class="sm:col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Address</label><input id="set-biz-addr" type="text" value="${esc(settings.businessAddress)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Interest Method</label><select id="set-int-type" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"><option value="REDUCING" ${settings.defaultInterestType==='REDUCING'?'selected':''}>Reducing Balance</option><option value="FLAT" ${settings.defaultInterestType==='FLAT'?'selected':''}>Flat Interest</option></select></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Rate Mode</label><select id="set-rate-mode" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"><option value="ANNUAL" ${settings.defaultRateMode==='ANNUAL'?'selected':''}>Annual %</option><option value="MONTHLY" ${settings.defaultRateMode==='MONTHLY'?'selected':''}>Monthly %</option></select></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Interest %</label><input id="set-rate" type="number" step="0.01" value="${esc(settings.defaultInterestRate)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold"></div>
@@ -1047,8 +1047,8 @@ export function renderSettingsView(container, ctx) {
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Mobile Lock Fee (₹)</label><input id="set-fee-lock" type="number" min="0" step="1" value="${esc(settings.defaultDeviceLockFee || 0)}" placeholder="100-200" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold"></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default AutoPay Setup Fee (₹)</label><input id="set-fee-auto" type="number" min="0" step="1" value="${esc(settings.defaultAutoCollectionFee || 0)}" placeholder="50-100" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold"></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Processing Fee (₹)</label><input id="set-fee-proc" type="number" min="0" step="1" value="${esc(settings.defaultFinanceProcessingFee || 0)}" placeholder="100-200" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold"></div>
-                    <div class="col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Fee Collection Mode</label><select id="set-fee-treat" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"><option value="UPFRONT" ${(settings.defaultFeeTreatment || 'UPFRONT') === 'UPFRONT' ? 'selected' : ''}>Collect Upfront (Separate from Loan)</option><option value="FINANCE" ${settings.defaultFeeTreatment === 'FINANCE' ? 'selected' : ''}>Add to Finance Principal</option></select></div>
-                    <div class="col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Receipt Footer Note</label><input id="set-footer" type="text" value="${esc(settings.receiptFooter)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
+                    <div class="sm:col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Fee Collection Mode</label><select id="set-fee-treat" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"><option value="UPFRONT" ${(settings.defaultFeeTreatment || 'UPFRONT') === 'UPFRONT' ? 'selected' : ''}>Collect Upfront (Separate from Loan)</option><option value="FINANCE" ${settings.defaultFeeTreatment === 'FINANCE' ? 'selected' : ''}>Add to Finance Principal</option></select></div>
+                    <div class="sm:col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Receipt Footer Note</label><input id="set-footer" type="text" value="${esc(settings.receiptFooter)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
                 </div>
                 <div class="space-y-2">
                     <label class="flex items-center gap-2 font-bold"><input id="set-auto-cash" type="checkbox" ${settings.autoLinkDailyCash !== false ? 'checked' : ''} class="rounded text-blue-600"> Auto-link Cash EMI Collections & Payouts with Daily Record</label>
@@ -1067,7 +1067,7 @@ export function renderSettingsView(container, ctx) {
                             <span>Enabled</span>
                         </label>
                     </div>
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Locker App / Provider Name</label>
                             <input id="set-locker-provider" type="text" value="${esc(settings.lockerProvider || 'Safe EMI Locker')}" placeholder="Safe EMI Locker" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-semibold">
@@ -1290,8 +1290,8 @@ export function renderAgreementsView(container, ctx) {
                         <div class="font-black text-slate-900 dark:text-white">Generate Agreement for Existing Finance Account</div>
                         <div class="text-[11px] text-slate-500">Creates unique EMI-AGR-YYYY-NNNNNN with Office Copy & Customer Copy from saved records.</div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <select id="agr-missing-acc-sel" class="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-semibold min-w-[260px]">
+                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto min-w-0">
+                        <select id="agr-missing-acc-sel" class="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-semibold w-full sm:w-auto sm:min-w-[260px] max-w-full min-w-0">
                             ${accountsWithoutAgr.map(a => `<option value="${esc(a.id)}">${esc(a.accountId)} · ${esc(a.customerName)} (${esc(a.productName)})</option>`).join('')}
                         </select>
                         <button type="button" id="agr-generate-btn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer flex items-center gap-1.5">

@@ -510,6 +510,40 @@ function initUnifiedMobileNav() {
                     overflow: hidden;
                     text-overflow: ellipsis;
                 }
+                /* Global Mobile PWA Responsive Guardrails */
+                html, body {
+                    max-width: 100vw !important;
+                    overflow-x: hidden !important;
+                }
+                main {
+                    max-width: 100vw !important;
+                    overflow-x: hidden !important;
+                    padding-bottom: 6.25rem !important;
+                }
+                main select,
+                main input:not([type="checkbox"]):not([type="radio"]),
+                main textarea {
+                    max-width: 100% !important;
+                    min-width: 0 !important;
+                    box-sizing: border-box;
+                }
+                .overflow-x-auto {
+                    max-width: 100%;
+                    -webkit-overflow-scrolling: touch;
+                }
+                div.swal2-popup {
+                    width: calc(100vw - 1.5rem) !important;
+                    max-width: 520px !important;
+                    padding: 1rem !important;
+                    border-radius: 1.25rem !important;
+                }
+                div.swal2-html-container {
+                    margin-left: 0 !important;
+                    margin-right: 0 !important;
+                    max-height: 72vh !important;
+                    overflow-y: auto !important;
+                    overflow-x: auto !important;
+                }
             }
             @media (min-width: 1024px) {
                 #mobile-all-menu-sheet { display: none !important; }

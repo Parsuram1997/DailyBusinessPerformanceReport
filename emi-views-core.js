@@ -612,7 +612,7 @@ export function renderAddCustomerView(container, ctx) {
 
                 <div id="fin-section-body" class="${createFinanceEnabled ? '' : 'hidden'} grid grid-cols-1 xl:grid-cols-12 gap-5">
                     <div class="xl:col-span-5 space-y-3 text-xs">
-                        <div class="grid grid-cols-3 gap-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Product Price (₹) *</label>
                                 <input id="fin-price" type="number" min="1" step="0.01" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
@@ -695,7 +695,7 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Interest Method *</label>
                                 <select id="fin-int-type" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
@@ -715,7 +715,7 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-3 gap-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Installments *</label>
                                 <input id="fin-tenure" type="number" min="1" max="360" value="${esc(settings.defaultTenure)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
@@ -736,7 +736,7 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Agreement Date</label>
                                 <input id="fin-start-date" type="date" value="${today}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
@@ -2494,10 +2494,10 @@ export function renderScheduleView(container, ctx) {
     const linkedAgr = (state.agreements || []).find(a => a.accountId === acc.id && a.status !== 'CANCELLED');
 
     container.innerHTML = `
-        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
+        <div class="p-3 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-3">
-                    <select id="sch-account-select" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-bold min-w-[260px]">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3 w-full lg:w-auto min-w-0">
+                    <select id="sch-account-select" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-bold w-full sm:w-auto sm:min-w-[260px] max-w-full min-w-0 truncate">
                         ${state.accounts.map(a => `<option value="${esc(a.id)}" ${a.id === selId ? 'selected' : ''}>${esc(a.accountId)} · ${esc(a.customerName)} (${esc(a.productName)}) [${esc(a.status)}]</option>`).join('')}
                     </select>
                     <span class="px-2.5 py-1 rounded-lg text-[10px] font-black ${acc.status === 'ACTIVE' ? 'bg-blue-500/15 text-blue-500' : 'bg-emerald-500/15 text-emerald-500'}">${esc(acc.status)}</span>
@@ -2514,7 +2514,7 @@ export function renderScheduleView(container, ctx) {
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 text-xs">
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">PRINCIPAL</div><div class="font-black font-mono text-sm">${formatINR(acc.financePrincipal)}</div></div>
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">TOTAL INTEREST</div><div class="font-black font-mono text-sm text-amber-500">${formatINR(acc.totalInterest)}</div></div>
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">PROCESSING FEES</div><div class="font-black font-mono text-sm text-cyan-400">${formatINR(acc.totalFees || 0)}</div><div class="text-[9px] text-slate-400">${esc(acc.fees?.feeTreatment || 'NONE')}</div></div>

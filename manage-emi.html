@@ -220,31 +220,31 @@
     <!-- Main EMI Workspace -->
     <main class="flex-1 flex flex-col min-w-0 overflow-y-auto pb-24 lg:pb-8 w-full">
         <!-- Sticky Top Header -->
-        <header class="sticky top-0 z-20 bg-white/85 dark:bg-[#0f172a]/90 backdrop-blur-md border-b border-blue-500/15 px-4 md:px-6 py-3 flex flex-col gap-3">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <div class="size-10 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-2xl">credit_score</span>
+        <header class="sticky top-0 z-20 bg-white/85 dark:bg-[#0f172a]/90 backdrop-blur-md border-b border-blue-500/15 px-3 sm:px-4 md:px-6 py-2 sm:py-3 flex flex-col gap-2 sm:gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div class="size-9 sm:size-10 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-xl sm:text-2xl">credit_score</span>
                     </div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h1 class="text-lg md:text-xl font-black text-slate-900 dark:text-white tracking-tight">Manage EMI Finance</h1>
-                            <span id="emi-role-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-600/15 text-blue-600 dark:text-blue-400 border border-blue-500/20">...</span>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <h1 class="text-base sm:text-lg md:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">Manage EMI Finance</h1>
+                            <span id="emi-role-badge" class="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-blue-600/15 text-blue-600 dark:text-blue-400 border border-blue-500/20">...</span>
                         </div>
                         <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium hidden sm:block">Customer KYC, Product Finance, Schedules, Daily Cash Synced Collections & Reports</p>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2">
-                    <button id="emi-refresh-btn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/10 hover:text-blue-500 border border-slate-200 dark:border-white/10 transition-all cursor-pointer">
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button id="emi-refresh-btn" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/10 hover:text-blue-500 border border-slate-200 dark:border-white/10 transition-all cursor-pointer">
                         <span class="material-symbols-outlined text-sm">sync</span>
                         <span class="hidden sm:inline">Refresh</span>
                     </button>
-                    <button onclick="window.emiNavigate('collection')" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/25 transition-all cursor-pointer">
+                    <button onclick="window.emiNavigate('collection')" class="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-black bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/25 transition-all cursor-pointer">
                         <span class="material-symbols-outlined text-sm">payments</span>
                         <span>Collect EMI</span>
                     </button>
-                    <button onclick="window.emiNavigate('add-customer')" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/20 transition-all cursor-pointer">
+                    <button onclick="window.emiNavigate('add-customer')" class="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/20 transition-all cursor-pointer">
                         <span class="material-symbols-outlined text-sm">add_card</span>
                         <span class="hidden sm:inline">New Customer & Finance</span>
                     </button>
@@ -258,7 +258,7 @@
         </header>
 
         <!-- Dynamic View Container -->
-        <div id="emi-view-container" class="p-4 md:p-6 w-full space-y-6">
+        <div id="emi-view-container" class="p-3 sm:p-4 md:p-6 w-full space-y-4 sm:space-y-6">
             <div class="flex flex-col items-center justify-center py-20 gap-3 text-slate-400">
                 <div class="size-10 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin"></div>
                 <p class="text-xs font-bold uppercase tracking-widest">Loading Manage EMI Portal...</p>
