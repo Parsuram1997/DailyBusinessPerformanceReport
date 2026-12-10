@@ -81,7 +81,7 @@ function renderSubnav() {
     nav.innerHTML = EMI_TABS.map(t => {
         const active = ctx.activeView === t.id;
         return `
-            <button data-emi-tab="${t.id}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+            <button data-emi-tab="${t.id}" class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 lg:shrink lg:flex-1 cursor-pointer ${
                 active
                     ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
                     : 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-blue-500/10 hover:text-blue-500 border border-slate-200/80 dark:border-white/5'

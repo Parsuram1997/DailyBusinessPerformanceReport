@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v161'; // Center Low Cash Alert modal, trigger strictly <20,000 for today, and persist Dismiss/Close Mark
+const CACHE_NAME = 'biz-report-v162'; // Stretch Manage EMI subnav tabs across full width on desktop while keeping mobile swipe
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
