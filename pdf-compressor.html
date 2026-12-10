@@ -100,7 +100,7 @@
 
     <!-- Sticky Glass Header -->
     <header class="sticky top-0 z-30 backdrop-blur-xl bg-white/85 dark:bg-[#0f172a]/85 border-b border-slate-200/80 dark:border-slate-800/80">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div class="w-full max-w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 <a href="index.html" class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors shrink-0" title="Back to Portal">
                     <span class="material-symbols-outlined text-[20px]">arrow_back</span>
@@ -126,16 +126,16 @@
         </div>
     </header>
 
-    <!-- Main Two-Column Responsive Workspace -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Main Full-Width Two-Column Responsive Workspace -->
+    <main class="w-full max-w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
 
-            <!-- LEFT COLUMN: Upload, Quality Controls, Compression & Download (5 cols) -->
-            <div class="lg:col-span-5 space-y-5 min-w-0">
+            <!-- LEFT COLUMN: Upload, Quality Controls, Compression & Download (4 cols on desktop) -->
+            <div class="lg:col-span-4 space-y-5 min-w-0">
 
                 <!-- 1. Dropzone Upload Card (visible when no file loaded) -->
                 <div id="upload-area"
-                    class="group relative rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 bg-white dark:bg-[#0f172a] p-7 sm:p-9 text-center cursor-pointer transition-all duration-200 shadow-sm hover:shadow-md">
+                    class="group relative rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 bg-white dark:bg-[#0f172a] px-6 py-8 sm:py-12 lg:py-20 text-center cursor-pointer transition-all duration-200 shadow-sm hover:shadow-md">
                     <div class="mx-auto w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-100 dark:border-indigo-500/25 flex items-center justify-center text-indigo-600 dark:text-indigo-400 mb-4 group-hover:scale-105 transition-transform">
                         <span class="material-symbols-outlined text-[30px]">picture_as_pdf</span>
                     </div>
@@ -383,8 +383,8 @@
                 </div>
             </div>
 
-            <!-- RIGHT COLUMN: REAL INTERACTIVE PDF PREVIEW PANE (7 cols) -->
-            <section id="preview-pane" class="lg:col-span-7 lg:sticky lg:top-20 min-w-0">
+            <!-- RIGHT COLUMN: REAL INTERACTIVE PDF PREVIEW PANE (8 cols on desktop) -->
+            <section id="preview-pane" class="lg:col-span-8 lg:sticky lg:top-20 min-w-0">
                 <div class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
 
                     <!-- Preview Header & Mode Switcher -->
@@ -460,7 +460,7 @@
                     </div>
 
                     <!-- Real PDF Canvas Viewport -->
-                    <div id="preview-viewport" class="pdf-stage-bg relative min-h-[380px] sm:min-h-[520px] lg:min-h-[560px] max-h-[70vh] overflow-auto thin-scroll flex items-center justify-center p-4 sm:p-6">
+                    <div id="preview-viewport" class="pdf-stage-bg relative min-h-[380px] sm:min-h-[540px] lg:min-h-[calc(100vh-11.5rem)] max-h-[calc(100vh-10.5rem)] overflow-auto thin-scroll flex items-center justify-center p-4 sm:p-6">
 
                         <!-- Empty State before file upload -->
                         <div id="preview-empty-state" class="max-w-sm text-center py-8 px-4">

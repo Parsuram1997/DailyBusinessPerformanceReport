@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v179'; // Widen PDF Credit/Debit & Details columns + compact padding so every PDF row stays <= 2 lines
+const CACHE_NAME = 'biz-report-v180'; // Make PDF Compressor full-width responsive workspace
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
