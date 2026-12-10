@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v166'; // Refresh latest GSTIN & business settings when regenerating Agreements/GST Bills
+const CACHE_NAME = 'biz-report-v167'; // Redesign PDF Compressor with real interactive live PDF preview & comparison
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
