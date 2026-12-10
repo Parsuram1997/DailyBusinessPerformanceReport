@@ -41,7 +41,7 @@ import {
     AGREEMENT_STATUSES,
     buildAgreementSnapshot,
     generateBothAgreementCopies
-} from './emi-agreement.js?v=163';
+} from './emi-agreement.js?v=166';
 
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',
@@ -2375,9 +2375,21 @@ export async function regenerateAgreementCopy(agreementId) {
 
     const nextVersion = Number(agr.version || 1) + 1;
     const nowIso = new Date().toISOString();
+    const latestSettings = await getEmiSettings().catch(() => ({}));
+    const prevFinancier = agr.snapshot?.financier || {};
+    const freshGstin = String(latestSettings?.gstin || latestSettings?.regNumber || prevFinancier.gstin || prevFinancier.regNumber || '').trim();
     const versionedSnapshot = {
         ...agr.snapshot,
-        version: nextVersion
+        version: nextVersion,
+        financier: {
+            ...prevFinancier,
+            businessName: String(latestSettings?.businessName || prevFinancier.businessName || 'BizPerform Electronics & Finance').trim(),
+            businessAddress: String(latestSettings?.businessAddress || prevFinancier.businessAddress || '').trim(),
+            businessPhone: String(latestSettings?.businessPhone || prevFinancier.businessPhone || '').trim(),
+            regNumber: String(latestSettings?.regNumber || prevFinancier.regNumber || '').trim(),
+            gstin: freshGstin,
+            gstRate: Number(latestSettings?.gstRate ?? prevFinancier.gstRate ?? 18)
+        }
     };
 
     const { officePdf, customerPdf } = await generateBothAgreementCopies(versionedSnapshot);
@@ -2433,6 +2445,7 @@ export async function regenerateAgreementCopy(agreementId) {
     batch.set(doc(db, EMI_COLLECTIONS.agreementDocuments, customerDocId), customerDocRecord);
     batch.update(ref, {
         version: nextVersion,
+        snapshot: versionedSnapshot,
         officeDocId,
         customerDocId,
         versionHistory: nextHistory,

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v165'; // Remove duplicate Add Customer & EMI Collection pills from Manage EMI subnav strip
+const CACHE_NAME = 'biz-report-v166'; // Refresh latest GSTIN & business settings when regenerating Agreements/GST Bills
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

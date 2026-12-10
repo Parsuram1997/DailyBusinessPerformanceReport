@@ -417,7 +417,7 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
         snap.financier.businessName,
         snap.financier.businessAddress || 'Principal Place of Business',
         snap.financier.businessPhone ? `Phone: ${snap.financier.businessPhone}` : '',
-        snap.financier.gstin ? `GSTIN: ${snap.financier.gstin}` : 'GSTIN: Composition / As Applicable'
+        snap.financier.gstin ? `GSTIN: ${snap.financier.gstin}` : 'GSTIN: Not Set (Add in EMI Settings)'
     ].filter(Boolean).join('\n');
 
     const buyerDetails = [

@@ -24,14 +24,14 @@ import {
     recordAgreementPrintAudit,
     adminDeleteEmiPayment,
     adminClearAllTrialEmiData
-} from './emi-db.js?v=163';
+} from './emi-db.js?v=166';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
     generateReceiptPdf,
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=163';
+} from './emi-agreement.js?v=166';
 
 function esc(str) {
     return String(str ?? '')
@@ -1105,7 +1105,7 @@ export function renderSettingsView(container, ctx) {
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Name</label><input id="set-biz-name" type="text" value="${esc(settings.businessName)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Phone</label><input id="set-biz-phone" type="text" value="${esc(settings.businessPhone)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
                     <div class="sm:col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Address</label><input id="set-biz-addr" type="text" value="${esc(settings.businessAddress)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
-                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business GSTIN / Reg. No</label><input id="set-gstin" type="text" value="${esc(settings.gstin || settings.regNumber || '')}" placeholder="e.g. 22ABCDE1234F1Z5" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-semibold uppercase"></div>
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Shop GSTIN Number (15-Digit · Shown on GST Bill)</label><input id="set-gstin" type="text" value="${esc(settings.gstin || settings.regNumber || '')}" placeholder="e.g. 22ABCDE1234F1Z5" class="w-full rounded-xl border border-blue-500/30 dark:border-blue-400/30 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold uppercase"></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">GST Bill Rate (% Incl.)</label><input id="set-gst-rate" type="number" min="0" max="28" step="0.1" value="${esc(settings.gstRate ?? 18)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold"></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Interest Method</label><select id="set-int-type" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"><option value="REDUCING" ${settings.defaultInterestType==='REDUCING'?'selected':''}>Reducing Balance</option><option value="FLAT" ${settings.defaultInterestType==='FLAT'?'selected':''}>Flat Interest</option></select></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Default Rate Mode</label><select id="set-rate-mode" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"><option value="ANNUAL" ${settings.defaultRateMode==='ANNUAL'?'selected':''}>Annual %</option><option value="MONTHLY" ${settings.defaultRateMode==='MONTHLY'?'selected':''}>Monthly %</option></select></div>
