@@ -11674,8 +11674,16 @@ if (submitBtn) {
         const form = document.getElementById('daily-txn-form');
         if (!tableBody) return;
 
+        const getTsSec = (ts) => (ts && ts.seconds) ? ts.seconds : (ts && typeof ts.toDate === 'function' ? Math.floor(ts.toDate().getTime() / 1000) : 0);
         const txns = [...allTxnsForDate];
-        txns.sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
+        txns.sort((a, b) => {
+            if (window.isAllTimeSearchMode) {
+                const dA = String(a.date || '');
+                const dB = String(b.date || '');
+                if (dA !== dB) return dB.localeCompare(dA);
+            }
+            return getTsSec(b.timestamp) - getTsSec(a.timestamp);
+        });
 
         // Calculate type-wise stats (Always based on ALL txns for the date)
         const stats = txns.reduce((acc, txn) => {
@@ -11798,6 +11806,11 @@ if (submitBtn) {
             txnsToRender = txnsToRender.slice(0, 10);
         }
 
+        let totalMatchedRangeRows = txnsToRender.length;
+        const pagBar = document.getElementById('date-range-pagination-bar');
+        const pagInfo = document.getElementById('date-range-pagination-info');
+        const showAllPagBtn = document.getElementById('date-range-show-all-btn');
+
         if (window.isAllTimeSearchMode) {
             const term = searchInput ? searchInput.value.toLowerCase().trim() : '';
             const keywords = term.split(/\s+/).filter(k => k.length > 0);
@@ -11825,16 +11838,32 @@ if (submitBtn) {
                         return fullText.includes(keyword);
                     });
                 });
-                txnsToRender = txnsToRender.slice(0, 500);
-                if (allTimeSearchCountBadge) {
-                    allTimeSearchCountBadge.innerText = `Found ${txnsToRender.length} transactions`;
-                }
-            } else {
-                txnsToRender = txnsToRender.slice(0, 100);
-                if (allTimeSearchCountBadge) {
-                    allTimeSearchCountBadge.innerText = `Showing latest 100 transactions (Total: ${txns.length})`;
+            }
+            totalMatchedRangeRows = txnsToRender.length;
+            const limitCount = Number.isFinite(window._dateRangeRenderLimit) ? Math.max(100, window._dateRangeRenderLimit) : (window._dateRangeRenderLimit === Infinity ? totalMatchedRangeRows : 300);
+            txnsToRender = txnsToRender.slice(0, limitCount);
+            if (allTimeSearchCountBadge) {
+                if (keywords.length > 0) {
+                    allTimeSearchCountBadge.innerText = totalMatchedRangeRows > txnsToRender.length
+                        ? `Showing ${txnsToRender.length} of ${totalMatchedRangeRows} matched transactions`
+                        : `Found ${totalMatchedRangeRows} transactions`;
+                } else {
+                    allTimeSearchCountBadge.innerText = totalMatchedRangeRows > txnsToRender.length
+                        ? `Showing latest ${txnsToRender.length} transactions (Total: ${totalMatchedRangeRows})`
+                        : `Showing all ${totalMatchedRangeRows} transactions`;
                 }
             }
+            if (pagBar) {
+                if (totalMatchedRangeRows > txnsToRender.length) {
+                    pagBar.classList.remove('hidden');
+                    if (pagInfo) pagInfo.textContent = `Showing ${txnsToRender.length} of ${totalMatchedRangeRows} transactions`;
+                    if (showAllPagBtn) showAllPagBtn.textContent = `Show All (${totalMatchedRangeRows})`;
+                } else {
+                    pagBar.classList.add('hidden');
+                }
+            }
+        } else if (pagBar) {
+            pagBar.classList.add('hidden');
         }
 
         const getShortBankName = (name) => {
@@ -11912,7 +11941,7 @@ if (submitBtn) {
                     }
                 }
             }
-            if (!bank && txn.bankName.includes(' â€” ')) {
+            if (!bank && typeof txn.bankName === 'string' && txn.bankName.includes(' â€” ')) {
                 const parts = txn.bankName.split(' â€” ');
                 if (parts.length >= 3) {
                     holder = parts[0];
@@ -11926,7 +11955,7 @@ if (submitBtn) {
                 }
             }
             if (!bank) {
-                bank = txn.bankName;
+                bank = String(txn.bankName || '');
             }
             return { accName: holder, accNumber: number, bankDisplay: bank, typeDisplay: type };
         };
@@ -11935,14 +11964,18 @@ if (submitBtn) {
 
         const todayDateObj = new Date();
         const todayStr = `${todayDateObj.getFullYear()}-${String(todayDateObj.getMonth() + 1).padStart(2, '0')}-${String(todayDateObj.getDate()).padStart(2, '0')}`;
+        const rowsFrag = document.createDocumentFragment();
 
         txnsToRender.forEach((txn, index) => {
+            try {
             const tr = document.createElement('tr');
             tr.dataset.id = txn.id;
             tr.className = `hover:bg-primary/5 transition-colors group ${window.isCheckingMode && txn.checked ? 'bg-emerald-50/50 dark:bg-emerald-500/5 border-l-2 border-emerald-500' : ''}`;
 
-            const time = txn.timestamp ? new Date(txn.timestamp.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--';
-            const isExcluded = excludedTypes.includes(txn.type);
+            const safeType = String(txn.type || 'UNKNOWN');
+            const tsSec = getTsSec(txn.timestamp);
+            const time = tsSec ? new Date(tsSec * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--';
+            const isExcluded = excludedTypes.includes(safeType);
             const serialPos = isAccFilter ? (txnsToRender.length - index) : (isExcluded ? null : (countableIds.length - countableIds.indexOf(txn.id)));
 
             const { accName, accNumber, bankDisplay, typeDisplay } = parseBankUrn(txn);
@@ -11974,9 +12007,9 @@ if (submitBtn) {
 
                 <td class="px-1.5 py-1">
                     <div class="flex flex-col items-center gap-0.5 mx-auto w-full max-w-[130px]">
-                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide flex items-center justify-center gap-1 w-full h-[22px] whitespace-nowrap ${getTxnTypeColorClass(txn.type)}">${
-                    txn.type === 'CASH_WITHDRAWAL' ? 'Cash Wdrl <span class="material-symbols-outlined text-[12px]">arrow_downward</span>' :
-                    (txn.type === 'CASH_DEPOSIT' ? 'Cash Dep <span class="material-symbols-outlined text-[12px]">arrow_upward</span>' : txn.type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()))
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide flex items-center justify-center gap-1 w-full h-[22px] whitespace-nowrap ${getTxnTypeColorClass(safeType)}">${
+                    safeType === 'CASH_WITHDRAWAL' ? 'Cash Wdrl <span class="material-symbols-outlined text-[12px]">arrow_downward</span>' :
+                    (safeType === 'CASH_DEPOSIT' ? 'Cash Dep <span class="material-symbols-outlined text-[12px]">arrow_upward</span>' : safeType.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()))
                 }</span>
                         ${txn.branch ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black tracking-wide w-full h-[22px] flex items-center justify-center text-center whitespace-nowrap ${txn.branch === 'Branch-2' ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-300/50 dark:border-amber-500/30' : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border border-indigo-300/50 dark:border-indigo-500/30'}">${txn.branch}</span>` : ''}
                     </div>
@@ -12221,8 +12254,12 @@ if (submitBtn) {
                     </div>
                 </td>
             `;
-            tableBody.appendChild(tr);
+            rowsFrag.appendChild(tr);
+            } catch (rowErr) {
+                console.error('[DailyTxn] Skipped malformed txn row:', txn && txn.id, rowErr);
+            }
         });
+        tableBody.appendChild(rowsFrag);
 
         if (!window.isAllTimeSearchMode) {
             // Add Opening Balance Row at the bottom
@@ -13348,9 +13385,20 @@ if (submitBtn) {
         // Listen for setting changes
         window.addEventListener('appSettingsUpdated', updateSummaryVisibility);
     }
+    window.loadMoreDateRangeRows = (step = 300) => {
+        if (!Number.isFinite(step)) {
+            window._dateRangeRenderLimit = Infinity;
+        } else {
+            const cur = Number.isFinite(window._dateRangeRenderLimit) ? window._dateRangeRenderLimit : 300;
+            window._dateRangeRenderLimit = cur + step;
+        }
+        renderBadgesAndTable();
+    };
+
     const loadAllTimeTransactions = (fromDate, toDate, customerSearch = '') => {
         try {
             if (unsubscribe) unsubscribe();
+            window._dateRangeRenderLimit = 300;
 
             const term = customerSearch ? customerSearch.toLowerCase().trim() : '';
             const isAadhaar = term && /^\d{4}$/.test(term);
