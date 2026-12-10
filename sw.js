@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v164'; // Add Due Tomorrow filter & aging badge on Pending & Overdue Installments
+const CACHE_NAME = 'biz-report-v165'; // Remove duplicate Add Customer & EMI Collection pills from Manage EMI subnav strip
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

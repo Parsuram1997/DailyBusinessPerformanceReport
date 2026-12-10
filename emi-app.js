@@ -21,17 +21,16 @@ import {
 
 export const EMI_TABS = [
     { id: 'dashboard', label: 'EMI Dashboard', icon: 'dashboard' },
-    { id: 'add-customer', label: 'Add Customer & Finance', icon: 'person_add' },
     { id: 'customers', label: 'All Customers', icon: 'groups' },
     { id: 'schedule', label: 'EMI Schedule', icon: 'calendar_month' },
     { id: 'agreements', label: 'EMI Agreements', icon: 'description' },
-    { id: 'collection', label: 'EMI Collection', icon: 'payments' },
     { id: 'overdue', label: 'Pending / Overdue', icon: 'warning' },
     { id: 'ledger', label: 'Customer Ledger', icon: 'menu_book' },
     { id: 'receipts', label: 'Receipts', icon: 'receipt' },
     { id: 'reports', label: 'EMI Reports', icon: 'bar_chart' },
     { id: 'settings', label: 'EMI Settings', icon: 'settings' }
 ];
+const ALL_EMI_VIEWS = new Set([...EMI_TABS.map(t => t.id), 'add-customer', 'collection']);
 
 const ctx = {
     activeView: 'dashboard',
@@ -95,6 +94,13 @@ function renderSubnav() {
     nav.querySelectorAll('[data-emi-tab]').forEach(btn => {
         btn.onclick = () => navigate(btn.dataset.emiTab);
     });
+
+    const hdrCol = document.querySelector('header button[onclick*="collection"]');
+    const hdrAdd = document.querySelector('header button[onclick*="add-customer"]');
+    if (hdrCol) hdrCol.classList.toggle('ring-2', ctx.activeView === 'collection');
+    if (hdrCol) hdrCol.classList.toggle('ring-white/60', ctx.activeView === 'collection');
+    if (hdrAdd) hdrAdd.classList.toggle('ring-2', ctx.activeView === 'add-customer');
+    if (hdrAdd) hdrAdd.classList.toggle('ring-white/60', ctx.activeView === 'add-customer');
 }
 
 async function renderActiveView() {
@@ -128,7 +134,7 @@ function resolveAliasedView(viewId) {
     if (viewId === 'products') { ctx.focusSection = 'product'; return 'add-customer'; }
     if (viewId === 'create-finance') { ctx.focusSection = 'finance'; return 'add-customer'; }
     ctx.focusSection = null;
-    return EMI_TABS.some(t => t.id === viewId) ? viewId : 'dashboard';
+    return ALL_EMI_VIEWS.has(viewId) ? viewId : 'dashboard';
 }
 
 function navigate(viewId) {
