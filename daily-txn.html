@@ -1114,8 +1114,8 @@
                         <div class="absolute -top-10 -right-10 size-40 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none"></div>
                         <div class="absolute -bottom-10 -left-10 size-40 bg-purple-500/10 rounded-full blur-2xl pointer-events-none"></div>
 
-                        <div class="p-4 relative z-10 space-y-3">
-                            <!-- Quick Date Range Presets -->
+                        <div class="p-3.5 sm:p-4 relative z-10 space-y-2.5">
+                            <!-- Quick Date Range Presets + Custom Toggle -->
                             <div id="date-range-presets" class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                                 <span class="text-[10px] font-black uppercase tracking-widest text-indigo-500/80 dark:text-indigo-300/80 mr-1">Ranges:</span>
                                 <button type="button" data-range-preset="overall" onclick="applyTxnDateRangePreset('overall')"
@@ -1142,33 +1142,30 @@
                                     class="txn-range-preset-btn px-3 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-200/80 dark:border-indigo-500/25 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all cursor-pointer">
                                     Last Year
                                 </button>
+                                <button type="button" id="custom-range-toggle-btn" data-range-preset="custom" onclick="toggleCustomDateRangeRow()"
+                                    class="txn-range-preset-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-200/80 dark:border-indigo-500/25 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all cursor-pointer">
+                                    <span class="material-symbols-outlined text-[14px]">calendar_month</span>
+                                    <span>Custom</span>
+                                </button>
                             </div>
-                            <div class="flex flex-col md:flex-row items-center gap-4">
-                                <div class="flex items-center gap-3 flex-1 w-full min-w-0">
 
-                                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-1 sm:gap-2 flex-1 bg-white/60 dark:bg-slate-900/60 p-1.5 rounded-xl border border-indigo-50 dark:border-white/5 shadow-sm backdrop-blur-sm overflow-hidden">
-                                        <div class="flex flex-col gap-0.5 flex-1 px-1 sm:px-2 min-w-[115px]">
-                                            <label class="text-[8px] sm:text-[9px] font-black text-indigo-500 uppercase tracking-widest truncate">From Date</label>
-                                            <input type="date" id="range-from-date" onchange="clearTxnRangePresetHighlight()" class="w-full bg-transparent text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 outline-none cursor-pointer px-0">
-                                        </div>
-                                        <div class="w-px h-8 bg-indigo-200/50 dark:bg-indigo-500/20 mx-1 hidden sm:block"></div>
-                                        <div class="flex flex-col gap-0.5 flex-1 px-1 sm:px-2 min-w-[115px]">
-                                            <label class="text-[8px] sm:text-[9px] font-black text-indigo-500 uppercase tracking-widest truncate">To Date</label>
-                                            <input type="date" id="range-to-date" onchange="clearTxnRangePresetHighlight()" class="w-full bg-transparent text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 outline-none cursor-pointer px-0">
-                                        </div>
-                                        <div class="w-px h-8 bg-indigo-200/50 dark:bg-indigo-500/20 mx-1 hidden sm:block"></div>
-                                        <div class="flex flex-col gap-0.5 flex-1 min-w-[110px] sm:min-w-[140px] px-1 sm:px-2 relative group">
-                                            <label class="text-[8px] sm:text-[9px] font-black text-indigo-500 uppercase tracking-widest truncate">Customer</label>
-                                            <input type="text" id="range-customer-search" placeholder="Name or Aadhaar" class="w-full bg-transparent text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 outline-none placeholder:text-slate-400/70 px-0">
-                                        </div>
+                            <!-- Collapsible Custom From/To Date Picker Row (hidden by default) -->
+                            <div id="custom-date-range-row" class="hidden flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+                                <div class="flex flex-wrap sm:flex-nowrap items-center gap-1 sm:gap-2 flex-1 bg-white/60 dark:bg-slate-900/60 p-1.5 rounded-xl border border-indigo-50 dark:border-white/5 shadow-sm backdrop-blur-sm overflow-hidden">
+                                    <div class="flex flex-col gap-0.5 flex-1 px-2 min-w-[120px]">
+                                        <label class="text-[8px] sm:text-[9px] font-black text-indigo-500 uppercase tracking-widest truncate">From Date</label>
+                                        <input type="date" id="range-from-date" onchange="clearTxnRangePresetHighlight('custom')" class="w-full bg-transparent text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 outline-none cursor-pointer px-0">
+                                    </div>
+                                    <div class="w-px h-8 bg-indigo-200/50 dark:bg-indigo-500/20 mx-1 hidden sm:block"></div>
+                                    <div class="flex flex-col gap-0.5 flex-1 px-2 min-w-[120px]">
+                                        <label class="text-[8px] sm:text-[9px] font-black text-indigo-500 uppercase tracking-widest truncate">To Date</label>
+                                        <input type="date" id="range-to-date" onchange="clearTxnRangePresetHighlight('custom')" class="w-full bg-transparent text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 outline-none cursor-pointer px-0">
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-2 w-full md:w-auto shrink-0">
-                                    <button id="load-date-range-btn" class="flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-75 disabled:cursor-wait text-white font-black text-sm transition-all shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/40 hover:-translate-y-0.5 active:translate-y-0">
-                                        <span id="load-date-range-icon" class="material-symbols-outlined text-sm">manage_search</span>
-                                        <span id="load-date-range-text">Fetch Data</span>
-                                    </button>
-                                </div>
+                                <button id="load-date-range-btn" class="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-75 disabled:cursor-wait text-white font-black text-xs sm:text-sm transition-all shadow-md shadow-indigo-500/25 shrink-0">
+                                    <span id="load-date-range-icon" class="material-symbols-outlined text-sm">manage_search</span>
+                                    <span id="load-date-range-text">Fetch Data</span>
+                                </button>
                             </div>
                             <div id="all-time-search-banner" class="hidden flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 text-xs font-bold text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-500/20">
                                 <span id="all-time-search-spinner" class="hidden size-3.5 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin shrink-0"></span>
@@ -2254,13 +2251,21 @@
                 return d;
             };
 
-            const ACTIVE_CLS = 'txn-range-preset-btn px-3 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-500 bg-indigo-600 text-white shadow-sm shadow-indigo-500/25 transition-all cursor-pointer';
-            const IDLE_CLS = 'txn-range-preset-btn px-3 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-200/80 dark:border-indigo-500/25 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all cursor-pointer';
+            const ACTIVE_CLS = 'txn-range-preset-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-500 bg-indigo-600 text-white shadow-sm shadow-indigo-500/25 transition-all cursor-pointer';
+            const IDLE_CLS = 'txn-range-preset-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-200/80 dark:border-indigo-500/25 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all cursor-pointer';
 
-            window.clearTxnRangePresetHighlight = function() {
+            window.clearTxnRangePresetHighlight = function(activeKey = null) {
                 document.querySelectorAll('.txn-range-preset-btn').forEach(btn => {
-                    btn.className = IDLE_CLS;
+                    btn.className = (activeKey && btn.getAttribute('data-range-preset') === activeKey) ? ACTIVE_CLS : IDLE_CLS;
                 });
+            };
+
+            window.toggleCustomDateRangeRow = function() {
+                const row = document.getElementById('custom-date-range-row');
+                if (!row) return;
+                const willShow = row.classList.contains('hidden');
+                row.classList.toggle('hidden', !willShow);
+                window.clearTxnRangePresetHighlight(willShow ? 'custom' : null);
             };
 
             window.setDateRangeLoadingState = function(isLoading, rangeLabel = '') {
@@ -2337,6 +2342,8 @@
                 document.querySelectorAll('.txn-range-preset-btn').forEach(btn => {
                     btn.className = btn.getAttribute('data-range-preset') === presetKey ? ACTIVE_CLS : IDLE_CLS;
                 });
+                const customRow = document.getElementById('custom-date-range-row');
+                if (customRow) customRow.classList.add('hidden');
 
                 if (autoFetch) {
                     const rangeLbl = `${fromEl.value} → ${toEl.value}`;

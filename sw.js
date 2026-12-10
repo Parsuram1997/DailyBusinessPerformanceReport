@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v172'; // Add live loading progress bar, spinner & Fetching button state to Daily Txn Date Range
+const CACHE_NAME = 'biz-report-v173'; // Simplify Date Range bar to RANGES pills with collapsible Custom toggle
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
