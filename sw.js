@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v175'; // Compute subAccountDeltas & sub-account Opening/Credit/Debit/Closing ledgers in Date Range mode
+const CACHE_NAME = 'biz-report-v176'; // Add Current Year preset option to Daily Txn Date Range
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

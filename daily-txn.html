@@ -1135,8 +1135,12 @@
                                     Last 3 Month
                                 </button>
                                 <button type="button" data-range-preset="last_6_months" onclick="applyTxnDateRangePreset('last_6_months')"
-                                    class="txn-range-preset-btn px-3 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-200/80 dark:border-indigo-500/25 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all cursor-pointer">
+                                    class="txn-range-preset-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-200/80 dark:border-indigo-500/25 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all cursor-pointer">
                                     Last 6 Month
+                                </button>
+                                <button type="button" data-range-preset="current_year" onclick="applyTxnDateRangePreset('current_year')"
+                                    class="txn-range-preset-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-200/80 dark:border-indigo-500/25 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all cursor-pointer">
+                                    Current Year
                                 </button>
                                 <button type="button" data-range-preset="last_year" onclick="applyTxnDateRangePreset('last_year')"
                                     class="txn-range-preset-btn px-3 py-1.5 rounded-lg text-[11px] font-bold border border-indigo-200/80 dark:border-indigo-500/25 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all cursor-pointer">
@@ -2342,6 +2346,9 @@
                     toDate = now;
                 } else if (presetKey === 'last_6_months') {
                     fromDate = shiftMonthsLocal(now, -6);
+                    toDate = now;
+                } else if (presetKey === 'current_year') {
+                    fromDate = new Date(now.getFullYear(), 0, 1);
                     toDate = now;
                 } else if (presetKey === 'last_year') {
                     fromDate = new Date(now.getFullYear() - 1, 0, 1);
