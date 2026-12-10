@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v162'; // Stretch Manage EMI subnav tabs across full width on desktop while keeping mobile swipe
+const CACHE_NAME = 'biz-report-v163'; // Add full GST Tax Invoice / Bill of Sale as Page 1 on Customer Copy Agreements
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -106,6 +106,8 @@ export function buildAgreementSnapshot({
             businessAddress: String(settings?.businessAddress || '').trim(),
             businessPhone: String(settings?.businessPhone || '').trim(),
             regNumber: String(settings?.regNumber || '').trim(),
+            gstin: String(settings?.gstin || settings?.regNumber || '').trim(),
+            gstRate: Number(settings?.gstRate ?? 18),
             authorizedPerson: String(actorName || account.createdBy || 'Authorized Signatory').trim()
         },
         finance: {
@@ -274,25 +276,55 @@ function drawSignatureBox(doc, x, y, w, h, title, lines = []) {
     doc.text('Date', x + w - 25, sigLineY + 4);
 }
 
-/**
- * Generate a complete, multi-page A4 PDF for either 'OFFICE COPY' or 'CUSTOMER COPY'.
- */
-export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', options = {}) {
-    if (typeof window === 'undefined' || !window.jspdf || !window.jspdf.jsPDF) {
-        throw new Error('PDF Engine (jsPDF) is not loaded on this page.');
-    }
-    const normalizedCopy = String(copyType).toUpperCase().includes('CUSTOMER') ? 'CUSTOMER COPY' : 'OFFICE COPY';
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+function numberToIndianWords(num) {
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seven', 'Eighty', 'Ninety'];
+    tens[7] = 'Seventy';
+    const twoDigits = (n) => (n < 20 ? ones[n] : `${tens[Math.floor(n / 10)]}${n % 10 ? ' ' + ones[n % 10] : ''}`);
+    const threeDigits = (n) => {
+        if (!n) return '';
+        const h = Math.floor(n / 100);
+        const r = n % 100;
+        return `${h ? ones[h] + ' Hundred' : ''}${h && r ? ' ' : ''}${r ? twoDigits(r) : ''}`;
+    };
+    const intPart = Math.floor(Math.abs(Number(num) || 0));
+    const paise = Math.round((Math.abs(Number(num) || 0) - intPart) * 100);
+    if (intPart === 0 && paise === 0) return 'Rupees Zero Only';
+    let words = '';
+    const crore = Math.floor(intPart / 10000000);
+    const lakh = Math.floor((intPart % 10000000) / 100000);
+    const thousand = Math.floor((intPart % 100000) / 1000);
+    const rest = intPart % 1000;
+    if (crore) words += `${twoDigits(crore)} Crore `;
+    if (lakh) words += `${twoDigits(lakh)} Lakh `;
+    if (thousand) words += `${twoDigits(thousand)} Thousand `;
+    if (rest) words += threeDigits(rest);
+    words = `Rupees ${words.trim() || 'Zero'}`;
+    if (paise > 0) words += ` and ${twoDigits(paise)} Paise`;
+    return `${words} Only`;
+}
 
-    const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
-    const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
-    const margin = 14;
-    const contentWidth = pageWidth - margin * 2;
-    const logoDataUri = options.logoDataUri !== undefined ? options.logoDataUri : await getCompanyLogoDataUri();
+function resolveProductHsn(category = '') {
+    const c = String(category || '').toLowerCase();
+    if (c.includes('tv') || c.includes('monitor') || c.includes('led')) return '8528';
+    if (c.includes('laptop') || c.includes('computer') || c.includes('tablet') || c.includes('pc')) return '8471';
+    if (c.includes('fridge') || c.includes('refrigerator')) return '8418';
+    if (c.includes('ac') || c.includes('air condition')) return '8415';
+    if (c.includes('wash')) return '8450';
+    return '8517';
+}
 
-    // ---------- PAGE 1 HEADER ----------
-    doc.setFillColor(15, 23, 42); // Deep institutional navy/slate
+function drawInstitutionalBannerHeader(doc, snap, options = {}) {
+    const {
+        pageWidth,
+        margin,
+        logoDataUri,
+        badgeLabel = 'OFFICE COPY',
+        badgeRgb = [5, 150, 105],
+        metaLines = []
+    } = options;
+
+    doc.setFillColor(15, 23, 42);
     doc.rect(0, 0, pageWidth, 32, 'F');
 
     let textStartX = margin;
@@ -311,29 +343,263 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     doc.text(snap.financier.businessName.toUpperCase(), textStartX, 12.2);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
+    doc.setFontSize(8.8);
     doc.setTextColor(203, 213, 225);
+    const gstOrReg = snap.financier.gstin
+        ? `GSTIN: ${snap.financier.gstin}`
+        : (snap.financier.regNumber ? `Reg: ${snap.financier.regNumber}` : '');
     const headerSub = [
         snap.financier.businessAddress,
         snap.financier.businessPhone ? `Ph: ${snap.financier.businessPhone}` : '',
-        snap.financier.regNumber ? `Reg: ${snap.financier.regNumber}` : ''
+        gstOrReg
     ].filter(Boolean).join('  |  ');
-    if (headerSub) doc.text(doc.splitTextToSize(headerSub, 108), textStartX, 18);
+    if (headerSub) doc.text(doc.splitTextToSize(headerSub, 108), textStartX, 17.8);
 
-    // Copy Badge + Document Title Top-Right
-    const isCustomerCopy = normalizedCopy === 'CUSTOMER COPY';
-    doc.setFillColor(isCustomerCopy ? 37 : 5, isCustomerCopy ? 99 : 150, isCustomerCopy ? 235 : 105);
-    doc.roundedRect(pageWidth - margin - 45, 4.5, 45, 8, 1.5, 1.5, 'F');
+    doc.setFillColor(...badgeRgb);
+    doc.roundedRect(pageWidth - margin - 48, 4.5, 48, 8, 1.5, 1.5, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.text(normalizedCopy, pageWidth - margin - 22.5, 9.9, { align: 'center' });
+    doc.setFontSize(8.8);
+    doc.text(badgeLabel, pageWidth - margin - 24, 9.9, { align: 'center' });
 
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.3);
     doc.setTextColor(226, 232, 240);
-    doc.text(`AGR NO: ${snap.agreementNumber}`, pageWidth - margin, 17.6, { align: 'right' });
-    doc.text(`FIN A/C: ${snap.finance.accountCode}  |  v${snap.version}`, pageWidth - margin, 22.4, { align: 'right' });
-    doc.text(`DATE: ${snap.agreementDate}`, pageWidth - margin, 27.2, { align: 'right' });
+    metaLines.forEach((line, idx) => {
+        doc.text(line, pageWidth - margin, 17.5 + idx * 4.7, { align: 'right' });
+    });
+}
+
+function renderCustomerGstBillPage(doc, snap, ctxDims) {
+    const { pageWidth, margin, contentWidth, logoDataUri } = ctxDims;
+    const invNo = snap.product.invoiceNumber || `INV-${snap.finance.accountCode}`;
+    const invDate = snap.product.purchaseDate || snap.agreementDate;
+    const gstRate = Number(snap.financier.gstRate ?? 18);
+    const halfRate = round2(gstRate / 2);
+    const grossTotal = round2(snap.finance.productPrice || 0);
+    const taxableVal = gstRate > 0 ? round2(grossTotal / (1 + gstRate / 100)) : grossTotal;
+    const totalTax = round2(grossTotal - taxableVal);
+    const cgstAmt = round2(totalTax / 2);
+    const sgstAmt = round2(totalTax - cgstAmt);
+    const hsnCode = resolveProductHsn(snap.product.category);
+
+    drawInstitutionalBannerHeader(doc, snap, {
+        pageWidth,
+        margin,
+        logoDataUri,
+        badgeLabel: 'TAX INVOICE · CUST COPY',
+        badgeRgb: [37, 99, 235],
+        metaLines: [
+            `INVOICE NO: ${invNo}`,
+            `DATE: ${invDate}  |  FIN: ${snap.finance.accountCode}`,
+            `AGR NO: ${snap.agreementNumber}`
+        ]
+    });
+
+    let curY = 38.5;
+    doc.setTextColor(15, 23, 42);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13.2);
+    doc.text('GST TAX INVOICE / RETAIL BILL OF SALE', pageWidth / 2, curY, { align: 'center' });
+    curY += 4.3;
+    doc.setDrawColor(37, 99, 235);
+    doc.setLineWidth(0.6);
+    doc.line(margin, curY, pageWidth - margin, curY);
+    curY += 4;
+
+    const billTableOpts = {
+        margin: { top: 26, bottom: 30, left: margin, right: margin },
+        theme: 'grid',
+        styles: { font: 'helvetica', fontSize: 9.2, cellPadding: 2.3, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.4 }
+    };
+
+    const supplierDetails = [
+        snap.financier.businessName,
+        snap.financier.businessAddress || 'Principal Place of Business',
+        snap.financier.businessPhone ? `Phone: ${snap.financier.businessPhone}` : '',
+        snap.financier.gstin ? `GSTIN: ${snap.financier.gstin}` : 'GSTIN: Composition / As Applicable'
+    ].filter(Boolean).join('\n');
+
+    const buyerDetails = [
+        `${snap.customer.name} (${snap.customer.customerCode})`,
+        snap.customer.address || 'Address on KYC Record',
+        `Mobile: ${snap.customer.mobile}${snap.customer.altMobile ? ' / ' + snap.customer.altMobile : ''}`,
+        `PAN: ${snap.customer.maskedPan}  |  UID: ${snap.customer.maskedAadhaar}`
+    ].filter(Boolean).join('\n');
+
+    doc.autoTable({
+        ...billTableOpts,
+        startY: curY,
+        head: [['1. SUPPLIER (SOLD BY)', '2. BUYER / CONSIGNEE (BILLED TO)']],
+        body: [
+            [supplierDetails, buyerDetails],
+            [
+                `Invoice No: ${invNo}   |   Date: ${invDate}`,
+                `Supply Type: Intra-State (CGST + SGST)   |   Agreement: ${snap.agreementNumber}`
+            ]
+        ],
+        columnStyles: {
+            0: { cellWidth: contentWidth / 2 },
+            1: { cellWidth: contentWidth / 2 }
+        },
+        didParseCell: (data) => {
+            if (data.section === 'body' && data.row.index === 1) {
+                data.cell.styles.fontStyle = 'bold';
+                data.cell.styles.fillColor = [248, 250, 252];
+                data.cell.styles.fontSize = 8.6;
+            }
+        }
+    });
+
+    const itemDesc = [
+        `${snap.product.brand} ${snap.product.model} (${snap.product.category || 'Electronics'})`,
+        `Product ID: ${snap.product.productCode}`,
+        snap.product.imei ? `IMEI No: ${snap.product.imei}` : '',
+        snap.product.serialNumber ? `Serial No: ${snap.product.serialNumber}` : ''
+    ].filter(Boolean).join('\n');
+
+    doc.autoTable({
+        ...billTableOpts,
+        startY: doc.lastAutoTable.finalY + 4.5,
+        head: [[
+            { content: '3. ITEMIZED PRODUCT & GST TAX SUMMARY', colSpan: 8, styles: { fillColor: [15, 23, 42] } }
+        ], [
+            '#', 'Description of Goods & IMEI/Serial', 'HSN', 'Qty', 'Taxable Value', `CGST (${halfRate}%)`, `SGST (${halfRate}%)`, 'Total Incl. GST'
+        ]],
+        body: [
+            [
+                '1',
+                itemDesc,
+                hsnCode,
+                '1 Nos',
+                formatPdfINR(taxableVal),
+                formatPdfINR(cgstAmt),
+                formatPdfINR(sgstAmt),
+                formatPdfINR(grossTotal)
+            ],
+            [
+                { content: 'TOTAL TAXABLE & GST BREAKUP', colSpan: 4, styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                { content: formatPdfINR(taxableVal), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                { content: formatPdfINR(cgstAmt), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                { content: formatPdfINR(sgstAmt), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                { content: formatPdfINR(grossTotal), styles: { fontStyle: 'bold', halign: 'right', fillColor: [220, 252, 231], textColor: [5, 150, 105] } }
+            ],
+            [
+                { content: `Amount Chargeable (in Words): ${numberToIndianWords(grossTotal)}`, colSpan: 8, styles: { fontStyle: 'bold', fillColor: [248, 250, 252], textColor: [15, 23, 42] } }
+            ]
+        ],
+        columnStyles: {
+            0: { halign: 'center', cellWidth: 8, fontStyle: 'bold' },
+            1: { cellWidth: 56 },
+            2: { halign: 'center', cellWidth: 14 },
+            3: { halign: 'center', cellWidth: 13 },
+            4: { halign: 'right', cellWidth: 24 },
+            5: { halign: 'right', cellWidth: 21 },
+            6: { halign: 'right', cellWidth: 21 },
+            7: { halign: 'right', cellWidth: 25, fontStyle: 'bold' }
+        }
+    });
+
+    doc.autoTable({
+        ...billTableOpts,
+        startY: doc.lastAutoTable.finalY + 4.5,
+        head: [['4. BILL SETTLEMENT & EMI FINANCE MODE SUMMARY', '', '', '']],
+        body: [
+            ['Gross Invoice Value (MRP / Sale Price)', formatPdfINR(grossTotal), 'Down Payment Paid at Shop', formatPdfINR(snap.finance.downPayment)],
+            ['Net Financed Amount (Base)', formatPdfINR(snap.finance.basePrincipal), 'Processing / Setup Fees', `${formatPdfINR(snap.finance.totalFees)} (${snap.finance.fees.feeTreatment})`],
+            ['Total Finance Principal', formatPdfINR(snap.finance.financePrincipal), 'EMI Terms & Repayment Plan', `${snap.finance.tenure} x ${formatPdfINR(snap.finance.installmentAmount)} (${snap.finance.frequency})`]
+        ],
+        didParseCell: (data) => {
+            if (data.section === 'head' && data.column.index === 0) data.cell.colSpan = 4;
+            if (data.section === 'body' && (data.column.index === 0 || data.column.index === 2)) {
+                data.cell.styles.fontStyle = 'bold';
+                data.cell.styles.fillColor = [248, 250, 252];
+                data.cell.styles.cellWidth = 48;
+            }
+            if (data.section === 'body' && data.row.index === 2 && data.column.index === 3) {
+                data.cell.styles.fontStyle = 'bold';
+                data.cell.styles.textColor = [37, 99, 235];
+            }
+        }
+    });
+
+    // Invoice Declaration & Authorized Seller Stamp Block (safely above per-page Customer Sign strip at y=269)
+    const declY = Math.min(doc.lastAutoTable.finalY + 5, 224);
+    const declLeftW = contentWidth * 0.60;
+    const declRightW = contentWidth - declLeftW - 4;
+    const declH = 34;
+
+    doc.setDrawColor(203, 213, 225);
+    doc.setFillColor(248, 250, 252);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin, declY, declLeftW, declH, 1.5, 1.5, 'FD');
+    doc.roundedRect(margin + declLeftW + 4, declY, declRightW, declH, 1.5, 1.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.6);
+    doc.setTextColor(30, 58, 138);
+    doc.text('TAX INVOICE DECLARATION & WARRANTY NOTE', margin + 3, declY + 5.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(51, 65, 85);
+    const declLines = [
+        '1. Certified that the particulars given above are true, correct & inclusive of applicable GST.',
+        '2. Goods sold are financed under EMI Agreement ' + snap.agreementNumber + ' (Page 2 onwards).',
+        '3. Warranty & service per OEM brand terms; physical/liquid damage is not covered.',
+        '4. Goods received in sealed/good working condition with accessories.'
+    ].join('\n');
+    doc.text(doc.splitTextToSize(declLines, declLeftW - 6), margin + 3, declY + 10.5);
+
+    const sx = margin + declLeftW + 4;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.6);
+    doc.setTextColor(30, 58, 138);
+    doc.text(`FOR ${snap.financier.businessName.toUpperCase()}`, sx + declRightW / 2, declY + 5.5, { align: 'center', maxWidth: declRightW - 4 });
+    doc.setDrawColor(100, 116, 139);
+    doc.line(sx + 5, declY + declH - 8.5, sx + declRightW - 5, declY + declH - 8.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.6);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Authorized Signatory & Seller Stamp', sx + declRightW / 2, declY + declH - 4, { align: 'center' });
+}
+
+/**
+ * Generate a complete, multi-page A4 PDF for either 'OFFICE COPY' or 'CUSTOMER COPY'.
+ */
+export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', options = {}) {
+    if (typeof window === 'undefined' || !window.jspdf || !window.jspdf.jsPDF) {
+        throw new Error('PDF Engine (jsPDF) is not loaded on this page.');
+    }
+    const normalizedCopy = String(copyType).toUpperCase().includes('CUSTOMER') ? 'CUSTOMER COPY' : 'OFFICE COPY';
+    const isCustomerCopy = normalizedCopy === 'CUSTOMER COPY';
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+
+    const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
+    const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
+    const margin = 14;
+    const contentWidth = pageWidth - margin * 2;
+    const logoDataUri = options.logoDataUri !== undefined ? options.logoDataUri : await getCompanyLogoDataUri();
+
+    // ---------- CUSTOMER COPY PAGE 1: OFFICIAL GST TAX INVOICE / RETAIL BILL ----------
+    if (isCustomerCopy) {
+        renderCustomerGstBillPage(doc, snap, { pageWidth, pageHeight, margin, contentWidth, logoDataUri });
+        doc.addPage();
+    }
+
+    // ---------- AGREEMENT HEADER (Page 1 for Office Copy, Page 2 for Customer Copy) ----------
+    drawInstitutionalBannerHeader(doc, snap, {
+        pageWidth,
+        margin,
+        logoDataUri,
+        badgeLabel: normalizedCopy,
+        badgeRgb: isCustomerCopy ? [37, 99, 235] : [5, 150, 105],
+        metaLines: [
+            `AGR NO: ${snap.agreementNumber}`,
+            `FIN A/C: ${snap.finance.accountCode}  |  v${snap.version}`,
+            `DATE: ${snap.agreementDate}`
+        ]
+    });
 
     // Title Banner Below Header
     let curY = 38.5;
@@ -656,11 +922,12 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         '_______________________________________'
     ]);
 
-    // ---------- RUNNING HEADER (PAGES 2..N) & FOOTER (ALL PAGES 1..N) ----------
+    // ---------- RUNNING HEADER (PAGES AFTER MAIN HEADER) & PER-PAGE SIGN + FOOTER (ALL PAGES 1..N) ----------
     const totalPages = doc.getNumberOfPages();
+    const agrFirstPage = isCustomerCopy ? 2 : 1;
     for (let i = 1; i <= totalPages; i++) {
         doc.setPage(i);
-        if (i > 1) {
+        if (i > agrFirstPage) {
             doc.setFillColor(248, 250, 252);
             doc.rect(0, 0, pageWidth, 20, 'F');
             doc.setDrawColor(203, 213, 225);

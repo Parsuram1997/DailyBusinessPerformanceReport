@@ -41,7 +41,7 @@ import {
     AGREEMENT_STATUSES,
     buildAgreementSnapshot,
     generateBothAgreementCopies
-} from './emi-agreement.js?v=156';
+} from './emi-agreement.js?v=163';
 
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',
@@ -68,6 +68,8 @@ export const DEFAULT_EMI_SETTINGS = {
     businessPhone: '',
     businessAddress: '',
     regNumber: '',
+    gstin: '',
+    gstRate: 18,
     receiptFooter: 'Thank you for your timely EMI payment. Keep this receipt for future reference.',
     defaultInterestType: 'REDUCING',
     defaultRateMode: 'ANNUAL',
