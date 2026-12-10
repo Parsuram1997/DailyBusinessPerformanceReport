@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v176'; // Add Current Year preset option to Daily Txn Date Range
+const CACHE_NAME = 'biz-report-v177'; // Fix Ledger PDF/Excel/Table customer name, bank name, Txn Amount & Remaining Amount display
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

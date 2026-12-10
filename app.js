@@ -11911,8 +11911,13 @@ if (submitBtn) {
         const getSetting = window.getAppSetting || ((k, d) => localStorage.getItem(k) !== 'false');
         const showBalanceDiff = getSetting('dtxn_showBalanceDiff', true);
 
+        const CUSTOMER_BANK_TXN_TYPES = ['AEPS', 'MATM', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL', 'AADHAAR_PAY'];
+
         const parseBankUrn = (txn) => {
             if (!txn.bankName) return { accName: '', accNumber: '', bankDisplay: '', typeDisplay: '' };
+            if (CUSTOMER_BANK_TXN_TYPES.includes(txn.type)) {
+                return { accName: '', accNumber: '', bankDisplay: String(txn.bankName || ''), typeDisplay: '' };
+            }
             let holder = '';
             let bank = '';
             let type = '';
@@ -12118,7 +12123,7 @@ if (submitBtn) {
                             } else if (['CSP_COMMISSION'].includes(txn.type)) {
                                 d1 = txn.provider || 'CSP Wallet';
                                 d2Arr.push(txn.remark || 'CSP Commission');
-                            } else if (accName) {
+                            } else if (!CUSTOMER_BANK_TXN_TYPES.includes(safeType) && accName) {
                                 d1 = accName;
                                 if (accNumber) d2Arr.push(accNumber);
                                 if (txn.extraDetails) d2Arr.push(txn.extraDetails);
@@ -12138,8 +12143,9 @@ if (submitBtn) {
                                 if (txn.remark) d2Arr.push(txn.remark);
                                 if (txn.extraDetails) d2Arr.push(txn.extraDetails);
                             } else {
-                                d1 = txn.remark || txn.note || (txn.pages ? (txn.type === 'PHOTOCOPY' ? 'Photocopy' : (txn.type === 'PRINTOUT' ? 'Printout' : (txn.type === 'PASSPORT' ? 'Passport Photos' : 'Lamination'))) : (txn.type === 'QR_WITHDRAWAL' ? 'QR Withdrawal' : 'No Details'));
+                                d1 = txn.remark || txn.note || txn.customerName || (txn.pages ? (txn.type === 'PHOTOCOPY' ? 'Photocopy' : (txn.type === 'PRINTOUT' ? 'Printout' : (txn.type === 'PASSPORT' ? 'Passport Photos' : 'Lamination'))) : (txn.type === 'QR_WITHDRAWAL' ? 'QR Withdrawal' : 'No Details'));
                                 if (txn.pages) d2Arr.push(txn.type === 'LAMINATION' && txn.laminationSize ? txn.laminationSize + ' (' + txn.pages + ')' : txn.pages + ' ' + (txn.type === 'PASSPORT' ? (txn.pages === 1 ? 'Piece' : 'Pieces') : (txn.type === 'LAMINATION' ? (txn.pages === 1 ? 'Item' : 'Items') : (txn.pages === 1 ? 'Page' : 'Pages'))));
+                                if (CUSTOMER_BANK_TXN_TYPES.includes(safeType) && bankDisplay) d2Arr.push('Bank: ' + getShortBankName(bankDisplay));
                                 if (txn.extraDetails) d2Arr.push(txn.extraDetails);
                                 if (txn.address) d2Arr.push(txn.address);
                             }
@@ -12158,6 +12164,10 @@ if (submitBtn) {
                     <div class="flex flex-col gap-0.5 w-full min-w-[80px] max-w-[95px] mx-auto">
                         ${isAccFilter ? (() => {
                             const delta = (txn.subAccountDeltas && txn.subAccountDeltas[currentAccountFilter]) || 0;
+                            const rawAmt = parseFloat(txn.amount || 0);
+                            const txnBadge = (rawAmt > 0 && !['CSP_COMMISSION', 'PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION'].includes(safeType))
+                                ? `<div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[20px]"><span class="text-[9px] font-bold text-slate-600 dark:text-slate-300 tracking-wide">Txn: ₹${rawAmt.toLocaleString('en-IN')}</span></div>`
+                                : '';
                             if (delta > 0) {
                                 return `
                                     <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 w-full h-[22px]">
@@ -12166,6 +12176,7 @@ if (submitBtn) {
                                     <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-emerald-100/60 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 w-full h-[22px]">
                                         <span class="text-[9px] font-black uppercase tracking-wider flex items-center gap-0.5"><span class="material-symbols-outlined text-[11px]">arrow_downward</span> Credit In</span>
                                     </div>
+                                    ${txnBadge}
                                 `;
                             } else if (delta < 0) {
                                 return `
@@ -12175,6 +12186,7 @@ if (submitBtn) {
                                     <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-rose-100/60 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 w-full h-[22px]">
                                         <span class="text-[9px] font-black uppercase tracking-wider flex items-center gap-0.5"><span class="material-symbols-outlined text-[11px]">arrow_upward</span> Debit Out</span>
                                     </div>
+                                    ${txnBadge}
                                 `;
                             } else {
                                 return `
@@ -12184,6 +12196,7 @@ if (submitBtn) {
                                     <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
                                         <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">No Chg</span>
                                     </div>
+                                    ${txnBadge}
                                 `;
                             }
                         })() : ((['CSP_COMMISSION', 'PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION'].includes(txn.type)) ? `
@@ -12195,7 +12208,7 @@ if (submitBtn) {
                                 <span class="text-[11px] font-black tracking-wide">₹${parseFloat(txn.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                             </div>
                         `)}
-                        ${!isAccFilter && txn.remainingAmount ? `
+                        ${txn.remainingAmount ? `
                             <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 w-full h-[22px]">
                                 <span class="text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-wide">Rem: ₹${parseFloat(txn.remainingAmount).toLocaleString('en-IN')}</span>
                             </div>
@@ -13909,8 +13922,14 @@ if (submitBtn) {
         return map[n] || name;
     };
 
+    const CUSTOMER_BANK_EXPORT_TYPES = ['AEPS', 'MATM', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL', 'AADHAAR_PAY'];
+
     const parseBankUrnHelper = (txn) => {
         if (!txn.bankName) return { accName: '', accNumber: '', bankDisplay: '', typeDisplay: '' };
+        // For customer banking txns (AEPS/Deposit/Withdrawal), bankName is the Customer's Bank — never substitute the shopkeeper's own bank account!
+        if (CUSTOMER_BANK_EXPORT_TYPES.includes(txn.type)) {
+            return { accName: '', accNumber: '', bankDisplay: String(txn.bankName || ''), typeDisplay: '' };
+        }
         let holder = '';
         let bank = '';
         let type = '';
@@ -13928,18 +13947,25 @@ if (submitBtn) {
         }
         if (!bank && window.cachedBankAccountsMap) {
             for (let acc of window.cachedBankAccountsMap.values()) {
-                if (acc.name && acc.name.includes(txn.bankName)) {
+                if (acc.name && acc.name.includes('|')) {
                     const p = acc.name.split('|');
-                    holder = p[0] || '';
-                    bank = p[1] || '';
-                    number = p[2] || '';
-                    type = p[3] || 'CURRENT';
-                    break;
+                    const h = p[0] || '';
+                    const t = p[3] || 'CURRENT';
+                    const n = p[2] || '';
+                    const dashMatch = `${h.toUpperCase()} — ${t.toUpperCase()} — ${n}`;
+                    const mojibakeMatch = `${h.toUpperCase()} â€” ${t.toUpperCase()} â€” ${n}`;
+                    if (txn.bankName === acc.name || txn.bankName === dashMatch || txn.bankName === mojibakeMatch) {
+                        holder = h;
+                        bank = p[1] || '';
+                        number = n;
+                        type = t;
+                        break;
+                    }
                 }
             }
         }
         if (!bank) {
-            bank = txn.bankName;
+            bank = String(txn.bankName || '');
         }
         return { accName: holder, accNumber: number, bankDisplay: bank, typeDisplay: type };
     };
@@ -14022,7 +14048,7 @@ if (submitBtn) {
         } else if (['CSP_COMMISSION'].includes(txn.type)) {
             d1 = txn.provider || 'CSP Wallet';
             d2Arr.push(txn.remark || 'CSP Commission');
-        } else if (accName) {
+        } else if (!CUSTOMER_BANK_EXPORT_TYPES.includes(txn.type) && accName) {
             d1 = accName;
             if (accNumber) d2Arr.push(accNumber);
             if (txn.extraDetails) d2Arr.push(txn.extraDetails);
@@ -14042,8 +14068,9 @@ if (submitBtn) {
             if (txn.remark) d2Arr.push(txn.remark);
             if (txn.extraDetails) d2Arr.push(txn.extraDetails);
         } else {
-            d1 = txn.remark || txn.note || (txn.pages ? (txn.type === 'PHOTOCOPY' ? 'Photocopy' : (txn.type === 'PRINTOUT' ? 'Printout' : (txn.type === 'PASSPORT' ? 'Passport Photos' : 'Lamination'))) : (txn.type === 'QR_WITHDRAWAL' ? 'QR Withdrawal' : 'No Details'));
+            d1 = txn.remark || txn.note || txn.customerName || (txn.pages ? (txn.type === 'PHOTOCOPY' ? 'Photocopy' : (txn.type === 'PRINTOUT' ? 'Printout' : (txn.type === 'PASSPORT' ? 'Passport Photos' : 'Lamination'))) : (txn.type === 'QR_WITHDRAWAL' ? 'QR Withdrawal' : 'No Details'));
             if (txn.pages) d2Arr.push(txn.type === 'LAMINATION' && txn.laminationSize ? txn.laminationSize + ' (' + txn.pages + ')' : txn.pages + ' ' + (txn.type === 'PASSPORT' ? (txn.pages === 1 ? 'Piece' : 'Pieces') : (txn.type === 'LAMINATION' ? (txn.pages === 1 ? 'Item' : 'Items') : (txn.pages === 1 ? 'Page' : 'Pages'))));
+            if (CUSTOMER_BANK_EXPORT_TYPES.includes(txn.type) && bankDisplay) d2Arr.push('Bank: ' + getShortBankNameHelper(bankDisplay));
             if (txn.extraDetails) d2Arr.push(txn.extraDetails);
             if (txn.address) d2Arr.push(txn.address);
         }
@@ -14054,33 +14081,44 @@ if (submitBtn) {
     };
 
     const formatAmountHelper = (txn, isAccExp, filterKey) => {
+        const isAmtNA = ['CSP_COMMISSION', 'PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION'].includes(txn.type);
+        const amt = isAmtNA ? null : parseFloat(txn.amount || 0);
+        const rem = txn.remainingAmount ? parseFloat(txn.remainingAmount) : null;
+
         if (isAccExp) {
             const delta = (txn.subAccountDeltas && txn.subAccountDeltas[filterKey]) || 0;
+            const txnLine = (amt !== null && amt > 0) ? ('\nTxn: Rs. ' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2 })) : '';
+            const remLine = (rem !== null && rem > 0) ? ('\nRem: Rs. ' + rem.toLocaleString('en-IN')) : '';
             if (delta > 0) {
                 return {
-                    pdfDisplay: '+Rs. ' + delta.toLocaleString('en-IN', { minimumFractionDigits: 2 }) + '\nCredit In',
+                    pdfDisplay: '+Rs. ' + delta.toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ' (Cr)' + txnLine + remLine,
                     excelDebit: null,
                     excelCredit: delta,
+                    excelAmount: amt,
+                    excelRemaining: rem,
                     display: '+Rs. ' + delta.toLocaleString('en-IN', { minimumFractionDigits: 2 })
                 };
             } else if (delta < 0) {
                 return {
-                    pdfDisplay: '-Rs. ' + Math.abs(delta).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + '\nDebit Out',
+                    pdfDisplay: '-Rs. ' + Math.abs(delta).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ' (Dr)' + txnLine + remLine,
                     excelDebit: Math.abs(delta),
                     excelCredit: null,
+                    excelAmount: amt,
+                    excelRemaining: rem,
                     display: '-Rs. ' + Math.abs(delta).toLocaleString('en-IN', { minimumFractionDigits: 2 })
                 };
             } else {
                 return {
-                    pdfDisplay: 'Rs. 0.00\nNo Chg',
+                    pdfDisplay: 'Rs. 0.00 (No Chg)' + txnLine + remLine,
                     excelDebit: null,
                     excelCredit: null,
+                    excelAmount: amt,
+                    excelRemaining: rem,
                     display: 'Rs. 0.00'
                 };
             }
         } else {
-            const isNA = ['CSP_COMMISSION', 'PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION'].includes(txn.type);
-            if (isNA) {
+            if (isAmtNA) {
                 return {
                     pdfDisplay: 'NA',
                     excelAmount: null,
@@ -14088,8 +14126,6 @@ if (submitBtn) {
                     display: 'NA'
                 };
             }
-            const amt = parseFloat(txn.amount || 0);
-            const rem = txn.remainingAmount ? parseFloat(txn.remainingAmount) : null;
             let pdf = 'Rs. ' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2 });
             if (rem) pdf += '\nRem: Rs. ' + rem.toLocaleString('en-IN');
             return {
@@ -14212,7 +14248,10 @@ if (submitBtn) {
                 doc.setFontSize(15);
                 doc.setFont('helvetica', 'bold');
                 doc.setTextColor(30, 41, 59);
-                const titleText = isAccExp ? (accNameExp.toUpperCase() + ' LEDGER REPORT - ' + currentSelectedDate) : ('DAILY TRANSACTIONS REPORT - ' + currentSelectedDate);
+                const titlePeriod = window.isAllTimeSearchMode
+                    ? ((document.getElementById('range-from-date')?.value || '') + ' to ' + (document.getElementById('range-to-date')?.value || ''))
+                    : currentSelectedDate;
+                const titleText = isAccExp ? (accNameExp.toUpperCase() + ' LEDGER REPORT - ' + titlePeriod) : ('DAILY TRANSACTIONS REPORT - ' + titlePeriod);
                 doc.text(titleText, 10, 13);
 
                 doc.setFontSize(8.5);
@@ -14395,6 +14434,8 @@ if (submitBtn) {
                             'Account Details': pb.line2 !== 'NA' ? pb.line2 : '',
                             'Customer Name / Note': det.line1 !== 'NA' ? det.line1 : '',
                             'Details / Remark': det.line2 !== 'NA' ? det.line2 : '',
+                            'Txn Amount (Rs)': amtInfo.excelAmount !== null ? amtInfo.excelAmount : '',
+                            'Remaining Amount (Rs)': amtInfo.excelRemaining !== null ? amtInfo.excelRemaining : '',
                             'Debit (-) (Rs)': amtInfo.excelDebit !== null ? amtInfo.excelDebit : '',
                             'Credit (+) (Rs)': amtInfo.excelCredit !== null ? amtInfo.excelCredit : ''
                         };
