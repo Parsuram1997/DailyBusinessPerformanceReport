@@ -14100,8 +14100,8 @@ if (submitBtn) {
         if (isAccExp) {
             const delta = (txn.subAccountDeltas && txn.subAccountDeltas[filterKey]) || 0;
             const subParts = [];
-            if (amt !== null && amt > 0) subParts.push('Txn: Rs. ' + amt.toLocaleString('en-IN'));
-            if (rem !== null && rem > 0) subParts.push('Rem: Rs. ' + rem.toLocaleString('en-IN'));
+            if (amt !== null && amt > 0) subParts.push('T: Rs. ' + amt.toLocaleString('en-IN'));
+            if (rem !== null && rem > 0) subParts.push('R: Rs. ' + rem.toLocaleString('en-IN'));
             const line2 = subParts.length > 0 ? ('\n' + subParts.join(' | ')) : '';
             if (delta > 0) {
                 return {
@@ -14314,16 +14314,17 @@ if (submitBtn) {
 
                 const columnStyles = {};
                 let colIdx = 0;
-                columnStyles[colIdx++] = { halign: 'center', cellWidth: 14 };
-                columnStyles[colIdx++] = { halign: 'center', cellWidth: 24 };
-                columnStyles[colIdx++] = { halign: 'center', cellWidth: 28 };
-                columnStyles[colIdx++] = { halign: 'left', cellWidth: (!isChargesHidden && (!isBalanceHidden || isAccExp)) ? 46 : 56 };
-                columnStyles[colIdx++] = { halign: 'left', cellWidth: (!isChargesHidden && (!isBalanceHidden || isAccExp)) ? 56 : 70 };
-                columnStyles[colIdx++] = { halign: 'right', fontStyle: 'bold', cellWidth: 32 };
+                const showBalCol = !isBalanceHidden || isAccExp;
+                columnStyles[colIdx++] = { halign: 'center', cellWidth: 12 };
+                columnStyles[colIdx++] = { halign: 'center', cellWidth: 22 };
+                columnStyles[colIdx++] = { halign: 'center', cellWidth: 26 };
+                columnStyles[colIdx++] = { halign: 'left', cellWidth: (!isChargesHidden && showBalCol) ? 38 : 48 };
+                columnStyles[colIdx++] = { halign: 'left', cellWidth: (!isChargesHidden && showBalCol) ? 60 : 75 };
+                columnStyles[colIdx++] = { halign: 'right', fontStyle: 'bold', cellWidth: (!isChargesHidden && showBalCol) ? 46 : 50 };
                 if (!isChargesHidden) {
-                    columnStyles[colIdx++] = { halign: 'right', cellWidth: 27 };
+                    columnStyles[colIdx++] = { halign: 'right', cellWidth: 23 };
                 }
-                if (!isBalanceHidden || isAccExp) {
+                if (showBalCol) {
                     columnStyles[colIdx++] = { halign: 'right', cellWidth: 50 };
                 }
 
@@ -14391,9 +14392,9 @@ if (submitBtn) {
                     head: [head],
                     body: tableData,
                     theme: 'grid',
-                    headStyles: { fillColor: [79, 70, 229], textColor: 255, fontSize: 7.5, fontStyle: 'bold', halign: 'center', valign: 'middle' },
+                    headStyles: { fillColor: [79, 70, 229], textColor: 255, fontSize: 7.2, fontStyle: 'bold', halign: 'center', valign: 'middle', cellPadding: 1.8 },
                     alternateRowStyles: { fillColor: [248, 250, 252] },
-                    styles: { fontSize: 7, cellPadding: 2, overflow: 'linebreak', font: 'helvetica', valign: 'middle', textColor: [30, 41, 59] },
+                    styles: { fontSize: 6.8, cellPadding: 1.5, overflow: 'linebreak', font: 'helvetica', valign: 'middle', textColor: [30, 41, 59] },
                     columnStyles: columnStyles
                 });
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v178'; // Compact Ledger Amount column & PDF cell to strictly 2 rows max
+const CACHE_NAME = 'biz-report-v179'; // Widen PDF Credit/Debit & Details columns + compact padding so every PDF row stays <= 2 lines
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
