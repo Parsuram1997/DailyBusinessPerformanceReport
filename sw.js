@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v169'; // Preserve caller page (daily-txn.html) when clicking Back from PDF Compressor & utility tools
+const CACHE_NAME = 'biz-report-v170'; // Fix Low Cash Alert triggering on pre-fetch opening balance instead of true closing cash
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

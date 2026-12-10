@@ -2088,7 +2088,7 @@
                 }
             }
 
-            window.checkLowCashAlert = function(cashAmount) {
+            window.checkLowCashAlert = function(cashAmount, checkDate) {
                 const state = window._lowCashAlert;
                 const cash = parseFloat(cashAmount);
                 if (isNaN(cash)) return;
@@ -2098,7 +2098,7 @@
                 const cashBadge = document.getElementById('cash-low-badge');
                 const clCash = document.getElementById('cl-cash');
                 const todayIso = getTodayIsoLocal();
-                const viewDate = document.getElementById('txn-view-date')?.value || todayIso;
+                const viewDate = checkDate || document.getElementById('txn-view-date')?.value || todayIso;
                 const isViewingToday = viewDate === todayIso;
 
                 // Strictly trigger only when cash is below 20,000

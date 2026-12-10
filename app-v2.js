@@ -10376,7 +10376,7 @@ async function initDailyTxn() {
             currentAvailableCrgb = (parseFloat(opValues.crgb || 0) + (balances.crgb || 0));
 
             if (typeof window.checkLowCashAlert === 'function') {
-                window.checkLowCashAlert(currentAvailableCash);
+                window.checkLowCashAlert(currentAvailableCash, date);
             }
             
             currentAvailableRoinet1 = parseFloat(openingBalances.roinet_1 || 0) + roinetBreakdown.roinet_1;

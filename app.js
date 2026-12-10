@@ -10887,7 +10887,10 @@ if (submitBtn) {
     setupDailyTxnFocusTrap();
 
 
-    const updateDailyBalances = async (date, txns = []) => {
+    let _dailyBalRenderSeq = 0;
+
+    const updateDailyBalances = async (date, txns = [], balOpts = {}) => {
+        const renderSeq = ++_dailyBalRenderSeq;
         const ids = ['cash', 'online', 'roinet', 'jio', 'crgb', 'pending', 'expense', 'damaged', 'credit-ledger', 'cust-deposit', 'capital', 'withdrawal'];
         if (!document.getElementById('summary-cash-balance')) return;
 
@@ -10936,6 +10939,7 @@ if (submitBtn) {
                 }
             }
             const details = entryData.details || {};
+            if (renderSeq !== _dailyBalRenderSeq) return;
 
             const getOnlineDest = (prov) => {
                 const lower = (prov || '').toLowerCase();
@@ -11524,6 +11528,7 @@ if (submitBtn) {
                 return `${sign}₹${Math.abs(val).toLocaleString('en-IN')}`;
             };
 
+            if (renderSeq !== _dailyBalRenderSeq) return;
             const ids = ['cash', 'online', 'roinet', 'jio', 'crgb', 'pending', 'expense', 'damaged', 'credit-ledger', 'cust-deposit', 'capital', 'withdrawal'];
 
             ids.forEach(id => {
@@ -11545,6 +11550,7 @@ if (submitBtn) {
                 if (o) o.innerText = `₹ ${parseFloat(opValues[id] || 0).toLocaleString('en-IN')}`;
                 if (c) c.innerText = `₹ ${(parseFloat(opValues[id] || 0) + (balances[id] || 0)).toLocaleString('en-IN')}`;
             });
+            if (renderSeq !== _dailyBalRenderSeq) return;
             // Keep pure Daily/Bank Pending snapshot and refresh combined Pending card (Daily + Mobile Finance)
             window._dailyPendingOnly = {
                 op: parseFloat(opValues.pending || 0),
@@ -11561,8 +11567,8 @@ if (submitBtn) {
             currentAvailableDamaged = (parseFloat(opValues.damaged || 0) + (balances.damaged || 0));
             currentAvailableCrgb = (parseFloat(opValues.crgb || 0) + (balances.crgb || 0));
 
-            if (typeof window.checkLowCashAlert === 'function') {
-                window.checkLowCashAlert(currentAvailableCash);
+            if (!balOpts.skipLowCashCheck && typeof window.checkLowCashAlert === 'function') {
+                window.checkLowCashAlert(currentAvailableCash, date);
             }
 
             currentAvailableRoinet1 = parseFloat(details.roinet_1 || 0) + roinetBreakdown.roinet_1;
@@ -12503,8 +12509,8 @@ if (submitBtn) {
             const displayDate = new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
             if (txnDateText) txnDateText.innerText = displayDate;
 
-            // Initial load of balances
-            updateDailyBalances(date, []);
+            // Initial placeholder load of opening balances before transactions arrive (never check low-cash alert on empty pre-fetch)
+            updateDailyBalances(date, [], { skipLowCashCheck: true });
 
             const dateQueries = getPossibleDateFormats(date);
             console.log("Querying transactions for formats:", dateQueries);
