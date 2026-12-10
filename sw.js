@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v163'; // Add full GST Tax Invoice / Bill of Sale as Page 1 on Customer Copy Agreements
+const CACHE_NAME = 'biz-report-v164'; // Add Due Tomorrow filter & aging badge on Pending & Overdue Installments
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

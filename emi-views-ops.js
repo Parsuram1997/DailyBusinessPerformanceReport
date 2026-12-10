@@ -697,6 +697,7 @@ export function renderOverdueView(container, ctx) {
                     <button data-ov-filter="ALL" class="ov-btn px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">All Pending</button>
                     <button data-ov-filter="OVERDUE" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Overdue</button>
                     <button data-ov-filter="TODAY" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Due Today</button>
+                    <button data-ov-filter="TOMORROW" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Due Tomorrow</button>
                     <button data-ov-filter="WEEK" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Next 7 Days</button>
                     <input id="ov-search" type="search" placeholder="Search customer/loan..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 font-semibold w-full sm:w-auto">
                 </div>
@@ -722,11 +723,14 @@ export function renderOverdueView(container, ctx) {
 
     const draw = () => {
         const q = (document.getElementById('ov-search')?.value || '').trim().toLowerCase();
-        const tMs = new Date(today).getTime();
-        const weekIso = formatDateISO(new Date(tMs + 7 * 86400000));
+        const [ty, tm, td] = today.split('-').map(Number);
+        const todayLocalMs = new Date(ty, tm - 1, td).getTime();
+        const tomorrowIso = formatDateISO(new Date(ty, tm - 1, td + 1));
+        const weekIso = formatDateISO(new Date(ty, tm - 1, td + 7));
         const list = unpaid.filter(r => {
             if (filterMode === 'OVERDUE' && !(r.dueDate < today)) return false;
             if (filterMode === 'TODAY' && r.dueDate !== today) return false;
+            if (filterMode === 'TOMORROW' && r.dueDate !== tomorrowIso) return false;
             if (filterMode === 'WEEK' && !(r.dueDate >= today && r.dueDate <= weekIso)) return false;
             if (q && !`${r.customerName} ${r.customerMobile} ${r.accountCode}`.toLowerCase().includes(q)) return false;
             return true;
@@ -739,12 +743,16 @@ export function renderOverdueView(container, ctx) {
         tbody.innerHTML = list.map((r, idx) => {
             const custObj = customerMap.get(r.customerId);
             const avatarHtml = renderCustomerAvatar(custObj, r.customerName);
-            const diffDays = Math.round((tMs - new Date(r.dueDate).getTime()) / 86400000);
+            const [ry, rm, rd] = String(r.dueDate || today).split('-').map(Number);
+            const dueLocalMs = new Date(ry, rm - 1, rd).getTime();
+            const diffDays = Math.round((todayLocalMs - dueLocalMs) / 86400000);
             const aging = diffDays > 0
                 ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 text-[10px] font-black">${diffDays}d Overdue</span>`
                 : diffDays === 0
                     ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 text-[10px] font-black">Due Today</span>`
-                    : `<span class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-500 text-[10px] font-black">In ${Math.abs(diffDays)}d</span>`;
+                    : diffDays === -1
+                        ? `<span class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-500 text-[10px] font-black">Due Tomorrow</span>`
+                        : `<span class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-500 text-[10px] font-black">In ${Math.abs(diffDays)}d</span>`;
             return `
                 <tr class="hover:bg-blue-500/5">
                     <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
