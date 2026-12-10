@@ -1957,9 +1957,9 @@
         </div>
     </div>
 
-    <!-- Low Cash Alarm Alert Banner (Floating Bottom-Right) -->
-    <div id="low-cash-alert-container" class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[200] max-w-sm sm:max-w-md w-[calc(100vw-2rem)] hidden transition-all duration-300 transform translate-y-0 shadow-2xl">
-        <div class="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl shadow-2xl border-2 border-rose-500/40 p-4 sm:p-5 ring-4 ring-rose-500/15 overflow-hidden relative group">
+    <!-- Low Cash Alarm Alert Modal (Centered Middle of Screen) -->
+    <div id="low-cash-alert-container" class="fixed inset-0 z-[200] hidden items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm transition-all duration-300" onclick="if (event.target === this) dismissLowCashAlert(false)">
+        <div class="w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-3xl shadow-2xl border-2 border-rose-500/40 p-5 sm:p-6 ring-4 ring-rose-500/15 overflow-hidden relative group animate-in zoom-in duration-200">
             <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-rose-500 animate-pulse"></div>
             <div class="flex items-start justify-between gap-3 pl-1">
                 <div class="flex items-start gap-3">
@@ -1977,24 +1977,24 @@
                             Closing Cash is <span id="low-cash-alert-amount" class="font-mono font-black text-rose-600 dark:text-rose-400 text-sm">₹ 0</span>
                         </p>
                         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                            Cash balance ₹20,000 ya usse kam ho gaya hai. Kripya counter withdrawals ke liye cash ka prabandhan karein.
+                            Cash balance ₹20,000 se kam ho gaya hai. Kripya counter withdrawals ke liye cash ka prabandhan karein.
                         </p>
                     </div>
                 </div>
-                <button type="button" onclick="dismissLowCashAlert(false)" class="size-7 rounded-lg bg-slate-100 hover:bg-rose-100 dark:bg-white/10 dark:hover:bg-rose-500/20 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors flex items-center justify-center shrink-0" title="Close / Dismiss Alert">
+                <button type="button" onclick="dismissLowCashAlert(false)" class="size-7 rounded-lg bg-slate-100 hover:bg-rose-100 dark:bg-white/10 dark:hover:bg-rose-500/20 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors flex items-center justify-center shrink-0 cursor-pointer" title="Close / Dismiss Alert">
                     <span class="material-symbols-outlined text-base">close</span>
                 </button>
             </div>
-            <div class="mt-3.5 pt-2.5 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-[10px] text-slate-400 pl-1">
+            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 pl-1">
                 <span class="flex items-center gap-1">
                     <span class="size-1.5 rounded-full bg-rose-500 animate-ping"></span>
-                    <span>Repeats every 5 min until cash &gt; ₹20,000</span>
+                    <span>Repeats every 5 min until cash &ge; ₹20,000</span>
                 </span>
-                <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="dismissLowCashAlert(true)" class="px-2.5 py-1 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-white font-bold rounded-lg transition-colors text-xs hover:bg-slate-100 dark:hover:bg-white/10" title="Mark as resolved / mute for this session">
+                <div class="flex items-center gap-1.5 ml-auto">
+                    <button type="button" onclick="dismissLowCashAlert(true)" class="px-2.5 py-1.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-white font-bold rounded-xl transition-colors text-xs hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer" title="Mute Low Cash Alert for today">
                         Close Mark
                     </button>
-                    <button type="button" onclick="dismissLowCashAlert(false)" class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg transition-colors text-xs shadow-sm">
+                    <button type="button" onclick="dismissLowCashAlert(false)" class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl transition-colors text-xs shadow-sm cursor-pointer">
                         Dismiss (5 Min)
                     </button>
                 </div>
@@ -2063,15 +2063,30 @@
                 }
             }
 
+            const getTodayIsoLocal = () => {
+                const d = new Date();
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            };
+            const SNOOZE_KEY = 'biz_low_cash_dismissed_until';
+            const MUTED_KEY = 'biz_low_cash_muted_date';
+
             window._lowCashAlert = {
                 threshold: 20000,
                 intervalId: null,
                 intervalMs: 5 * 60 * 1000, // 5 minutes
-                dismissedUntil: 0,
+                dismissedUntil: parseInt(localStorage.getItem(SNOOZE_KEY) || '0', 10) || 0,
                 currentCash: null,
-                isMutedToday: false,
+                isMutedToday: localStorage.getItem(MUTED_KEY) === getTodayIsoLocal(),
                 isActive: false
             };
+
+            function hideLowCashBanner() {
+                const banner = document.getElementById('low-cash-alert-container');
+                if (banner) {
+                    banner.classList.add('hidden');
+                    banner.classList.remove('flex');
+                }
+            }
 
             window.checkLowCashAlert = function(cashAmount) {
                 const state = window._lowCashAlert;
@@ -2082,10 +2097,12 @@
                 const cashCard = document.getElementById('cash-card');
                 const cashBadge = document.getElementById('cash-low-badge');
                 const clCash = document.getElementById('cl-cash');
+                const todayIso = getTodayIsoLocal();
+                const viewDate = document.getElementById('txn-view-date')?.value || todayIso;
+                const isViewingToday = viewDate === todayIso;
 
-                if (cash <= state.threshold) {
-                    state.isActive = true;
-
+                // Strictly trigger only when cash is below 20,000
+                if (cash < state.threshold) {
                     // Visual indicator on summary Cash card
                     if (cashBadge) cashBadge.classList.remove('hidden');
                     if (cashCard) {
@@ -2096,33 +2113,53 @@
                         clCash.classList.remove('text-emerald-600', 'dark:text-emerald-400');
                     }
 
-                    // Trigger alarm if not muted and not dismissed in current 5-min cycle
+                    // Do not show urgent popup when browsing historical past dates
+                    if (!isViewingToday) {
+                        state.isActive = false;
+                        if (state.intervalId) {
+                            clearInterval(state.intervalId);
+                            state.intervalId = null;
+                        }
+                        hideLowCashBanner();
+                        return;
+                    }
+
+                    state.isActive = true;
+                    state.isMutedToday = localStorage.getItem(MUTED_KEY) === todayIso;
+                    state.dismissedUntil = parseInt(localStorage.getItem(SNOOZE_KEY) || '0', 10) || 0;
+
                     const now = Date.now();
                     if (!state.isMutedToday && now >= state.dismissedUntil) {
                         triggerLowCashAlarm(cash);
+                    } else {
+                        hideLowCashBanner();
                     }
 
                     // Ensure 5-minute repeating interval is running
                     if (!state.intervalId) {
                         state.intervalId = setInterval(() => {
-                            if (state.isActive && state.currentCash <= state.threshold && !state.isMutedToday) {
+                            const tIso = getTodayIsoLocal();
+                            const vDate = document.getElementById('txn-view-date')?.value || tIso;
+                            const muted = localStorage.getItem(MUTED_KEY) === tIso;
+                            const until = parseInt(localStorage.getItem(SNOOZE_KEY) || '0', 10) || 0;
+                            if (state.isActive && vDate === tIso && state.currentCash !== null && state.currentCash < state.threshold && !muted && Date.now() >= until) {
                                 triggerLowCashAlarm(state.currentCash);
                             }
                         }, state.intervalMs);
                     }
                 } else {
-                    // Cash is > 20,000: Auto-clear and stop
+                    // Cash >= 20,000: Auto-clear alert, snooze & mute state
                     state.isActive = false;
+                    state.isMutedToday = false;
+                    state.dismissedUntil = 0;
+                    localStorage.removeItem(SNOOZE_KEY);
+                    localStorage.removeItem(MUTED_KEY);
                     if (state.intervalId) {
                         clearInterval(state.intervalId);
                         state.intervalId = null;
                     }
 
-                    // Hide alert banner
-                    const banner = document.getElementById('low-cash-alert-container');
-                    if (banner) {
-                        banner.classList.add('hidden');
-                    }
+                    hideLowCashBanner();
 
                     // Reset cash card styling
                     if (cashBadge) cashBadge.classList.add('hidden');
@@ -2144,43 +2181,27 @@
                 }
                 if (banner) {
                     banner.classList.remove('hidden');
+                    banner.classList.add('flex');
                 }
                 playLowCashAlarmSound();
             }
 
             window.dismissLowCashAlert = function(muteToday = false) {
-                const banner = document.getElementById('low-cash-alert-container');
-                if (banner) {
-                    banner.classList.add('hidden');
-                }
+                hideLowCashBanner();
                 if (muteToday) {
                     window._lowCashAlert.isMutedToday = true;
+                    localStorage.setItem(MUTED_KEY, getTodayIsoLocal());
                     if (window._lowCashAlert.intervalId) {
                         clearInterval(window._lowCashAlert.intervalId);
                         window._lowCashAlert.intervalId = null;
                     }
                 } else {
-                    // Dismiss for current 5 minutes cycle
-                    window._lowCashAlert.dismissedUntil = Date.now() + window._lowCashAlert.intervalMs;
+                    // Dismiss for current 5 minutes cycle (persists across reloads)
+                    const until = Date.now() + window._lowCashAlert.intervalMs;
+                    window._lowCashAlert.dismissedUntil = until;
+                    localStorage.setItem(SNOOZE_KEY, String(until));
                 }
             };
-
-            // Safety observer: Automatically re-check when #cl-cash DOM content updates
-            document.addEventListener('DOMContentLoaded', () => {
-                const clCash = document.getElementById('cl-cash');
-                if (clCash) {
-                    const observer = new MutationObserver(() => {
-                        const raw = (clCash.innerText || '').replace(/[^0-9.-]/g, '');
-                        if (raw) {
-                            const parsed = parseFloat(raw);
-                            if (!isNaN(parsed) && window._lowCashAlert.currentCash === null) {
-                                window.checkLowCashAlert(parsed);
-                            }
-                        }
-                    });
-                    observer.observe(clCash, { childList: true, characterData: true, subtree: true });
-                }
-            });
         })();
     </script>
 
@@ -2771,6 +2792,7 @@
                 closeExpenseBreakdown();
                 closeCustDepositBreakdown();
                 closePendingTypeModal();
+                if (typeof dismissLowCashAlert === 'function') dismissLowCashAlert(false);
             }
         });
     </script>

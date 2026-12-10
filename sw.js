@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v160'; // Include Cash PENDING_ADD/PENDING_REMOVE in Add Entry & Cash Calculator system cash
+const CACHE_NAME = 'biz-report-v161'; // Center Low Cash Alert modal, trigger strictly <20,000 for today, and persist Dismiss/Close Mark
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
