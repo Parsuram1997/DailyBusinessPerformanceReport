@@ -196,7 +196,7 @@
                         </div>
                     </section>
 
-                    <!-- Compression Presets & Quality Slider -->
+                    <!-- Compression Mode: Target File Size OR Quality Slider -->
                     <section class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -208,47 +208,109 @@
                             </span>
                         </div>
 
-                        <!-- Quick Presets -->
-                        <div class="grid grid-cols-3 gap-2">
-                            <button type="button" data-preset="30" onclick="applyPreset(30)"
-                                class="preset-btn px-2.5 py-2.5 rounded-xl border text-left transition-all border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 hover:border-indigo-400">
-                                <div class="text-xs font-bold text-slate-900 dark:text-white">Extreme</div>
-                                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">30% • Smallest</div>
+                        <!-- Mode Switcher Tabs: Quality % vs Target File Size -->
+                        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                            <button type="button" id="comp-mode-quality-btn" onclick="setCompressionMode('quality')"
+                                class="py-2 px-3 rounded-lg text-xs font-bold transition-all bg-white dark:bg-indigo-600 text-slate-900 dark:text-white shadow-sm flex items-center justify-center gap-1.5">
+                                <span class="material-symbols-outlined text-[16px]">sliders</span>
+                                <span>Quality %</span>
                             </button>
-                            <button type="button" data-preset="65" onclick="applyPreset(65)"
-                                class="preset-btn px-2.5 py-2.5 rounded-xl border text-left transition-all border-indigo-500 bg-indigo-500/10">
-                                <div class="text-xs font-bold text-indigo-700 dark:text-indigo-300">Balanced</div>
-                                <div class="text-[10px] text-indigo-600/80 dark:text-indigo-300/80 mt-0.5">65% • Best Mix</div>
-                            </button>
-                            <button type="button" data-preset="85" onclick="applyPreset(85)"
-                                class="preset-btn px-2.5 py-2.5 rounded-xl border text-left transition-all border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 hover:border-indigo-400">
-                                <div class="text-xs font-bold text-slate-900 dark:text-white">High</div>
-                                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">85% • Crisp Text</div>
+                            <button type="button" id="comp-mode-target-btn" onclick="setCompressionMode('target')"
+                                class="py-2 px-3 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5">
+                                <span class="material-symbols-outlined text-[16px]">straighten</span>
+                                <span>Target Size</span>
                             </button>
                         </div>
 
-                        <!-- Slider -->
-                        <div>
-                            <div class="flex items-center justify-between mb-2">
-                                <label for="compression-slider" class="text-sm font-semibold text-slate-800 dark:text-slate-200">Quality Level</label>
-                                <span id="compression-value" class="text-sm font-bold text-indigo-600 dark:text-indigo-400">65% Quality</span>
+                        <!-- PANEL A: Quality % Slider & Presets -->
+                        <div id="quality-mode-panel" class="space-y-4">
+                            <!-- Quick Presets -->
+                            <div class="grid grid-cols-3 gap-2">
+                                <button type="button" data-preset="30" onclick="applyPreset(30)"
+                                    class="preset-btn px-2.5 py-2.5 rounded-xl border text-left transition-all border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 hover:border-indigo-400">
+                                    <div class="text-xs font-bold text-slate-900 dark:text-white">Extreme</div>
+                                    <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">30% • Smallest</div>
+                                </button>
+                                <button type="button" data-preset="65" onclick="applyPreset(65)"
+                                    class="preset-btn px-2.5 py-2.5 rounded-xl border text-left transition-all border-indigo-500 bg-indigo-500/10">
+                                    <div class="text-xs font-bold text-indigo-700 dark:text-indigo-300">Balanced</div>
+                                    <div class="text-[10px] text-indigo-600/80 dark:text-indigo-300/80 mt-0.5">65% • Best Mix</div>
+                                </button>
+                                <button type="button" data-preset="85" onclick="applyPreset(85)"
+                                    class="preset-btn px-2.5 py-2.5 rounded-xl border text-left transition-all border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 hover:border-indigo-400">
+                                    <div class="text-xs font-bold text-slate-900 dark:text-white">High</div>
+                                    <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">85% • Crisp Text</div>
+                                </button>
                             </div>
-                            <input type="range" id="compression-slider" min="10" max="100" value="65"
-                                class="w-full bg-slate-200 dark:bg-slate-800"
-                                oninput="updateCompressionValue(this.value)">
-                            <div class="flex items-center justify-between mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                                <span>10% Smallest Size</span>
-                                <span>100% Max Clarity</span>
+
+                            <!-- Slider -->
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label for="compression-slider" class="text-sm font-semibold text-slate-800 dark:text-slate-200">Quality Level</label>
+                                    <span id="compression-value" class="text-sm font-bold text-indigo-600 dark:text-indigo-400">65% Quality</span>
+                                </div>
+                                <input type="range" id="compression-slider" min="10" max="100" value="65"
+                                    class="w-full bg-slate-200 dark:bg-slate-800"
+                                    oninput="updateCompressionValue(this.value)">
+                                <div class="flex items-center justify-between mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                    <span>10% Smallest Size</span>
+                                    <span>100% Max Clarity</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- PANEL B: Custom Target File Size Input -->
+                        <div id="target-mode-panel" class="hidden space-y-3.5">
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label for="target-size-input" class="text-sm font-semibold text-slate-800 dark:text-slate-200">Required Max File Size</label>
+                                    <span id="target-auto-quality-pill" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">Auto-fit enabled</span>
+                                </div>
+                                <div class="flex items-stretch gap-2">
+                                    <div class="relative flex-1 min-w-0">
+                                        <input type="number" id="target-size-input" min="1" step="any" value="100" placeholder="e.g. 100"
+                                            oninput="onTargetSizeChanged()"
+                                            class="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none font-display font-bold text-base text-slate-900 dark:text-white">
+                                    </div>
+                                    <select id="target-size-unit" onchange="onTargetSizeChanged()"
+                                        class="h-11 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:border-indigo-500 outline-none font-bold text-sm text-slate-800 dark:text-slate-100 cursor-pointer">
+                                        <option value="KB" selected>KB</option>
+                                        <option value="MB">MB</option>
+                                    </select>
+                                </div>
+                                <p id="target-validation-msg" class="hidden mt-1.5 text-[11px] font-semibold text-rose-500">
+                                    Please enter a valid target size greater than 0.
+                                </p>
+                            </div>
+
+                            <!-- Quick Portal Size Presets -->
+                            <div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">Quick Portal Presets</div>
+                                <div class="grid grid-cols-5 gap-1.5">
+                                    <button type="button" onclick="applyTargetPreset(50, 'KB')" class="target-chip py-1.5 px-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:border-indigo-500 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition-colors">50 KB</button>
+                                    <button type="button" onclick="applyTargetPreset(100, 'KB')" class="target-chip py-1.5 px-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:border-indigo-500 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition-colors">100 KB</button>
+                                    <button type="button" onclick="applyTargetPreset(200, 'KB')" class="target-chip py-1.5 px-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:border-indigo-500 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition-colors">200 KB</button>
+                                    <button type="button" onclick="applyTargetPreset(500, 'KB')" class="target-chip py-1.5 px-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:border-indigo-500 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition-colors">500 KB</button>
+                                    <button type="button" onclick="applyTargetPreset(1, 'MB')" class="target-chip py-1.5 px-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:border-indigo-500 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition-colors">1 MB</button>
+                                </div>
+                            </div>
+
+                            <div class="rounded-xl bg-indigo-500/10 border border-indigo-500/20 px-3 py-2 text-[11px] text-indigo-700 dark:text-indigo-300 leading-relaxed flex items-start gap-2">
+                                <span class="material-symbols-outlined text-[15px] shrink-0 mt-0.5">auto_fix_high</span>
+                                <span id="target-hint-text">Auto-binary search finds the sharpest quality that fits under your required size.</span>
                             </div>
                         </div>
 
                         <!-- Live Estimate Strip (updated from actual rendered canvas JPEG test!) -->
                         <div id="estimate-box" class="rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 p-3 flex items-center justify-between gap-3">
                             <div>
-                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Estimated Final Size</div>
+                                <div class="flex items-center gap-2">
+                                    <span id="est-box-label" class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Estimated Final Size</span>
+                                    <button type="button" id="shortcut-target-btn" onclick="setCompressionMode('target')" class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Set Exact Size →</button>
+                                </div>
                                 <div id="est-size-value" class="font-display font-bold text-base text-slate-900 dark:text-white mt-0.5">Calculating...</div>
                             </div>
-                            <div id="est-savings-pill" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">
+                            <div id="est-savings-pill" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20 shrink-0">
                                 Live Sample
                             </div>
                         </div>
@@ -259,7 +321,7 @@
                         <button type="button" id="compress-btn" onclick="startCompression()"
                             class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-55 disabled:cursor-not-allowed text-white font-bold text-sm tracking-wide shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 transition-all active:scale-[0.99]">
                             <span class="material-symbols-outlined text-[20px]">compress</span>
-                            <span>Compress PDF Now</span>
+                            <span id="compress-btn-label">Compress PDF Now</span>
                         </button>
 
                         <!-- Progress -->
@@ -472,7 +534,10 @@
         let compressedPdfDoc = null;
         let compressedBlob = null;
         let originalSize = 0;
-        let compressionSetting = 65; // 10 to 100
+        let compressionSetting = 65; // 1 to 100 (manual slider 10-100, target solver 1-100)
+        let compressionMode = 'quality'; // 'quality' | 'target'
+        let targetUserTouched = false;
+        let targetDebounceTimer = null;
         let isCompressing = false;
 
         // Live Preview State
@@ -516,9 +581,184 @@
         }
 
         function getCompressionParams(setting = compressionSetting) {
-            const quality = 0.1 + ((setting - 10) / 90.0) * 0.7; // 0.10 -> 0.80
-            const scale = 0.5 + ((setting - 10) / 90.0) * 1.0;   // 0.50 -> 1.50
+            const s = Math.max(1, Math.min(100, Number(setting) || 65));
+            if (s < 10) {
+                const quality = 0.05 + ((s - 1) / 9.0) * 0.05; // 0.05 -> 0.10
+                const scale = 0.28 + ((s - 1) / 9.0) * 0.22;   // 0.28 -> 0.50
+                return { quality, scale };
+            }
+            const quality = 0.1 + ((s - 10) / 90.0) * 0.7; // 0.10 -> 0.80
+            const scale = 0.5 + ((s - 10) / 90.0) * 1.0;   // 0.50 -> 1.50
             return { quality, scale };
+        }
+
+        function getTargetBytes() {
+            const valEl = document.getElementById('target-size-input');
+            const unitEl = document.getElementById('target-size-unit');
+            if (!valEl || !unitEl) return 0;
+            const num = parseFloat(valEl.value);
+            if (!isFinite(num) || num <= 0) return 0;
+            const mult = unitEl.value === 'MB' ? 1024 * 1024 : 1024;
+            return Math.round(num * mult);
+        }
+
+        function setCompressionMode(mode) {
+            compressionMode = mode === 'target' ? 'target' : 'quality';
+            const qBtn = document.getElementById('comp-mode-quality-btn');
+            const tBtn = document.getElementById('comp-mode-target-btn');
+            const qPanel = document.getElementById('quality-mode-panel');
+            const tPanel = document.getElementById('target-mode-panel');
+            const shortcutBtn = document.getElementById('shortcut-target-btn');
+
+            const activeCls = 'py-2 px-3 rounded-lg text-xs font-bold transition-all bg-white dark:bg-indigo-600 text-slate-900 dark:text-white shadow-sm flex items-center justify-center gap-1.5';
+            const idleCls = 'py-2 px-3 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5';
+
+            if (compressionMode === 'target') {
+                qBtn.className = idleCls;
+                tBtn.className = activeCls;
+                qPanel.classList.add('hidden');
+                tPanel.classList.remove('hidden');
+                if (shortcutBtn) shortcutBtn.classList.add('hidden');
+
+                // Smart default target (~60% of uploaded file) if user hasn't typed anything yet
+                if (!targetUserTouched && originalSize > 0) {
+                    const origKB = originalSize / 1024;
+                    const smartKB = Math.max(20, Math.round(origKB * 0.6));
+                    if (smartKB >= 1024) {
+                        document.getElementById('target-size-input').value = (smartKB / 1024).toFixed(1);
+                        document.getElementById('target-size-unit').value = 'MB';
+                    } else {
+                        document.getElementById('target-size-input').value = smartKB;
+                        document.getElementById('target-size-unit').value = 'KB';
+                    }
+                }
+                updateCompressButtonLabel();
+                if (pdfDoc) autoTuneSettingForTarget();
+            } else {
+                qBtn.className = activeCls;
+                tBtn.className = idleCls;
+                tPanel.classList.add('hidden');
+                qPanel.classList.remove('hidden');
+                if (shortcutBtn) shortcutBtn.classList.remove('hidden');
+                updateCompressButtonLabel();
+                if (pdfDoc) {
+                    updateCompressionValue(document.getElementById('compression-slider').value);
+                }
+            }
+        }
+
+        function updateCompressButtonLabel() {
+            const lbl = document.getElementById('compress-btn-label');
+            if (!lbl) return;
+            if (compressionMode === 'target') {
+                const bytes = getTargetBytes();
+                lbl.textContent = bytes > 0 ? `Compress PDF to <= ${formatBytes(bytes, 1)}` : 'Compress PDF to Target Size';
+            } else {
+                lbl.textContent = 'Compress PDF Now';
+            }
+        }
+
+        function applyTargetPreset(val, unit) {
+            targetUserTouched = true;
+            document.getElementById('target-size-input').value = val;
+            document.getElementById('target-size-unit').value = unit;
+            document.querySelectorAll('.target-chip').forEach(btn => {
+                const match = btn.textContent.trim().toUpperCase() === `${val} ${unit}`;
+                btn.className = match
+                    ? 'target-chip py-1.5 px-1 rounded-lg border border-indigo-500 bg-indigo-500/15 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 transition-colors'
+                    : 'target-chip py-1.5 px-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:border-indigo-500 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition-colors';
+            });
+            onTargetSizeChanged(true);
+        }
+
+        function onTargetSizeChanged(immediate = false) {
+            targetUserTouched = true;
+            const bytes = getTargetBytes();
+            const msgEl = document.getElementById('target-validation-msg');
+            if (bytes < 1024) {
+                if (msgEl) {
+                    msgEl.textContent = 'Please enter a valid target size (at least 1 KB).';
+                    msgEl.classList.remove('hidden');
+                }
+            } else {
+                if (msgEl) msgEl.classList.add('hidden');
+            }
+            updateCompressButtonLabel();
+            if (!pdfDoc || bytes < 1024) return;
+
+            if (previewMode === 'compressed' && compressedPdfDoc) {
+                previewMode = 'simulated';
+                updateModeButtonsUI();
+            }
+
+            clearTimeout(targetDebounceTimer);
+            targetDebounceTimer = setTimeout(() => {
+                autoTuneSettingForTarget();
+            }, immediate ? 10 : 180);
+        }
+
+        async function autoTuneSettingForTarget() {
+            if (!pdfDoc || compressionMode !== 'target') return;
+            const targetBytes = getTargetBytes();
+            if (targetBytes < 1024) return;
+
+            const pillEl = document.getElementById('target-auto-quality-pill');
+            if (pillEl) pillEl.textContent = 'Calibrating...';
+
+            try {
+                // Render preview page once at high base resolution for super-fast estimation across levels 1..100
+                const page = await pdfDoc.getPage(previewPageNum);
+                const baseVp = page.getViewport({ scale: 1.5 });
+                const baseCanvas = document.createElement('canvas');
+                baseCanvas.width = Math.max(1, Math.round(baseVp.width));
+                baseCanvas.height = Math.max(1, Math.round(baseVp.height));
+                const bCtx = baseCanvas.getContext('2d');
+                bCtx.fillStyle = '#ffffff';
+                bCtx.fillRect(0, 0, baseCanvas.width, baseCanvas.height);
+                await page.render({ canvasContext: bCtx, viewport: baseVp }).promise;
+
+                const testCanvas = document.createElement('canvas');
+                const origVp1 = page.getViewport({ scale: 1 });
+                let low = 1, high = 100, bestLevel = 1;
+
+                while (low <= high) {
+                    const mid = Math.floor((low + high) / 2);
+                    const { quality, scale } = getCompressionParams(mid);
+                    testCanvas.width = Math.max(1, Math.round(origVp1.width * scale));
+                    testCanvas.height = Math.max(1, Math.round(origVp1.height * scale));
+                    const tCtx = testCanvas.getContext('2d');
+                    tCtx.fillStyle = '#ffffff';
+                    tCtx.fillRect(0, 0, testCanvas.width, testCanvas.height);
+                    tCtx.drawImage(baseCanvas, 0, 0, testCanvas.width, testCanvas.height);
+
+                    const url = testCanvas.toDataURL('image/jpeg', quality);
+                    const pageBytes = Math.round(((url.length - 'data:image/jpeg;base64,'.length) * 3) / 4);
+                    const estTotal = Math.round(pageBytes * pdfDoc.numPages * 1.05 + 2200);
+
+                    if (estTotal <= targetBytes) {
+                        bestLevel = mid;
+                        low = mid + 1;
+                    } else {
+                        high = mid - 1;
+                    }
+                }
+
+                // Cleanup temp canvases
+                baseCanvas.width = 0; baseCanvas.height = 0;
+                testCanvas.width = 0; testCanvas.height = 0;
+
+                compressionSetting = bestLevel;
+                const { quality, scale } = getCompressionParams(compressionSetting);
+                document.getElementById('compression-spec-badge').textContent = `${scale.toFixed(2)}x • JPEG ${Math.round(quality * 100)}%`;
+                const slider = document.getElementById('compression-slider');
+                if (slider && bestLevel >= 10) slider.value = bestLevel;
+                document.getElementById('compression-value').textContent = `${compressionSetting}% Quality`;
+                if (pillEl) pillEl.textContent = `Auto Quality: ${compressionSetting}%`;
+
+                await renderPreview();
+            } catch (err) {
+                console.error('Target auto-tune error:', err);
+            }
         }
 
         function triggerFileInput() {
@@ -620,6 +860,7 @@
             previewZoom = null;
             previewMode = 'simulated';
             isSplitCompare = false;
+            targetUserTouched = false;
 
             try {
                 const arrayBuffer = await file.arrayBuffer();
@@ -654,8 +895,13 @@
 
                 updateSplitButtonUI();
                 updateModeButtonsUI();
+                updateCompressButtonLabel();
                 buildPageThumbnails();
-                await renderPreview();
+                if (compressionMode === 'target') {
+                    await autoTuneSettingForTarget();
+                } else {
+                    await renderPreview();
+                }
             } catch (err) {
                 console.error(err);
                 alert('Error reading PDF file. Make sure it is not password-protected or corrupted.');
@@ -991,66 +1237,181 @@
             }
         }
 
-        // Core Compression Logic using PDF.js & jsPDF
+        // Helper: build jsPDF blob at a specific compression level (1..100) using pre-rendered page canvases
+        function buildPdfBlobFromBaseCanvases(basePages, level) {
+            const { jsPDF } = window.jspdf;
+            const { quality, scale } = getCompressionParams(level);
+            const canvas = document.getElementById('pdf-canvas');
+            const ctx = canvas.getContext('2d');
+            let newPdf = null;
+
+            for (let i = 0; i < basePages.length; i++) {
+                const bp = basePages[i];
+                const w = Math.max(1, Math.round(bp.baseWidth * scale));
+                const h = Math.max(1, Math.round(bp.baseHeight * scale));
+                canvas.width = w;
+                canvas.height = h;
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(bp.canvas, 0, 0, w, h);
+
+                const imgData = canvas.toDataURL('image/jpeg', quality);
+                const orientation = bp.baseWidth > bp.baseHeight ? 'l' : 'p';
+                const pageFormat = [bp.baseWidth, bp.baseHeight];
+
+                if (i === 0) {
+                    newPdf = new jsPDF({ orientation, unit: 'pt', format: pageFormat, compress: true });
+                } else {
+                    newPdf.addPage(pageFormat, orientation);
+                }
+                newPdf.addImage(imgData, 'JPEG', 0, 0, bp.baseWidth, bp.baseHeight, undefined, 'FAST');
+            }
+            return newPdf.output('blob');
+        }
+
+        // Core Compression Logic using PDF.js & jsPDF (supports both Manual Quality % & Exact Target Size!)
         async function startCompression() {
             if (!pdfDoc || isCompressing) return;
+
+            const targetBytes = compressionMode === 'target' ? getTargetBytes() : 0;
+            if (compressionMode === 'target' && targetBytes < 1024) {
+                const msgEl = document.getElementById('target-validation-msg');
+                if (msgEl) {
+                    msgEl.textContent = 'Please enter a valid target size (at least 1 KB).';
+                    msgEl.classList.remove('hidden');
+                }
+                return;
+            }
 
             isCompressing = true;
             compressBtn.disabled = true;
             progressContainer.classList.remove('hidden');
             resultContainer.classList.add('hidden');
+            let targetMatchedStatus = null; // null | { met: boolean, level: number, targetBytes: number }
 
             try {
                 const { jsPDF } = window.jspdf;
                 const numPages = pdfDoc.numPages;
-                const { quality, scale } = getCompressionParams(compressionSetting);
 
-                const canvas = document.getElementById('pdf-canvas');
-                const ctx = canvas.getContext('2d');
-                let newPdf = null;
+                if (compressionMode === 'target') {
+                    // 1) Pre-render each PDF page ONCE at high-res so binary search takes milliseconds per iteration
+                    const basePages = [];
+                    for (let i = 1; i <= numPages; i++) {
+                        const pct = Math.round(((i - 1) / numPages) * 45);
+                        document.getElementById('progress-text').textContent = `Rendering Page ${i} of ${numPages} for Target Search...`;
+                        document.getElementById('progress-percent').textContent = `${pct}%`;
+                        document.getElementById('progress-bar').style.width = `${pct}%`;
 
-                for (let i = 1; i <= numPages; i++) {
-                    const pct = Math.round(((i - 1) / numPages) * 100);
-                    document.getElementById('progress-text').textContent = `Compressing Page ${i} of ${numPages}...`;
-                    document.getElementById('progress-percent').textContent = `${pct}%`;
-                    document.getElementById('progress-bar').style.width = `${pct}%`;
+                        const page = await pdfDoc.getPage(i);
+                        const baseVp1 = page.getViewport({ scale: 1 });
+                        const hiVp = page.getViewport({ scale: 1.55 });
+                        const offCanvas = document.createElement('canvas');
+                        offCanvas.width = Math.max(1, Math.round(hiVp.width));
+                        offCanvas.height = Math.max(1, Math.round(hiVp.height));
+                        const oCtx = offCanvas.getContext('2d');
+                        oCtx.fillStyle = '#ffffff';
+                        oCtx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+                        await page.render({ canvasContext: oCtx, viewport: hiVp }).promise;
 
-                    const page = await pdfDoc.getPage(i);
-                    const viewport = page.getViewport({ scale });
-
-                    canvas.width = Math.max(1, Math.round(viewport.width));
-                    canvas.height = Math.max(1, Math.round(viewport.height));
-
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                    await page.render({ canvasContext: ctx, viewport }).promise;
-
-                    const imgData = canvas.toDataURL('image/jpeg', quality);
-
-                    // Preserve each page's physical orientation & proportional size cleanly
-                    const baseVp = page.getViewport({ scale: 1 });
-                    const orientation = baseVp.width > baseVp.height ? 'l' : 'p';
-                    const pageFormat = [baseVp.width, baseVp.height];
-
-                    if (i === 1) {
-                        newPdf = new jsPDF({ orientation, unit: 'pt', format: pageFormat, compress: true });
-                    } else {
-                        newPdf.addPage(pageFormat, orientation);
+                        basePages.push({ canvas: offCanvas, baseWidth: baseVp1.width, baseHeight: baseVp1.height });
                     }
 
-                    const pdfW = newPdf.internal.pageSize.getWidth();
-                    const pdfH = newPdf.internal.pageSize.getHeight();
-                    newPdf.addImage(imgData, 'JPEG', 0, 0, pdfW, pdfH, undefined, 'FAST');
+                    // 2) Binary search across level 1..100 to find highest clarity strictly <= targetBytes
+                    let low = 1, high = 100;
+                    let bestUnderBlob = null, bestUnderLevel = 1;
+                    let smallestBlob = null, smallestLevel = 1;
+                    let step = 0;
 
-                    await new Promise(r => setTimeout(r, 10));
+                    while (low <= high) {
+                        step++;
+                        const mid = Math.floor((low + high) / 2);
+                        const pct = Math.min(95, 45 + step * 7);
+                        document.getElementById('progress-text').textContent = `Auto-fitting Target Size (Pass ${step}, ${mid}% Quality)...`;
+                        document.getElementById('progress-percent').textContent = `${pct}%`;
+                        document.getElementById('progress-bar').style.width = `${pct}%`;
+
+                        const blob = buildPdfBlobFromBaseCanvases(basePages, mid);
+                        if (!smallestBlob || blob.size < smallestBlob.size) {
+                            smallestBlob = blob;
+                            smallestLevel = mid;
+                        }
+                        if (blob.size <= targetBytes) {
+                            bestUnderBlob = blob;
+                            bestUnderLevel = mid;
+                            low = mid + 1;
+                        } else {
+                            high = mid - 1;
+                        }
+                        await new Promise(r => setTimeout(r, 8));
+                    }
+
+                    // Free cached page canvases
+                    basePages.forEach(bp => { bp.canvas.width = 0; bp.canvas.height = 0; });
+
+                    if (bestUnderBlob) {
+                        compressedBlob = bestUnderBlob;
+                        compressionSetting = bestUnderLevel;
+                        targetMatchedStatus = { met: true, level: bestUnderLevel, targetBytes };
+                    } else {
+                        compressedBlob = smallestBlob;
+                        compressionSetting = smallestLevel;
+                        targetMatchedStatus = { met: false, level: smallestLevel, targetBytes };
+                    }
+                    const { quality, scale } = getCompressionParams(compressionSetting);
+                    document.getElementById('compression-spec-badge').textContent = `${scale.toFixed(2)}x • JPEG ${Math.round(quality * 100)}%`;
+                    const pillEl = document.getElementById('target-auto-quality-pill');
+                    if (pillEl) pillEl.textContent = `Solved: ${compressionSetting}%`;
+                } else {
+                    const { quality, scale } = getCompressionParams(compressionSetting);
+                    const canvas = document.getElementById('pdf-canvas');
+                    const ctx = canvas.getContext('2d');
+                    let newPdf = null;
+
+                    for (let i = 1; i <= numPages; i++) {
+                        const pct = Math.round(((i - 1) / numPages) * 100);
+                        document.getElementById('progress-text').textContent = `Compressing Page ${i} of ${numPages}...`;
+                        document.getElementById('progress-percent').textContent = `${pct}%`;
+                        document.getElementById('progress-bar').style.width = `${pct}%`;
+
+                        const page = await pdfDoc.getPage(i);
+                        const viewport = page.getViewport({ scale });
+
+                        canvas.width = Math.max(1, Math.round(viewport.width));
+                        canvas.height = Math.max(1, Math.round(viewport.height));
+
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                        await page.render({ canvasContext: ctx, viewport }).promise;
+
+                        const imgData = canvas.toDataURL('image/jpeg', quality);
+
+                        // Preserve each page's physical orientation & proportional size cleanly
+                        const baseVp = page.getViewport({ scale: 1 });
+                        const orientation = baseVp.width > baseVp.height ? 'l' : 'p';
+                        const pageFormat = [baseVp.width, baseVp.height];
+
+                        if (i === 1) {
+                            newPdf = new jsPDF({ orientation, unit: 'pt', format: pageFormat, compress: true });
+                        } else {
+                            newPdf.addPage(pageFormat, orientation);
+                        }
+
+                        const pdfW = newPdf.internal.pageSize.getWidth();
+                        const pdfH = newPdf.internal.pageSize.getHeight();
+                        newPdf.addImage(imgData, 'JPEG', 0, 0, pdfW, pdfH, undefined, 'FAST');
+
+                        await new Promise(r => setTimeout(r, 10));
+                    }
+                    compressedBlob = newPdf.output('blob');
                 }
 
                 document.getElementById('progress-text').textContent = 'Finalizing Compressed PDF...';
                 document.getElementById('progress-percent').textContent = '100%';
                 document.getElementById('progress-bar').style.width = '100%';
 
-                compressedBlob = newPdf.output('blob');
                 const compressedBuf = await compressedBlob.arrayBuffer();
                 compressedPdfDoc = await pdfjsLib.getDocument({ data: compressedBuf }).promise;
 
@@ -1061,7 +1422,7 @@
                 updateModeButtonsUI();
                 await renderPreview();
 
-                showResults();
+                showResults(targetMatchedStatus);
             } catch (err) {
                 console.error(err);
                 alert('An error occurred during compression: ' + (err.message || err));
@@ -1072,7 +1433,7 @@
             }
         }
 
-        function showResults() {
+        function showResults(targetStatus = null) {
             progressContainer.classList.add('hidden');
             resultContainer.classList.remove('hidden');
             compressBtn.disabled = false;
@@ -1087,6 +1448,20 @@
             const savedEl = document.getElementById('res-saved');
             const largerNote = document.getElementById('res-larger-note');
 
+            if (targetStatus) {
+                if (targetStatus.met) {
+                    savedEl.textContent = `Hit <= ${formatBytes(targetStatus.targetBytes, 1)}`;
+                    savedEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500 text-white';
+                    largerNote.classList.add('hidden');
+                } else {
+                    savedEl.textContent = `Min Possible`;
+                    savedEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500 text-white';
+                    largerNote.textContent = `Minimum achievable size for ${pdfDoc.numPages} page(s) is ${formatBytes(newSize)} (requested target: ${formatBytes(targetStatus.targetBytes, 1)}).`;
+                    largerNote.classList.remove('hidden');
+                }
+                return;
+            }
+
             if (savedPercent > 0) {
                 savedEl.textContent = `${savedPercent}% Saved`;
                 savedEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500 text-white';
@@ -1094,6 +1469,7 @@
             } else {
                 savedEl.textContent = `+${Math.abs(savedPercent)}% Larger`;
                 savedEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500 text-white';
+                largerNote.textContent = 'Note: Your input PDF is already very compact (mostly vector text). Try lowering quality to 30%–45% for a smaller raster PDF.';
                 largerNote.classList.remove('hidden');
             }
         }

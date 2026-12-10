@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v167'; // Redesign PDF Compressor with real interactive live PDF preview & comparison
+const CACHE_NAME = 'biz-report-v168'; // Add exact Target File Size (KB/MB) auto-fit engine to PDF Compressor
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
