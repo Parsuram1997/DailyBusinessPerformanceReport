@@ -13470,10 +13470,10 @@ if (submitBtn) {
     const loadDateRangeBtn = document.getElementById('load-date-range-btn');
     const closeDateRangeBtn = document.getElementById('close-date-range-btn');
 
-    // Set default dates: first day of current month â†’ today
+    // Set default dates: first day of current month -> today (local timezone safe)
     const _today = new Date();
     const _firstOfMonth = new Date(_today.getFullYear(), _today.getMonth(), 1);
-    const _fmt = (d) => d.toISOString().split('T')[0];
+    const _fmt = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     if (rangeFromDate) rangeFromDate.value = _fmt(_firstOfMonth);
     if (rangeToDate) rangeToDate.value = _fmt(_today);
 

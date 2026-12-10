@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v170'; // Fix Low Cash Alert triggering on pre-fetch opening balance instead of true closing cash
+const CACHE_NAME = 'biz-report-v171'; // Add Overall, This Month, Last Month, Last 3M, Last 6M, Last Year quick presets to Daily Txn Date Range
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
