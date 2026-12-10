@@ -12161,44 +12161,57 @@ if (submitBtn) {
                     </div>
                 </td>
                 <td class="px-1 py-1 text-center">
-                    <div class="flex flex-col gap-0.5 w-full min-w-[80px] max-w-[95px] mx-auto">
+                    <div class="flex flex-col gap-0.5 w-full min-w-[96px] max-w-[118px] mx-auto">
                         ${isAccFilter ? (() => {
                             const delta = (txn.subAccountDeltas && txn.subAccountDeltas[currentAccountFilter]) || 0;
-                            const rawAmt = parseFloat(txn.amount || 0);
-                            const txnBadge = (rawAmt > 0 && !['CSP_COMMISSION', 'PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION'].includes(safeType))
-                                ? `<div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[20px]"><span class="text-[9px] font-bold text-slate-600 dark:text-slate-300 tracking-wide">Txn: ₹${rawAmt.toLocaleString('en-IN')}</span></div>`
-                                : '';
+                            const isAmtNA = ['CSP_COMMISSION', 'PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION'].includes(safeType);
+                            const rawAmt = isAmtNA ? 0 : parseFloat(txn.amount || 0);
+                            const remAmt = txn.remainingAmount ? parseFloat(txn.remainingAmount) : 0;
+
+                            let line1Html = '';
                             if (delta > 0) {
-                                return `
-                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 w-full h-[22px]">
-                                        <span class="text-[11px] font-black tracking-wide">+₹${delta.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                                    </div>
-                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-emerald-100/60 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 w-full h-[22px]">
-                                        <span class="text-[9px] font-black uppercase tracking-wider flex items-center gap-0.5"><span class="material-symbols-outlined text-[11px]">arrow_downward</span> Credit In</span>
-                                    </div>
-                                    ${txnBadge}
-                                `;
+                                line1Html = `
+                                    <div class="flex items-center justify-center gap-0.5 px-1 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 w-full h-[22px]">
+                                        <span class="material-symbols-outlined text-[11px] shrink-0">arrow_downward</span>
+                                        <span class="text-[11px] font-black tracking-wide truncate">+₹${delta.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                                    </div>`;
                             } else if (delta < 0) {
-                                return `
-                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-rose-50 dark:bg-rose-500/15 border border-rose-300 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 w-full h-[22px]">
-                                        <span class="text-[11px] font-black tracking-wide">-₹${Math.abs(delta).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                                    </div>
-                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-rose-100/60 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 w-full h-[22px]">
-                                        <span class="text-[9px] font-black uppercase tracking-wider flex items-center gap-0.5"><span class="material-symbols-outlined text-[11px]">arrow_upward</span> Debit Out</span>
-                                    </div>
-                                    ${txnBadge}
-                                `;
+                                line1Html = `
+                                    <div class="flex items-center justify-center gap-0.5 px-1 py-0.5 rounded-md bg-rose-50 dark:bg-rose-500/15 border border-rose-300 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 w-full h-[22px]">
+                                        <span class="material-symbols-outlined text-[11px] shrink-0">arrow_upward</span>
+                                        <span class="text-[11px] font-black tracking-wide truncate">-₹${Math.abs(delta).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                                    </div>`;
                             } else {
-                                return `
+                                line1Html = `
                                     <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
-                                        <span class="text-[10px] font-bold text-slate-400">₹0</span>
-                                    </div>
-                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
-                                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">No Chg</span>
-                                    </div>
-                                    ${txnBadge}
-                                `;
+                                        <span class="text-[10px] font-bold text-slate-400">₹0 (No Chg)</span>
+                                    </div>`;
                             }
+
+                            let line2Html = '';
+                            if (remAmt > 0 && rawAmt > 0) {
+                                line2Html = `
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 w-full h-[22px]" title="Txn: ₹${rawAmt.toLocaleString('en-IN')} | Rem: ₹${remAmt.toLocaleString('en-IN')}">
+                                        <span class="text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-tight truncate">T:₹${rawAmt.toLocaleString('en-IN')} | R:₹${remAmt.toLocaleString('en-IN')}</span>
+                                    </div>`;
+                            } else if (remAmt > 0) {
+                                line2Html = `
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 w-full h-[22px]">
+                                        <span class="text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-wide">Rem: ₹${remAmt.toLocaleString('en-IN')}</span>
+                                    </div>`;
+                            } else if (rawAmt > 0) {
+                                line2Html = `
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
+                                        <span class="text-[9px] font-bold text-slate-600 dark:text-slate-300 tracking-wide">Txn: ₹${rawAmt.toLocaleString('en-IN')}</span>
+                                    </div>`;
+                            } else {
+                                line2Html = `
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">${delta > 0 ? 'Credit In' : (delta < 0 ? 'Debit Out' : 'NA')}</span>
+                                    </div>`;
+                            }
+
+                            return line1Html + line2Html;
                         })() : ((['CSP_COMMISSION', 'PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION'].includes(txn.type)) ? `
                             <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
                                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
@@ -12207,16 +12220,15 @@ if (submitBtn) {
                             <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${txn.type === 'DAILY_EXPENSE' ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400' : 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400'} border w-full h-[22px]">
                                 <span class="text-[11px] font-black tracking-wide">₹${parseFloat(txn.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                             </div>
-                        `)}
-                        ${txn.remainingAmount ? `
+                        `) + (txn.remainingAmount ? `
                             <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 w-full h-[22px]">
                                 <span class="text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-wide">Rem: ₹${parseFloat(txn.remainingAmount).toLocaleString('en-IN')}</span>
                             </div>
-                        ` : (!isAccFilter ? `
+                        ` : `
                             <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
                             </div>
-                        ` : '')}
+                        `)}
                     </div>
                 </td>
                 <td class="px-1 py-1 text-center charges-col-cell">
@@ -14087,11 +14099,13 @@ if (submitBtn) {
 
         if (isAccExp) {
             const delta = (txn.subAccountDeltas && txn.subAccountDeltas[filterKey]) || 0;
-            const txnLine = (amt !== null && amt > 0) ? ('\nTxn: Rs. ' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2 })) : '';
-            const remLine = (rem !== null && rem > 0) ? ('\nRem: Rs. ' + rem.toLocaleString('en-IN')) : '';
+            const subParts = [];
+            if (amt !== null && amt > 0) subParts.push('Txn: Rs. ' + amt.toLocaleString('en-IN'));
+            if (rem !== null && rem > 0) subParts.push('Rem: Rs. ' + rem.toLocaleString('en-IN'));
+            const line2 = subParts.length > 0 ? ('\n' + subParts.join(' | ')) : '';
             if (delta > 0) {
                 return {
-                    pdfDisplay: '+Rs. ' + delta.toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ' (Cr)' + txnLine + remLine,
+                    pdfDisplay: '+Rs. ' + delta.toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ' (Cr)' + line2,
                     excelDebit: null,
                     excelCredit: delta,
                     excelAmount: amt,
@@ -14100,7 +14114,7 @@ if (submitBtn) {
                 };
             } else if (delta < 0) {
                 return {
-                    pdfDisplay: '-Rs. ' + Math.abs(delta).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ' (Dr)' + txnLine + remLine,
+                    pdfDisplay: '-Rs. ' + Math.abs(delta).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ' (Dr)' + line2,
                     excelDebit: Math.abs(delta),
                     excelCredit: null,
                     excelAmount: amt,
@@ -14109,7 +14123,7 @@ if (submitBtn) {
                 };
             } else {
                 return {
-                    pdfDisplay: 'Rs. 0.00 (No Chg)' + txnLine + remLine,
+                    pdfDisplay: 'Rs. 0.00 (No Chg)' + line2,
                     excelDebit: null,
                     excelCredit: null,
                     excelAmount: amt,

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v177'; // Fix Ledger PDF/Excel/Table customer name, bank name, Txn Amount & Remaining Amount display
+const CACHE_NAME = 'biz-report-v178'; // Compact Ledger Amount column & PDF cell to strictly 2 rows max
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
