@@ -7765,6 +7765,9 @@ async function initDailyTxn() {
 
             const rangeLabel = `${fromDate} → ${toDate}`;
             if (txnDateText) txnDateText.innerText = `Transactions: ${rangeLabel}`;
+            if (typeof window.setDateRangeLoadingState === 'function') {
+                window.setDateRangeLoadingState(true, rangeLabel);
+            }
 
             if (tableBody) {
                 tableBody.innerHTML = `
@@ -7810,8 +7813,14 @@ async function initDailyTxn() {
                 }
 
                 renderBadgesAndTable();
+                if (typeof window.setDateRangeLoadingState === 'function') {
+                    window.setDateRangeLoadingState(false);
+                }
             }, (error) => {
                 console.error('Date Range Transactions Listener Error:', error);
+                if (typeof window.setDateRangeLoadingState === 'function') {
+                    window.setDateRangeLoadingState(false);
+                }
                 if (tableBody) {
                     tableBody.innerHTML = `
                         <tr>

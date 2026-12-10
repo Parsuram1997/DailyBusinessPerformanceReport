@@ -13364,6 +13364,9 @@ if (submitBtn) {
             }
 
             if (txnDateText) txnDateText.innerText = `Transactions: ${rangeLabel}`;
+            if (typeof window.setDateRangeLoadingState === 'function') {
+                window.setDateRangeLoadingState(true, rangeLabel);
+            }
 
             if (tableBody) {
                 tableBody.innerHTML = `
@@ -13445,8 +13448,15 @@ if (submitBtn) {
                 }
 
                 renderBadgesAndTable();
+                if (typeof window.setDateRangeLoadingState === 'function') {
+                    window.setDateRangeLoadingState(false);
+                }
             }, (error) => {
                 console.error('Date Range Transactions Listener Error:', error);
+                if (typeof window.setDateRangeLoadingState === 'function') {
+                    window.setDateRangeLoadingState(false);
+                }
+                if (allTimeSearchCountBadge) allTimeSearchCountBadge.innerText = 'Error loading';
                 if (tableBody) {
                     tableBody.innerHTML = `
                         <tr>
@@ -13541,6 +13551,9 @@ if (submitBtn) {
             }
             
             if (allTimeSearchBanner) allTimeSearchBanner.classList.remove('hidden');
+            if (typeof window.setDateRangeLoadingState === 'function') {
+                window.setDateRangeLoadingState(true, `${from} → ${to}`);
+            }
             loadAllTimeTransactions(from, to, customerSearch);
         };
     }
