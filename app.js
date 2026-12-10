@@ -842,6 +842,10 @@ async function fetchSystemCashForModal(dateStr) {
                 if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal += amt;
             } else if (t.type === 'EMI_REVERSAL' || t.type === 'EMI_DISBURSEMENT') {
                 if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal -= amt;
+            } else if (t.type === 'PENDING_ADD') {
+                if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) cashVal -= amt;
+            } else if (t.type === 'PENDING_REMOVE') {
+                if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) cashVal += amt;
             }
         });
         return cashVal;
@@ -3959,6 +3963,10 @@ async function initCalculator() {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal += amt;
                 } else if (t.type === 'EMI_REVERSAL' || t.type === 'EMI_DISBURSEMENT') {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) cashVal -= amt;
+                } else if (t.type === 'PENDING_ADD') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) cashVal -= amt;
+                } else if (t.type === 'PENDING_REMOVE') {
+                    if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) cashVal += amt;
                 }
             });
 

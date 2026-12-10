@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v159'; // Add Serial Number & Customer Photo across Ledger, Receipts, Collection & Overdue tables
+const CACHE_NAME = 'biz-report-v160'; // Include Cash PENDING_ADD/PENDING_REMOVE in Add Entry & Cash Calculator system cash
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
