@@ -225,7 +225,8 @@ window.authRemove = function(key) {
     const isIndexPage    = path.endsWith('/') || path.endsWith('index.html');
     const isPublicTool   = path.endsWith('img-to-pdf.html') ||
                            path.endsWith('passport-tool.html') ||
-                           path.endsWith('image-compressor.html');
+                           path.endsWith('image-compressor.html') ||
+                           path.endsWith('pdf-compressor.html');
     const isSettingsPage = path.endsWith('settings-code.html');
 
     // Not logged in → redirect to login (except public tools)
@@ -238,6 +239,14 @@ window.authRemove = function(key) {
     if (isLoggedIn && isIndexPage) {
         window.location.replace('dashboard-code.html');
         return;
+    }
+
+    // Track last visited authenticated portal page so utility tools return to the exact caller page
+    if (isLoggedIn && !isIndexPage && !isPublicTool) {
+        const portalFile = (path.split('/').pop() || '').split('?')[0];
+        if (portalFile && /^[a-zA-Z0-9_-]+\.html$/.test(portalFile) && portalFile !== 'index.html') {
+            try { localStorage.setItem('biz_last_portal_page', portalFile); } catch (e) {}
+        }
     }
 
     // Settings page → only admin allowed
@@ -692,9 +701,64 @@ function initUnifiedMobileNav() {
     }
 }
 
+// Resolve safe return destination for utility tools (daily-txn.html, dashboard-code.html, etc.)
+window.bizResolveBackTarget = function() {
+    const safeHtmlRe = /^[a-zA-Z0-9_-]+\.html$/;
+    const currentFile = (window.location.pathname.split('/').pop() || '').split('?')[0];
+    try {
+        const fromParam = new URLSearchParams(window.location.search).get('from');
+        if (fromParam && safeHtmlRe.test(fromParam) && fromParam !== 'index.html') {
+            return fromParam;
+        }
+        if (document.referrer) {
+            const refUrl = new URL(document.referrer);
+            if (refUrl.origin === window.location.origin) {
+                const refFile = (refUrl.pathname.split('/').pop() || '').split('?')[0];
+                if (refFile && safeHtmlRe.test(refFile) && refFile !== 'index.html' && refFile !== currentFile) {
+                    return refFile;
+                }
+            }
+        }
+        if (window.authGet('isLoggedIn') === 'true') {
+            const lastPage = localStorage.getItem('biz_last_portal_page');
+            if (lastPage && safeHtmlRe.test(lastPage) && lastPage !== 'index.html' && lastPage !== currentFile) {
+                return lastPage;
+            }
+            return 'dashboard-code.html';
+        }
+    } catch (e) {}
+    return 'index.html';
+};
+
+window.bizSmartBack = function(event) {
+    if (event) event.preventDefault();
+    const target = window.bizResolveBackTarget();
+    try {
+        if (window.history.length > 1 && document.referrer) {
+            const refUrl = new URL(document.referrer);
+            const refFile = (refUrl.pathname.split('/').pop() || '').split('?')[0];
+            if (refUrl.origin === window.location.origin && refFile === target) {
+                window.history.back();
+                return false;
+            }
+        }
+    } catch (e) {}
+    window.location.href = target;
+    return false;
+};
+
 // Attach triggers & unified mobile nav cleanly whether script runs before or after DOMContentLoaded
 function bootstrapAuthUI() {
     initUnifiedMobileNav();
+
+    const ctx = window.__bizAuthNavCtx;
+    if (ctx && ctx.isPublicTool) {
+        const backTarget = window.bizResolveBackTarget();
+        document.querySelectorAll('a[href="index.html"]').forEach(link => {
+            link.setAttribute('href', backTarget);
+            link.addEventListener('click', window.bizSmartBack);
+        });
+    }
 
     const logoutTriggers = document.querySelectorAll('#logout-btn, .logout-trigger');
     logoutTriggers.forEach(btn => {

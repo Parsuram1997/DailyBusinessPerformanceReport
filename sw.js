@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v168'; // Add exact Target File Size (KB/MB) auto-fit engine to PDF Compressor
+const CACHE_NAME = 'biz-report-v169'; // Preserve caller page (daily-txn.html) when clicking Back from PDF Compressor & utility tools
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
