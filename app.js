@@ -10996,7 +10996,7 @@ if (submitBtn) {
                 roinet: details.roinet || 0,
                 jio: details.jio || 0,
                 crgb: details.go2sms || details.crgb_bc || 0,
-                pending: await computeLiveDailyPendingOpening(date, details),
+                pending: balOpts.isDateRange ? parseFloat(details.pending || 0) : await computeLiveDailyPendingOpening(date, details),
                 expense: 0,
                 damaged: details.damages || 0,
                 'credit-ledger': details.credit || 0,
@@ -11089,8 +11089,13 @@ if (submitBtn) {
             const totalSplitOpening = opRoinet + opAirtel + opSpiceMoney;
             const roinetOpeningFallback = totalSplitOpening > 0 ? totalSplitOpening : parseFloat(opValues.roinet || 0);
 
-            // Ensure chronological order for "Last Change" tracking
-            const sortedTxns = [...txns].sort((a, b) => (a.timestamp?.seconds || 0) - (b.timestamp?.seconds || 0));
+            // Ensure chronological order (date ASC, then timestamp ASC) for multi-day & single-day running/closing tracking
+            const sortedTxns = [...txns].sort((a, b) => {
+                const dA = String(a.date || '');
+                const dB = String(b.date || '');
+                if (dA !== dB) return dA.localeCompare(dB);
+                return (a.timestamp?.seconds || 0) - (b.timestamp?.seconds || 0);
+            });
 
             sortedTxns.forEach(t => {
                 const amt = parseFloat(t.amount || 0);
@@ -11529,53 +11534,53 @@ if (submitBtn) {
             };
 
             if (renderSeq !== _dailyBalRenderSeq) return;
-            const ids = ['cash', 'online', 'roinet', 'jio', 'crgb', 'pending', 'expense', 'damaged', 'credit-ledger', 'cust-deposit', 'capital', 'withdrawal'];
+            if (!balOpts.isDateRange) {
+                const ids = ['cash', 'online', 'roinet', 'jio', 'crgb', 'pending', 'expense', 'damaged', 'credit-ledger', 'cust-deposit', 'capital', 'withdrawal'];
 
-            ids.forEach(id => {
-                const d = document.getElementById(`summary-${id}-balance`);
-                const o = document.getElementById(`op-${id}`);
-                const c = document.getElementById(`cl-${id}`);
-                const changeVal = lastChanges[id] || 0;
+                ids.forEach(id => {
+                    const d = document.getElementById(`summary-${id}-balance`);
+                    const o = document.getElementById(`op-${id}`);
+                    const c = document.getElementById(`cl-${id}`);
+                    const changeVal = lastChanges[id] || 0;
 
-                if (d) {
-                    d.innerText = fmtChange(changeVal);
-                    // Update color based on positive/negative
-                    if (changeVal > 0) {
-                        d.classList.remove('text-rose-500', 'dark:text-rose-400');
-                        // Use existing card colors (emerald/blue/etc)
-                    } else if (changeVal < 0) {
-                        d.classList.add('text-rose-500', 'dark:text-rose-400');
+                    if (d) {
+                        d.innerText = fmtChange(changeVal);
+                        if (changeVal > 0) {
+                            d.classList.remove('text-rose-500', 'dark:text-rose-400');
+                        } else if (changeVal < 0) {
+                            d.classList.add('text-rose-500', 'dark:text-rose-400');
+                        }
                     }
+                    if (o) o.innerText = `₹ ${parseFloat(opValues[id] || 0).toLocaleString('en-IN')}`;
+                    if (c) c.innerText = `₹ ${(parseFloat(opValues[id] || 0) + (balances[id] || 0)).toLocaleString('en-IN')}`;
+                });
+                if (renderSeq !== _dailyBalRenderSeq) return;
+                // Keep pure Daily/Bank Pending snapshot and refresh combined Pending card (Daily + Mobile Finance)
+                window._dailyPendingOnly = {
+                    op: parseFloat(opValues.pending || 0),
+                    chg: lastChanges.pending || 0,
+                    cl: parseFloat(opValues.pending || 0) + (balances.pending || 0)
+                };
+                if (typeof window.syncCombinedPendingCard === 'function') {
+                    window.syncCombinedPendingCard();
                 }
-                if (o) o.innerText = `₹ ${parseFloat(opValues[id] || 0).toLocaleString('en-IN')}`;
-                if (c) c.innerText = `₹ ${(parseFloat(opValues[id] || 0) + (balances[id] || 0)).toLocaleString('en-IN')}`;
-            });
-            if (renderSeq !== _dailyBalRenderSeq) return;
-            // Keep pure Daily/Bank Pending snapshot and refresh combined Pending card (Daily + Mobile Finance)
-            window._dailyPendingOnly = {
-                op: parseFloat(opValues.pending || 0),
-                chg: lastChanges.pending || 0,
-                cl: parseFloat(opValues.pending || 0) + (balances.pending || 0)
-            };
-            if (typeof window.syncCombinedPendingCard === 'function') {
-                window.syncCombinedPendingCard();
-            }
-            // Update global available cash for validation
-            currentAvailableCash = (parseFloat(opValues.cash || 0) + (balances.cash || 0));
-            currentAvailableOnline = (parseFloat(opValues.online || 0) + (balances.online || 0));
-            currentAvailableJio = (parseFloat(opValues.jio || 0) + (balances.jio || 0));
-            currentAvailableDamaged = (parseFloat(opValues.damaged || 0) + (balances.damaged || 0));
-            currentAvailableCrgb = (parseFloat(opValues.crgb || 0) + (balances.crgb || 0));
+                // Update global available cash for validation
+                currentAvailableCash = (parseFloat(opValues.cash || 0) + (balances.cash || 0));
+                currentAvailableOnline = (parseFloat(opValues.online || 0) + (balances.online || 0));
+                currentAvailableJio = (parseFloat(opValues.jio || 0) + (balances.jio || 0));
+                currentAvailableDamaged = (parseFloat(opValues.damaged || 0) + (balances.damaged || 0));
+                currentAvailableCrgb = (parseFloat(opValues.crgb || 0) + (balances.crgb || 0));
 
-            if (!balOpts.skipLowCashCheck && typeof window.checkLowCashAlert === 'function') {
-                window.checkLowCashAlert(currentAvailableCash, date);
-            }
+                if (!balOpts.skipLowCashCheck && typeof window.checkLowCashAlert === 'function') {
+                    window.checkLowCashAlert(currentAvailableCash, date);
+                }
 
-            currentAvailableRoinet1 = parseFloat(details.roinet_1 || 0) + roinetBreakdown.roinet_1;
-            currentAvailableRoinet2 = parseFloat(details.roinet_2 || 0) + roinetBreakdown.roinet_2;
-            currentAvailableAirtel1 = parseFloat(details.airtel_1 || 0) + roinetBreakdown.airtel_1;
-            currentAvailableAirtel2 = parseFloat(details.airtel_2 || 0) + roinetBreakdown.airtel_2;
-            currentAvailableSpiceMoney = parseFloat(details.spicemoney || 0) + roinetBreakdown.spicemoney;
+                currentAvailableRoinet1 = parseFloat(details.roinet_1 || 0) + roinetBreakdown.roinet_1;
+                currentAvailableRoinet2 = parseFloat(details.roinet_2 || 0) + roinetBreakdown.roinet_2;
+                currentAvailableAirtel1 = parseFloat(details.airtel_1 || 0) + roinetBreakdown.airtel_1;
+                currentAvailableAirtel2 = parseFloat(details.airtel_2 || 0) + roinetBreakdown.airtel_2;
+                currentAvailableSpiceMoney = parseFloat(details.spicemoney || 0) + roinetBreakdown.spicemoney;
+            }
 
             window._roinetBreakdown = {
                 opening: {
@@ -13451,7 +13456,7 @@ if (submitBtn) {
                 q = query(txnCollection, orderBy('date', 'desc'), limit(1000));
             }
             
-            unsubscribe = onSnapshot(q, (snapshot) => {
+            unsubscribe = onSnapshot(q, async (snapshot) => {
                 let txns = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
                 
                 // Client side filtering for name and partial aadhaar
@@ -13495,7 +13500,9 @@ if (submitBtn) {
                     allTimeSearchCountBadge.innerText = `${txns.length} Transactions`;
                 }
 
-                renderBadgesAndTable();
+                // Compute opening + subAccountDeltas/subAccountBalances across the entire range so account filters (CGB BC, Online, Roinet) work accurately!
+                const rangeStartDate = fromDate || (txns.length > 0 ? txns[txns.length - 1].date : currentSelectedDate) || currentSelectedDate;
+                await updateDailyBalances(rangeStartDate, txns, { skipLowCashCheck: true, isDateRange: true });
                 if (typeof window.setDateRangeLoadingState === 'function') {
                     window.setDateRangeLoadingState(false);
                 }
@@ -13553,6 +13560,9 @@ if (submitBtn) {
                     toggleCheckingModeBtn.classList.add('bg-slate-100', 'text-slate-600', 'dark:bg-slate-800', 'dark:text-slate-300', 'border-slate-200', 'dark:border-white/5');
                 }
                 window.isCheckingMode = false;
+                if (typeof window.applyTxnDateRangePreset === 'function') {
+                    window.applyTxnDateRangePreset('this_month', true);
+                }
             } else {
                 toggleAllTimeSearchBtn.classList.remove('bg-indigo-500', 'text-white', 'border-indigo-500', 'shadow-lg', 'shadow-indigo-500/30');
                 toggleAllTimeSearchBtn.classList.add('bg-slate-100', 'text-slate-600', 'dark:bg-slate-800', 'dark:text-slate-300', 'border-slate-200', 'dark:border-white/5');

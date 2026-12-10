@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v174'; // Fix Date Range table stopping on malformed row + add progressive Load More / Show All controls
+const CACHE_NAME = 'biz-report-v175'; // Compute subAccountDeltas & sub-account Opening/Credit/Debit/Closing ledgers in Date Range mode
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
