@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v194'; // Keep Co-Borrowers, Guarantor & Witnesses always expanded with Optional badge
+const CACHE_NAME = 'biz-report-v195'; // Replace 'Sirf Finance Amount' with clean English 'Finance Amount Only'
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

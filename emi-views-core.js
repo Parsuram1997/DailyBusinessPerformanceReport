@@ -921,7 +921,7 @@ export function renderAddCustomerView(container, ctx) {
                                     <span class="material-symbols-outlined text-sm">storefront</span>
                                     <span class="text-[11px] uppercase tracking-wider">Shop / Dealer Payout (Debit Daily Txn)</span>
                                 </label>
-                                <span class="text-[10px] font-bold text-slate-400">Sirf Finance Amount</span>
+                                <span class="text-[10px] font-bold text-slate-400">Finance Amount Only</span>
                             </div>
                             <div id="fin-dealer-pay-fields" class="space-y-2.5 pt-1">
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
