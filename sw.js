@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v189'; // Add custom Finance Logo, Seal & Signature uploads in EMI Settings and PDFs
+const CACHE_NAME = 'biz-report-v190'; // Auto-fill agreement date and overlay transparent signature on seal
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

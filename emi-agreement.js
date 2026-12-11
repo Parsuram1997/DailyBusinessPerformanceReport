@@ -258,7 +258,7 @@ export function buildAgreementTermsClauses(snap) {
     ];
 }
 
-function drawSignatureBox(doc, x, y, w, h, title, lines = []) {
+function drawSignatureBox(doc, x, y, w, h, title, lines = [], prefillDate = '') {
     doc.setDrawColor(148, 163, 184);
     doc.setLineWidth(0.35);
     doc.roundedRect(x, y, w, h, 1.8, 1.8, 'S');
@@ -291,6 +291,12 @@ function drawSignatureBox(doc, x, y, w, h, title, lines = []) {
     doc.setTextColor(100, 116, 139);
     doc.text('Signature (Pen Sign Above)', x + 2.5, sigLineY + 4);
     doc.text('Date', x + w - 25, sigLineY + 4);
+    if (prefillDate) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        doc.setTextColor(15, 23, 42);
+        doc.text(String(prefillDate), x + w - 13.75, sigLineY - 1.6, { align: 'center' });
+    }
 }
 
 function numberToIndianWords(num) {
@@ -607,10 +613,9 @@ function drawSealAndSignaturePair(doc, sealMedia, sigMedia, x, y, w, h) {
     if (!hasSeal && !hasSig) return;
     try {
         if (hasSeal && hasSig) {
-            const sealW = Math.min(w * 0.42, h * 1.15);
-            const sigW = w - sealW - 2;
-            drawAspectImageInside(doc, sealMedia, x, y, sealW, h);
-            drawAspectImageInside(doc, sigMedia, x + sealW + 2, y + 1, sigW, Math.max(4, h - 1.5));
+            const sealW = Math.min(w * 0.56, h * 1.85);
+            drawAspectImageInside(doc, sealMedia, x + (w - sealW) / 2 - w * 0.08, y, sealW, h);
+            drawAspectImageInside(doc, sigMedia, x + w * 0.22, y + h * 0.14, w * 0.72, Math.max(4, h * 0.78));
         } else if (hasSeal) {
             drawAspectImageInside(doc, sealMedia, x, y, w, h);
         } else {
@@ -622,9 +627,9 @@ function drawSealAndSignaturePair(doc, sealMedia, sigMedia, x, y, w, h) {
 }
 
 /**
- * Normalize an image Data URI (resizes oversized scans smoothly; preserves PNG alpha transparency when requested).
+ * Normalize an image Data URI (resizes oversized scans smoothly; preserves/knocks out white paper background when requested).
  */
-async function prepareKycMediaForPdf(rawUri, maxSide = 1200, quality = 0.78, preserveAlpha = false) {
+async function prepareKycMediaForPdf(rawUri, maxSide = 1200, quality = 0.78, preserveAlpha = false, knockoutWhiteBg = false) {
     const val = String(rawUri || '').trim();
     if (!val || !val.startsWith('data:')) return null;
     if (val.startsWith('data:application/pdf')) {
@@ -648,12 +653,29 @@ async function prepareKycMediaForPdf(rawUri, maxSide = 1200, quality = 0.78, pre
                 canvas.width = outW;
                 canvas.height = outH;
                 const c2d = canvas.getContext('2d');
-                const keepPng = preserveAlpha && val.toLowerCase().includes('image/png');
+                const keepPng = knockoutWhiteBg || (preserveAlpha && val.toLowerCase().includes('image/png'));
                 if (!keepPng) {
                     c2d.fillStyle = '#ffffff';
                     c2d.fillRect(0, 0, outW, outH);
                 }
                 c2d.drawImage(img, 0, 0, outW, outH);
+                if (knockoutWhiteBg) {
+                    const imgData = c2d.getImageData(0, 0, outW, outH);
+                    const d = imgData.data;
+                    for (let i = 0; i < d.length; i += 4) {
+                        const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
+                        if (a === 0) continue;
+                        const minC = Math.min(r, g, b);
+                        if (minC >= 232) {
+                            d[i + 3] = 0;
+                        } else if (minC > 195) {
+                            // Smooth anti-aliased transition at ink edges
+                            const fade = Math.round(((232 - minC) / 37) * a);
+                            d[i + 3] = Math.min(a, fade);
+                        }
+                    }
+                    c2d.putImageData(imgData, 0, 0);
+                }
                 resolve({
                     kind: 'IMAGE',
                     format: keepPng ? 'PNG' : 'JPEG',
@@ -702,9 +724,9 @@ async function resolvePreparedBrandBundle(snapOrReceipt = null, options = {}) {
     const effectiveLogoUri = rawLogo || fallbackLogoUri || '';
 
     const [logo, seal, signature] = await Promise.all([
-        prepareKycMediaForPdf(effectiveLogoUri, 360, 0.88, true),
-        prepareKycMediaForPdf(rawSeal, 420, 0.88, true),
-        prepareKycMediaForPdf(rawSig, 420, 0.88, true)
+        prepareKycMediaForPdf(effectiveLogoUri, 360, 0.88, true, false),
+        prepareKycMediaForPdf(rawSeal, 420, 0.88, true, true),
+        prepareKycMediaForPdf(rawSig, 420, 0.88, true, true)
     ]);
     return { logo, seal, signature };
 }
@@ -1233,7 +1255,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     drawSignatureBox(doc, margin, sigY, finLeftW, finBoxH, `FOR ${snap.financier.businessName.toUpperCase()}`, [
         `Authorized Person Name: ${snap.financier.authorizedPerson}`,
         `Finance Account: ${snap.finance.accountCode}   |   Agreement: ${snap.agreementNumber}`
-    ]);
+    ], snap.agreementDate || '');
     if (brand?.signature?.kind === 'IMAGE') {
         try {
             drawAspectImageInside(doc, brand.signature, margin + 4, sigY + 18.2, finLeftW - 32, 12.6);
@@ -1241,7 +1263,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             // Skip signature image if invalid
         }
     }
-    // Official Stamp / Seal box
+    // Official Stamp / Seal box (+ Financier signature stamped over seal when both uploaded)
     const sealX = margin + finLeftW + 4;
     doc.setDrawColor(100, 116, 139);
     doc.setLineDashPattern([1.5, 1.5], 0);
@@ -1250,6 +1272,9 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     if (brand?.seal?.kind === 'IMAGE') {
         try {
             drawAspectImageInside(doc, brand.seal, sealX + 4, sigY + 3, sealW - 8, finBoxH - 10);
+            if (brand?.signature?.kind === 'IMAGE') {
+                drawAspectImageInside(doc, brand.signature, sealX + 6, sigY + 5.5, sealW - 12, finBoxH - 14);
+            }
         } catch {
             // Skip seal image if invalid
         }
@@ -1258,10 +1283,15 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         doc.setTextColor(100, 116, 139);
         doc.text('BUSINESS STAMP / SEAL', sealX + sealW / 2, sigY + finBoxH - 3.5, { align: 'center' });
     } else {
+        if (brand?.signature?.kind === 'IMAGE') {
+            try {
+                drawAspectImageInside(doc, brand.signature, sealX + 6, sigY + 6, sealW - 12, finBoxH - 14);
+            } catch {}
+        }
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8.8);
         doc.setTextColor(100, 116, 139);
-        doc.text('BUSINESS STAMP / SEAL', sealX + sealW / 2, sigY + finBoxH / 2 + 1, { align: 'center' });
+        doc.text('BUSINESS STAMP / SEAL', sealX + sealW / 2, brand?.signature?.kind === 'IMAGE' ? sigY + finBoxH - 3.5 : sigY + finBoxH / 2 + 1, { align: 'center' });
     }
     sigY += finBoxH + 6;
 
