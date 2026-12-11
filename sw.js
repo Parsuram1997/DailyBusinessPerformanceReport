@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v193'; // Add Co-Borrower 1/2, Guarantor and Witness 1/2 fields & PDF rendering
+const CACHE_NAME = 'biz-report-v194'; // Keep Co-Borrowers, Guarantor & Witnesses always expanded with Optional badge
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

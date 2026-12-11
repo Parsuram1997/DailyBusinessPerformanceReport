@@ -343,10 +343,6 @@ export function renderAddCustomerView(container, ctx) {
         ? 'bg-blue-600 text-white shadow-sm'
         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-500/10';
 
-    const hasPartyDetails = Boolean(
-        c?.coBorrower1?.name || c?.coBorrower2?.name || c?.guarantor?.name ||
-        c?.witness1?.name || c?.witness2?.name
-    );
     const renderMiniPartyCard = (prefix, label, data = {}) => `
         <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2">
             <div class="text-[10px] font-black uppercase tracking-wider text-blue-500">${label}</div>
@@ -543,27 +539,28 @@ export function renderAddCustomerView(container, ctx) {
                         </div>
                     </div>
 
-                    <!-- Optional Co-Borrowers, Guarantor & Independent Witnesses (Auto-printed on Agreement PDF) -->
-                    <details id="cust-parties-details" ${hasPartyDetails ? 'open' : ''} class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/20">
-                        <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 text-xs font-black uppercase tracking-wider text-indigo-400 select-none">
+                    <!-- Optional Co-Borrowers, Guarantor & Independent Witnesses (Always expanded, optional) -->
+                    <div id="cust-parties-details" class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-black uppercase tracking-wider text-indigo-400">
                             <span class="flex items-center gap-1.5">
                                 <span class="material-symbols-outlined text-base">groups</span>
-                                Co-Borrowers, Guarantor &amp; Witnesses (Optional — Printed on Agreement PDF)
+                                Co-Borrowers, Guarantor &amp; Witnesses
+                                <span class="px-2 py-0.5 rounded-[4px] bg-amber-500/15 text-amber-400 border border-amber-500/25 text-[10px] font-black">Optional</span>
                             </span>
-                            <span class="text-[10px] font-bold text-slate-400 normal-case">Click to Fill / Expand</span>
-                        </summary>
-                        <div class="mt-4 space-y-3">
+                            <span class="text-[10px] font-semibold text-slate-400 normal-case">Filled details auto-print on Agreement PDF</span>
+                        </div>
+                        <div class="space-y-3">
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                ${renderMiniPartyCard('cust-cb1', 'Co-Borrower 1', c?.coBorrower1)}
-                                ${renderMiniPartyCard('cust-cb2', 'Co-Borrower 2', c?.coBorrower2)}
-                                ${renderMiniPartyCard('cust-guar', 'Guarantor / Addl. Signatory', c?.guarantor)}
+                                ${renderMiniPartyCard('cust-cb1', 'Co-Borrower 1 (Opt.)', c?.coBorrower1)}
+                                ${renderMiniPartyCard('cust-cb2', 'Co-Borrower 2 (Opt.)', c?.coBorrower2)}
+                                ${renderMiniPartyCard('cust-guar', 'Guarantor / Signatory (Opt.)', c?.guarantor)}
                             </div>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                ${renderWitnessCard('cust-wit1', 'Witness 1 Details', c?.witness1)}
-                                ${renderWitnessCard('cust-wit2', 'Witness 2 Details', c?.witness2)}
+                                ${renderWitnessCard('cust-wit1', 'Witness 1 Details (Opt.)', c?.witness1)}
+                                ${renderWitnessCard('cust-wit2', 'Witness 2 Details (Opt.)', c?.witness2)}
                             </div>
                         </div>
-                    </details>
+                    </div>
                 </div>
             </section>
 
