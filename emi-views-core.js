@@ -2234,7 +2234,7 @@ export function renderAllCustomersView(container, ctx) {
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
-                        <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase tracking-wider text-slate-500">
+                        <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase tracking-wider text-slate-500 whitespace-nowrap">
                             <th class="py-2.5 px-3 w-12 text-center">#</th>
                             <th class="py-2.5 px-3">Customer</th>
                             <th class="py-2.5 px-3">Mobile & City</th>
@@ -2273,41 +2273,41 @@ export function renderAllCustomersView(container, ctx) {
             }, 0));
             return `
                 <tr class="hover:bg-blue-500/5 transition-colors">
-                    <td class="py-3 px-3 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
-                    <td class="py-3 px-3">
+                    <td class="py-3 px-3 text-center font-mono font-bold text-slate-400 whitespace-nowrap">${idx + 1}</td>
+                    <td class="py-3 px-3 whitespace-nowrap">
                         <div class="flex items-center gap-2.5">
                             ${c.photoData
-                                ? `<img src="${esc(c.photoData)}" class="size-9 rounded-xl object-cover border border-blue-500/20">`
-                                : `<div class="size-9 rounded-xl bg-blue-600/15 text-blue-500 font-black flex items-center justify-center">${esc((c.name || '?').slice(0, 1).toUpperCase())}</div>`}
+                                ? `<img src="${esc(c.photoData)}" class="size-9 rounded-xl object-cover border border-blue-500/20 shrink-0">`
+                                : `<div class="size-9 rounded-xl bg-blue-600/15 text-blue-500 font-black flex items-center justify-center shrink-0">${esc((c.name || '?').slice(0, 1).toUpperCase())}</div>`}
                             <div>
-                                <div class="font-black text-slate-900 dark:text-white">${esc(c.name)}</div>
-                                <div class="text-[10px] font-mono text-blue-500 font-bold">${esc(c.customerId)}</div>
+                                <div class="font-black text-slate-900 dark:text-white leading-tight">${esc(c.name)}</div>
+                                <div class="text-[10px] font-mono text-blue-500 font-bold leading-tight mt-0.5">${esc(c.customerId)}</div>
                             </div>
                         </div>
                     </td>
-                    <td class="py-3 px-3">
-                        <div class="font-bold text-slate-700 dark:text-slate-200">${esc(c.mobile)}</div>
-                        <div class="text-[10px] text-slate-500">${esc(c.city || c.address || '-')}</div>
+                    <td class="py-3 px-3 whitespace-nowrap">
+                        <div class="font-bold text-slate-700 dark:text-slate-200 leading-tight">${esc(c.mobile)}</div>
+                        <div class="text-[10px] text-slate-500 leading-tight mt-0.5">${esc(c.city || c.address || '-')}</div>
                     </td>
-                    <td class="py-3 px-3 font-mono text-[11px]">
-                        <div>PAN: <span class="font-bold">${esc(c.maskedPan || 'N/A')}</span></div>
-                        <div>UID: <span class="font-bold">${esc(c.maskedAadhaar || 'N/A')}</span></div>
+                    <td class="py-3 px-3 font-mono text-[11px] whitespace-nowrap">
+                        <div class="leading-tight">PAN: <span class="font-bold">${esc(c.maskedPan || 'N/A')}</span></div>
+                        <div class="leading-tight mt-0.5">UID: <span class="font-bold">${esc(c.maskedAadhaar || 'N/A')}</span></div>
                     </td>
-                    <td class="py-3 px-3 text-center">
-                        <button data-cust-accounts="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 text-xs font-black cursor-pointer">
+                    <td class="py-3 px-3 text-center whitespace-nowrap">
+                        <button data-cust-accounts="${esc(c.id)}" class="px-3 h-[28px] inline-flex items-center justify-center rounded-[4px] bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 text-xs font-black cursor-pointer">
                             ${custAccs.length} Loan(s) · ${activeCnt} Active
                         </button>
                     </td>
                     <td class="py-3 px-3 text-right font-mono whitespace-nowrap">
                         ${custAccs.length > 0 ? `
-                            <div class="font-black text-amber-500">${formatINR(totalFinanceAmt)}</div>
-                            <div class="text-[10px] font-bold ${totalPendingAmt > 0.01 ? 'text-rose-400' : 'text-emerald-500'}">
+                            <div class="font-black text-amber-500 leading-tight">${formatINR(totalFinanceAmt)}</div>
+                            <div class="text-[10px] font-bold leading-tight mt-0.5 ${totalPendingAmt > 0.01 ? 'text-rose-400' : 'text-emerald-500'}">
                                 ${totalPendingAmt > 0.01 ? `Pending: ${formatINR(totalPendingAmt)}` : 'Settled ✓'}
                             </div>
                         ` : `<span class="text-slate-400 font-bold">₹0.00</span>`}
                     </td>
                     <td class="py-3 px-3 text-right whitespace-nowrap">
-                        <div class="inline-grid ${isAdmin ? 'grid-cols-2 xl:grid-cols-4' : 'grid-cols-1'} gap-1.5">
+                        <div class="inline-grid ${isAdmin ? 'grid-cols-2 xl:grid-cols-4 min-w-[182px] xl:min-w-0' : 'grid-cols-1'} gap-1.5">
                             <button data-new-fin="${esc(c.id)}" class="w-[88px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors cursor-pointer">+ Finance</button>
                             ${isAdmin ? `<button data-kyc-view="${esc(c.id)}" class="w-[88px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-blue-600/15 text-blue-500 hover:bg-blue-600 hover:text-white text-[11px] font-bold transition-colors cursor-pointer">Decrypt KYC</button>` : ''}
                             ${isAdmin ? `<button data-cust-edit="${esc(c.id)}" class="w-[88px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[11px] font-bold transition-colors cursor-pointer">Edit</button>` : ''}

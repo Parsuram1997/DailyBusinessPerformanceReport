@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v186'; // Make EMI Agreements rows max 2 lines and buttons equal rectangles
+const CACHE_NAME = 'biz-report-v187'; // Prevent mobile 3-line column wrapping and button overlap in All Customers table
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
