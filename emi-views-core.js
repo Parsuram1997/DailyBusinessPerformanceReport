@@ -948,7 +948,7 @@ export function renderAddCustomerView(container, ctx) {
                                     </div>
                                     <div class="sm:col-span-2">
                                         <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Shop / Dealer Name</label>
-                                        <input id="fin-dealer-name" type="text" placeholder="e.g. Maa Mobile Shop (Optional)" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-semibold">
+                                        <input id="fin-dealer-name" type="text" placeholder="e.g. ABC Mobile Store (Optional)" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-semibold">
                                     </div>
                                 </div>
                                 <div id="fin-dealer-note" class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-[10px] font-bold text-rose-400">
@@ -1285,8 +1285,8 @@ export function renderAddCustomerView(container, ctx) {
             if (dealerOnlineSel) dealerOnlineSel.required = Boolean(createFinanceEnabled && dealerChk?.checked && isOnline && dAmt > 0);
             const acctLabel = isOnline ? (dealerOnlineSel?.value || 'Online Account') : 'Daily Cash';
             dealerNoteEl.textContent = isOnline
-                ? `Debits ${formatINR(dAmt)} from ${acctLabel} & logs an EMI_DISBURSEMENT row on Daily Txns (Cash untouched).`
-                : `Debits ${formatINR(dAmt)} from Daily Cash & logs an EMI_DISBURSEMENT row on Daily Txns.`;
+                ? `Debits ${formatINR(dAmt)} from ${acctLabel} and logs an EMI Disbursement entry in Daily Transactions (Daily Cash remains unchanged).`
+                : `Debits ${formatINR(dAmt)} from Daily Cash and logs an EMI Disbursement entry in Daily Transactions.`;
         }
     };
 

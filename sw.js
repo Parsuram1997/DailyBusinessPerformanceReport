@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v196'; // Two-way Edit & Delete synchronization between Daily Txn and Manage EMI
+const CACHE_NAME = 'biz-report-v197'; // Polish Shop/Dealer Payout placeholder and note in clean English
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
