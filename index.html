@@ -204,6 +204,12 @@
                     <span id="google-btn-text">Continue with Google</span>
                 </button>
                 <p class="text-[11px] text-center text-slate-400 font-medium">Quick, secure sign-in with your authorized Google account</p>
+                <div id="google-redirect-fallback" class="hidden text-center pt-1">
+                    <button type="button" onclick="window.loginWithGoogleRedirect()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-300 border border-amber-500/30 text-[11px] font-bold transition-all cursor-pointer">
+                        <span class="material-symbols-outlined text-[15px]">open_in_browser</span>
+                        <span>Popup stuck white? Tap here for Direct Sign-In</span>
+                    </button>
+                </div>
             </div>
 
             <!-- Divider with OR -->
@@ -264,10 +270,72 @@
     </style>
 
     <script type="module">
-        import { db, auth, googleProvider, signInWithPopup, signOut, doc, setDoc, getDoc, serverTimestamp } from './firebase-config.js';
+        import { db, auth, googleProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, doc, setDoc, getDoc, serverTimestamp } from './firebase-config.js';
+
+        googleProvider.setCustomParameters({ prompt: 'select_account' });
 
         // Expose signOut helper globally so auth.js handleLogout can use it
         window.firebaseSignOut = () => signOut(auth);
+
+        async function completeGoogleSignIn(user, btnText) {
+            if (btnText) btnText.textContent = 'Saving account to Firestore...';
+            const isAdmin = window.isUserAdmin ? window.isUserAdmin(user.email) : (user.email === 'parsuramnaik5@gmail.com');
+            const role = isAdmin ? 'admin' : 'user';
+
+            try {
+                const userRef = doc(db, 'users', user.uid);
+                const snap = await getDoc(userRef);
+                const isNew = !snap.exists();
+                await setDoc(userRef, {
+                    uid: user.uid,
+                    email: user.email || '',
+                    displayName: user.displayName || (user.email ? user.email.split('@')[0] : 'User'),
+                    photoURL: user.photoURL || '',
+                    role: role,
+                    provider: 'google',
+                    lastLogin: serverTimestamp(),
+                    lastLoginMs: Date.now(),
+                    userAgent: navigator.userAgent,
+                    ...(isNew ? { createdAt: serverTimestamp(), createdAtMs: Date.now() } : {})
+                }, { merge: true });
+                console.log('[Firestore] User document saved in users/' + user.uid);
+            } catch (fsErr) {
+                console.error('[Firestore] User save error:', fsErr);
+            }
+
+            if (btnText) btnText.textContent = 'Signing in...';
+            window.handleGoogleLoginSuccess(user);
+        }
+
+        // Complete pending redirect sign-in automatically when returning from Google OAuth
+        getRedirectResult(auth).then(async (result) => {
+            if (result && result.user) {
+                const btn = document.getElementById('google-login-btn');
+                const btnText = document.getElementById('google-btn-text');
+                if (btn) btn.disabled = true;
+                await completeGoogleSignIn(result.user, btnText);
+            }
+        }).catch((error) => {
+            console.error('Google Redirect Result Error:', error);
+            const errBox = document.getElementById('login-error');
+            const errText = document.getElementById('login-error-text');
+            if (errText && error?.message) errText.textContent = error.message;
+            if (errBox) errBox.classList.remove('hidden');
+        });
+
+        window.loginWithGoogleRedirect = async function() {
+            const btn = document.getElementById('google-login-btn');
+            const btnText = document.getElementById('google-btn-text');
+            if (btn) btn.disabled = true;
+            if (btnText) btnText.textContent = 'Redirecting to Google...';
+            try {
+                await signInWithRedirect(auth, googleProvider);
+            } catch (err) {
+                console.error('Redirect sign-in error:', err);
+                if (btn) btn.disabled = false;
+                if (btnText) btnText.textContent = 'Continue with Google';
+            }
+        };
 
         // Toggle password section
         window.togglePasswordLogin = function() {
@@ -286,8 +354,10 @@
             const btnText = document.getElementById('google-btn-text');
             const errBox = document.getElementById('login-error');
             const errText = document.getElementById('login-error-text');
+            const redirectHint = document.getElementById('google-redirect-fallback');
 
             if (errBox) errBox.classList.add('hidden');
+            if (redirectHint) redirectHint.classList.add('hidden');
             if (btn) btn.disabled = true;
             if (btnText) btnText.innerHTML = `
                 <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-primary inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -296,44 +366,29 @@
                 </svg> <span>Connecting to Google...</span>
             `;
 
+            const slowTimer = setTimeout(() => {
+                if (redirectHint) redirectHint.classList.remove('hidden');
+            }, 3500);
+
             try {
                 const result = await signInWithPopup(auth, googleProvider);
-                if (btnText) btnText.textContent = 'Saving account to Firestore...';
+                clearTimeout(slowTimer);
+                if (redirectHint) redirectHint.classList.add('hidden');
+                await completeGoogleSignIn(result.user, btnText);
+            } catch (error) {
+                clearTimeout(slowTimer);
+                console.error('Google Sign-In Error:', error);
 
-                const user = result.user;
-                const isAdmin = window.isUserAdmin ? window.isUserAdmin(user.email) : (user.email === 'parsuramnaik5@gmail.com');
-                const role = isAdmin ? 'admin' : 'user';
-
-                // Save or update user document in Firestore 'users' collection
-                try {
-                    const userRef = doc(db, 'users', user.uid);
-                    const snap = await getDoc(userRef);
-                    const isNew = !snap.exists();
-                    await setDoc(userRef, {
-                        uid: user.uid,
-                        email: user.email || '',
-                        displayName: user.displayName || (user.email ? user.email.split('@')[0] : 'User'),
-                        photoURL: user.photoURL || '',
-                        role: role,
-                        provider: 'google',
-                        lastLogin: serverTimestamp(),
-                        lastLoginMs: Date.now(),
-                        userAgent: navigator.userAgent,
-                        ...(isNew ? { createdAt: serverTimestamp(), createdAtMs: Date.now() } : {})
-                    }, { merge: true });
-                    console.log('[Firestore] User document saved in users/' + user.uid);
-                } catch (fsErr) {
-                    console.error('[Firestore] User save error:', fsErr);
+                if (error.code === 'auth/popup-blocked') {
+                    await window.loginWithGoogleRedirect();
+                    return;
                 }
 
-                if (btnText) btnText.textContent = 'Signing in...';
-                window.handleGoogleLoginSuccess(user);
-            } catch (error) {
-                console.error('Google Sign-In Error:', error);
                 if (btn) btn.disabled = false;
                 if (btnText) btnText.textContent = 'Continue with Google';
 
                 if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
+                    if (redirectHint) redirectHint.classList.remove('hidden');
                     return;
                 }
 
@@ -342,8 +397,8 @@
                     msg = 'Google provider is not enabled yet in your Firebase project. Please enable Google Sign-In in Firebase Console (Authentication > Sign-in method).';
                 } else if (error.code === 'auth/unauthorized-domain') {
                     msg = 'This domain (' + window.location.hostname + ') is not authorized. Please add it to Authorized Domains in Firebase Console.';
-                } else if (error.code === 'auth/popup-blocked') {
-                    msg = 'Popup was blocked by your browser. Please allow popups for this site and try again.';
+                } else if (redirectHint) {
+                    redirectHint.classList.remove('hidden');
                 }
 
                 if (errText) errText.textContent = msg;

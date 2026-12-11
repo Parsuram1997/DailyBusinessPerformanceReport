@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v180'; // Make PDF Compressor full-width responsive workspace
+const CACHE_NAME = 'biz-report-v181'; // Bypass /__/auth/ & /__/firebase/ in SW + add Google Redirect Sign-In fallback for PWA popups
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -70,7 +70,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Network-First for HTML pages & JS scripts so UI updates appear immediately without stale SW cache
+  // NEVER intercept Firebase reserved OAuth / SDK endpoints (/__/auth/*, /__/firebase/*)
   const urlPath = new URL(event.request.url).pathname;
+  if (urlPath.startsWith('/__/')) {
+    return;
+  }
   const isPageOrScript = event.request.mode === 'navigate' || urlPath.endsWith('.html') || urlPath.endsWith('.js') || urlPath === '/';
   if (isPageOrScript) {
     event.respondWith(
