@@ -24,7 +24,7 @@ import {
     recordAgreementPrintAudit,
     adminDeleteEmiPayment,
     adminClearAllTrialEmiData
-} from './emi-db.js?v=191';
+} from './emi-db.js?v=192';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
@@ -32,7 +32,7 @@ import {
     setAgreementBrandCache,
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=191';
+} from './emi-agreement.js?v=192';
 
 function esc(str) {
     return String(str ?? '')
@@ -1217,7 +1217,10 @@ export function renderSettingsView(container, ctx) {
                 ${!isAdmin ? `<div class="p-3 rounded-xl bg-amber-500/10 text-amber-500 font-bold">Read-only view: Admin permission required to modify settings.</div>` : ''}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Name</label><input id="set-biz-name" type="text" value="${esc(settings.businessName)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
-                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Phone</label><input id="set-biz-phone" type="text" value="${esc(settings.businessPhone)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Primary Mobile</label><input id="set-biz-phone" type="text" value="${esc(settings.businessPhone)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">2nd Mobile Number</label><input id="set-biz-phone2" type="text" value="${esc(settings.businessPhone2 ?? '7008422103')}" placeholder="7008422103" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
+                    <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Website</label><input id="set-biz-web" type="text" value="${esc(settings.businessWebsite ?? 'www.dnmobile.com')}" placeholder="www.dnmobile.com" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
+                    <div class="sm:col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Email</label><input id="set-biz-email" type="email" value="${esc(settings.businessEmail ?? 'business@dnmobilefinance.com')}" placeholder="business@dnmobilefinance.com" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
                     <div class="sm:col-span-2"><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Business Address</label><input id="set-biz-addr" type="text" value="${esc(settings.businessAddress)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold"></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Shop GSTIN Number (15-Digit · Shown on GST Bill)</label><input id="set-gstin" type="text" value="${esc(settings.gstin || settings.regNumber || '')}" placeholder="e.g. 22ABCDE1234F1Z5" class="w-full rounded-xl border border-blue-500/30 dark:border-blue-400/30 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold uppercase"></div>
                     <div><label class="block text-[10px] font-black uppercase text-slate-500 mb-1">GST Bill Rate (% Incl.)</label><input id="set-gst-rate" type="number" min="0" max="28" step="0.1" value="${esc(settings.gstRate ?? 18)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono font-bold"></div>
@@ -1370,6 +1373,9 @@ export function renderSettingsView(container, ctx) {
             const savedSettings = await saveEmiSettings({
                 businessName: document.getElementById('set-biz-name').value.trim(),
                 businessPhone: document.getElementById('set-biz-phone').value.trim(),
+                businessPhone2: (document.getElementById('set-biz-phone2')?.value || '').trim(),
+                businessWebsite: (document.getElementById('set-biz-web')?.value || '').trim(),
+                businessEmail: (document.getElementById('set-biz-email')?.value || '').trim(),
                 businessAddress: document.getElementById('set-biz-addr').value.trim(),
                 gstin: (document.getElementById('set-gstin')?.value || '').trim().toUpperCase(),
                 gstRate: Number(document.getElementById('set-gst-rate')?.value ?? 18),

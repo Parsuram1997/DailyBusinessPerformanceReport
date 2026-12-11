@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v191'; // Pre-fill agreement date in all execution signature boxes
+const CACHE_NAME = 'biz-report-v192'; // Add 2nd mobile, website and business email to EMI Settings and PDFs
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

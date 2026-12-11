@@ -22,7 +22,10 @@ let _logoLoadAttempted = false;
 let _brandCache = {
     financeLogoData: '',
     financeSealData: '',
-    financeSignatureData: ''
+    financeSignatureData: '',
+    businessPhone2: '7008422103',
+    businessWebsite: 'www.dnmobile.com',
+    businessEmail: 'business@dnmobilefinance.com'
 };
 
 export function setAgreementBrandCache(settings = null) {
@@ -30,8 +33,18 @@ export function setAgreementBrandCache(settings = null) {
     _brandCache = {
         financeLogoData: String(settings.financeLogoData || '').trim(),
         financeSealData: String(settings.financeSealData || '').trim(),
-        financeSignatureData: String(settings.financeSignatureData || '').trim()
+        financeSignatureData: String(settings.financeSignatureData || '').trim(),
+        businessPhone2: String(settings.businessPhone2 ?? '7008422103').trim(),
+        businessWebsite: String(settings.businessWebsite ?? 'www.dnmobile.com').trim(),
+        businessEmail: String(settings.businessEmail ?? 'business@dnmobilefinance.com').trim()
     };
+}
+
+function formatFinancierPhones(primary = '', secondary = '') {
+    const p1 = String(primary || '').trim();
+    const p2 = String(secondary || '').trim();
+    if (p1 && p2 && !p1.includes(p2)) return `${p1} / ${p2}`;
+    return p1 || p2 || '';
 }
 
 /**
@@ -119,6 +132,9 @@ export function buildAgreementSnapshot({
             businessName: String(settings?.businessName || 'BizPerform Electronics & Finance').trim(),
             businessAddress: String(settings?.businessAddress || '').trim(),
             businessPhone: String(settings?.businessPhone || '').trim(),
+            businessPhone2: String(settings?.businessPhone2 ?? _brandCache.businessPhone2 ?? '7008422103').trim(),
+            businessWebsite: String(settings?.businessWebsite ?? _brandCache.businessWebsite ?? 'www.dnmobile.com').trim(),
+            businessEmail: String(settings?.businessEmail ?? _brandCache.businessEmail ?? 'business@dnmobilefinance.com').trim(),
             regNumber: String(settings?.regNumber || '').trim(),
             gstin: String(settings?.gstin || settings?.regNumber || '').trim(),
             gstRate: Number(settings?.gstRate ?? 18),
@@ -349,16 +365,16 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
     } = options;
 
     doc.setFillColor(15, 23, 42);
-    doc.rect(0, 0, pageWidth, 32, 'F');
+    doc.rect(0, 0, pageWidth, 34, 'F');
 
     let textStartX = margin;
     const resolvedLogo = logoMedia || (logoDataUri ? { kind: 'IMAGE', dataUrl: logoDataUri, format: detectPdfImgFmt(logoDataUri), width: 100, height: 100 } : null);
     if (resolvedLogo && resolvedLogo.kind === 'IMAGE' && resolvedLogo.dataUrl) {
         try {
             doc.setFillColor(255, 255, 255);
-            doc.roundedRect(margin, 5.5, 18, 18, 2, 2, 'F');
-            drawAspectImageInside(doc, resolvedLogo, margin + 1.2, 6.7, 15.6, 15.6);
-            textStartX = margin + 22;
+            doc.roundedRect(margin, 6, 19, 19, 2, 2, 'F');
+            drawAspectImageInside(doc, resolvedLogo, margin + 1.2, 7.2, 16.6, 16.6);
+            textStartX = margin + 23;
         } catch {
             // Skip image if unsupported format
         }
@@ -366,21 +382,28 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
 
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(15);
-    doc.text(snap.financier.businessName.toUpperCase(), textStartX, 12.2);
+    doc.setFontSize(14.5);
+    doc.text(snap.financier.businessName.toUpperCase(), textStartX, 11.2);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.8);
+    doc.setFontSize(7.8);
     doc.setTextColor(203, 213, 225);
     const gstOrReg = snap.financier.gstin
         ? `GSTIN: ${snap.financier.gstin}`
         : (snap.financier.regNumber ? `Reg: ${snap.financier.regNumber}` : '');
-    const headerSub = [
-        snap.financier.businessAddress,
-        snap.financier.businessPhone ? `Ph: ${snap.financier.businessPhone}` : '',
-        gstOrReg
-    ].filter(Boolean).join('  |  ');
-    if (headerSub) doc.text(doc.splitTextToSize(headerSub, 108), textStartX, 17.8);
+    const phones = formatFinancierPhones(snap.financier.businessPhone, snap.financier.businessPhone2 ?? _brandCache.businessPhone2);
+    const webStr = String(snap.financier.businessWebsite ?? _brandCache.businessWebsite ?? '').trim();
+    const emailStr = String(snap.financier.businessEmail ?? _brandCache.businessEmail ?? '').trim();
+
+    const line1 = [snap.financier.businessAddress, gstOrReg].filter(Boolean).join('  |  ');
+    const line2 = phones ? `Ph: ${phones}` : '';
+    const line3 = [webStr ? `Web: ${webStr}` : '', emailStr ? `Email: ${emailStr}` : ''].filter(Boolean).join('  |  ');
+
+    let subY = 16.2;
+    [line1, line2, line3].filter(Boolean).forEach((ln) => {
+        doc.text(ln, textStartX, subY, { maxWidth: 112 });
+        subY += 4.6;
+    });
 
     doc.setFillColor(...badgeRgb);
     doc.roundedRect(pageWidth - margin - 48, 4.5, 48, 8, 1.5, 1.5, 'F');
@@ -392,7 +415,7 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
     doc.setFontSize(8.3);
     doc.setTextColor(226, 232, 240);
     metaLines.forEach((line, idx) => {
-        doc.text(line, pageWidth - margin, 17.5 + idx * 4.7, { align: 'right' });
+        doc.text(line, pageWidth - margin, 17.8 + idx * 4.8, { align: 'right' });
     });
 }
 
@@ -423,7 +446,7 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
         ]
     });
 
-    let curY = 38.5;
+    let curY = 40.5;
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13.2);
@@ -441,10 +464,14 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
         headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.4 }
     };
 
+    const supplierPhones = formatFinancierPhones(snap.financier.businessPhone, snap.financier.businessPhone2 ?? _brandCache.businessPhone2);
+    const supplierWeb = String(snap.financier.businessWebsite ?? _brandCache.businessWebsite ?? '').trim();
+    const supplierEmail = String(snap.financier.businessEmail ?? _brandCache.businessEmail ?? '').trim();
     const supplierDetails = [
         snap.financier.businessName,
         snap.financier.businessAddress || 'Principal Place of Business',
-        snap.financier.businessPhone ? `Phone: ${snap.financier.businessPhone}` : '',
+        supplierPhones ? `Phone: ${supplierPhones}` : '',
+        [supplierWeb ? `Web: ${supplierWeb}` : '', supplierEmail ? `Email: ${supplierEmail}` : ''].filter(Boolean).join('  |  '),
         snap.financier.gstin ? `GSTIN: ${snap.financier.gstin}` : 'GSTIN: Not Set (Add in EMI Settings)'
     ].filter(Boolean).join('\n');
 
@@ -970,7 +997,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     });
 
     // Title Banner Below Header
-    let curY = 38.5;
+    let curY = 40.5;
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
@@ -994,6 +1021,15 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     const hasBorrowerPhoto = Boolean(snap.customer.photoData && snap.customer.photoData.startsWith('data:image/'));
     const photoColW = hasBorrowerPhoto ? 34 : 0;
     const sec1Cols = hasBorrowerPhoto ? 5 : 4;
+    const finPhones = formatFinancierPhones(snap.financier.businessPhone, snap.financier.businessPhone2 ?? _brandCache.businessPhone2);
+    const finWeb = String(snap.financier.businessWebsite ?? _brandCache.businessWebsite ?? '').trim();
+    const finEmail = String(snap.financier.businessEmail ?? _brandCache.businessEmail ?? '').trim();
+    const finContactSummary = [
+        finPhones ? `Ph: ${finPhones}` : '',
+        snap.financier.businessAddress || '',
+        finWeb ? `Web: ${finWeb}` : '',
+        finEmail ? `Email: ${finEmail}` : ''
+    ].filter(Boolean).join(' | ') || 'N/A';
     const sec1Body = [
         [
             'Financier Name',
@@ -1002,7 +1038,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             snap.agreementNumber,
             ...(hasBorrowerPhoto ? [{ content: '', rowSpan: 5, styles: { fillColor: [248, 250, 252], cellWidth: photoColW } }] : [])
         ],
-        ['Financier Contact', `${snap.financier.businessPhone || 'N/A'} | ${snap.financier.businessAddress || 'N/A'}`, 'Finance Account ID', `${snap.finance.accountCode} (${snap.agreementDate})`],
+        ['Financier Contact', finContactSummary, 'Finance Account ID', `${snap.finance.accountCode} (${snap.agreementDate})`],
         ['Borrower Name', `${snap.customer.name} (${snap.customer.customerCode})`, 'Mobile / Alt Mobile', `${snap.customer.mobile}${snap.customer.altMobile ? ' / ' + snap.customer.altMobile : ''}`],
         ['Father / Guardian', snap.customer.guardianName || 'N/A', 'KYC Reference ID', snap.customer.kycRefId || 'On File'],
         ['Masked PAN / Aadhaar', `PAN: ${snap.customer.maskedPan}  |  UID: ${snap.customer.maskedAadhaar}`, 'Full Address', snap.customer.address || 'N/A']
@@ -1453,22 +1489,24 @@ export async function generateReceiptPdf(receipt, settings = null) {
 
     const bizName = String(receipt.businessName || 'BizPerform Electronics & Finance').trim();
     const bizAddress = String(receipt.businessAddress || '').trim();
-    const bizPhone = String(receipt.businessPhone || '').trim();
+    const bizPhone = formatFinancierPhones(receipt.businessPhone || '', settings?.businessPhone2 ?? receipt.businessPhone2 ?? _brandCache.businessPhone2);
+    const bizWeb = String(settings?.businessWebsite ?? receipt.businessWebsite ?? _brandCache.businessWebsite ?? '').trim();
+    const bizEmail = String(settings?.businessEmail ?? receipt.businessEmail ?? _brandCache.businessEmail ?? '').trim();
     const rcptNo = String(receipt.receiptNo || 'RCPT');
     const isForeclosure = Boolean(receipt.isForeclosure);
 
     // Top Navy Banner (matching Agreement PDF design)
     doc.setFillColor(15, 23, 42);
-    doc.rect(0, 0, pageWidth, 31, 'F');
+    doc.rect(0, 0, pageWidth, 33, 'F');
     doc.setFillColor(37, 99, 235);
-    doc.rect(0, 31, pageWidth, 1.4, 'F');
+    doc.rect(0, 33, pageWidth, 1.4, 'F');
 
     doc.setFillColor(255, 255, 255);
-    doc.roundedRect(margin, 6, 16, 16, 2, 2, 'F');
+    doc.roundedRect(margin, 6, 17, 17, 2, 2, 'F');
     let logoDrawn = false;
     if (brand?.logo?.kind === 'IMAGE') {
         try {
-            logoDrawn = drawAspectImageInside(doc, brand.logo, margin + 1.2, 7.2, 13.6, 13.6);
+            logoDrawn = drawAspectImageInside(doc, brand.logo, margin + 1.2, 7.2, 14.6, 14.6);
         } catch {
             logoDrawn = false;
         }
@@ -1477,21 +1515,25 @@ export async function generateReceiptPdf(receipt, settings = null) {
         doc.setTextColor(37, 99, 235);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8.5);
-        doc.text('BP', margin + 8, 15, { align: 'center' });
+        doc.text('BP', margin + 8.5, 15.5, { align: 'center' });
     }
 
-    const titleX = margin + 20;
+    const titleX = margin + 21;
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(15);
-    doc.text(bizName.toUpperCase(), titleX, 12.6, { maxWidth: contentWidth - 74 });
+    doc.setFontSize(14.5);
+    doc.text(bizName.toUpperCase(), titleX, 11.0, { maxWidth: contentWidth - 74 });
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
+    doc.setFontSize(7.8);
     doc.setTextColor(203, 213, 225);
-    const contactLine = [bizAddress, bizPhone ? `Ph: ${bizPhone}` : ''].filter(Boolean).join('  |  ');
-    if (contactLine) {
-        doc.text(contactLine, titleX, 18.8, { maxWidth: contentWidth - 74 });
-    }
+    const rLine1 = bizAddress;
+    const rLine2 = bizPhone ? `Ph: ${bizPhone}` : '';
+    const rLine3 = [bizWeb ? `Web: ${bizWeb}` : '', bizEmail ? `Email: ${bizEmail}` : ''].filter(Boolean).join('  |  ');
+    let rSubY = 16.0;
+    [rLine1, rLine2, rLine3].filter(Boolean).forEach((ln) => {
+        doc.text(ln, titleX, rSubY, { maxWidth: contentWidth - 76 });
+        rSubY += 4.6;
+    });
 
     const badgeFill = isForeclosure ? [217, 119, 6] : [5, 150, 105];
     doc.setFillColor(...badgeFill);

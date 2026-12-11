@@ -41,7 +41,7 @@ import {
     AGREEMENT_STATUSES,
     buildAgreementSnapshot,
     generateBothAgreementCopies
-} from './emi-agreement.js?v=191';
+} from './emi-agreement.js?v=192';
 
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',
@@ -93,6 +93,9 @@ export const DEFAULT_EMI_SETTINGS = {
     lockerMerchantKey: '',
     lockerAutoLockOverdueDays: 5,
     lockerWarnBeforeDisburse: true,
+    businessPhone2: '7008422103',
+    businessWebsite: 'www.dnmobile.com',
+    businessEmail: 'business@dnmobilefinance.com',
     financeLogoData: '',
     financeSealData: '',
     financeSignatureData: '',
@@ -2428,6 +2431,9 @@ export async function regenerateAgreementCopy(agreementId, options = {}) {
             businessName: String(latestSettings?.businessName || prevFinancier.businessName || 'BizPerform Electronics & Finance').trim(),
             businessAddress: String(latestSettings?.businessAddress || prevFinancier.businessAddress || '').trim(),
             businessPhone: String(latestSettings?.businessPhone || prevFinancier.businessPhone || '').trim(),
+            businessPhone2: String(latestSettings?.businessPhone2 ?? prevFinancier.businessPhone2 ?? '7008422103').trim(),
+            businessWebsite: String(latestSettings?.businessWebsite ?? prevFinancier.businessWebsite ?? 'www.dnmobile.com').trim(),
+            businessEmail: String(latestSettings?.businessEmail ?? prevFinancier.businessEmail ?? 'business@dnmobilefinance.com').trim(),
             regNumber: String(latestSettings?.regNumber || prevFinancier.regNumber || '').trim(),
             gstin: freshGstin,
             gstRate: Number(latestSettings?.gstRate ?? prevFinancier.gstRate ?? 18),
