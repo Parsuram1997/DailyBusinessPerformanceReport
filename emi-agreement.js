@@ -222,6 +222,13 @@ export function buildAgreementSnapshot({
             lockerProvider: String(settings?.lockerProvider || 'Safe EMI Locker'),
             lockerAutoLockOverdueDays: Number(settings?.lockerAutoLockOverdueDays ?? 5)
         },
+        parties: {
+            coBorrower1: customer.coBorrower1 || account.coBorrower1 || {},
+            coBorrower2: customer.coBorrower2 || account.coBorrower2 || {},
+            guarantor: customer.guarantor || account.guarantor || {},
+            witness1: customer.witness1 || account.witness1 || {},
+            witness2: customer.witness2 || account.witness2 || {}
+        },
         schedule: sortedSchedule
     };
 }
@@ -1263,19 +1270,15 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             // Skip invalid image data safely
         }
     }
-    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '2. CO-BORROWER 1', [
-        'Full Name: _____________________________',
-        'Mobile No (Opt.): _______________________'
-    ], snap.agreementDate || '');
+    const parties = snap.parties || {};
+    const fmtPartyLines = (p = {}) => [
+        `Full Name: ${String(p?.name || '').trim() || '_____________________________'}`,
+        `Mobile No (Opt.): ${String(p?.mobile || '').trim() || '_______________________'}`
+    ];
+    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '2. CO-BORROWER 1', fmtPartyLines(parties.coBorrower1), snap.agreementDate || '');
     sigY += custBoxH + 3.5;
-    drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '3. CO-BORROWER 2', [
-        'Full Name: _____________________________',
-        'Mobile No (Opt.): _______________________'
-    ], snap.agreementDate || '');
-    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '4. GUARANTOR / ADDITIONAL SIGNATORY', [
-        'Full Name: _____________________________',
-        'Mobile No (Opt.): _______________________'
-    ], snap.agreementDate || '');
+    drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '3. CO-BORROWER 2', fmtPartyLines(parties.coBorrower2), snap.agreementDate || '');
+    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '4. GUARANTOR / ADDITIONAL SIGNATORY', fmtPartyLines(parties.guarantor), snap.agreementDate || '');
     sigY += custBoxH + 6;
 
     // B. FINANCIER / AUTHORIZED SIGNATORY + BUSINESS STAMP
@@ -1339,20 +1342,19 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     sigY += 3;
 
     const witBoxH = 48;
-    drawSignatureBox(doc, margin, sigY, halfW, witBoxH, 'WITNESS 1 DETAILS & SIGNATURE', [
-        'Full Name: _____________________________',
-        "Father's Name (Opt.): ___________________",
-        'Mobile: _______________  PIN: ___________',
-        'Full Address: ___________________________',
-        '_______________________________________'
-    ], snap.agreementDate || '');
-    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, witBoxH, 'WITNESS 2 DETAILS & SIGNATURE', [
-        'Full Name: _____________________________',
-        "Father's Name (Opt.): ___________________",
-        'Mobile: _______________  PIN: ___________',
-        'Full Address: ___________________________',
-        '_______________________________________'
-    ], snap.agreementDate || '');
+    const fmtWitnessLines = (w = {}) => {
+        const wAddr = String(w?.address || '').trim();
+        const addrWrapped = wAddr ? doc.splitTextToSize(`Full Address: ${wAddr}`, halfW - 6) : [];
+        return [
+            `Full Name: ${String(w?.name || '').trim() || '_____________________________'}`,
+            `Father's Name (Opt.): ${String(w?.fatherName || '').trim() || '___________________'}`,
+            `Mobile: ${String(w?.mobile || '').trim() || '_______________'}  PIN: ${String(w?.pin || '').trim() || '___________'}`,
+            addrWrapped[0] || 'Full Address: ___________________________',
+            addrWrapped[1] || (wAddr ? '' : '_______________________________________')
+        ].filter(Boolean);
+    };
+    drawSignatureBox(doc, margin, sigY, halfW, witBoxH, 'WITNESS 1 DETAILS & SIGNATURE', fmtWitnessLines(parties.witness1), snap.agreementDate || '');
+    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, witBoxH, 'WITNESS 2 DETAILS & SIGNATURE', fmtWitnessLines(parties.witness2), snap.agreementDate || '');
 
     // ---------- LAST 2 PAGES: KYC ANNEXURES (PAGE N-1: AADHAAR 2 SIDES, PAGE N: PAN CARD) ----------
     doc.addPage();

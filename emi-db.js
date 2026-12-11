@@ -41,7 +41,7 @@ import {
     AGREEMENT_STATUSES,
     buildAgreementSnapshot,
     generateBothAgreementCopies
-} from './emi-agreement.js?v=192';
+} from './emi-agreement.js?v=193';
 
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',
@@ -407,6 +407,18 @@ export async function saveCustomerWithKyc(payload, existingId = null) {
     const maskedAadhaar = aadhaarRaw ? maskAadhaar(aadhaarRaw) : (payload.existingMaskedAadhaar || '');
     const kycId = `kyc_${customerDocId}`;
 
+    const cleanParty = (p = {}) => ({
+        name: String(p?.name || '').trim(),
+        mobile: String(p?.mobile || '').replace(/\D/g, '').slice(0, 10)
+    });
+    const cleanWitness = (w = {}) => ({
+        name: String(w?.name || '').trim(),
+        fatherName: String(w?.fatherName || '').trim(),
+        mobile: String(w?.mobile || '').replace(/\D/g, '').slice(0, 10),
+        pin: String(w?.pin || '').replace(/\D/g, '').slice(0, 6),
+        address: String(w?.address || '').trim()
+    });
+
     const customerDoc = {
         id: customerDocId,
         customerId: customerCode,
@@ -420,6 +432,11 @@ export async function saveCustomerWithKyc(payload, existingId = null) {
         occupation: String(payload.occupation || '').trim(),
         monthlyIncome: round2(payload.monthlyIncome || 0),
         guardianName: String(payload.guardianName || '').trim(),
+        coBorrower1: cleanParty(payload.coBorrower1),
+        coBorrower2: cleanParty(payload.coBorrower2),
+        guarantor: cleanParty(payload.guarantor),
+        witness1: cleanWitness(payload.witness1),
+        witness2: cleanWitness(payload.witness2),
         maskedPan,
         maskedAadhaar,
         kycRefId: payload.kycRefId || kycId,
@@ -2444,7 +2461,20 @@ export async function regenerateAgreementCopy(agreementId, options = {}) {
     };
 
     const custId = agr.customerId || versionedSnapshot?.customer?.id || '';
-    const kycDocs = await getCustomerKycDocsForAgreement(custId, options?.kycDocs || null);
+    const [kycDocs, latestCustSnap] = await Promise.all([
+        getCustomerKycDocsForAgreement(custId, options?.kycDocs || null),
+        custId ? getDoc(doc(db, EMI_COLLECTIONS.customers, custId)).catch(() => null) : Promise.resolve(null)
+    ]);
+    if (latestCustSnap && latestCustSnap.exists()) {
+        const lc = latestCustSnap.data();
+        versionedSnapshot.parties = {
+            coBorrower1: lc.coBorrower1 || versionedSnapshot.parties?.coBorrower1 || {},
+            coBorrower2: lc.coBorrower2 || versionedSnapshot.parties?.coBorrower2 || {},
+            guarantor: lc.guarantor || versionedSnapshot.parties?.guarantor || {},
+            witness1: lc.witness1 || versionedSnapshot.parties?.witness1 || {},
+            witness2: lc.witness2 || versionedSnapshot.parties?.witness2 || {}
+        };
+    }
     const { officePdf, customerPdf } = await generateBothAgreementCopies(versionedSnapshot, { kycDocs });
     const officeDocId = `AGRDOC_${agreementId}_OFFICE_V${nextVersion}_${Date.now()}`;
     const customerDocId = `AGRDOC_${agreementId}_CUST_V${nextVersion}_${Date.now()}`;

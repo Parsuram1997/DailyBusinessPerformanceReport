@@ -32,11 +32,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=192';
+} from './emi-db.js?v=193';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=192';
+} from './emi-agreement.js?v=193';
 
 let _dashboardChart = null;
 
@@ -343,6 +343,51 @@ export function renderAddCustomerView(container, ctx) {
         ? 'bg-blue-600 text-white shadow-sm'
         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-500/10';
 
+    const hasPartyDetails = Boolean(
+        c?.coBorrower1?.name || c?.coBorrower2?.name || c?.guarantor?.name ||
+        c?.witness1?.name || c?.witness2?.name
+    );
+    const renderMiniPartyCard = (prefix, label, data = {}) => `
+        <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2">
+            <div class="text-[10px] font-black uppercase tracking-wider text-blue-500">${label}</div>
+            <div>
+                <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Full Name</label>
+                <input id="${prefix}-name" type="text" value="${esc(data?.name || '')}" placeholder="Optional full name" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
+            </div>
+            <div>
+                <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Mobile No (Opt.)</label>
+                <input id="${prefix}-mobile" type="tel" maxlength="10" value="${esc(data?.mobile || '')}" placeholder="10-digit mobile" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
+            </div>
+        </div>
+    `;
+    const renderWitnessCard = (prefix, label, data = {}) => `
+        <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2">
+            <div class="text-[10px] font-black uppercase tracking-wider text-indigo-400">${label}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Full Name</label>
+                    <input id="${prefix}-name" type="text" value="${esc(data?.name || '')}" placeholder="Witness name" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
+                </div>
+                <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Father's Name (Opt.)</label>
+                    <input id="${prefix}-father" type="text" value="${esc(data?.fatherName || '')}" placeholder="Father / Husband name" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
+                </div>
+                <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Mobile</label>
+                    <input id="${prefix}-mobile" type="tel" maxlength="10" value="${esc(data?.mobile || '')}" placeholder="10-digit mobile" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
+                </div>
+                <div>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">PIN Code</label>
+                    <input id="${prefix}-pin" type="text" maxlength="6" value="${esc(data?.pin || '')}" placeholder="6-digit PIN" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
+                </div>
+            </div>
+            <div>
+                <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Full Address</label>
+                <input id="${prefix}-addr" type="text" value="${esc(data?.address || '')}" placeholder="Village / Post / Dist" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
+            </div>
+        </div>
+    `;
+
     container.innerHTML = `
         <form id="emi-unified-form" class="w-full space-y-5">
             <!-- SECTION 1: CUSTOMER & KYC DETAILS -->
@@ -497,6 +542,28 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                         </div>
                     </div>
+
+                    <!-- Optional Co-Borrowers, Guarantor & Independent Witnesses (Auto-printed on Agreement PDF) -->
+                    <details id="cust-parties-details" ${hasPartyDetails ? 'open' : ''} class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/20">
+                        <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 text-xs font-black uppercase tracking-wider text-indigo-400 select-none">
+                            <span class="flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-base">groups</span>
+                                Co-Borrowers, Guarantor &amp; Witnesses (Optional — Printed on Agreement PDF)
+                            </span>
+                            <span class="text-[10px] font-bold text-slate-400 normal-case">Click to Fill / Expand</span>
+                        </summary>
+                        <div class="mt-4 space-y-3">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                ${renderMiniPartyCard('cust-cb1', 'Co-Borrower 1', c?.coBorrower1)}
+                                ${renderMiniPartyCard('cust-cb2', 'Co-Borrower 2', c?.coBorrower2)}
+                                ${renderMiniPartyCard('cust-guar', 'Guarantor / Addl. Signatory', c?.guarantor)}
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                ${renderWitnessCard('cust-wit1', 'Witness 1 Details', c?.witness1)}
+                                ${renderWitnessCard('cust-wit2', 'Witness 2 Details', c?.witness2)}
+                            </div>
+                        </div>
+                    </details>
                 </div>
             </section>
 
@@ -1810,6 +1877,32 @@ export function renderAddCustomerView(container, ctx) {
                     guardianName: document.getElementById('cust-guardian').value,
                     occupation: document.getElementById('cust-occupation').value,
                     monthlyIncome: document.getElementById('cust-income').value,
+                    coBorrower1: {
+                        name: document.getElementById('cust-cb1-name')?.value || '',
+                        mobile: document.getElementById('cust-cb1-mobile')?.value || ''
+                    },
+                    coBorrower2: {
+                        name: document.getElementById('cust-cb2-name')?.value || '',
+                        mobile: document.getElementById('cust-cb2-mobile')?.value || ''
+                    },
+                    guarantor: {
+                        name: document.getElementById('cust-guar-name')?.value || '',
+                        mobile: document.getElementById('cust-guar-mobile')?.value || ''
+                    },
+                    witness1: {
+                        name: document.getElementById('cust-wit1-name')?.value || '',
+                        fatherName: document.getElementById('cust-wit1-father')?.value || '',
+                        mobile: document.getElementById('cust-wit1-mobile')?.value || '',
+                        pin: document.getElementById('cust-wit1-pin')?.value || '',
+                        address: document.getElementById('cust-wit1-addr')?.value || ''
+                    },
+                    witness2: {
+                        name: document.getElementById('cust-wit2-name')?.value || '',
+                        fatherName: document.getElementById('cust-wit2-father')?.value || '',
+                        mobile: document.getElementById('cust-wit2-mobile')?.value || '',
+                        pin: document.getElementById('cust-wit2-pin')?.value || '',
+                        address: document.getElementById('cust-wit2-addr')?.value || ''
+                    },
                     address,
                     city: document.getElementById('cust-city').value,
                     pincode: document.getElementById('cust-pincode').value,

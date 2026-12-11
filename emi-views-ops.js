@@ -24,7 +24,7 @@ import {
     recordAgreementPrintAudit,
     adminDeleteEmiPayment,
     adminClearAllTrialEmiData
-} from './emi-db.js?v=192';
+} from './emi-db.js?v=193';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
@@ -32,7 +32,7 @@ import {
     setAgreementBrandCache,
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=192';
+} from './emi-agreement.js?v=193';
 
 function esc(str) {
     return String(str ?? '')

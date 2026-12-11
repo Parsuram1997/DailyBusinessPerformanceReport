@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v192'; // Add 2nd mobile, website and business email to EMI Settings and PDFs
+const CACHE_NAME = 'biz-report-v193'; // Add Co-Borrower 1/2, Guarantor and Witness 1/2 fields & PDF rendering
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
