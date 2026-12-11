@@ -9051,6 +9051,24 @@ async function initDailyTxn() {
                         if (txnData.type === 'OPEN_ACCOUNT') {
                             parallelTasks.push(syncAccountFromDailyTxn(txnData, targetTxnId, true).catch(console.warn));
                         }
+                        if (['EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txnData.type)) {
+                            if (['EMI_COLLECTION', 'INTEREST_INCOME'].includes(txnData.type) && txnData.emiPaymentId) {
+                                const sibIds = [`emi_${txnData.emiPaymentId}`, `emi_int_${txnData.emiPaymentId}`].filter(id => id !== targetTxnId);
+                                sibIds.forEach(sibId => {
+                                    if (window.allTxnsForDate) window.allTxnsForDate = window.allTxnsForDate.filter(d => String(d.id) !== sibId);
+                                    if (allTxnsForDate) allTxnsForDate = allTxnsForDate.filter(d => String(d.id) !== sibId);
+                                    document.querySelector(`tr[data-id="${sibId}"]`)?.remove();
+                                });
+                            }
+                            parallelTasks.push(
+                                import('./emi-db.js?v=196')
+                                    .then(m => m.syncEmiFromDailyTxn(txnData, targetTxnId, 'DELETE'))
+                                    .catch(e => {
+                                        console.error('[DailyTxn] EMI delete sync failed:', e);
+                                        showTxnToast('EMI sync warning: ' + (e.message || 'Check Manage EMI'), 'ERROR', true);
+                                    })
+                            );
+                        }
                     } else {
                         // Fallback only if type was completely unknown
                         parallelTasks.push(syncCreditFromDailyTxn(null, targetTxnId, true).catch(console.warn));
@@ -9075,6 +9093,21 @@ async function initDailyTxn() {
         editingTxnId = null;
         editingTxnTimestamp = null;
         form.reset();
+        if (txnType) {
+            txnType.disabled = false;
+            txnType.querySelectorAll('option[data-emi-type="true"]').forEach(opt => {
+                opt.classList.add('hidden');
+                opt.disabled = true;
+            });
+        }
+        if (txnAmount) {
+            txnAmount.readOnly = false;
+            txnAmount.classList.remove('opacity-75', 'cursor-not-allowed');
+            txnAmount.title = '';
+        }
+        if (txnDepositBy) {
+            Array.from(txnDepositBy.options).forEach(opt => { opt.style.display = ''; });
+        }
         if (txnOriginalPendingId) txnOriginalPendingId.value = '';
         if (txnPendingSelect) txnPendingSelect.value = '';
         if (pendingSelectContainer) pendingSelectContainer.classList.add('hidden');
@@ -9151,12 +9184,18 @@ if (submitBtn) {
         const isCredit = creditTypes.includes(txnType.value);
         const isCapital = ['ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value);
         const isPending = ['PENDING_ADD', 'PENDING_REMOVE'].includes(txnType.value);
+        const isEmiLinked = ['EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txnType.value);
 
         // Disable/Enable fields
+        const lockEmiAmt = ['EMI_COLLECTION', 'INTEREST_INCOME', 'EMI_REVERSAL'].includes(txnType.value);
         txnAmount.disabled = isChargesOnly;
+        txnAmount.readOnly = lockEmiAmt;
+        txnAmount.classList.toggle('opacity-75', lockEmiAmt);
+        txnAmount.classList.toggle('cursor-not-allowed', lockEmiAmt);
+        txnAmount.title = lockEmiAmt ? 'EMI principal/interest split is managed in Manage EMI; edit Cash/Online, Date & Note here.' : '';
         txnNote.disabled = (isChargesOnly && txnType.value !== 'OTHER_INCOME') || isSimplified || isAmountOnly || isDamagedRecovery || isCashMovement;
-        txnAddress.disabled = isChargesOnly || isSimplified || isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement;
-        txnConditional.disabled = isChargesOnly || isSimplified || isAmountOnly || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement;
+        txnAddress.disabled = isChargesOnly || isSimplified || isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked;
+        txnConditional.disabled = isChargesOnly || isSimplified || isAmountOnly || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked;
 
         // Reset Labels
         if (chargesModeContainer) {
@@ -9178,14 +9217,14 @@ if (submitBtn) {
             if (txnNote) txnNote.classList.remove('hidden');
         }
 
-        if (isChargesOnly || isSimplified || isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement) {
+        if (isChargesOnly || isSimplified || isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked) {
             conditionalContainer.classList.add('hidden');
             if (amountFieldContainer) {
-                if (isSimplified || isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement) amountFieldContainer.classList.remove('hidden');
+                if (isSimplified || isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked) amountFieldContainer.classList.remove('hidden');
                 else amountFieldContainer.classList.add('hidden');
             }
             if (noteFieldContainer) {
-                if ((isNoteAndAmount || isCredit || txnType.value === 'OTHER_INCOME' || isPending) && !isDamagedRecovery && !isCashMovement && txnType.value !== 'CSP_SUBSCRIPTION') {
+                if ((isNoteAndAmount || isCredit || txnType.value === 'OTHER_INCOME' || isPending || isEmiLinked) && !isDamagedRecovery && !isCashMovement && txnType.value !== 'CSP_SUBSCRIPTION') {
                     noteFieldContainer.classList.remove('hidden');
                     const label = noteFieldContainer.querySelector('label');
 
@@ -9249,7 +9288,7 @@ if (submitBtn) {
                 else noteFieldContainer.classList.add('hidden');
             }
             if (remarkFieldContainer) {
-                if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT', 'DAILY_EXPENSE', 'CSP_SUBSCRIPTION'].includes(txnType.value)) {
+                if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT', 'DAILY_EXPENSE', 'CSP_SUBSCRIPTION', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txnType.value)) {
                     remarkFieldContainer.classList.remove('hidden');
                     const label = remarkFieldContainer.querySelector('label');
                     if (txnType.value === 'DAILY_EXPENSE' || txnType.value === 'CSP_SUBSCRIPTION') {
@@ -9276,7 +9315,7 @@ if (submitBtn) {
                         const label = chargesModeContainer.querySelector('label');
                         if (label) label.innerText = 'CUST PAID IN';
                     }
-                } else if (isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement) {
+                } else if (isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked) {
                     chargesFieldContainer.classList.add('hidden');
                     if (chargesModeContainer) {
                         chargesModeContainer.classList.add('hidden');
@@ -9486,7 +9525,7 @@ if (submitBtn) {
         }
 
         // Service Provider & Remaining Amount Visibility
-        const providerTypes = ['AEPS', 'MATM', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DISHTV_RECHARGE', 'MOBILE_RECHARGE', 'JIO_RECHARGE', 'JIO_TOPUP', 'ELECTRICITY_BILL', 'PAN_CARD', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'SETTLEMENT', 'ONLINE_WORK', 'DAMAGED_RECOVERY', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CSP_COMMISSION', 'ONLINE_EXCHANGE', 'AADHAAR_PAY', 'LOAN_REPAYMENT', 'CSP_WALLET_LOAD', 'OPEN_ACCOUNT'];
+        const providerTypes = ['AEPS', 'MATM', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DISHTV_RECHARGE', 'MOBILE_RECHARGE', 'JIO_RECHARGE', 'JIO_TOPUP', 'ELECTRICITY_BILL', 'PAN_CARD', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'SETTLEMENT', 'ONLINE_WORK', 'DAMAGED_RECOVERY', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CSP_COMMISSION', 'ONLINE_EXCHANGE', 'AADHAAR_PAY', 'LOAN_REPAYMENT', 'CSP_WALLET_LOAD', 'OPEN_ACCOUNT', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'];
         const remainingTypes = ['AEPS', 'MATM', 'AADHAAR_PAY'];
 
         const providerLabel = document.querySelector('#provider-field-container label');
@@ -9506,7 +9545,7 @@ if (submitBtn) {
                 if (providerLabel) providerLabel.innerText = 'Debited Account';
                 if (providerFirstOpt) providerFirstOpt.innerText = 'Select Account...';
                 if (amountLabel) amountLabel.innerText = 'Load Amount';
-            } else if (isCredit || ['DAMAGED_RECOVERY', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'ONLINE_WORK', 'JIO_RECHARGE', 'JIO_TOPUP'].includes(txnType.value)) {
+            } else if (isCredit || isEmiLinked || ['JIO_RECHARGE', 'JIO_TOPUP', 'ONLINE_WORK', 'DAMAGED_RECOVERY', 'ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value)) {
                 if (providerLabel) providerLabel.innerText = txnType.value === 'DAILY_EXPENSE' ? 'Exp Mode' : (['ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value) ? 'Amount Mode' : (txnType.value === 'DAMAGED_RECOVERY' ? 'Recovered To' : 'Pay Mode'));
                 if (providerFirstOpt) providerFirstOpt.innerText = txnType.value === 'DAILY_EXPENSE' ? 'Select Exp Mode...' : (['ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value) ? 'Select Mode...' : (txnType.value === 'DAMAGED_RECOVERY' ? 'Select Option...' : 'Select Pay Mode...'));
                 if (amountLabel) amountLabel.innerText = txnType.value === 'ONLINE_WORK' ? 'Txn Amount' : (['JIO_RECHARGE', 'JIO_TOPUP'].includes(txnType.value) ? 'Recharge Amount' : 'Amount');
@@ -9566,18 +9605,22 @@ if (submitBtn) {
             }
         }
 
-        // Deposit By / Received By field visibility (DEPOSIT & WITHDRAWAL only)
+        // Deposit By / Received By field visibility (DEPOSIT, WITHDRAWAL & EMI Cash/Online)
         if (depositByContainer && txnDepositBy) {
-            const isCustMoneyOnline = ['CUST_MONEY_IN', 'CUST_MONEY_OUT', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'JIO_TOPUP', 'DAILY_EXPENSE', 'CSP_SUBSCRIPTION', 'DAMAGED_RECOVERY'].includes(txnType.value) && txnProvider && txnProvider.value === 'Online';
+            const isCustMoneyOnline = ['CUST_MONEY_IN', 'CUST_MONEY_OUT', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'JIO_TOPUP', 'DAILY_EXPENSE', 'CSP_SUBSCRIPTION', 'DAMAGED_RECOVERY', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txnType.value) && txnProvider && txnProvider.value === 'Online';
             if (['ONLINE_WORK', 'DEPOSIT', 'WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT', 'PENDING_ADD', 'PENDING_REMOVE', 'GOLD_SIP'].includes(txnType.value) || isCustMoneyOnline) {
                 depositByContainer.classList.remove('hidden');
+                Array.from(txnDepositBy.options).forEach(opt => {
+                    if (isEmiLinked && opt.value === 'Cash') opt.style.display = 'none';
+                    else opt.style.display = '';
+                });
                 const depositByLabel = document.getElementById('depositby-label');
                 if (depositByLabel) {
                     if (txnType.value === 'ONLINE_WORK') {
                         depositByLabel.innerText = 'Debited By';
-                    } else if (['WITHDRAWAL', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CUST_MONEY_IN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'PENDING_REMOVE', 'DAMAGED_RECOVERY'].includes(txnType.value)) {
+                    } else if (['WITHDRAWAL', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CUST_MONEY_IN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'PENDING_REMOVE', 'DAMAGED_RECOVERY', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE'].includes(txnType.value)) {
                         depositByLabel.innerText = 'Received In';
-                    } else if (['CUST_MONEY_OUT', 'CREDIT_GIVEN', 'SHARE_WITHDRAWN', 'JIO_TOPUP', 'DAILY_EXPENSE', 'CSP_SUBSCRIPTION', 'CASH_WITHDRAWAL', 'PENDING_ADD', 'GOLD_SIP'].includes(txnType.value)) {
+                    } else if (['CUST_MONEY_OUT', 'CREDIT_GIVEN', 'SHARE_WITHDRAWN', 'JIO_TOPUP', 'DAILY_EXPENSE', 'CSP_SUBSCRIPTION', 'CASH_WITHDRAWAL', 'PENDING_ADD', 'GOLD_SIP', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txnType.value)) {
                         depositByLabel.innerText = 'Debited By';
                     } else if (txnType.value === 'CASH_DEPOSIT') {
                         depositByLabel.innerText = 'Credit By';
@@ -9659,7 +9702,7 @@ if (submitBtn) {
                     opt.style.display = depositWithdrawProviders.includes(opt.value) ? '' : 'none';
                 } else if (['DISHTV_RECHARGE', 'MOBILE_RECHARGE', 'ELECTRICITY_BILL', 'PAN_CARD', 'LOAN_REPAYMENT'].includes(txnType.value)) {
                     opt.style.display = ['online(parsu)', 'online(shop)', 'online(dalai)', 'Airtel(Parsu)', 'Airtel(Dalai)', 'Roinet(Parsu)', 'Roinet(Dalai)', 'SpiceMoney'].includes(opt.value) ? '' : 'none';
-                } else if (isCredit || ['JIO_RECHARGE', 'JIO_TOPUP', 'ONLINE_WORK', 'DAMAGED_RECOVERY', 'ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value)) {
+                } else if (isCredit || isEmiLinked || ['JIO_RECHARGE', 'JIO_TOPUP', 'ONLINE_WORK', 'DAMAGED_RECOVERY', 'ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value)) {
                     opt.style.display = ['Cash', 'Online'].includes(opt.value) ? '' : 'none';
                 } else {
                     opt.style.display = ''; // Show all for other types
@@ -10356,20 +10399,39 @@ if (submitBtn) {
                 return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
             };
 
+            const isEmiTxnSave = ['EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txnType.value);
+            const isOnlineEmiSave = isEmiTxnSave && txnProvider && txnProvider.value === 'Online';
+            const emiPreservedMeta = (isEmiTxnSave && existingTxn) ? {
+                ...(existingTxn.emiPaymentId ? { emiPaymentId: existingTxn.emiPaymentId } : {}),
+                ...(existingTxn.emiAccountId ? { emiAccountId: existingTxn.emiAccountId } : {}),
+                ...(existingTxn.emiAccountCode ? { emiAccountCode: existingTxn.emiAccountCode } : {}),
+                ...(existingTxn.receiptNo ? { receiptNo: existingTxn.receiptNo } : {}),
+                ...(existingTxn.emiComponent ? { emiComponent: existingTxn.emiComponent } : {}),
+                ...(existingTxn.totalPaymentAmount !== undefined ? { totalPaymentAmount: existingTxn.totalPaymentAmount } : {}),
+                ...(existingTxn.allocatedPrincipal !== undefined ? { allocatedPrincipal: existingTxn.allocatedPrincipal } : {}),
+                ...(existingTxn.allocatedInterest !== undefined ? { allocatedInterest: existingTxn.allocatedInterest } : {}),
+                ...(existingTxn.customerId ? { customerId: existingTxn.customerId } : {}),
+                ...(existingTxn.customerCode ? { customerCode: existingTxn.customerCode } : {}),
+                ...(existingTxn.customerName ? { customerName: existingTxn.customerName } : {}),
+                ...(existingTxn.dealerName ? { dealerName: existingTxn.dealerName } : {}),
+                ...(existingTxn.reversedPaymentId ? { reversedPaymentId: existingTxn.reversedPaymentId } : {}),
+                ...(txnType.value === 'EMI_DISBURSEMENT' ? { dealerAmount: amountVal } : {})
+            } : {};
+
             const newTxn = {
                 type: txnType.value,
                 amount: amountVal,
-                branch: localStorage.getItem('selected_branch') || 'Branch-1',
+                branch: (isEmiTxnSave && existingTxn?.branch) ? existingTxn.branch : (localStorage.getItem('selected_branch') || 'Branch-1'),
                 method: txnType.value === 'CASH_WITHDRAWAL' ? (txnMethod ? txnMethod.value : 'ATM') : '',
-                charges: isNaN(chargesVal) ? 0 : chargesVal,
-                chargesType: txnChargesType ? txnChargesType.value : 'Cash',
+                charges: isEmiTxnSave ? 0 : (isNaN(chargesVal) ? 0 : chargesVal),
+                chargesType: isEmiTxnSave ? (isOnlineEmiSave ? 'Online' : 'Cash') : (txnChargesType ? txnChargesType.value : 'Cash'),
                 providerCharge: txnType.value === 'AADHAAR_PAY' ? (parseFloat(txnProviderCharge ? txnProviderCharge.value : 0) || 0) : 0,
                 pages: (['PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION'].includes(txnType.value)) ? (parseInt(txnQuantity.value) || 0) : 0,
                 laminationSize: (txnType.value === 'LAMINATION') ? txnLaminationSize.value : '',
-                note: txnType.value === 'GOLD_SIP' ? (existingTxn?.note || 'Auto Daily Deduction') : ((txnType.value === 'DAILY_EXPENSE' || txnType.value === 'CSP_SUBSCRIPTION') ? (txnExpenseType.value || (txnType.value === 'CSP_SUBSCRIPTION' ? 'CSP SUBSCRIPTION' : 'Daily Expense')) : capitalizeWords(txnNote.value.trim())),
-                remark: txnRemark ? capitalizeWords(txnRemark.value.trim()) : '',
+                note: isEmiTxnSave ? (txnNote.value.trim() || existingTxn?.note || '') : (txnType.value === 'GOLD_SIP' ? (existingTxn?.note || 'Auto Daily Deduction') : ((txnType.value === 'DAILY_EXPENSE' || txnType.value === 'CSP_SUBSCRIPTION') ? (txnExpenseType.value || (txnType.value === 'CSP_SUBSCRIPTION' ? 'CSP SUBSCRIPTION' : 'Daily Expense')) : capitalizeWords(txnNote.value.trim()))),
+                remark: isEmiTxnSave ? (txnRemark ? txnRemark.value.trim() : (existingTxn?.remark || '')) : (txnRemark ? capitalizeWords(txnRemark.value.trim()) : ''),
                 address: capitalizeWords(txnAddress.value.trim()),
-                extraDetails: (['AEPS', 'MATM', 'DEPOSIT', 'WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'QR_WITHDRAWAL', 'AADHAAR_DEPOSIT', 'AADHAAR_PAY', 'OPEN_ACCOUNT'].includes(txnType.value)) ? txnConditional.value.trim() : '',
+                extraDetails: isEmiTxnSave ? (existingTxn?.extraDetails || '') : ((['AEPS', 'MATM', 'DEPOSIT', 'WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'QR_WITHDRAWAL', 'AADHAAR_DEPOSIT', 'AADHAAR_PAY', 'OPEN_ACCOUNT'].includes(txnType.value)) ? txnConditional.value.trim() : ''),
                 accountNumber: document.getElementById('txn-acc-number') ? document.getElementById('txn-acc-number').value.trim() : '',
                 mobileNumber: document.getElementById('txn-acc-mobile') ? document.getElementById('txn-acc-mobile').value.trim() : '',
                 dob: document.getElementById('txn-acc-dob') ? document.getElementById('txn-acc-dob').value : '',
@@ -10377,14 +10439,15 @@ if (submitBtn) {
                 nomineeName: document.getElementById('txn-acc-nominee') ? capitalizeWords(document.getElementById('txn-acc-nominee').value.trim()) : '',
                 idReference: document.getElementById('txn-acc-ref') ? document.getElementById('txn-acc-ref').value.trim() : '',
                 chargesAccount: typeof txnChargesAccount !== 'undefined' && txnChargesAccount ? txnChargesAccount.value : '',
-                depositBy: (['ONLINE_WORK', 'DEPOSIT', 'WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT', 'PENDING_ADD', 'PENDING_REMOVE', 'AADHAAR_DEPOSIT', 'GOLD_SIP', 'CSP_WALLET_LOAD'].includes(txnType.value) || (['CUST_MONEY_IN', 'CUST_MONEY_OUT', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'JIO_TOPUP', 'DAILY_EXPENSE', 'DAMAGED_RECOVERY'].includes(txnType.value) && txnProvider && txnProvider.value === 'Online')) ? (txnDepositBy ? txnDepositBy.value : (txnType.value === 'CSP_WALLET_LOAD' ? txnProvider.value : '')) : '',
+                depositBy: isEmiTxnSave ? (isOnlineEmiSave ? (txnDepositBy ? txnDepositBy.value : 'online(shop)') : 'Cash') : ((['ONLINE_WORK', 'DEPOSIT', 'WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'SETTLEMENT', 'CASH_WITHDRAWAL', 'CASH_DEPOSIT', 'PENDING_ADD', 'PENDING_REMOVE', 'AADHAAR_DEPOSIT', 'GOLD_SIP', 'CSP_WALLET_LOAD'].includes(txnType.value) || (['CUST_MONEY_IN', 'CUST_MONEY_OUT', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'JIO_TOPUP', 'DAILY_EXPENSE', 'DAMAGED_RECOVERY'].includes(txnType.value) && txnProvider && txnProvider.value === 'Online')) ? (txnDepositBy ? txnDepositBy.value : (txnType.value === 'CSP_WALLET_LOAD' ? txnProvider.value : '')) : ''),
                 receivedIn: (['ONLINE_WORK', 'JIO_RECHARGE'].includes(txnType.value) && txnProvider.value === 'Online') ? (txnReceivedIn ? txnReceivedIn.value : '') : '',
                 paymentApp: (['QR_WITHDRAWAL', 'ONLINE_EXCHANGE', 'CSP_WALLET_LOAD'].includes(txnType.value)) ? txnProvider.value : '',
-                provider: txnType.value === 'CSP_SUBSCRIPTION' ? (document.getElementById('txn-csp-provider') ? document.getElementById('txn-csp-provider').value : '') : (txnType.value === 'GOLD_SIP' ? (txnDepositBy ? txnDepositBy.value : (localStorage.getItem('gold_sip_account') || 'online(shop)')) : (['PENDING_ADD', 'PENDING_REMOVE'].includes(txnType.value) ? ((txnDepositBy && txnDepositBy.value.toLowerCase() === 'cash') ? 'cash' : 'online') : ((['QR_WITHDRAWAL', 'ONLINE_EXCHANGE', 'CSP_WALLET_LOAD'].includes(txnType.value)) ? txnQrWallet.value : (['AEPS', 'MATM', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DISHTV_RECHARGE', 'MOBILE_RECHARGE', 'JIO_RECHARGE', 'JIO_TOPUP', 'ELECTRICITY_BILL', 'PAN_CARD', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'SETTLEMENT', 'ONLINE_WORK', 'DAMAGED_RECOVERY', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CSP_COMMISSION', 'AADHAAR_PAY', 'LOAN_REPAYMENT', 'OPEN_ACCOUNT'].includes(txnType.value)) ? txnProvider.value : ''))),
+                provider: isEmiTxnSave ? (isOnlineEmiSave ? 'Online' : 'cash') : (txnType.value === 'CSP_SUBSCRIPTION' ? (document.getElementById('txn-csp-provider') ? document.getElementById('txn-csp-provider').value : '') : (txnType.value === 'GOLD_SIP' ? (txnDepositBy ? txnDepositBy.value : (localStorage.getItem('gold_sip_account') || 'online(shop)')) : (['PENDING_ADD', 'PENDING_REMOVE'].includes(txnType.value) ? ((txnDepositBy && txnDepositBy.value.toLowerCase() === 'cash') ? 'cash' : 'online') : ((['QR_WITHDRAWAL', 'ONLINE_EXCHANGE', 'CSP_WALLET_LOAD'].includes(txnType.value)) ? txnQrWallet.value : (['AEPS', 'MATM', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DISHTV_RECHARGE', 'MOBILE_RECHARGE', 'JIO_RECHARGE', 'JIO_TOPUP', 'ELECTRICITY_BILL', 'PAN_CARD', 'CUST_MONEY_IN', 'CUST_MONEY_OUT', 'DAILY_EXPENSE', 'SETTLEMENT', 'ONLINE_WORK', 'DAMAGED_RECOVERY', 'ADD_CAPITAL', 'SHARE_WITHDRAWN', 'CSP_COMMISSION', 'AADHAAR_PAY', 'LOAN_REPAYMENT', 'OPEN_ACCOUNT'].includes(txnType.value)) ? txnProvider.value : '')))),
                 remainingAmount: (['AEPS', 'MATM', 'AADHAAR_PAY'].includes(txnType.value)) ? parseFloat(txnRemaining.value || 0) : 0,
                 reason: txnReason && reasonFieldContainer && !reasonFieldContainer.classList.contains('hidden') ? txnReason.value.trim() : '',
 
-                bankName: ((['CASH_WITHDRAWAL', 'CASH_DEPOSIT'].includes(txnType.value)) ? (document.getElementById('txn-bank-select') ? document.getElementById('txn-bank-select').value.trim() : '') : ((['AEPS', 'MATM', 'SETTLEMENT', 'DEPOSIT', 'WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'AADHAAR_DEPOSIT', 'AADHAAR_PAY', 'OPEN_ACCOUNT', 'PENDING_ADD', 'PENDING_REMOVE'].includes(txnType.value)) ? ((txnBank && txnBank.value.trim()) ? txnBank.value.trim() : 'General Bank') : '')).replace(/^crgb$/i, 'CGB'),
+                bankName: isEmiTxnSave ? (isOnlineEmiSave ? (txnDepositBy ? txnDepositBy.value : 'online(shop)') : '') : (((['CASH_WITHDRAWAL', 'CASH_DEPOSIT'].includes(txnType.value)) ? (document.getElementById('txn-bank-select') ? document.getElementById('txn-bank-select').value.trim() : '') : ((['AEPS', 'MATM', 'SETTLEMENT', 'DEPOSIT', 'WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'ADMIN_DEPOSIT', 'ADMIN_WITHDRAWAL', 'AADHAAR_DEPOSIT', 'AADHAAR_PAY', 'OPEN_ACCOUNT', 'PENDING_ADD', 'PENDING_REMOVE'].includes(txnType.value)) ? ((txnBank && txnBank.value.trim()) ? txnBank.value.trim() : 'General Bank') : '')).replace(/^crgb$/i, 'CGB')),
+                ...emiPreservedMeta,
                 ...(txnType.value === 'PENDING_REMOVE' ? {
                     originalPendingId: (txnOriginalPendingId ? txnOriginalPendingId.value.trim() : ''),
                     pendingRefId: (txnOriginalPendingId ? txnOriginalPendingId.value.trim() : ''),
@@ -10780,6 +10843,16 @@ if (submitBtn) {
                 await syncBankWithdrawalFromDailyTxn(newTxn, editingTxnId, false);
                 await syncAccountFromDailyTxn(newTxn, editingTxnId, false);
                 await syncDepositCustomerFromDailyTxn(newTxn);
+                if (['EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(newTxn.type)) {
+                    try {
+                        const emiMod = await import('./emi-db.js?v=196');
+                        await emiMod.syncEmiFromDailyTxn(newTxn, editingTxnId, 'UPDATE', existingTxn);
+                        showTxnToast('Daily Txn & Manage EMI updated seamlessly', 'SUCCESS');
+                    } catch (emiErr) {
+                        console.error('[DailyTxn] EMI update sync failed:', emiErr);
+                        showTxnToast('Daily Txn saved, EMI sync error: ' + (emiErr.message || 'Check Manage EMI'), 'ERROR', true);
+                    }
+                }
             } else {
                 const docRef = await addDoc(txnCollection, newTxn);
                 console.log('Add Success! ID:', docRef.id);
@@ -12446,13 +12519,22 @@ if (submitBtn) {
                         }
                         editTimeContainer.classList.remove('hidden');
                     }
-                    if (txnType) txnType.value = txn.type;
+                    const isEmiEditRow = ['EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txn.type);
+                    if (txnType) {
+                        txnType.querySelectorAll('option[data-emi-type="true"]').forEach(opt => {
+                            const matchOpt = isEmiEditRow && opt.value === txn.type;
+                            opt.classList.toggle('hidden', !matchOpt);
+                            opt.disabled = !matchOpt;
+                        });
+                        txnType.value = txn.type;
+                        txnType.disabled = isEmiEditRow;
+                    }
                     if (typeof updateConditionalField === 'function') updateConditionalField();
                     if (txnAmount) txnAmount.value = txn.amount;
                     if (txnCharges) txnCharges.value = txn.charges;
                     if (txnQuantity) txnQuantity.value = txn.pages || '';
                     if (txnLaminationSize && txn.laminationSize) txnLaminationSize.value = txn.laminationSize;
-                    if (txnNote) txnNote.value = txn.note;
+                    if (txnNote) txnNote.value = txn.note || txn.customerName || '';
                     if (txnRemark) txnRemark.value = txn.remark || '';
                     if (txn.type === 'DAILY_EXPENSE' && txnExpenseType) txnExpenseType.value = txn.note;
                     if (txn.type === 'PENDING_ADD' && txnPendingCustomerSelect) {
@@ -12491,6 +12573,16 @@ if (submitBtn) {
                         if (txnProvider) txnProvider.value = txn.paymentApp || txn.depositBy || '';
                         const txnQrWallet = document.getElementById('txn-qr-wallet');
                         if (txnQrWallet) txnQrWallet.value = txn.provider || '';
+                    } else if (isEmiEditRow) {
+                        const rawProv = String(txn.provider || '').toLowerCase();
+                        const rawDep = String(txn.depositBy || '').toLowerCase();
+                        const rawChg = String(txn.chargesType || '').toLowerCase();
+                        const isOnlineEmi = rawProv === 'online' || rawDep.includes('online(') || rawChg === 'online';
+                        if (txnProvider) txnProvider.value = isOnlineEmi ? 'Online' : 'Cash';
+                        if (typeof updateConditionalField === 'function') updateConditionalField();
+                        if (txnDepositBy) {
+                            txnDepositBy.value = isOnlineEmi ? (txn.depositBy || txn.bankName || 'online(shop)') : '';
+                        }
                     } else {
                         if (txnProvider) {
                         let p = txn.provider || '';

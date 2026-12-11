@@ -2796,14 +2796,13 @@ async function revertDailyLinksAndTxns(links, { extraDailyTxnIds = [], extraQuer
 }
 
 /**
- * Admin-only: Delete a Payment / Receipt transaction completely (with linked Daily Txn & Cash/Online rollback).
+ * Core rollback & deletion helper for an EMI payment (installments, account, dailyCashLinks, receipts, ledger, daily_transactions).
  */
-export async function adminDeleteEmiPayment(paymentId, reason = 'Trial cleanup') {
-    const actor = requireAdminPermission('delete an EMI payment transaction');
+async function deleteEmiPaymentCore(paymentId, reason = 'Deleted', auditAction = 'ADMIN_DELETE_EMI_PAYMENT') {
     if (!paymentId) throw new Error('Payment ID is required.');
 
     const targetSnap = await getDoc(doc(db, EMI_COLLECTIONS.payments, paymentId));
-    if (!targetSnap.exists()) throw new Error('Payment record not found.');
+    if (!targetSnap.exists()) return { deletedPaymentIds: [], missing: true };
     const targetPay = { id: targetSnap.id, ...targetSnap.data() };
 
     const origPayId = targetPay.isReversal && targetPay.reversedPaymentId ? targetPay.reversedPaymentId : targetPay.id;
@@ -2899,14 +2898,356 @@ export async function adminDeleteEmiPayment(paymentId, reason = 'Trial cleanup')
 
     await commitBatchDeletes(toDelete);
     await writeAuditLog(
-        'ADMIN_DELETE_EMI_PAYMENT',
+        auditAction,
         'emi_payments',
         origPayId,
-        `Deleted EMI payment ${origPay?.receiptNo || origPayId} (₹${origPay?.amount ?? targetPay.amount}) & linked Daily Txns: ${String(reason || 'Trial cleanup').trim()}`,
+        `Deleted EMI payment ${origPay?.receiptNo || origPayId} (₹${origPay?.amount ?? targetPay.amount}) & linked Daily Txns: ${String(reason || 'Cleanup').trim()}`,
         { paymentId: origPayId, amount: origPay?.amount ?? targetPay.amount, accountCode: origPay?.accountCode || targetPay.accountCode },
         null
     );
     return { deletedPaymentIds: allPayIds };
+}
+
+/**
+ * Admin-only: Delete a Payment / Receipt transaction completely (with linked Daily Txn & Cash/Online rollback).
+ */
+export async function adminDeleteEmiPayment(paymentId, reason = 'Trial cleanup') {
+    requireAdminPermission('delete an EMI payment transaction');
+    const res = await deleteEmiPaymentCore(paymentId, reason, 'ADMIN_DELETE_EMI_PAYMENT');
+    if (res.missing) throw new Error('Payment record not found.');
+    return res;
+}
+
+function parseChannelFromDailyTxn(txn = {}) {
+    const prov = String(txn?.provider || '').trim().toLowerCase();
+    const dep = String(txn?.depositBy || '').trim().toLowerCase();
+    const chg = String(txn?.chargesType || '').trim().toLowerCase();
+    const isOnline = prov === 'online' || dep.includes('online(') || chg === 'online';
+    const rawAcc = String(txn?.depositBy || txn?.bankName || '').trim();
+    const onlineAccount = isOnline
+        ? (EMI_ONLINE_ACCOUNTS.find(a => a.toLowerCase() === rawAcc.toLowerCase()) || (rawAcc.toLowerCase().includes('online') ? rawAcc : 'online(shop)'))
+        : '';
+    return { mode: isOnline ? 'ONLINE' : 'CASH', onlineAccount };
+}
+
+/**
+ * Adjusts `entries` balances cleanly when an EMI-linked Daily Txn is edited (channel, online account, amount, or date).
+ */
+async function syncDailyEntryDeltaOnEdit({ linkSnap, oldDelta, oldMode, oldOnlineAccount, newDelta, newMode, newOnlineAccount, newDate, affectIncome }) {
+    const link = linkSnap && linkSnap.exists() ? linkSnap.data() : null;
+    const hadEntryUpdate = Boolean(link && (link.entryUpdated || link.cashUpdatedInEntry));
+    if (!hadEntryUpdate) return link?.linkedEntryDocId || null;
+
+    const oldEntryId = link.linkedEntryDocId || null;
+    const targetEntryId = (newDate && newDate === link.date && oldEntryId)
+        ? oldEntryId
+        : (newDate ? await findDailyEntryDocIdForDate(newDate) : oldEntryId);
+
+    const sameEntry = oldEntryId && targetEntryId && oldEntryId === targetEntryId;
+    if (sameEntry) {
+        const movements = [];
+        if (round2(oldDelta) !== 0) movements.push({ delta: -round2(oldDelta), mode: oldMode, onlineAccount: oldOnlineAccount, affectIncome });
+        if (round2(newDelta) !== 0) movements.push({ delta: round2(newDelta), mode: newMode, onlineAccount: newOnlineAccount, affectIncome });
+        if (movements.length > 0) {
+            await runTransaction(db, async (tx) => {
+                const ref = doc(db, 'entries', targetEntryId);
+                const snap = await tx.get(ref);
+                if (snap.exists() && shouldApplyRollbackToEntry(snap, link.createdAt)) {
+                    applyMultiDailyEntryDeltas(tx, snap, ref, movements);
+                }
+            });
+        }
+    } else {
+        if (oldEntryId && round2(oldDelta) !== 0) {
+            await runTransaction(db, async (tx) => {
+                const ref = doc(db, 'entries', oldEntryId);
+                const snap = await tx.get(ref);
+                if (snap.exists() && shouldApplyRollbackToEntry(snap, link.createdAt)) {
+                    applyMultiDailyEntryDeltas(tx, snap, ref, [{ delta: -round2(oldDelta), mode: oldMode, onlineAccount: oldOnlineAccount, affectIncome }]);
+                }
+            });
+        }
+        if (targetEntryId && round2(newDelta) !== 0) {
+            await runTransaction(db, async (tx) => {
+                const ref = doc(db, 'entries', targetEntryId);
+                const snap = await tx.get(ref);
+                if (snap.exists()) {
+                    applyMultiDailyEntryDeltas(tx, snap, ref, [{ delta: round2(newDelta), mode: newMode, onlineAccount: newOnlineAccount, affectIncome }]);
+                }
+            });
+        }
+    }
+    return targetEntryId || null;
+}
+
+/**
+ * Two-way sync: whenever an EMI-linked row in `daily_transactions` is Edited or Deleted on the Daily Txn page,
+ * keeps `emi_payments`, `emi_installments`, `emi_finance_accounts`, `emi_receipts`, `emi_ledger`, `emi_daily_cash_links`,
+ * sibling Daily Txn rows, and `entries` balances synchronized.
+ */
+export async function syncEmiFromDailyTxn(txnData, targetTxnId, action = 'UPDATE', prevTxnData = null) {
+    if (!txnData && !targetTxnId) return { synced: false };
+    const type = String(txnData?.type || prevTxnData?.type || '').toUpperCase();
+    const emiTypes = ['EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'];
+    if (!emiTypes.includes(type)) return { synced: false };
+
+    const nowIso = new Date().toISOString();
+    const actor = getCurrentUserContext();
+
+    if (action === 'DELETE') {
+        if (type === 'EMI_COLLECTION' || type === 'INTEREST_INCOME') {
+            const paymentId = txnData?.emiPaymentId || String(targetTxnId || '').replace(/^emi_(int_)?/, '');
+            if (paymentId) {
+                const res = await deleteEmiPaymentCore(paymentId, 'Deleted from Daily Txn page', 'SYNC_DELETE_EMI_FROM_DAILY_TXN');
+                if (res.missing) {
+                    const lSnap = await getDoc(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_${paymentId}`));
+                    const links = lSnap.exists() ? [{ id: lSnap.id, ...lSnap.data() }] : [];
+                    await revertDailyLinksAndTxns(links, { extraDailyTxnIds: [`emi_${paymentId}`, `emi_int_${paymentId}`], extraQueryPaymentIds: [paymentId] });
+                }
+                return { synced: true, action: 'DELETE', paymentId };
+            }
+        }
+        if (type === 'EMI_DISBURSEMENT') {
+            const accountId = txnData?.emiAccountId || String(targetTxnId || '').replace(/^emi_disb_/, '');
+            if (accountId) {
+                const linkId = `link_disb_${accountId}`;
+                const lSnap = await getDoc(doc(db, EMI_COLLECTIONS.dailyCashLinks, linkId));
+                const links = lSnap.exists() ? [{ id: lSnap.id, ...lSnap.data() }] : [];
+                await revertDailyLinksAndTxns(links, { extraDailyTxnIds: [targetTxnId, `emi_disb_${accountId}`] });
+                const accRef = doc(db, EMI_COLLECTIONS.accounts, accountId);
+                const accSnap = await getDoc(accRef);
+                if (accSnap.exists()) {
+                    await updateDoc(accRef, {
+                        'dealerPayout.enabled': false,
+                        'dealerPayout.dailyLinked': false,
+                        'dealerPayout.amount': 0,
+                        updatedAt: nowIso
+                    });
+                }
+                await writeAuditLog('SYNC_DELETE_DISBURSEMENT_FROM_DAILY_TXN', 'emi_finance_accounts', accountId, `Removed dealer payout ${targetTxnId} via Daily Txn delete by ${actor.username}`);
+                return { synced: true, action: 'DELETE', accountId };
+            }
+        }
+        if (type === 'PROCESSING_FEE') {
+            const accountId = txnData?.emiAccountId || String(targetTxnId || '').replace(/^emi_fee_(online_)?/, '');
+            if (accountId) {
+                const linkId = `link_fee_${accountId}`;
+                const lSnap = await getDoc(doc(db, EMI_COLLECTIONS.dailyCashLinks, linkId));
+                const links = lSnap.exists() ? [{ id: lSnap.id, ...lSnap.data() }] : [];
+                await revertDailyLinksAndTxns(links, { extraDailyTxnIds: [targetTxnId, `emi_fee_${accountId}`, `emi_fee_online_${accountId}`] });
+                const accRef = doc(db, EMI_COLLECTIONS.accounts, accountId);
+                const accSnap = await getDoc(accRef);
+                if (accSnap.exists()) {
+                    await updateDoc(accRef, { 'fees.dailyLinked': false, updatedAt: nowIso });
+                }
+                await writeAuditLog('SYNC_DELETE_FEE_FROM_DAILY_TXN', 'emi_finance_accounts', accountId, `Removed fee Daily Txn ${targetTxnId} via Daily Txn delete by ${actor.username}`);
+                return { synced: true, action: 'DELETE', accountId };
+            }
+        }
+        if (type === 'EMI_REVERSAL') {
+            const paymentId = txnData?.emiPaymentId || String(targetTxnId || '').replace(/^emi_rev_/, '');
+            const revLinkSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.dailyCashLinks), where('dailyTxnDocId', '==', targetTxnId)));
+            const links = revLinkSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            await revertDailyLinksAndTxns(links, { extraDailyTxnIds: [targetTxnId] });
+            await writeAuditLog('SYNC_DELETE_REVERSAL_FROM_DAILY_TXN', 'emi_payments', paymentId || targetTxnId, `Deleted EMI reversal Daily Txn ${targetTxnId} by ${actor.username}`);
+            return { synced: true, action: 'DELETE', paymentId };
+        }
+        return { synced: false };
+    }
+
+    // ---------- UPDATE SYNC (Cash <-> Online, Account, Date, Amount where supported) ----------
+    const { mode: newMode, onlineAccount: newOnlineAccount } = parseChannelFromDailyTxn(txnData);
+    const newDate = String(txnData?.date || todayISO());
+    const newAmount = round2(txnData?.amount || 0);
+    const channelLabel = newMode === 'ONLINE' ? `ONLINE - ${newOnlineAccount}` : 'CASH';
+
+    if (type === 'EMI_COLLECTION' || type === 'INTEREST_INCOME') {
+        const paymentId = txnData?.emiPaymentId || prevTxnData?.emiPaymentId || String(targetTxnId || '').replace(/^emi_(int_)?/, '');
+        if (!paymentId) return { synced: false };
+
+        const payRef = doc(db, EMI_COLLECTIONS.payments, paymentId);
+        const linkRef = doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_${paymentId}`);
+        const [paySnap, linkSnap] = await Promise.all([getDoc(payRef), getDoc(linkRef)]);
+        const payData = paySnap.exists() ? paySnap.data() : null;
+        const linkData = linkSnap.exists() ? linkSnap.data() : null;
+
+        const oldCh = prevTxnData ? parseChannelFromDailyTxn(prevTxnData) : { mode: linkData?.mode || payData?.mode || newMode, onlineAccount: linkData?.onlineAccount || payData?.onlineAccount || '' };
+        const fullPayAmt = round2(payData?.amount ?? linkData?.amount ?? prevTxnData?.totalPaymentAmount ?? newAmount);
+        const oldDate = linkData?.date || payData?.paymentDate || prevTxnData?.date || newDate;
+
+        const targetEntryId = (oldCh.mode !== newMode || oldCh.onlineAccount !== newOnlineAccount || oldDate !== newDate)
+            ? await syncDailyEntryDeltaOnEdit({
+                linkSnap,
+                oldDelta: fullPayAmt,
+                oldMode: oldCh.mode,
+                oldOnlineAccount: oldCh.onlineAccount,
+                newDelta: fullPayAmt,
+                newMode,
+                newOnlineAccount,
+                newDate,
+                affectIncome: true
+            })
+            : (linkData?.linkedEntryDocId || null);
+
+        const batch = writeBatch(db);
+        if (paySnap.exists()) {
+            batch.update(payRef, {
+                mode: newMode,
+                onlineAccount: newOnlineAccount,
+                bankOrUpiName: newOnlineAccount || 'Cash',
+                paymentDate: newDate,
+                updatedAt: nowIso
+            });
+        }
+        if (linkSnap.exists()) {
+            batch.update(linkRef, {
+                mode: newMode,
+                onlineAccount: newOnlineAccount,
+                date: newDate,
+                linkedEntryDocId: targetEntryId,
+                cashUpdatedInEntry: newMode === 'CASH' && Boolean(linkData?.entryUpdated),
+                updatedAt: nowIso
+            });
+        }
+        const rcptId = payData?.receiptNo || txnData?.receiptNo || '';
+        if (rcptId) {
+            const rcptRef = doc(db, EMI_COLLECTIONS.receipts, rcptId);
+            const rcptSnap = await getDoc(rcptRef);
+            if (rcptSnap.exists()) {
+                batch.update(rcptRef, { mode: newMode, onlineAccount: newOnlineAccount, paymentDate: newDate });
+            }
+        }
+        const ldgSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.ledger), where('paymentId', '==', paymentId)));
+        ldgSnap.forEach(d => {
+            const l = d.data();
+            const updatedDesc = String(l.description || '').replace(/\([^)]*\)\s*$/, `(${channelLabel}${payData?.referenceNo ? ' - ' + payData.referenceNo : ''})`);
+            batch.update(d.ref, { mode: newMode, onlineAccount: newOnlineAccount, date: newDate, description: updatedDesc });
+        });
+
+        // Mirror channel & date onto sibling Principal / Interest Daily Txn row if present
+        const siblingIds = [
+            targetTxnId !== `emi_${paymentId}` ? `emi_${paymentId}` : null,
+            targetTxnId !== `emi_int_${paymentId}` ? `emi_int_${paymentId}` : null
+        ].filter(Boolean);
+        for (const sibId of siblingIds) {
+            const sibRef = doc(db, 'daily_transactions', sibId);
+            const sibSnap = await getDoc(sibRef);
+            if (sibSnap.exists()) {
+                batch.update(sibRef, {
+                    provider: newMode === 'ONLINE' ? 'Online' : 'cash',
+                    depositBy: newMode === 'ONLINE' ? newOnlineAccount : 'Cash',
+                    chargesType: newMode === 'ONLINE' ? 'Online' : 'Cash',
+                    bankName: newMode === 'ONLINE' ? newOnlineAccount : '',
+                    date: newDate
+                });
+            }
+        }
+
+        await batch.commit();
+        await writeAuditLog('SYNC_EDIT_EMI_FROM_DAILY_TXN', 'emi_payments', paymentId, `Updated payment ${rcptId || paymentId} channel/date to ${channelLabel} (${newDate}) via Daily Txn edit by ${actor.username}`);
+        return { synced: true, action: 'UPDATE', paymentId };
+    }
+
+    if (type === 'EMI_DISBURSEMENT') {
+        const accountId = txnData?.emiAccountId || prevTxnData?.emiAccountId || String(targetTxnId || '').replace(/^emi_disb_/, '');
+        if (!accountId) return { synced: false };
+
+        const accRef = doc(db, EMI_COLLECTIONS.accounts, accountId);
+        const linkRef = doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_disb_${accountId}`);
+        const [accSnap, linkSnap] = await Promise.all([getDoc(accRef), getDoc(linkRef)]);
+        const linkData = linkSnap.exists() ? linkSnap.data() : null;
+        const oldCh = prevTxnData ? parseChannelFromDailyTxn(prevTxnData) : { mode: linkData?.mode || 'CASH', onlineAccount: linkData?.onlineAccount || '' };
+        const oldAmt = Math.abs(round2(prevTxnData?.amount ?? linkData?.amount ?? newAmount));
+
+        const targetEntryId = await syncDailyEntryDeltaOnEdit({
+            linkSnap,
+            oldDelta: -oldAmt,
+            oldMode: oldCh.mode,
+            oldOnlineAccount: oldCh.onlineAccount,
+            newDelta: -newAmount,
+            newMode,
+            newOnlineAccount,
+            newDate,
+            affectIncome: false
+        });
+
+        const batch = writeBatch(db);
+        if (accSnap.exists()) {
+            batch.update(accRef, {
+                'dealerPayout.mode': newMode,
+                'dealerPayout.onlineAccount': newOnlineAccount,
+                'dealerPayout.amount': newAmount,
+                updatedAt: nowIso
+            });
+        }
+        if (linkSnap.exists()) {
+            batch.update(linkRef, {
+                mode: newMode,
+                onlineAccount: newOnlineAccount,
+                amount: -newAmount,
+                date: newDate,
+                linkedEntryDocId: targetEntryId,
+                updatedAt: nowIso
+            });
+        }
+        await batch.commit();
+        await writeAuditLog('SYNC_EDIT_DISBURSEMENT_FROM_DAILY_TXN', 'emi_finance_accounts', accountId, `Updated dealer payout to ₹${newAmount} (${channelLabel}) via Daily Txn edit by ${actor.username}`);
+        return { synced: true, action: 'UPDATE', accountId };
+    }
+
+    if (type === 'PROCESSING_FEE') {
+        const accountId = txnData?.emiAccountId || prevTxnData?.emiAccountId || String(targetTxnId || '').replace(/^emi_fee_(online_)?/, '');
+        if (!accountId) return { synced: false };
+
+        const accRef = doc(db, EMI_COLLECTIONS.accounts, accountId);
+        const linkRef = doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_fee_${accountId}`);
+        const [accSnap, linkSnap] = await Promise.all([getDoc(accRef), getDoc(linkRef)]);
+        const linkData = linkSnap.exists() ? linkSnap.data() : null;
+        const oldCh = prevTxnData ? parseChannelFromDailyTxn(prevTxnData) : { mode: linkData?.mode || 'CASH', onlineAccount: linkData?.onlineAccount || '' };
+        const oldAmt = Math.abs(round2(prevTxnData?.amount ?? linkData?.amount ?? newAmount));
+
+        const targetEntryId = await syncDailyEntryDeltaOnEdit({
+            linkSnap,
+            oldDelta: oldAmt,
+            oldMode: oldCh.mode,
+            oldOnlineAccount: oldCh.onlineAccount,
+            newDelta: newAmount,
+            newMode,
+            newOnlineAccount,
+            newDate,
+            affectIncome: true
+        });
+
+        const batch = writeBatch(db);
+        if (accSnap.exists()) {
+            batch.update(accRef, {
+                'fees.feePaymentMode': newMode,
+                'fees.feeOnlineAccount': newOnlineAccount,
+                updatedAt: nowIso
+            });
+        }
+        if (linkSnap.exists()) {
+            batch.update(linkRef, {
+                mode: newMode,
+                onlineAccount: newOnlineAccount,
+                amount: newAmount,
+                date: newDate,
+                linkedEntryDocId: targetEntryId,
+                updatedAt: nowIso
+            });
+        }
+        const feeLdgSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.ledger), where('accountId', '==', accountId)));
+        feeLdgSnap.forEach(d => {
+            if (d.data()?.type === 'UPFRONT_FEE') {
+                batch.update(d.ref, { mode: newMode, onlineAccount: newOnlineAccount, date: newDate });
+            }
+        });
+        await batch.commit();
+        await writeAuditLog('SYNC_EDIT_FEE_FROM_DAILY_TXN', 'emi_finance_accounts', accountId, `Updated fee channel to ${channelLabel} via Daily Txn edit by ${actor.username}`);
+        return { synced: true, action: 'UPDATE', accountId };
+    }
+
+    return { synced: false };
 }
 
 /**
@@ -3040,7 +3381,7 @@ export async function adminClearAllTrialEmiData(reason = 'Clear all trial EMI da
 
     const emiDailySnap = await getDocs(query(
         collection(db, 'daily_transactions'),
-        where('type', 'in', ['EMI_COLLECTION', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'])
+        where('type', 'in', ['EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'])
     ));
     const extraDailyIds = emiDailySnap.docs.map(d => d.id);
     await revertDailyLinksAndTxns(links, { extraDailyTxnIds: extraDailyIds });

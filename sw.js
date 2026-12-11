@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v195'; // Replace 'Sirf Finance Amount' with clean English 'Finance Amount Only'
+const CACHE_NAME = 'biz-report-v196'; // Two-way Edit & Delete synchronization between Daily Txn and Manage EMI
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
