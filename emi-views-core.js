@@ -2306,11 +2306,13 @@ export function renderAllCustomersView(container, ctx) {
                             </div>
                         ` : `<span class="text-slate-400 font-bold">₹0.00</span>`}
                     </td>
-                    <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">
-                        <button data-new-fin="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">+ Finance</button>
-                        ${isAdmin ? `<button data-kyc-view="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-blue-600/15 text-blue-500 hover:bg-blue-600 hover:text-white text-[11px] font-bold cursor-pointer">Decrypt KYC</button>` : ''}
-                        ${isAdmin ? `<button data-cust-edit="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[11px] font-bold cursor-pointer">Edit</button>` : ''}
-                        ${isAdmin ? `<button data-cust-del="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[11px] font-bold cursor-pointer">Delete</button>` : ''}
+                    <td class="py-3 px-3 text-right whitespace-nowrap">
+                        <div class="inline-grid ${isAdmin ? 'grid-cols-2 xl:grid-cols-4' : 'grid-cols-1'} gap-1.5">
+                            <button data-new-fin="${esc(c.id)}" class="w-[88px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors cursor-pointer">+ Finance</button>
+                            ${isAdmin ? `<button data-kyc-view="${esc(c.id)}" class="w-[88px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-blue-600/15 text-blue-500 hover:bg-blue-600 hover:text-white text-[11px] font-bold transition-colors cursor-pointer">Decrypt KYC</button>` : ''}
+                            ${isAdmin ? `<button data-cust-edit="${esc(c.id)}" class="w-[88px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[11px] font-bold transition-colors cursor-pointer">Edit</button>` : ''}
+                            ${isAdmin ? `<button data-cust-del="${esc(c.id)}" class="w-[88px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[11px] font-bold transition-colors cursor-pointer">Delete</button>` : ''}
+                        </div>
                     </td>
                 </tr>
             `;

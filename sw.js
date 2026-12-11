@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v184'; // Append Aadhaar 2-side & PAN Card KYC annexure pages to EMI Agreement PDFs
+const CACHE_NAME = 'biz-report-v185'; // Make All Customers action buttons equal-sized crisp rectangles
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
