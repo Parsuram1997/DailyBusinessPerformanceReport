@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v198'; // Translate Low Cash Alert message and Mute Today button to English
+const CACHE_NAME = 'biz-report-v199'; // Make Manage EMI top header buttons equal-width rectangles
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
