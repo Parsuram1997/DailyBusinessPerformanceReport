@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v182'; // Separate PAN Card ID upload and Aadhaar Front/Back 2-side uploads in Manage EMI KYC
+const CACHE_NAME = 'biz-report-v183'; // Enlarge KYC preview cards with click-to-zoom lightbox & duplicate Aadhaar warning
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

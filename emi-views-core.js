@@ -458,29 +458,42 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
-                            <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                            <div class="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
                                 <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Customer Photograph * <span class="text-[9px] text-blue-500 normal-case font-bold">(Required · Printed on PDF)</span></label>
                                 <input id="cust-photo-file" type="file" accept="image/*" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:font-bold cursor-pointer">
-                                <img id="cust-photo-preview" src="${esc(photoBase64)}" class="${photoBase64 ? '' : 'hidden'} mt-2 size-16 rounded-xl object-cover border border-blue-500/30">
+                                <div id="cust-photo-preview-wrap" onclick="window.previewKycZoom && window.previewKycZoom(document.getElementById('cust-photo-preview')?.src, 'Customer Photograph')" class="${photoBase64 ? '' : 'hidden'} mt-2.5 relative group cursor-zoom-in rounded-xl border border-blue-500/30 bg-white dark:bg-slate-950 p-1.5">
+                                    <img id="cust-photo-preview" src="${esc(photoBase64)}" class="w-full h-44 sm:h-48 rounded-lg object-contain">
+                                    <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none"><span class="material-symbols-outlined text-[13px]">zoom_in</span> Click to Zoom</span>
+                                </div>
                             </div>
-                            <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
+                            <div class="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
                                 <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">ID Proof (PAN Card)</label>
                                 <input id="cust-id-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:font-bold cursor-pointer">
-                                <p id="cust-id-status" class="text-[10px] text-emerald-500 font-bold mt-1"></p>
-                                <img id="cust-id-preview" class="hidden mt-1.5 h-14 w-auto rounded-lg object-contain border border-indigo-500/30 bg-white dark:bg-slate-950">
+                                <p id="cust-id-status" class="text-[11px] text-emerald-500 font-bold mt-1.5"></p>
+                                <div id="cust-id-preview-wrap" onclick="window.previewKycZoom && window.previewKycZoom(document.getElementById('cust-id-preview')?.src, 'ID Proof — PAN Card')" class="hidden mt-2 relative group cursor-zoom-in rounded-xl border border-indigo-500/30 bg-white dark:bg-slate-950 p-1.5">
+                                    <img id="cust-id-preview" class="w-full h-44 sm:h-48 rounded-lg object-contain">
+                                    <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none"><span class="material-symbols-outlined text-[13px]">zoom_in</span> Click to Zoom</span>
+                                </div>
                             </div>
-                            <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
+                            <div class="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
                                 <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Address Proof — Aadhaar Front</label>
                                 <input id="cust-addr-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white file:font-bold cursor-pointer">
-                                <p id="cust-addr-status" class="text-[10px] text-emerald-500 font-bold mt-1"></p>
-                                <img id="cust-addr-preview" class="hidden mt-1.5 h-14 w-auto rounded-lg object-contain border border-emerald-500/30 bg-white dark:bg-slate-950">
+                                <p id="cust-addr-status" class="text-[11px] text-emerald-500 font-bold mt-1.5"></p>
+                                <div id="cust-addr-preview-wrap" onclick="window.previewKycZoom && window.previewKycZoom(document.getElementById('cust-addr-preview')?.src, 'Address Proof — Aadhaar Front')" class="hidden mt-2 relative group cursor-zoom-in rounded-xl border border-emerald-500/30 bg-white dark:bg-slate-950 p-1.5">
+                                    <img id="cust-addr-preview" class="w-full h-44 sm:h-48 rounded-lg object-contain">
+                                    <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none"><span class="material-symbols-outlined text-[13px]">zoom_in</span> Click to Zoom</span>
+                                </div>
                             </div>
-                            <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
+                            <div class="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
                                 <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Address Proof — Aadhaar Back</label>
                                 <input id="cust-addr-back-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-700 file:text-white file:font-bold cursor-pointer">
-                                <p id="cust-addr-back-status" class="text-[10px] text-emerald-500 font-bold mt-1"></p>
-                                <img id="cust-addr-back-preview" class="hidden mt-1.5 h-14 w-auto rounded-lg object-contain border border-emerald-500/30 bg-white dark:bg-slate-950">
+                                <p id="cust-addr-back-status" class="text-[11px] text-emerald-500 font-bold mt-1.5"></p>
+                                <p id="cust-addr-dup-warn" class="hidden text-[11px] font-bold text-amber-500 mt-1">⚠ Same image selected on Front &amp; Back — please verify both sides!</p>
+                                <div id="cust-addr-back-preview-wrap" onclick="window.previewKycZoom && window.previewKycZoom(document.getElementById('cust-addr-back-preview')?.src, 'Address Proof — Aadhaar Back')" class="hidden mt-2 relative group cursor-zoom-in rounded-xl border border-emerald-500/30 bg-white dark:bg-slate-950 p-1.5">
+                                    <img id="cust-addr-back-preview" class="w-full h-44 sm:h-48 rounded-lg object-contain">
+                                    <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none"><span class="material-symbols-outlined text-[13px]">zoom_in</span> Click to Zoom</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -938,16 +951,37 @@ export function renderAddCustomerView(container, ctx) {
     };
     custExistSel?.addEventListener('change', renderExistingCustSummary);
 
+    if (!window.previewKycZoom) {
+        window.previewKycZoom = (src, title = 'Document Preview') => {
+            if (!src || !String(src).startsWith('data:image')) return;
+            Swal.fire({
+                title: esc(title),
+                width: 'min(94vw, 820px)',
+                html: `<div class="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-white/10 p-2"><img src="${src}" class="w-full max-h-[72vh] object-contain rounded-xl mx-auto"></div>`,
+                confirmButtonText: 'Close Preview',
+                showCloseButton: true
+            });
+        };
+    }
+
     document.getElementById('cust-photo-file')?.addEventListener('change', async (e) => {
         const f = e.target.files?.[0];
         if (f) {
             photoBase64 = await compressImageFile(f, 360, 0.72);
             const prev = document.getElementById('cust-photo-preview');
-            if (prev) { prev.src = photoBase64; prev.classList.remove('hidden'); }
+            const wrap = document.getElementById('cust-photo-preview-wrap');
+            if (prev) prev.src = photoBase64;
+            if (wrap) wrap.classList.remove('hidden');
             syncSectionVisibility();
         }
     });
-    const bindKycDocUpload = (inputId, statusId, previewId, onEncoded) => {
+    const checkDuplicateAadhaarSides = () => {
+        const dupWarn = document.getElementById('cust-addr-dup-warn');
+        if (!dupWarn) return;
+        const same = Boolean(addressDocBase64 && addressDocBackBase64 && addressDocBase64 === addressDocBackBase64);
+        dupWarn.classList.toggle('hidden', !same);
+    };
+    const bindKycDocUpload = (inputId, statusId, wrapId, previewId, onEncoded) => {
         document.getElementById(inputId)?.addEventListener('change', async (e) => {
             const f = e.target.files?.[0];
             if (!f) return;
@@ -955,20 +989,22 @@ export function renderAddCustomerView(container, ctx) {
             onEncoded(dataUrl);
             const st = document.getElementById(statusId);
             if (st) st.textContent = `Encrypted doc ready (${Math.round(dataUrl.length / 1024)} KB)`;
+            const wrap = document.getElementById(wrapId);
             const prev = document.getElementById(previewId);
-            if (prev) {
+            if (wrap && prev) {
                 if (String(dataUrl).startsWith('data:image/')) {
                     prev.src = dataUrl;
-                    prev.classList.remove('hidden');
+                    wrap.classList.remove('hidden');
                 } else {
-                    prev.classList.add('hidden');
+                    wrap.classList.add('hidden');
                 }
             }
+            checkDuplicateAadhaarSides();
         });
     };
-    bindKycDocUpload('cust-id-file', 'cust-id-status', 'cust-id-preview', (v) => { idDocBase64 = v; });
-    bindKycDocUpload('cust-addr-file', 'cust-addr-status', 'cust-addr-preview', (v) => { addressDocBase64 = v; });
-    bindKycDocUpload('cust-addr-back-file', 'cust-addr-back-status', 'cust-addr-back-preview', (v) => { addressDocBackBase64 = v; });
+    bindKycDocUpload('cust-id-file', 'cust-id-status', 'cust-id-preview-wrap', 'cust-id-preview', (v) => { idDocBase64 = v; });
+    bindKycDocUpload('cust-addr-file', 'cust-addr-status', 'cust-addr-preview-wrap', 'cust-addr-preview', (v) => { addressDocBase64 = v; });
+    bindKycDocUpload('cust-addr-back-file', 'cust-addr-back-status', 'cust-addr-back-preview-wrap', 'cust-addr-back-preview', (v) => { addressDocBackBase64 = v; });
 
     // ---------- Section 2 DOM Refs & Product Inventory ----------
     const prdEnableChk = document.getElementById('prd-enable-toggle');
@@ -1690,13 +1726,14 @@ export function renderAddCustomerView(container, ctx) {
         const idStEl = document.getElementById('cust-id-status');
         const addrStEl = document.getElementById('cust-addr-status');
         const addrBackStEl = document.getElementById('cust-addr-back-status');
-        const showExistingKycDoc = (statusEl, previewId, dataUrl, localOverride, label) => {
+        const showExistingKycDoc = (statusEl, wrapId, previewId, dataUrl, localOverride, label) => {
             if (!statusEl || !document.contains(statusEl) || !dataUrl || localOverride) return;
             statusEl.textContent = `Existing ${label} archived ✓ (choose file to replace)`;
+            const wrap = document.getElementById(wrapId);
             const prev = document.getElementById(previewId);
-            if (prev && String(dataUrl).startsWith('data:image/')) {
+            if (wrap && prev && String(dataUrl).startsWith('data:image/')) {
                 prev.src = dataUrl;
-                prev.classList.remove('hidden');
+                wrap.classList.remove('hidden');
             }
         };
         getCustomerKycDecrypted(c.id).then(kyc => {
@@ -1707,9 +1744,9 @@ export function renderAddCustomerView(container, ctx) {
             if (aadhaarInp && document.contains(aadhaarInp) && !aadhaarInp.value && kyc.aadhaar) {
                 aadhaarInp.value = kyc.aadhaar;
             }
-            showExistingKycDoc(idStEl, 'cust-id-preview', kyc.idDocData, idDocBase64, 'PAN Card');
-            showExistingKycDoc(addrStEl, 'cust-addr-preview', kyc.addressDocData, addressDocBase64, 'Aadhaar Front');
-            showExistingKycDoc(addrBackStEl, 'cust-addr-back-preview', kyc.addressDocBackData, addressDocBackBase64, 'Aadhaar Back');
+            showExistingKycDoc(idStEl, 'cust-id-preview-wrap', 'cust-id-preview', kyc.idDocData, idDocBase64, 'PAN Card');
+            showExistingKycDoc(addrStEl, 'cust-addr-preview-wrap', 'cust-addr-preview', kyc.addressDocData, addressDocBase64, 'Aadhaar Front');
+            showExistingKycDoc(addrBackStEl, 'cust-addr-back-preview-wrap', 'cust-addr-back-preview', kyc.addressDocBackData, addressDocBackBase64, 'Aadhaar Back');
         }).catch(err => console.warn('[KYC Auto-Fill]', err));
     }
 
