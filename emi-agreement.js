@@ -564,6 +564,251 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
 }
 
 /**
+ * Normalize a KYC image Data URI (resizes oversized scans smoothly onto white background for crisp, compact A4 PDFs).
+ */
+async function prepareKycMediaForPdf(rawUri, maxSide = 1200, quality = 0.78) {
+    const val = String(rawUri || '').trim();
+    if (!val || !val.startsWith('data:')) return null;
+    if (val.startsWith('data:application/pdf')) {
+        return { kind: 'PDF_FILE' };
+    }
+    if (!val.startsWith('data:image/') || typeof document === 'undefined' || typeof Image === 'undefined') {
+        return null;
+    }
+    return new Promise((resolve) => {
+        const img = new Image();
+        const timer = setTimeout(() => resolve(null), 5000);
+        img.onload = () => {
+            clearTimeout(timer);
+            try {
+                const natW = img.naturalWidth || img.width || 1000;
+                const natH = img.naturalHeight || img.height || 630;
+                const ratio = Math.min(1, maxSide / Math.max(natW, natH));
+                const outW = Math.max(1, Math.round(natW * ratio));
+                const outH = Math.max(1, Math.round(natH * ratio));
+                const canvas = document.createElement('canvas');
+                canvas.width = outW;
+                canvas.height = outH;
+                const c2d = canvas.getContext('2d');
+                c2d.fillStyle = '#ffffff';
+                c2d.fillRect(0, 0, outW, outH);
+                c2d.drawImage(img, 0, 0, outW, outH);
+                resolve({
+                    kind: 'IMAGE',
+                    format: 'JPEG',
+                    dataUrl: canvas.toDataURL('image/jpeg', quality),
+                    width: outW,
+                    height: outH
+                });
+            } catch {
+                resolve(null);
+            }
+        };
+        img.onerror = () => {
+            clearTimeout(timer);
+            resolve(null);
+        };
+        img.src = val;
+    });
+}
+
+async function resolvePreparedKycBundle(kycDocs = null) {
+    if (!kycDocs || typeof kycDocs !== 'object') {
+        return { pan: null, aadhaarFront: null, aadhaarBack: null };
+    }
+    const [pan, aadhaarFront, aadhaarBack] = await Promise.all([
+        prepareKycMediaForPdf(kycDocs.idDocData || kycDocs.panDocData || ''),
+        prepareKycMediaForPdf(kycDocs.addressDocData || kycDocs.aadhaarFrontData || ''),
+        prepareKycMediaForPdf(kycDocs.addressDocBackData || kycDocs.aadhaarBackData || '')
+    ]);
+    return { pan, aadhaarFront, aadhaarBack };
+}
+
+function drawKycAnnexureHeader(doc, snap, heading, metaLine, ctxDims) {
+    const { pageWidth, margin, contentWidth } = ctxDims;
+    let y = 24;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11.6);
+    doc.setTextColor(15, 23, 42);
+    doc.text(heading, pageWidth / 2, y + 3.2, { align: 'center' });
+
+    y += 5.8;
+    doc.setDrawColor(37, 99, 235);
+    doc.setLineWidth(0.55);
+    doc.line(margin, y, pageWidth - margin, y);
+
+    y += 3;
+    doc.setDrawColor(203, 213, 225);
+    doc.setFillColor(248, 250, 252);
+    doc.setLineWidth(0.28);
+    doc.roundedRect(margin, y, contentWidth, 9.5, 1.4, 1.4, 'FD');
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    doc.setTextColor(51, 65, 85);
+    doc.text(metaLine, margin + 3.5, y + 6.1, { maxWidth: contentWidth - 7 });
+    return y + 12.8;
+}
+
+function drawKycDocumentFrame(doc, title, subLabel, mediaObj, x, y, w, h, accentRgb = [5, 150, 105]) {
+    doc.setDrawColor(203, 213, 225);
+    doc.setFillColor(255, 255, 255);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(x, y, w, h, 2, 2, 'FD');
+
+    // Header strip inside frame
+    const headH = 8;
+    doc.setFillColor(241, 245, 249);
+    doc.rect(x + 0.35, y + 0.35, w - 0.7, headH, 'F');
+    doc.setFillColor(...accentRgb);
+    doc.rect(x + 0.35, y + 0.35, 2.2, headH, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.8);
+    doc.setTextColor(15, 23, 42);
+    doc.text(title, x + 5, y + 5.5);
+
+    if (subLabel) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.6);
+        doc.setTextColor(100, 116, 139);
+        doc.text(subLabel, x + w - 4, y + 5.5, { align: 'right' });
+    }
+
+    const padX = 5;
+    const innerX = x + padX;
+    const innerY = y + headH + 3.5;
+    const innerW = w - padX * 2;
+    const innerH = h - headH - 7;
+
+    if (mediaObj && mediaObj.kind === 'IMAGE' && mediaObj.dataUrl) {
+        const scale = Math.min(innerW / (mediaObj.width || innerW), innerH / (mediaObj.height || innerH));
+        const drawW = Math.max(10, (mediaObj.width || innerW) * scale);
+        const drawH = Math.max(10, (mediaObj.height || innerH) * scale);
+        const imgX = innerX + (innerW - drawW) / 2;
+        const imgY = innerY + (innerH - drawH) / 2;
+        try {
+            doc.setDrawColor(226, 232, 240);
+            doc.setLineWidth(0.25);
+            doc.rect(imgX - 0.4, imgY - 0.4, drawW + 0.8, drawH + 0.8, 'S');
+            doc.addImage(mediaObj.dataUrl, mediaObj.format || 'JPEG', imgX, imgY, drawW, drawH, undefined, 'FAST');
+            return;
+        } catch {
+            // Fall through to dashed notice if addImage fails
+        }
+    }
+
+    doc.setDrawColor(148, 163, 184);
+    doc.setFillColor(248, 250, 252);
+    doc.setLineWidth(0.3);
+    doc.setLineDashPattern([2, 2], 0);
+    doc.roundedRect(innerX + 8, innerY + 4, innerW - 16, innerH - 8, 2, 2, 'FD');
+    doc.setLineDashPattern([], 0);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(100, 116, 139);
+    const msgTitle = mediaObj?.kind === 'PDF_FILE'
+        ? 'PDF KYC DOCUMENT STORED ON FILE'
+        : 'KYC DOCUMENT SCAN NOT UPLOADED';
+    doc.text(msgTitle, x + w / 2, innerY + innerH / 2 - 2, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text('Attach self-attested physical photocopy and sign at the bottom of this page.', x + w / 2, innerY + innerH / 2 + 4.5, { align: 'center' });
+}
+
+function renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, ctxDims) {
+    const { margin, contentWidth } = ctxDims;
+    const startY = drawKycAnnexureHeader(
+        doc,
+        snap,
+        'KYC ANNEXURE - I : AADHAAR CARD (BOTH SIDES)',
+        `Borrower: ${snap.customer.name} (${snap.customer.customerCode})   |   Aadhaar UID: ${snap.customer.maskedAadhaar || 'On File'}   |   Mobile: ${snap.customer.mobile}`,
+        ctxDims
+    );
+
+    const frameH = 105;
+    drawKycDocumentFrame(
+        doc,
+        '1. AADHAAR CARD — FRONT SIDE (PHOTO & IDENTITY)',
+        'Address & Identity Proof · Side 1 of 2',
+        preparedKyc?.aadhaarFront || null,
+        margin,
+        startY,
+        contentWidth,
+        frameH,
+        [16, 185, 129]
+    );
+    drawKycDocumentFrame(
+        doc,
+        '2. AADHAAR CARD — BACK SIDE (ADDRESS & QR CODE)',
+        'Address & Identity Proof · Side 2 of 2',
+        preparedKyc?.aadhaarBack || null,
+        margin,
+        startY + frameH + 5,
+        contentWidth,
+        frameH,
+        [16, 185, 129]
+    );
+}
+
+function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
+    const { margin, contentWidth } = ctxDims;
+    const startY = drawKycAnnexureHeader(
+        doc,
+        snap,
+        'KYC ANNEXURE - II : PAN CARD (IDENTITY PROOF)',
+        `Borrower: ${snap.customer.name} (${snap.customer.customerCode})   |   PAN No: ${snap.customer.maskedPan || 'On File'}   |   Agreement: ${snap.agreementNumber}`,
+        ctxDims
+    );
+
+    const panFrameH = 148;
+    drawKycDocumentFrame(
+        doc,
+        'PERMANENT ACCOUNT NUMBER (PAN CARD) — OFFICIAL ID COPY',
+        `KYC Ref: ${snap.customer.kycRefId || 'On File'}`,
+        preparedKyc?.pan || null,
+        margin,
+        startY,
+        contentWidth,
+        panFrameH,
+        [124, 58, 237]
+    );
+
+    // Verification & OSV Declaration Block below PAN Card (safely above y=269 signature strip)
+    const boxY = startY + panFrameH + 6;
+    const boxH = 59;
+    doc.setDrawColor(203, 213, 225);
+    doc.setFillColor(248, 250, 252);
+    doc.setLineWidth(0.32);
+    doc.roundedRect(margin, boxY, contentWidth, boxH, 1.8, 1.8, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.8);
+    doc.setTextColor(30, 58, 138);
+    doc.text('BORROWER KYC SELF-ATTESTATION & ORIGINAL SEEN VERIFICATION (OSV)', margin + 4, boxY + 6);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.1);
+    doc.setTextColor(51, 65, 85);
+    const kycDecl = `I, ${snap.customer.name}, hereby certify that the Aadhaar Card (Front & Back) attached on the preceding page and the PAN Card attached above are true, valid and genuine copies of my KYC documents submitted for EMI Finance Account ${snap.finance.accountCode}.`;
+    doc.text(doc.splitTextToSize(kycDecl, contentWidth - 8), margin + 4, boxY + 11.5);
+
+    const halfW = (contentWidth - 12) / 2;
+    const sigBaseY = boxY + boxH - 11;
+    doc.setDrawColor(100, 116, 139);
+    doc.setLineWidth(0.25);
+    doc.line(margin + 4, sigBaseY, margin + 4 + halfW - 6, sigBaseY);
+    doc.line(margin + halfW + 8, sigBaseY, margin + contentWidth - 4, sigBaseY);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.6);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Financier / OSV Verified Officer Sign & Stamp', margin + 4, sigBaseY + 4.5);
+    doc.text('Borrower Full Signature & Date (Self-Attested)', margin + halfW + 8, sigBaseY + 4.5);
+}
+
+/**
  * Generate a complete, multi-page A4 PDF for either 'OFFICE COPY' or 'CUSTOMER COPY'.
  */
 export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', options = {}) {
@@ -580,6 +825,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     const margin = 14;
     const contentWidth = pageWidth - margin * 2;
     const logoDataUri = options.logoDataUri !== undefined ? options.logoDataUri : await getCompanyLogoDataUri();
+    const preparedKyc = options.preparedKyc || await resolvePreparedKycBundle(options.kycDocs || snap?.kycDocs || null);
 
     // ---------- CUSTOMER COPY PAGE 1: OFFICIAL GST TAX INVOICE / RETAIL BILL ----------
     if (isCustomerCopy) {
@@ -922,6 +1168,12 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         '_______________________________________'
     ]);
 
+    // ---------- LAST 2 PAGES: KYC ANNEXURES (PAGE N-1: AADHAAR 2 SIDES, PAGE N: PAN CARD) ----------
+    doc.addPage();
+    renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth });
+    doc.addPage();
+    renderKycAnnexurePanPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth });
+
     // ---------- RUNNING HEADER (PAGES AFTER MAIN HEADER) & PER-PAGE SIGN + FOOTER (ALL PAGES 1..N) ----------
     const totalPages = doc.getNumberOfPages();
     const agrFirstPage = isCustomerCopy ? 2 : 1;
@@ -1017,10 +1269,11 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
 /**
  * Generates both OFFICE COPY and CUSTOMER COPY from the exact same saved snapshot.
  */
-export async function generateBothAgreementCopies(snap) {
+export async function generateBothAgreementCopies(snap, options = {}) {
     const logoDataUri = await getCompanyLogoDataUri();
-    const officePdf = await generateAgreementPdfCopy(snap, 'OFFICE COPY', { logoDataUri });
-    const customerPdf = await generateAgreementPdfCopy(snap, 'CUSTOMER COPY', { logoDataUri });
+    const preparedKyc = options.preparedKyc || await resolvePreparedKycBundle(options.kycDocs || snap?.kycDocs || null);
+    const officePdf = await generateAgreementPdfCopy(snap, 'OFFICE COPY', { logoDataUri, preparedKyc });
+    const customerPdf = await generateAgreementPdfCopy(snap, 'CUSTOMER COPY', { logoDataUri, preparedKyc });
     return { officePdf, customerPdf };
 }
 

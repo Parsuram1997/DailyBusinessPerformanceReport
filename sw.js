@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v183'; // Enlarge KYC preview cards with click-to-zoom lightbox & duplicate Aadhaar warning
+const CACHE_NAME = 'biz-report-v184'; // Append Aadhaar 2-side & PAN Card KYC annexure pages to EMI Agreement PDFs
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

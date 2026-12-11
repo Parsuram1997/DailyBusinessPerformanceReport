@@ -32,11 +32,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=166';
+} from './emi-db.js?v=184';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=166';
+} from './emi-agreement.js?v=184';
 
 let _dashboardChart = null;
 
@@ -2049,7 +2049,13 @@ export function renderAddCustomerView(container, ctx) {
                     try {
                         setSubmitProgress(88, 'Generating A4 PDF Agreements');
                         await new Promise(r => setTimeout(r, 16));
-                        generatedAgr = await generateAndSaveAgreementForAccount(createdAcc.id);
+                        generatedAgr = await generateAndSaveAgreementForAccount(createdAcc.id, {
+                            kycDocs: {
+                                idDocData: custPayload?.idDocBase64 || custPayload?.existingIdDocData || '',
+                                addressDocData: custPayload?.addressDocBase64 || custPayload?.existingAddressDocData || '',
+                                addressDocBackData: custPayload?.addressDocBackBase64 || custPayload?.existingAddressDocBackData || ''
+                            }
+                        });
                         sessionGeneratedAgreement = generatedAgr;
                         ctx.selectedAgreementId = generatedAgr.agreement.id;
                     } catch (gErr) {

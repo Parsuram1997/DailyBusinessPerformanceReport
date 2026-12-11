@@ -41,7 +41,7 @@ import {
     AGREEMENT_STATUSES,
     buildAgreementSnapshot,
     generateBothAgreementCopies
-} from './emi-agreement.js?v=166';
+} from './emi-agreement.js?v=184';
 
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',
@@ -326,6 +326,41 @@ export async function getCustomerKycDecrypted(customerId) {
         addressDocData: raw.addressDocEncrypted ? await decryptSensitive(raw.addressDocEncrypted) : '',
         addressDocBackData: raw.addressDocBackEncrypted ? await decryptSensitive(raw.addressDocBackEncrypted) : ''
     };
+}
+
+/**
+ * Resolve KYC document scans (PAN, Aadhaar Front, Aadhaar Back) for Agreement PDF Annexures.
+ * Merges any newly uploaded in-memory base64 scans with encrypted Firestore KYC vault records cleanly.
+ */
+async function getCustomerKycDocsForAgreement(customerId, providedDocs = null) {
+    const pickValid = (val) => {
+        const s = String(val || '').trim();
+        return s.startsWith('data:') ? s : '';
+    };
+    const out = {
+        idDocData: pickValid(providedDocs?.idDocData),
+        addressDocData: pickValid(providedDocs?.addressDocData),
+        addressDocBackData: pickValid(providedDocs?.addressDocBackData)
+    };
+    if (!customerId || (out.idDocData && out.addressDocData && out.addressDocBackData)) {
+        return out;
+    }
+    try {
+        const kycSnap = await getDoc(doc(db, EMI_COLLECTIONS.kyc, `kyc_${customerId}`));
+        if (!kycSnap.exists()) return out;
+        const raw = kycSnap.data();
+        const [decId, decFront, decBack] = await Promise.all([
+            (!out.idDocData && raw.idDocEncrypted) ? decryptSensitive(raw.idDocEncrypted) : '',
+            (!out.addressDocData && raw.addressDocEncrypted) ? decryptSensitive(raw.addressDocEncrypted) : '',
+            (!out.addressDocBackData && raw.addressDocBackEncrypted) ? decryptSensitive(raw.addressDocBackEncrypted) : ''
+        ]);
+        if (!out.idDocData) out.idDocData = pickValid(decId);
+        if (!out.addressDocData) out.addressDocData = pickValid(decFront);
+        if (!out.addressDocBackData) out.addressDocBackData = pickValid(decBack);
+    } catch {
+        // Fallback gracefully with available KYC docs
+    }
+    return out;
 }
 
 export async function saveCustomerWithKyc(payload, existingId = null) {
@@ -2206,7 +2241,7 @@ async function syncAgreementToExpressBackend(endpoint, payload) {
  * directly from saved Customer, Product, Finance Account, Installment Schedule & Settings records.
  * Never recalculates or alters saved financial numbers.
  */
-export async function generateAndSaveAgreementForAccount(accountDocId) {
+export async function generateAndSaveAgreementForAccount(accountDocId, options = {}) {
     const actor = getCurrentUserContext();
     if (!accountDocId) throw new Error('Finance Account ID is required.');
 
@@ -2214,7 +2249,7 @@ export async function generateAndSaveAgreementForAccount(accountDocId) {
     const existingAll = await listAgreements();
     const existing = existingAll.find(a => a.accountId === accountDocId && a.status !== 'CANCELLED');
     if (existing) {
-        return regenerateAgreementCopy(existing.id);
+        return regenerateAgreementCopy(existing.id, options);
     }
 
     const [accSnap, schedule, settings] = await Promise.all([
@@ -2252,7 +2287,8 @@ export async function generateAndSaveAgreementForAccount(accountDocId) {
         actorName: actor.username
     });
 
-    const { officePdf, customerPdf } = await generateBothAgreementCopies(snapshot);
+    const kycDocs = await getCustomerKycDocsForAgreement(customer.id, options?.kycDocs || null);
+    const { officePdf, customerPdf } = await generateBothAgreementCopies(snapshot, { kycDocs });
 
     const officeDocId = `AGRDOC_${agreementId}_OFFICE_V${version}`;
     const customerDocId = `AGRDOC_${agreementId}_CUST_V${version}`;
@@ -2366,7 +2402,7 @@ export async function generateAndSaveAgreementForAccount(accountDocId) {
  * Non-destructive regeneration: creates a new version of printable Office & Customer PDFs
  * from the saved snapshot WITHOUT overwriting any existing signed original agreement document.
  */
-export async function regenerateAgreementCopy(agreementId) {
+export async function regenerateAgreementCopy(agreementId, options = {}) {
     const actor = getCurrentUserContext();
     const ref = doc(db, EMI_COLLECTIONS.agreements, agreementId);
     const snap = await getDoc(ref);
@@ -2395,7 +2431,9 @@ export async function regenerateAgreementCopy(agreementId) {
         }
     };
 
-    const { officePdf, customerPdf } = await generateBothAgreementCopies(versionedSnapshot);
+    const custId = agr.customerId || versionedSnapshot?.customer?.id || '';
+    const kycDocs = await getCustomerKycDocsForAgreement(custId, options?.kycDocs || null);
+    const { officePdf, customerPdf } = await generateBothAgreementCopies(versionedSnapshot, { kycDocs });
     const officeDocId = `AGRDOC_${agreementId}_OFFICE_V${nextVersion}_${Date.now()}`;
     const customerDocId = `AGRDOC_${agreementId}_CUST_V${nextVersion}_${Date.now()}`;
 
