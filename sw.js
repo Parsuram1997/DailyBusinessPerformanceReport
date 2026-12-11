@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v190'; // Auto-fill agreement date and overlay transparent signature on seal
+const CACHE_NAME = 'biz-report-v191'; // Pre-fill agreement date in all execution signature boxes
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

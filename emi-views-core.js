@@ -32,11 +32,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=190';
+} from './emi-db.js?v=191';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=190';
+} from './emi-agreement.js?v=191';
 
 let _dashboardChart = null;
 

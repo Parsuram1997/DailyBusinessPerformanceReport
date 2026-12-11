@@ -1216,7 +1216,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '1. BORROWER / CUSTOMER', [
         `Full Name: ${snap.customer.name}`,
         `Mobile No: ${snap.customer.mobile} | ID: ${snap.customer.customerCode}`
-    ]);
+    ], snap.agreementDate || '');
     if (hasBorrowerPhoto) {
         try {
             doc.setDrawColor(148, 163, 184);
@@ -1230,16 +1230,16 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '2. CO-BORROWER 1', [
         'Full Name: _____________________________',
         'Mobile No (Opt.): _______________________'
-    ]);
+    ], snap.agreementDate || '');
     sigY += custBoxH + 3.5;
     drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '3. CO-BORROWER 2', [
         'Full Name: _____________________________',
         'Mobile No (Opt.): _______________________'
-    ]);
+    ], snap.agreementDate || '');
     drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '4. GUARANTOR / ADDITIONAL SIGNATORY', [
         'Full Name: _____________________________',
         'Mobile No (Opt.): _______________________'
-    ]);
+    ], snap.agreementDate || '');
     sigY += custBoxH + 6;
 
     // B. FINANCIER / AUTHORIZED SIGNATORY + BUSINESS STAMP
@@ -1309,14 +1309,14 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         'Mobile: _______________  PIN: ___________',
         'Full Address: ___________________________',
         '_______________________________________'
-    ]);
+    ], snap.agreementDate || '');
     drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, witBoxH, 'WITNESS 2 DETAILS & SIGNATURE', [
         'Full Name: _____________________________',
         "Father's Name (Opt.): ___________________",
         'Mobile: _______________  PIN: ___________',
         'Full Address: ___________________________',
         '_______________________________________'
-    ]);
+    ], snap.agreementDate || '');
 
     // ---------- LAST 2 PAGES: KYC ANNEXURES (PAGE N-1: AADHAAR 2 SIDES, PAGE N: PAN CARD) ----------
     doc.addPage();
