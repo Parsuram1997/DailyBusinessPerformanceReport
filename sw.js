@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v181'; // Bypass /__/auth/ & /__/firebase/ in SW + add Google Redirect Sign-In fallback for PWA popups
+const CACHE_NAME = 'biz-report-v182'; // Separate PAN Card ID upload and Aadhaar Front/Back 2-side uploads in Manage EMI KYC
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

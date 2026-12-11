@@ -323,7 +323,8 @@ export async function getCustomerKycDecrypted(customerId) {
         pan: raw.panEncrypted ? await decryptSensitive(raw.panEncrypted) : '',
         aadhaar: raw.aadhaarEncrypted ? await decryptSensitive(raw.aadhaarEncrypted) : '',
         idDocData: raw.idDocEncrypted ? await decryptSensitive(raw.idDocEncrypted) : '',
-        addressDocData: raw.addressDocEncrypted ? await decryptSensitive(raw.addressDocEncrypted) : ''
+        addressDocData: raw.addressDocEncrypted ? await decryptSensitive(raw.addressDocEncrypted) : '',
+        addressDocBackData: raw.addressDocBackEncrypted ? await decryptSensitive(raw.addressDocBackEncrypted) : ''
     };
 }
 
@@ -381,7 +382,7 @@ export async function saveCustomerWithKyc(payload, existingId = null) {
         maskedPan,
         maskedAadhaar,
         kycRefId: payload.kycRefId || kycId,
-        kycVerified: Boolean(maskedPan || maskedAadhaar || payload.idDocBase64),
+        kycVerified: Boolean(maskedPan || maskedAadhaar || payload.idDocBase64 || payload.addressDocBase64 || payload.addressDocBackBase64),
         photoData: payload.photoBase64 || payload.existingPhotoData || '',
         status: payload.status || 'ACTIVE',
         updatedBy: actor.username,
@@ -406,8 +407,10 @@ export async function saveCustomerWithKyc(payload, existingId = null) {
         aadhaarEncrypted: aadhaarRaw ? await encryptSensitive(aadhaarRaw) : (prevKyc.aadhaarEncrypted || ''),
         idDocEncrypted: payload.idDocBase64 ? await encryptSensitive(payload.idDocBase64) : (prevKyc.idDocEncrypted || ''),
         addressDocEncrypted: payload.addressDocBase64 ? await encryptSensitive(payload.addressDocBase64) : (prevKyc.addressDocEncrypted || ''),
+        addressDocBackEncrypted: payload.addressDocBackBase64 ? await encryptSensitive(payload.addressDocBackBase64) : (prevKyc.addressDocBackEncrypted || ''),
         hasIdDoc: Boolean(payload.idDocBase64 || prevKyc.hasIdDoc),
         hasAddressDoc: Boolean(payload.addressDocBase64 || prevKyc.hasAddressDoc),
+        hasAddressDocBack: Boolean(payload.addressDocBackBase64 || prevKyc.hasAddressDocBack),
         verifiedBy: actor.username,
         updatedAt: new Date().toISOString()
     };

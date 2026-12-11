@@ -307,6 +307,7 @@ export function renderAddCustomerView(container, ctx) {
     let photoBase64 = c ? (c.photoData || '') : '';
     let idDocBase64 = '';
     let addressDocBase64 = '';
+    let addressDocBackBase64 = '';
 
     // Initial workflow modes:
     // - If editingCustomer -> load their linked Finance Account & Product automatically so Customer + Product + Finance all edit together
@@ -457,21 +458,29 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                            <div>
-                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Customer Photograph * <span class="text-[9px] text-blue-500 normal-case font-bold">(Required · Printed on PDF)</span></label>
-                                <input id="cust-photo-file" type="file" accept="image/*" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:font-bold">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+                            <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Customer Photograph * <span class="text-[9px] text-blue-500 normal-case font-bold">(Required · Printed on PDF)</span></label>
+                                <input id="cust-photo-file" type="file" accept="image/*" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:font-bold cursor-pointer">
                                 <img id="cust-photo-preview" src="${esc(photoBase64)}" class="${photoBase64 ? '' : 'hidden'} mt-2 size-16 rounded-xl object-cover border border-blue-500/30">
                             </div>
-                            <div>
-                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">ID Document (PAN/Aadhaar Scan)</label>
-                                <input id="cust-id-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white file:font-bold">
+                            <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">ID Proof (PAN Card)</label>
+                                <input id="cust-id-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:font-bold cursor-pointer">
                                 <p id="cust-id-status" class="text-[10px] text-emerald-500 font-bold mt-1"></p>
+                                <img id="cust-id-preview" class="hidden mt-1.5 h-14 w-auto rounded-lg object-contain border border-indigo-500/30 bg-white dark:bg-slate-950">
                             </div>
-                            <div>
-                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Address Proof Document</label>
-                                <input id="cust-addr-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white file:font-bold">
+                            <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Address Proof — Aadhaar Front</label>
+                                <input id="cust-addr-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white file:font-bold cursor-pointer">
                                 <p id="cust-addr-status" class="text-[10px] text-emerald-500 font-bold mt-1"></p>
+                                <img id="cust-addr-preview" class="hidden mt-1.5 h-14 w-auto rounded-lg object-contain border border-emerald-500/30 bg-white dark:bg-slate-950">
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Address Proof — Aadhaar Back</label>
+                                <input id="cust-addr-back-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-700 file:text-white file:font-bold cursor-pointer">
+                                <p id="cust-addr-back-status" class="text-[10px] text-emerald-500 font-bold mt-1"></p>
+                                <img id="cust-addr-back-preview" class="hidden mt-1.5 h-14 w-auto rounded-lg object-contain border border-emerald-500/30 bg-white dark:bg-slate-950">
                             </div>
                         </div>
                     </div>
@@ -938,22 +947,28 @@ export function renderAddCustomerView(container, ctx) {
             syncSectionVisibility();
         }
     });
-    document.getElementById('cust-id-file')?.addEventListener('change', async (e) => {
-        const f = e.target.files?.[0];
-        if (f) {
-            idDocBase64 = await compressImageFile(f, 900, 0.72);
-            const st = document.getElementById('cust-id-status');
-            if (st) st.textContent = `Encrypted doc ready (${Math.round(idDocBase64.length / 1024)} KB)`;
-        }
-    });
-    document.getElementById('cust-addr-file')?.addEventListener('change', async (e) => {
-        const f = e.target.files?.[0];
-        if (f) {
-            addressDocBase64 = await compressImageFile(f, 900, 0.72);
-            const st = document.getElementById('cust-addr-status');
-            if (st) st.textContent = `Encrypted doc ready (${Math.round(addressDocBase64.length / 1024)} KB)`;
-        }
-    });
+    const bindKycDocUpload = (inputId, statusId, previewId, onEncoded) => {
+        document.getElementById(inputId)?.addEventListener('change', async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const dataUrl = await compressImageFile(f, 680, 0.68);
+            onEncoded(dataUrl);
+            const st = document.getElementById(statusId);
+            if (st) st.textContent = `Encrypted doc ready (${Math.round(dataUrl.length / 1024)} KB)`;
+            const prev = document.getElementById(previewId);
+            if (prev) {
+                if (String(dataUrl).startsWith('data:image/')) {
+                    prev.src = dataUrl;
+                    prev.classList.remove('hidden');
+                } else {
+                    prev.classList.add('hidden');
+                }
+            }
+        });
+    };
+    bindKycDocUpload('cust-id-file', 'cust-id-status', 'cust-id-preview', (v) => { idDocBase64 = v; });
+    bindKycDocUpload('cust-addr-file', 'cust-addr-status', 'cust-addr-preview', (v) => { addressDocBase64 = v; });
+    bindKycDocUpload('cust-addr-back-file', 'cust-addr-back-status', 'cust-addr-back-preview', (v) => { addressDocBackBase64 = v; });
 
     // ---------- Section 2 DOM Refs & Product Inventory ----------
     const prdEnableChk = document.getElementById('prd-enable-toggle');
@@ -1674,6 +1689,16 @@ export function renderAddCustomerView(container, ctx) {
         const aadhaarInp = document.getElementById('cust-aadhaar');
         const idStEl = document.getElementById('cust-id-status');
         const addrStEl = document.getElementById('cust-addr-status');
+        const addrBackStEl = document.getElementById('cust-addr-back-status');
+        const showExistingKycDoc = (statusEl, previewId, dataUrl, localOverride, label) => {
+            if (!statusEl || !document.contains(statusEl) || !dataUrl || localOverride) return;
+            statusEl.textContent = `Existing ${label} archived ✓ (choose file to replace)`;
+            const prev = document.getElementById(previewId);
+            if (prev && String(dataUrl).startsWith('data:image/')) {
+                prev.src = dataUrl;
+                prev.classList.remove('hidden');
+            }
+        };
         getCustomerKycDecrypted(c.id).then(kyc => {
             if (!kyc) return;
             if (panInp && document.contains(panInp) && !panInp.value && kyc.pan) {
@@ -1682,12 +1707,9 @@ export function renderAddCustomerView(container, ctx) {
             if (aadhaarInp && document.contains(aadhaarInp) && !aadhaarInp.value && kyc.aadhaar) {
                 aadhaarInp.value = kyc.aadhaar;
             }
-            if (idStEl && document.contains(idStEl) && kyc.idDocData && !idDocBase64) {
-                idStEl.textContent = 'Existing ID Proof archived ✓ (choose file to replace)';
-            }
-            if (addrStEl && document.contains(addrStEl) && kyc.addressDocData && !addressDocBase64) {
-                addrStEl.textContent = 'Existing Address Proof archived ✓ (choose file to replace)';
-            }
+            showExistingKycDoc(idStEl, 'cust-id-preview', kyc.idDocData, idDocBase64, 'PAN Card');
+            showExistingKycDoc(addrStEl, 'cust-addr-preview', kyc.addressDocData, addressDocBase64, 'Aadhaar Front');
+            showExistingKycDoc(addrBackStEl, 'cust-addr-back-preview', kyc.addressDocBackData, addressDocBackBase64, 'Aadhaar Back');
         }).catch(err => console.warn('[KYC Auto-Fill]', err));
     }
 
@@ -1762,7 +1784,8 @@ export function renderAddCustomerView(container, ctx) {
                     existingMaskedPan: c?.maskedPan || '',
                     existingMaskedAadhaar: c?.maskedAadhaar || '',
                     idDocBase64,
-                    addressDocBase64
+                    addressDocBase64,
+                    addressDocBackBase64
                 };
             }
 
@@ -2333,37 +2356,35 @@ export function renderAllCustomersView(container, ctx) {
                                     </div>
                                 </div>
 
-                                ${(kyc?.idDocData || kyc?.addressDocData) ? `
-                                    <div class="grid grid-cols-1 ${kyc?.idDocData && kyc?.addressDocData ? 'sm:grid-cols-2' : ''} gap-2.5 pt-1">
-                                        ${kyc?.idDocData ? `
-                                            <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 space-y-2">
-                                                <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                                                    <span class="material-symbols-outlined text-sm text-blue-500">credit_card</span>
-                                                    ID Proof Document
+                                ${(() => {
+                                    const vaultDocs = [
+                                        { title: 'PAN Card (ID Proof)', icon: 'credit_card', iconCls: 'text-indigo-500', btnCls: 'bg-indigo-600', data: kyc?.idDocData, file: 'pan-card.pdf' },
+                                        { title: 'Aadhaar Card — Front', icon: 'badge', iconCls: 'text-emerald-500', btnCls: 'bg-emerald-600', data: kyc?.addressDocData, file: 'aadhaar-front.pdf' },
+                                        { title: 'Aadhaar Card — Back', icon: 'home_pin', iconCls: 'text-teal-500', btnCls: 'bg-teal-600', data: kyc?.addressDocBackData, file: 'aadhaar-back.pdf' }
+                                    ].filter(d => Boolean(d.data));
+                                    if (!vaultDocs.length) {
+                                        return `
+                                            <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                                <span class="material-symbols-outlined text-sm">lock</span>
+                                                <span>PAN & Aadhaar are encrypted in Firestore vault and decrypted in-memory only for Admin viewing.</span>
+                                            </div>`;
+                                    }
+                                    const gridCols = vaultDocs.length >= 3 ? 'sm:grid-cols-3' : (vaultDocs.length === 2 ? 'sm:grid-cols-2' : '');
+                                    return `
+                                        <div class="grid grid-cols-1 ${gridCols} gap-2.5 pt-1">
+                                            ${vaultDocs.map(d => `
+                                                <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 space-y-2">
+                                                    <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                                                        <span class="material-symbols-outlined text-sm ${d.iconCls}">${d.icon}</span>
+                                                        ${d.title}
+                                                    </div>
+                                                    ${d.data.startsWith('data:image')
+                                                        ? `<img src="${d.data}" class="w-full max-h-40 object-contain rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900">`
+                                                        : `<a href="${d.data}" download="${d.file}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${d.btnCls} text-white text-xs font-bold"><span class="material-symbols-outlined text-sm">download</span>Download PDF</a>`}
                                                 </div>
-                                                ${kyc.idDocData.startsWith('data:image')
-                                                    ? `<img src="${kyc.idDocData}" class="w-full max-h-44 object-contain rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900">`
-                                                    : `<a href="${kyc.idDocData}" download="id-proof.pdf" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold"><span class="material-symbols-outlined text-sm">download</span>Download ID PDF</a>`}
-                                            </div>
-                                        ` : ''}
-                                        ${kyc?.addressDocData ? `
-                                            <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 space-y-2">
-                                                <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                                                    <span class="material-symbols-outlined text-sm text-emerald-500">home_pin</span>
-                                                    Address Proof Document
-                                                </div>
-                                                ${kyc.addressDocData.startsWith('data:image')
-                                                    ? `<img src="${kyc.addressDocData}" class="w-full max-h-44 object-contain rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900">`
-                                                    : `<a href="${kyc.addressDocData}" download="address-proof.pdf" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><span class="material-symbols-outlined text-sm">download</span>Download Address PDF</a>`}
-                                            </div>
-                                        ` : ''}
-                                    </div>
-                                ` : `
-                                    <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                        <span class="material-symbols-outlined text-sm">lock</span>
-                                        <span>PAN & Aadhaar are encrypted in Firestore vault and decrypted in-memory only for Admin viewing.</span>
-                                    </div>
-                                `}
+                                            `).join('')}
+                                        </div>`;
+                                })()}
                             </div>
                         `,
                         confirmButtonText: 'Close Vault'
