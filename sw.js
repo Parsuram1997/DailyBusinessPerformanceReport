@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v197'; // Polish Shop/Dealer Payout placeholder and note in clean English
+const CACHE_NAME = 'biz-report-v198'; // Translate Low Cash Alert message and Mute Today button to English
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
