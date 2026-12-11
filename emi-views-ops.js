@@ -788,6 +788,29 @@ export function renderOverdueView(container, ctx) {
 }
 
 // ==================== 9. CUSTOMER EMI LEDGER ====================
+function formatLedgerEntryBadge(type = '') {
+    const t = String(type || '').toUpperCase();
+    if (t.includes('DISBURSE')) return 'bg-amber-500/15 text-amber-500 border border-amber-500/25';
+    if (t.includes('REVERS') || t.includes('PENAL') || t.includes('DELET')) return 'bg-rose-500/15 text-rose-500 border border-rose-500/25';
+    if (t.includes('FORECLOS')) return 'bg-indigo-500/15 text-indigo-400 border border-indigo-500/25';
+    if (t.includes('PAY') || t.includes('COL') || t.includes('RECEIPT') || t.includes('CREDIT')) return 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/25';
+    return 'bg-slate-500/15 text-slate-400 border border-slate-500/25';
+}
+
+function splitCompactLedgerDescription(rawDesc = '', ref = '') {
+    const s = String(rawDesc || '').trim();
+    const parenMatch = s.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+    if (parenMatch) {
+        const title = parenMatch[1].trim().replace(/\b(\w+)\s+\1\b/gi, '$1');
+        const sub = parenMatch[2].replace(/,\s*/g, ' · ').trim();
+        return { title: title || '-', sub };
+    }
+    return {
+        title: s.replace(/\b(\w+)\s+\1\b/gi, '$1') || '-',
+        sub: String(ref || '').trim()
+    };
+}
+
 export function renderLedgerView(container, ctx) {
     const { state } = ctx;
     let selectedCust = ctx.selectedCustomerId || 'ALL';
@@ -795,10 +818,14 @@ export function renderLedgerView(container, ctx) {
     container.innerHTML = `
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                    <span class="material-symbols-outlined text-blue-500">menu_book</span>
-                    Customer EMI Ledger
-                </h2>
+                <div>
+                    <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                        <span class="material-symbols-outlined text-blue-500">menu_book</span>
+                        Customer EMI Ledger
+                        <span id="ldg-count-badge" class="px-2 py-0.5 rounded-[4px] bg-blue-500/15 text-blue-500 text-[11px] font-mono font-bold"></span>
+                    </h2>
+                    <p id="ldg-totals-line" class="text-[11px] text-slate-500 font-semibold mt-0.5"></p>
+                </div>
                 <select id="ldg-cust-sel" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-bold w-full sm:w-auto sm:min-w-[240px] max-w-full min-w-0">
                     <option value="ALL">All Customers & Accounts</option>
                     ${state.customers.map(c => `<option value="${esc(c.id)}" ${c.id === selectedCust ? 'selected' : ''}>${esc(c.name)} (${esc(c.customerId)})</option>`).join('')}
@@ -807,15 +834,15 @@ export function renderLedgerView(container, ctx) {
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs border-collapse">
                     <thead>
-                        <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
-                            <th class="py-2 px-3 w-10 text-center">#</th>
-                            <th class="py-2 px-3">Date</th>
-                            <th class="py-2 px-3">Customer / Loan</th>
-                            <th class="py-2 px-3">Entry Type</th>
-                            <th class="py-2 px-3">Description / Ref</th>
-                            <th class="py-2 px-3 text-right">Debit</th>
-                            <th class="py-2 px-3 text-right">Credit</th>
-                            <th class="py-2 px-3 text-right">Balance</th>
+                        <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500 whitespace-nowrap">
+                            <th class="py-2.5 px-2.5 w-10 text-center">#</th>
+                            <th class="py-2.5 px-2.5">Date</th>
+                            <th class="py-2.5 px-2.5">Customer / Loan</th>
+                            <th class="py-2.5 px-2.5 text-center">Entry Type</th>
+                            <th class="py-2.5 px-2.5">Description / Ref</th>
+                            <th class="py-2.5 px-2.5 text-right">Debit</th>
+                            <th class="py-2.5 px-2.5 text-right">Credit</th>
+                            <th class="py-2.5 px-2.5 text-right">Balance</th>
                         </tr>
                     </thead>
                     <tbody id="ldg-tbody" class="divide-y divide-slate-100 dark:divide-white/5 font-mono"></tbody>
@@ -828,6 +855,16 @@ export function renderLedgerView(container, ctx) {
     const draw = () => {
         const custId = document.getElementById('ldg-cust-sel').value;
         const rows = state.ledger.filter(l => custId === 'ALL' || l.customerId === custId);
+        const totalDebit = rows.reduce((s, r) => s + Number(r.debit || 0), 0);
+        const totalCredit = rows.reduce((s, r) => s + Number(r.credit || 0), 0);
+
+        const countEl = document.getElementById('ldg-count-badge');
+        const totalsEl = document.getElementById('ldg-totals-line');
+        if (countEl) countEl.textContent = `${rows.length}`;
+        if (totalsEl) {
+            totalsEl.innerHTML = `Total Debit: <span class="text-rose-500 font-mono font-bold">${formatINR(totalDebit)}</span> · Total Credit: <span class="text-emerald-500 font-mono font-bold">${formatINR(totalCredit)}</span>`;
+        }
+
         const tbody = document.getElementById('ldg-tbody');
         if (rows.length === 0) {
             tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-400 font-sans font-bold">No ledger entries recorded.</td></tr>`;
@@ -835,24 +872,30 @@ export function renderLedgerView(container, ctx) {
         }
         tbody.innerHTML = rows.map((l, idx) => {
             const custObj = customerMap.get(l.customerId);
+            const { title: descTitle, sub: descSub } = splitCompactLedgerDescription(l.description, l.referenceNo || l.receiptNo || '');
             return `
-            <tr class="hover:bg-blue-500/5">
-                <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
-                <td class="py-2.5 px-3 whitespace-nowrap">${esc(l.date)}</td>
-                <td class="py-2.5 px-3 font-sans">
+            <tr class="hover:bg-blue-500/5 transition-colors">
+                <td class="py-2.5 px-2.5 text-center font-mono font-bold text-slate-400 whitespace-nowrap">${idx + 1}</td>
+                <td class="py-2.5 px-2.5 whitespace-nowrap font-mono">${esc(l.date)}</td>
+                <td class="py-2.5 px-2.5 font-sans whitespace-nowrap">
                     <div class="flex items-center gap-2.5">
                         ${renderCustomerAvatar(custObj, l.customerName)}
-                        <div class="min-w-0">
-                            <div class="font-bold truncate">${esc(l.customerName)}</div>
-                            <div class="text-[10px] text-slate-500 truncate">${esc(l.accountCode)}</div>
+                        <div>
+                            <div class="font-bold text-slate-900 dark:text-white leading-tight">${esc(l.customerName)}</div>
+                            <div class="text-[10px] text-slate-500 leading-tight mt-0.5 font-mono">${esc(l.accountCode)}</div>
                         </div>
                     </div>
                 </td>
-                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-800">${esc(l.type)}</span></td>
-                <td class="py-2.5 px-3 font-sans text-[11px]">${esc(l.description)}</td>
-                <td class="py-2.5 px-3 text-right text-rose-500 font-bold">${l.debit ? formatINR(l.debit) : '-'}</td>
-                <td class="py-2.5 px-3 text-right text-emerald-500 font-bold">${l.credit ? formatINR(l.credit) : '-'}</td>
-                <td class="py-2.5 px-3 text-right font-black">${formatINR(l.runningBalance)}</td>
+                <td class="py-2.5 px-2.5 text-center whitespace-nowrap">
+                    <span class="w-[116px] h-[26px] inline-flex items-center justify-center rounded-[4px] text-[10px] font-black tracking-wide ${formatLedgerEntryBadge(l.type)}">${esc(l.type)}</span>
+                </td>
+                <td class="py-2.5 px-2.5 font-sans whitespace-nowrap">
+                    <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 leading-tight max-w-[380px] truncate" title="${esc(l.description)}">${esc(descTitle)}</div>
+                    ${descSub ? `<div class="text-[10px] text-slate-500 dark:text-slate-400 font-mono leading-tight mt-0.5 max-w-[380px] truncate" title="${esc(descSub)}">${esc(descSub)}</div>` : ''}
+                </td>
+                <td class="py-2.5 px-2.5 text-right text-rose-500 font-bold whitespace-nowrap">${l.debit ? formatINR(l.debit) : '-'}</td>
+                <td class="py-2.5 px-2.5 text-right text-emerald-500 font-bold whitespace-nowrap">${l.credit ? formatINR(l.credit) : '-'}</td>
+                <td class="py-2.5 px-2.5 text-right font-black whitespace-nowrap">${formatINR(l.runningBalance)}</td>
             </tr>
         `;
         }).join('');

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v187'; // Prevent mobile 3-line column wrapping and button overlap in All Customers table
+const CACHE_NAME = 'biz-report-v188'; // Organize Customer EMI Ledger into max 2-row cells and rectangular badges
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
