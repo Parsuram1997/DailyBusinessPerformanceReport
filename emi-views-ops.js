@@ -1457,44 +1457,45 @@ export function renderAgreementsView(container, ctx) {
             const highlightCls = ctx.selectedAgreementId === a.id ? 'bg-blue-500/10' : 'hover:bg-blue-500/5';
             return `
                 <tr class="${highlightCls} transition-colors">
-                    <td class="py-3 px-3 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
-                    <td class="py-3 px-3">
-                        <div class="font-mono font-black text-blue-500">${esc(a.agreementNumber)}</div>
-                        <div class="text-[10px] text-slate-400 font-bold">v${esc(a.version || 1)} · Prints: ${esc(a.reprintCount || 0)}</div>
-                        <div class="text-[9px] text-slate-500">By: ${esc(a.generatedBy || '-')}</div>
+                    <td class="py-2.5 px-2 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
+                    <td class="py-2.5 px-2.5 whitespace-nowrap">
+                        <div class="font-mono font-black text-blue-500 leading-tight">${esc(a.agreementNumber)}</div>
+                        <div class="text-[10px] text-slate-400 font-bold leading-tight mt-0.5">v${esc(a.version || 1)} · Prints: ${esc(a.reprintCount || 0)} · ${esc(a.generatedBy || '-')}</div>
                     </td>
-                    <td class="py-3 px-3">
-                        <div class="flex items-center gap-2.5">
+                    <td class="py-2.5 px-2.5">
+                        <div class="flex items-center gap-2">
                             ${avatarHtml}
                             <div class="min-w-0">
-                                <div class="font-black text-slate-900 dark:text-white truncate">${esc(a.customerName)}</div>
-                                <div class="text-[10px] text-slate-500 font-semibold truncate">${esc(a.accountCode)} · ${esc(a.productName)}</div>
+                                <div class="font-black text-slate-900 dark:text-white truncate leading-tight">${esc(a.customerName)}</div>
+                                <div class="text-[10px] text-slate-500 font-semibold truncate leading-tight mt-0.5">${esc(a.accountCode)} · ${esc(a.productName)}</div>
                             </div>
                         </div>
                     </td>
-                    <td class="py-3 px-3">
-                        <div class="font-mono font-bold">${esc(a.agreementDate)}</div>
-                        <div class="text-[10px] text-slate-400">Prin: ${formatINR(snapFin.financePrincipal || 0)} | Payable: <b class="text-emerald-500">${formatINR(snapFin.totalPayable || 0)}</b></div>
+                    <td class="py-2.5 px-2.5 whitespace-nowrap">
+                        <div class="font-mono font-bold leading-tight">${esc(a.agreementDate)}</div>
+                        <div class="text-[10px] text-slate-400 leading-tight mt-0.5">Prin: ${formatINR(snapFin.financePrincipal || 0)} | Payable: <b class="text-emerald-500">${formatINR(snapFin.totalPayable || 0)}</b></div>
                     </td>
-                    <td class="py-3 px-3 text-center">
-                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black ${statusBadge(a.status)}">${esc(AGREEMENT_STATUS_LABELS[a.status] || a.status)}</span>
-                        ${a.signedAt ? `<div class="text-[9px] text-emerald-500 font-bold mt-1">Signed: ${esc(String(a.signedAt).slice(0, 10))}</div>` : ''}
+                    <td class="py-2.5 px-2 text-center whitespace-nowrap">
+                        <span class="w-[88px] h-[28px] inline-flex items-center justify-center rounded-[4px] text-[10px] font-black ${statusBadge(a.status)}">${esc(AGREEMENT_STATUS_LABELS[a.status] || a.status)}</span>
+                        ${a.signedAt ? `<div class="text-[9px] text-emerald-500 font-bold mt-0.5">Signed: ${esc(String(a.signedAt).slice(0, 10))}</div>` : ''}
                     </td>
-                    <td class="py-3 px-3 text-center space-y-1">
-                        <div class="flex items-center justify-center gap-1 flex-wrap">
-                            <button type="button" data-agr-dl-office="${esc(a.id)}" class="px-2 py-1 rounded-lg bg-emerald-600/15 text-emerald-500 hover:bg-emerald-600 hover:text-white text-[10px] font-black cursor-pointer">Office Copy PDF</button>
-                            <button type="button" data-agr-dl-cust="${esc(a.id)}" class="px-2 py-1 rounded-lg bg-blue-600/15 text-blue-500 hover:bg-blue-600 hover:text-white text-[10px] font-black cursor-pointer">Customer Copy PDF</button>
-                        </div>
-                        ${a.signedDocId ? `
-                            <div>
-                                <button type="button" data-agr-dl-signed="${esc(a.id)}" class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black cursor-pointer">Signed Original Scan ↓</button>
+                    <td class="py-2.5 px-2 text-center whitespace-nowrap">
+                        <div class="inline-flex flex-col items-center gap-1">
+                            <div class="inline-flex items-center justify-center gap-1">
+                                <button type="button" data-agr-dl-office="${esc(a.id)}" class="w-[106px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-emerald-600/15 text-emerald-500 hover:bg-emerald-600 hover:text-white text-[10px] font-black transition-colors cursor-pointer">Office Copy PDF</button>
+                                <button type="button" data-agr-dl-cust="${esc(a.id)}" class="w-[106px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-blue-600/15 text-blue-500 hover:bg-blue-600 hover:text-white text-[10px] font-black transition-colors cursor-pointer">Customer Copy PDF</button>
                             </div>
-                        ` : ''}
+                            ${a.signedDocId ? `
+                                <button type="button" data-agr-dl-signed="${esc(a.id)}" class="w-[216px] h-[24px] inline-flex items-center justify-center rounded-[4px] bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] font-black transition-colors cursor-pointer">Signed Original Scan ↓</button>
+                            ` : ''}
+                        </div>
                     </td>
-                    <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
-                        <button type="button" data-agr-print="${esc(a.id)}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-blue-600 text-white text-[10px] font-bold cursor-pointer">Print</button>
-                        ${a.status !== 'CANCELLED' ? `<button type="button" data-agr-regen="${esc(a.id)}" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-400 hover:bg-indigo-600 hover:text-white text-[10px] font-bold cursor-pointer" title="Create new version printable copy without overwriting signed original">Reprint / New Ver</button>` : ''}
-                        <button type="button" data-agr-status="${esc(a.id)}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[10px] font-bold cursor-pointer">${a.status === 'FULLY_SIGNED' ? 'View Sign Status' : 'Sign / Status'}</button>
+                    <td class="py-2.5 px-2 text-right whitespace-nowrap">
+                        <div class="inline-flex items-center justify-end gap-1">
+                            <button type="button" data-agr-print="${esc(a.id)}" class="w-[96px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-slate-800 hover:bg-blue-600 text-white text-[10px] font-bold transition-colors cursor-pointer">Print</button>
+                            ${a.status !== 'CANCELLED' ? `<button type="button" data-agr-regen="${esc(a.id)}" class="w-[96px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-indigo-500/15 text-indigo-400 hover:bg-indigo-600 hover:text-white text-[10px] font-bold transition-colors cursor-pointer" title="Create new version printable copy without overwriting signed original">Reprint / New Ver</button>` : ''}
+                            <button type="button" data-agr-status="${esc(a.id)}" class="w-[96px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[10px] font-bold transition-colors cursor-pointer">${a.status === 'FULLY_SIGNED' ? 'View Sign Status' : 'Sign / Status'}</button>
+                        </div>
                     </td>
                 </tr>
             `;

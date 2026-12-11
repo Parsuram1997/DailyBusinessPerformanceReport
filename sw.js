@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v185'; // Make All Customers action buttons equal-sized crisp rectangles
+const CACHE_NAME = 'biz-report-v186'; // Make EMI Agreements rows max 2 lines and buttons equal rectangles
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
