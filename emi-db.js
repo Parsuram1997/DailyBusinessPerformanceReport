@@ -41,7 +41,7 @@ import {
     AGREEMENT_STATUSES,
     buildAgreementSnapshot,
     generateBothAgreementCopies
-} from './emi-agreement.js?v=184';
+} from './emi-agreement.js?v=189';
 
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',
@@ -93,6 +93,9 @@ export const DEFAULT_EMI_SETTINGS = {
     lockerMerchantKey: '',
     lockerAutoLockOverdueDays: 5,
     lockerWarnBeforeDisburse: true,
+    financeLogoData: '',
+    financeSealData: '',
+    financeSignatureData: '',
     backupScheduleHint: 'Manual + Local JSON Export'
 };
 
@@ -2427,7 +2430,10 @@ export async function regenerateAgreementCopy(agreementId, options = {}) {
             businessPhone: String(latestSettings?.businessPhone || prevFinancier.businessPhone || '').trim(),
             regNumber: String(latestSettings?.regNumber || prevFinancier.regNumber || '').trim(),
             gstin: freshGstin,
-            gstRate: Number(latestSettings?.gstRate ?? prevFinancier.gstRate ?? 18)
+            gstRate: Number(latestSettings?.gstRate ?? prevFinancier.gstRate ?? 18),
+            logoData: String(latestSettings?.financeLogoData || prevFinancier.logoData || '').trim(),
+            sealData: String(latestSettings?.financeSealData || prevFinancier.sealData || '').trim(),
+            signatureData: String(latestSettings?.financeSignatureData || prevFinancier.signatureData || '').trim()
         }
     };
 

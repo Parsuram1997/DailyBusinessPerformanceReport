@@ -19,6 +19,20 @@ export const AGREEMENT_STATUS_LABELS = {
 
 let _cachedLogoDataUri = null;
 let _logoLoadAttempted = false;
+let _brandCache = {
+    financeLogoData: '',
+    financeSealData: '',
+    financeSignatureData: ''
+};
+
+export function setAgreementBrandCache(settings = null) {
+    if (!settings || typeof settings !== 'object') return;
+    _brandCache = {
+        financeLogoData: String(settings.financeLogoData || '').trim(),
+        financeSealData: String(settings.financeSealData || '').trim(),
+        financeSignatureData: String(settings.financeSignatureData || '').trim()
+    };
+}
 
 /**
  * Format currency safely for jsPDF built-in Helvetica font (avoids unsupported Unicode ₹ glyph artifacts)
@@ -108,7 +122,10 @@ export function buildAgreementSnapshot({
             regNumber: String(settings?.regNumber || '').trim(),
             gstin: String(settings?.gstin || settings?.regNumber || '').trim(),
             gstRate: Number(settings?.gstRate ?? 18),
-            authorizedPerson: String(actorName || account.createdBy || 'Authorized Signatory').trim()
+            authorizedPerson: String(actorName || account.createdBy || 'Authorized Signatory').trim(),
+            logoData: String(settings?.financeLogoData || _brandCache.financeLogoData || '').trim(),
+            sealData: String(settings?.financeSealData || _brandCache.financeSealData || '').trim(),
+            signatureData: String(settings?.financeSignatureData || _brandCache.financeSignatureData || '').trim()
         },
         finance: {
             accountDocId: account.id,
@@ -319,6 +336,7 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
         pageWidth,
         margin,
         logoDataUri,
+        logoMedia = null,
         badgeLabel = 'OFFICE COPY',
         badgeRgb = [5, 150, 105],
         metaLines = []
@@ -328,10 +346,13 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
     doc.rect(0, 0, pageWidth, 32, 'F');
 
     let textStartX = margin;
-    if (logoDataUri) {
+    const resolvedLogo = logoMedia || (logoDataUri ? { kind: 'IMAGE', dataUrl: logoDataUri, format: detectPdfImgFmt(logoDataUri), width: 100, height: 100 } : null);
+    if (resolvedLogo && resolvedLogo.kind === 'IMAGE' && resolvedLogo.dataUrl) {
         try {
-            doc.addImage(logoDataUri, 'PNG', margin, 6, 17, 17);
-            textStartX = margin + 21;
+            doc.setFillColor(255, 255, 255);
+            doc.roundedRect(margin, 5.5, 18, 18, 2, 2, 'F');
+            drawAspectImageInside(doc, resolvedLogo, margin + 1.2, 6.7, 15.6, 15.6);
+            textStartX = margin + 22;
         } catch {
             // Skip image if unsupported format
         }
@@ -370,7 +391,7 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
 }
 
 function renderCustomerGstBillPage(doc, snap, ctxDims) {
-    const { pageWidth, margin, contentWidth, logoDataUri } = ctxDims;
+    const { pageWidth, margin, contentWidth, logoDataUri, brand = null } = ctxDims;
     const invNo = snap.product.invoiceNumber || `INV-${snap.finance.accountCode}`;
     const invDate = snap.product.purchaseDate || snap.agreementDate;
     const gstRate = Number(snap.financier.gstRate ?? 18);
@@ -386,6 +407,7 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
         pageWidth,
         margin,
         logoDataUri,
+        logoMedia: brand?.logo || null,
         badgeLabel: 'TAX INVOICE · CUST COPY',
         badgeRgb: [37, 99, 235],
         metaLines: [
@@ -555,6 +577,7 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
     doc.setFontSize(8.6);
     doc.setTextColor(30, 58, 138);
     doc.text(`FOR ${snap.financier.businessName.toUpperCase()}`, sx + declRightW / 2, declY + 5.5, { align: 'center', maxWidth: declRightW - 4 });
+    drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, sx + 3, declY + 7.5, declRightW - 6, declH - 17);
     doc.setDrawColor(100, 116, 139);
     doc.line(sx + 5, declY + declH - 8.5, sx + declRightW - 5, declY + declH - 8.5);
     doc.setFont('helvetica', 'normal');
@@ -563,10 +586,45 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
     doc.text('Authorized Signatory & Seller Stamp', sx + declRightW / 2, declY + declH - 4, { align: 'center' });
 }
 
+function detectPdfImgFmt(dataUri) {
+    return String(dataUri || '').toLowerCase().includes('image/png') ? 'PNG' : 'JPEG';
+}
+
+function drawAspectImageInside(doc, mediaObj, x, y, boxW, boxH) {
+    if (!mediaObj || mediaObj.kind !== 'IMAGE' || !mediaObj.dataUrl || boxW <= 0 || boxH <= 0) return false;
+    const scale = Math.min(boxW / (mediaObj.width || boxW), boxH / (mediaObj.height || boxH));
+    const drawW = Math.max(2, (mediaObj.width || boxW) * scale);
+    const drawH = Math.max(2, (mediaObj.height || boxH) * scale);
+    const imgX = x + (boxW - drawW) / 2;
+    const imgY = y + (boxH - drawH) / 2;
+    doc.addImage(mediaObj.dataUrl, mediaObj.format || detectPdfImgFmt(mediaObj.dataUrl), imgX, imgY, drawW, drawH, undefined, 'FAST');
+    return true;
+}
+
+function drawSealAndSignaturePair(doc, sealMedia, sigMedia, x, y, w, h) {
+    const hasSeal = Boolean(sealMedia && sealMedia.kind === 'IMAGE');
+    const hasSig = Boolean(sigMedia && sigMedia.kind === 'IMAGE');
+    if (!hasSeal && !hasSig) return;
+    try {
+        if (hasSeal && hasSig) {
+            const sealW = Math.min(w * 0.42, h * 1.15);
+            const sigW = w - sealW - 2;
+            drawAspectImageInside(doc, sealMedia, x, y, sealW, h);
+            drawAspectImageInside(doc, sigMedia, x + sealW + 2, y + 1, sigW, Math.max(4, h - 1.5));
+        } else if (hasSeal) {
+            drawAspectImageInside(doc, sealMedia, x, y, w, h);
+        } else {
+            drawAspectImageInside(doc, sigMedia, x, y + 0.5, w, Math.max(4, h - 1));
+        }
+    } catch {
+        // Skip image gracefully if invalid
+    }
+}
+
 /**
- * Normalize a KYC image Data URI (resizes oversized scans smoothly onto white background for crisp, compact A4 PDFs).
+ * Normalize an image Data URI (resizes oversized scans smoothly; preserves PNG alpha transparency when requested).
  */
-async function prepareKycMediaForPdf(rawUri, maxSide = 1200, quality = 0.78) {
+async function prepareKycMediaForPdf(rawUri, maxSide = 1200, quality = 0.78, preserveAlpha = false) {
     const val = String(rawUri || '').trim();
     if (!val || !val.startsWith('data:')) return null;
     if (val.startsWith('data:application/pdf')) {
@@ -590,13 +648,16 @@ async function prepareKycMediaForPdf(rawUri, maxSide = 1200, quality = 0.78) {
                 canvas.width = outW;
                 canvas.height = outH;
                 const c2d = canvas.getContext('2d');
-                c2d.fillStyle = '#ffffff';
-                c2d.fillRect(0, 0, outW, outH);
+                const keepPng = preserveAlpha && val.toLowerCase().includes('image/png');
+                if (!keepPng) {
+                    c2d.fillStyle = '#ffffff';
+                    c2d.fillRect(0, 0, outW, outH);
+                }
                 c2d.drawImage(img, 0, 0, outW, outH);
                 resolve({
                     kind: 'IMAGE',
-                    format: 'JPEG',
-                    dataUrl: canvas.toDataURL('image/jpeg', quality),
+                    format: keepPng ? 'PNG' : 'JPEG',
+                    dataUrl: keepPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality),
                     width: outW,
                     height: outH
                 });
@@ -610,6 +671,42 @@ async function prepareKycMediaForPdf(rawUri, maxSide = 1200, quality = 0.78) {
         };
         img.src = val;
     });
+}
+
+async function resolvePreparedBrandBundle(snapOrReceipt = null, options = {}) {
+    const rawLogo = String(
+        options.financeLogoData ||
+        snapOrReceipt?.financier?.logoData ||
+        snapOrReceipt?.financeLogoData ||
+        _brandCache.financeLogoData ||
+        ''
+    ).trim();
+    const rawSeal = String(
+        options.financeSealData ||
+        snapOrReceipt?.financier?.sealData ||
+        snapOrReceipt?.financeSealData ||
+        _brandCache.financeSealData ||
+        ''
+    ).trim();
+    const rawSig = String(
+        options.financeSignatureData ||
+        snapOrReceipt?.financier?.signatureData ||
+        snapOrReceipt?.financeSignatureData ||
+        _brandCache.financeSignatureData ||
+        ''
+    ).trim();
+
+    const fallbackLogoUri = (!rawLogo && options.logoDataUri === undefined)
+        ? await getCompanyLogoDataUri()
+        : (options.logoDataUri || '');
+    const effectiveLogoUri = rawLogo || fallbackLogoUri || '';
+
+    const [logo, seal, signature] = await Promise.all([
+        prepareKycMediaForPdf(effectiveLogoUri, 360, 0.88, true),
+        prepareKycMediaForPdf(rawSeal, 420, 0.88, true),
+        prepareKycMediaForPdf(rawSig, 420, 0.88, true)
+    ]);
+    return { logo, seal, signature };
 }
 
 async function resolvePreparedKycBundle(kycDocs = null) {
@@ -753,7 +850,7 @@ function renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, ctxDims) {
 }
 
 function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
-    const { margin, contentWidth } = ctxDims;
+    const { margin, contentWidth, brand = null } = ctxDims;
     const startY = drawKycAnnexureHeader(
         doc,
         snap,
@@ -796,6 +893,7 @@ function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
 
     const halfW = (contentWidth - 12) / 2;
     const sigBaseY = boxY + boxH - 11;
+    drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, margin + 4, boxY + 23.5, halfW - 10, sigBaseY - (boxY + 24));
     doc.setDrawColor(100, 116, 139);
     doc.setLineWidth(0.25);
     doc.line(margin + 4, sigBaseY, margin + 4 + halfW - 6, sigBaseY);
@@ -824,12 +922,13 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
     const margin = 14;
     const contentWidth = pageWidth - margin * 2;
-    const logoDataUri = options.logoDataUri !== undefined ? options.logoDataUri : await getCompanyLogoDataUri();
+    const logoDataUri = options.logoDataUri;
+    const brand = options.brand || await resolvePreparedBrandBundle(snap, options);
     const preparedKyc = options.preparedKyc || await resolvePreparedKycBundle(options.kycDocs || snap?.kycDocs || null);
 
     // ---------- CUSTOMER COPY PAGE 1: OFFICIAL GST TAX INVOICE / RETAIL BILL ----------
     if (isCustomerCopy) {
-        renderCustomerGstBillPage(doc, snap, { pageWidth, pageHeight, margin, contentWidth, logoDataUri });
+        renderCustomerGstBillPage(doc, snap, { pageWidth, pageHeight, margin, contentWidth, logoDataUri, brand });
         doc.addPage();
     }
 
@@ -838,6 +937,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         pageWidth,
         margin,
         logoDataUri,
+        logoMedia: brand?.logo || null,
         badgeLabel: normalizedCopy,
         badgeRgb: isCustomerCopy ? [37, 99, 235] : [5, 150, 105],
         metaLines: [
@@ -1134,15 +1234,35 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         `Authorized Person Name: ${snap.financier.authorizedPerson}`,
         `Finance Account: ${snap.finance.accountCode}   |   Agreement: ${snap.agreementNumber}`
     ]);
+    if (brand?.signature?.kind === 'IMAGE') {
+        try {
+            drawAspectImageInside(doc, brand.signature, margin + 4, sigY + 18.2, finLeftW - 32, 12.6);
+        } catch {
+            // Skip signature image if invalid
+        }
+    }
     // Official Stamp / Seal box
+    const sealX = margin + finLeftW + 4;
     doc.setDrawColor(100, 116, 139);
     doc.setLineDashPattern([1.5, 1.5], 0);
-    doc.roundedRect(margin + finLeftW + 4, sigY, sealW, finBoxH, 1.8, 1.8, 'S');
+    doc.roundedRect(sealX, sigY, sealW, finBoxH, 1.8, 1.8, 'S');
     doc.setLineDashPattern([], 0);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.8);
-    doc.setTextColor(100, 116, 139);
-    doc.text('BUSINESS STAMP / SEAL', margin + finLeftW + 4 + sealW / 2, sigY + finBoxH / 2 + 1, { align: 'center' });
+    if (brand?.seal?.kind === 'IMAGE') {
+        try {
+            drawAspectImageInside(doc, brand.seal, sealX + 4, sigY + 3, sealW - 8, finBoxH - 10);
+        } catch {
+            // Skip seal image if invalid
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.6);
+        doc.setTextColor(100, 116, 139);
+        doc.text('BUSINESS STAMP / SEAL', sealX + sealW / 2, sigY + finBoxH - 3.5, { align: 'center' });
+    } else {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.8);
+        doc.setTextColor(100, 116, 139);
+        doc.text('BUSINESS STAMP / SEAL', sealX + sealW / 2, sigY + finBoxH / 2 + 1, { align: 'center' });
+    }
     sigY += finBoxH + 6;
 
     // C. WITNESS SIGNATURES (2 separate large blocks side-by-side / stacked)
@@ -1172,7 +1292,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     doc.addPage();
     renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth });
     doc.addPage();
-    renderKycAnnexurePanPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth });
+    renderKycAnnexurePanPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth, brand });
 
     // ---------- RUNNING HEADER (PAGES AFTER MAIN HEADER) & PER-PAGE SIGN + FOOTER (ALL PAGES 1..N) ----------
     const totalPages = doc.getNumberOfPages();
@@ -1270,17 +1390,17 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
  * Generates both OFFICE COPY and CUSTOMER COPY from the exact same saved snapshot.
  */
 export async function generateBothAgreementCopies(snap, options = {}) {
-    const logoDataUri = await getCompanyLogoDataUri();
+    const brand = options.brand || await resolvePreparedBrandBundle(snap, options);
     const preparedKyc = options.preparedKyc || await resolvePreparedKycBundle(options.kycDocs || snap?.kycDocs || null);
-    const officePdf = await generateAgreementPdfCopy(snap, 'OFFICE COPY', { logoDataUri, preparedKyc });
-    const customerPdf = await generateAgreementPdfCopy(snap, 'CUSTOMER COPY', { logoDataUri, preparedKyc });
+    const officePdf = await generateAgreementPdfCopy(snap, 'OFFICE COPY', { brand, preparedKyc });
+    const customerPdf = await generateAgreementPdfCopy(snap, 'CUSTOMER COPY', { brand, preparedKyc });
     return { officePdf, customerPdf };
 }
 
 /**
  * Generates an institutional-grade A4 Payment Receipt PDF (same visual standard as Agreements).
  */
-export async function generateReceiptPdf(receipt) {
+export async function generateReceiptPdf(receipt, settings = null) {
     if (!receipt) throw new Error('Receipt record is required.');
     if (!window.jspdf || !window.jspdf.jsPDF) {
         throw new Error('jsPDF library is not loaded.');
@@ -1295,7 +1415,11 @@ export async function generateReceiptPdf(receipt) {
     const pageHeight = doc.internal.pageSize.getHeight();
     const margin = 13;
     const contentWidth = pageWidth - margin * 2;
-    const logoDataUri = await getCompanyLogoDataUri();
+    const brand = await resolvePreparedBrandBundle(receipt, {
+        financeLogoData: settings?.financeLogoData,
+        financeSealData: settings?.financeSealData,
+        financeSignatureData: settings?.financeSignatureData
+    });
 
     const bizName = String(receipt.businessName || 'BizPerform Electronics & Finance').trim();
     const bizAddress = String(receipt.businessAddress || '').trim();
@@ -1311,16 +1435,15 @@ export async function generateReceiptPdf(receipt) {
 
     doc.setFillColor(255, 255, 255);
     doc.roundedRect(margin, 6, 16, 16, 2, 2, 'F');
-    if (logoDataUri) {
+    let logoDrawn = false;
+    if (brand?.logo?.kind === 'IMAGE') {
         try {
-            doc.addImage(logoDataUri, 'PNG', margin + 1.5, 7.5, 13, 13);
+            logoDrawn = drawAspectImageInside(doc, brand.logo, margin + 1.2, 7.2, 13.6, 13.6);
         } catch {
-            doc.setTextColor(37, 99, 235);
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8.5);
-            doc.text('BP', margin + 8, 15, { align: 'center' });
+            logoDrawn = false;
         }
-    } else {
+    }
+    if (!logoDrawn) {
         doc.setTextColor(37, 99, 235);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8.5);
@@ -1492,6 +1615,7 @@ export async function generateReceiptPdf(receipt) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.8);
     doc.text(`Issued By: ${String(receipt.issuedBy || 'Staff')}`, rx + 3, curY + 11);
+    drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, rx + 3, curY + 12.2, rightW - 6, 8.8);
     doc.setDrawColor(148, 163, 184);
     doc.line(rx + 3, curY + 21.5, rx + rightW - 3, curY + 21.5);
     doc.setFontSize(7.8);

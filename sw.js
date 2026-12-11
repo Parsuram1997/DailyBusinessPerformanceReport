@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v188'; // Organize Customer EMI Ledger into max 2-row cells and rectangular badges
+const CACHE_NAME = 'biz-report-v189'; // Add custom Finance Logo, Seal & Signature uploads in EMI Settings and PDFs
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

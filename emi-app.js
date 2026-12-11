@@ -10,14 +10,15 @@ import {
     listLedgerEntries,
     listAgreements,
     listAuditLogs
-} from './emi-db.js?v=184';
+} from './emi-db.js?v=189';
 import { getCurrentUserContext } from './emi-security.js';
+import { setAgreementBrandCache } from './emi-agreement.js?v=189';
 import {
     renderDashboardView,
     renderAddCustomerView,
     renderAllCustomersView,
     renderScheduleView
-} from './emi-views-core.js?v=187';
+} from './emi-views-core.js?v=189';
 
 export const EMI_TABS = [
     { id: 'dashboard', label: 'EMI Dashboard', icon: 'dashboard' },
@@ -57,6 +58,22 @@ const ctx = {
     reloadAll: null
 };
 
+function applyPortalBrandLogo(settings) {
+    const customLogo = String(settings?.financeLogoData || '').trim();
+    const sidebarImg = document.getElementById('emi-sidebar-brand-img');
+    if (sidebarImg) {
+        sidebarImg.src = customLogo.startsWith('data:image/') ? customLogo : 'favicon.png';
+    }
+    const headerBox = document.getElementById('emi-portal-brand-box');
+    if (headerBox) {
+        if (customLogo.startsWith('data:image/')) {
+            headerBox.innerHTML = `<img src="${customLogo}" alt="Finance Logo" class="w-full h-full object-contain bg-white p-0.5">`;
+        } else {
+            headerBox.innerHTML = `<span class="material-symbols-outlined text-xl sm:text-2xl">credit_score</span>`;
+        }
+    }
+}
+
 async function reloadAll() {
     const [settings, customers, products, accounts, installments, payments, receipts, ledger, agreements, auditLogs] = await Promise.all([
         getEmiSettings(),
@@ -72,6 +89,8 @@ async function reloadAll() {
     ]);
     ctx.settings = settings;
     ctx.state = { customers, products, accounts, installments, payments, receipts, ledger, agreements, auditLogs };
+    setAgreementBrandCache(settings);
+    applyPortalBrandLogo(settings);
 }
 
 function renderSubnav() {
@@ -115,7 +134,7 @@ async function renderActiveView() {
         case 'schedule': return renderScheduleView(container, ctx);
         default: {
             try {
-                const ops = await import('./emi-views-ops.js?v=188');
+                const ops = await import('./emi-views-ops.js?v=189');
                 if (ctx.activeView === 'agreements') return ops.renderAgreementsView(container, ctx);
                 if (ctx.activeView === 'collection') return ops.renderCollectionView(container, ctx);
                 if (ctx.activeView === 'overdue') return ops.renderOverdueView(container, ctx);

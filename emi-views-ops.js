@@ -24,14 +24,15 @@ import {
     recordAgreementPrintAudit,
     adminDeleteEmiPayment,
     adminClearAllTrialEmiData
-} from './emi-db.js?v=184';
+} from './emi-db.js?v=189';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
     generateReceiptPdf,
+    setAgreementBrandCache,
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=184';
+} from './emi-agreement.js?v=189';
 
 function esc(str) {
     return String(str ?? '')
@@ -1132,9 +1133,79 @@ export function renderReportsView(container, ctx) {
 }
 
 // ==================== 12. EMI SETTINGS, AUDIT LOGS & BACKUP ====================
+async function compressBrandingUpload(file, maxSide = 420) {
+    if (!file) return '';
+    const isPng = String(file.type || '').toLowerCase().includes('png');
+    const rawDataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+    if (!rawDataUrl.startsWith('data:image/')) {
+        throw new Error('Please upload a valid PNG/JPG image file.');
+    }
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const nw = img.naturalWidth || img.width || maxSide;
+                const nh = img.naturalHeight || img.height || maxSide;
+                const ratio = Math.min(1, maxSide / Math.max(nw, nh));
+                const w = Math.max(1, Math.round(nw * ratio));
+                const h = Math.max(1, Math.round(nh * ratio));
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const c2d = canvas.getContext('2d');
+                if (!isPng) {
+                    c2d.fillStyle = '#ffffff';
+                    c2d.fillRect(0, 0, w, h);
+                }
+                c2d.drawImage(img, 0, 0, w, h);
+                resolve(isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.86));
+            } catch (e) {
+                reject(e);
+            }
+        };
+        img.onerror = () => reject(new Error('Selected branding image could not be decoded.'));
+        img.src = rawDataUrl;
+    });
+}
+
 export function renderSettingsView(container, ctx) {
     const { state, settings, reloadAll } = ctx;
     const isAdmin = getCurrentUserContext().isAdmin;
+    const brandState = {
+        financeLogoData: String(settings.financeLogoData || ''),
+        financeSealData: String(settings.financeSealData || ''),
+        financeSignatureData: String(settings.financeSignatureData || '')
+    };
+    const renderBrandCard = (key, title, hint, fileId, prevId, clearBtnId) => {
+        const currentVal = brandState[key];
+        return `
+            <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 space-y-2">
+                <div class="flex items-center justify-between gap-1">
+                    <span class="text-[10px] font-black uppercase text-slate-700 dark:text-slate-200">${title}</span>
+                    <span class="text-[9px] text-slate-400 font-semibold">${hint}</span>
+                </div>
+                <div id="${prevId}" class="h-24 rounded-lg border border-dashed border-slate-300 dark:border-white/20 bg-white flex items-center justify-center overflow-hidden p-1.5">
+                    ${currentVal
+                        ? `<img src="${esc(currentVal)}" alt="${esc(title)}" class="max-h-full max-w-full object-contain">`
+                        : `<span class="text-[10px] text-slate-500 font-bold text-center">Not Uploaded (Default Used)</span>`}
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <label class="h-[28px] inline-flex items-center justify-center rounded-[4px] bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold transition-colors ${isAdmin ? 'cursor-pointer' : 'opacity-50 pointer-events-none'}">
+                        Upload
+                        <input id="${fileId}" type="file" accept="image/*" ${isAdmin ? '' : 'disabled'} class="hidden">
+                    </label>
+                    <button type="button" id="${clearBtnId}" ${isAdmin ? '' : 'disabled'} class="h-[28px] inline-flex items-center justify-center rounded-[4px] bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[10px] font-bold transition-colors cursor-pointer">
+                        Remove
+                    </button>
+                </div>
+            </div>
+        `;
+    };
 
     container.innerHTML = `
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -1166,6 +1237,22 @@ export function renderSettingsView(container, ctx) {
                 <div class="space-y-2">
                     <label class="flex items-center gap-2 font-bold"><input id="set-auto-cash" type="checkbox" ${settings.autoLinkDailyCash !== false ? 'checked' : ''} class="rounded text-blue-600"> Auto-link Cash EMI Collections & Payouts with Daily Record</label>
                     <label class="flex items-center gap-2 font-bold"><input id="set-staff-col" type="checkbox" ${settings.allowStaffCollection !== false ? 'checked' : ''} class="rounded text-blue-600"> Allow Staff users to record EMI collections</label>
+                </div>
+
+                <!-- Finance Branding: Custom Logo, Official Seal & Authorized Signature -->
+                <div class="p-3.5 rounded-xl bg-blue-500/5 border border-blue-500/20 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-1">
+                        <span class="text-[11px] font-black uppercase tracking-wider text-blue-500 flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-base">verified</span>
+                            Finance PDF Branding (Logo, Seal & Signature)
+                        </span>
+                        <span class="text-[10px] text-slate-400 font-semibold">Printed directly on Agreements, GST Bills & Receipts</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        ${renderBrandCard('financeLogoData', 'Finance Logo', 'Replaces DN', 'set-brand-logo-inp', 'set-brand-logo-prev', 'set-brand-logo-clr')}
+                        ${renderBrandCard('financeSealData', 'Official Seal', 'Stamp PNG', 'set-brand-seal-inp', 'set-brand-seal-prev', 'set-brand-seal-clr')}
+                        ${renderBrandCard('financeSignatureData', 'My Signature', 'Auth Sign', 'set-brand-sig-inp', 'set-brand-sig-prev', 'set-brand-sig-clr')}
+                    </div>
                 </div>
 
                 <!-- Safe EMI Locker Configuration -->
@@ -1248,10 +1335,39 @@ export function renderSettingsView(container, ctx) {
         </div>
     `;
 
+    const wireBrandPicker = (key, title, fileId, prevId, clearBtnId) => {
+        const refreshPrev = () => {
+            const box = document.getElementById(prevId);
+            if (!box) return;
+            box.innerHTML = brandState[key]
+                ? `<img src="${esc(brandState[key])}" alt="${esc(title)}" class="max-h-full max-w-full object-contain">`
+                : `<span class="text-[10px] text-slate-500 font-bold text-center">Not Uploaded (Default Used)</span>`;
+        };
+        document.getElementById(fileId)?.addEventListener('change', async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            try {
+                brandState[key] = await compressBrandingUpload(f, 420);
+                refreshPrev();
+            } catch (err) {
+                Swal.fire('Image Error', err.message, 'error');
+            }
+        });
+        document.getElementById(clearBtnId)?.addEventListener('click', () => {
+            brandState[key] = '';
+            const inp = document.getElementById(fileId);
+            if (inp) inp.value = '';
+            refreshPrev();
+        });
+    };
+    wireBrandPicker('financeLogoData', 'Finance Logo', 'set-brand-logo-inp', 'set-brand-logo-prev', 'set-brand-logo-clr');
+    wireBrandPicker('financeSealData', 'Business Seal / Stamp', 'set-brand-seal-inp', 'set-brand-seal-prev', 'set-brand-seal-clr');
+    wireBrandPicker('financeSignatureData', 'Your Signature', 'set-brand-sig-inp', 'set-brand-sig-prev', 'set-brand-sig-clr');
+
     document.getElementById('emi-settings-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-            await saveEmiSettings({
+            const savedSettings = await saveEmiSettings({
                 businessName: document.getElementById('set-biz-name').value.trim(),
                 businessPhone: document.getElementById('set-biz-phone').value.trim(),
                 businessAddress: document.getElementById('set-biz-addr').value.trim(),
@@ -1276,10 +1392,20 @@ export function renderSettingsView(container, ctx) {
                 lockerAutoLockOverdueDays: parseInt(document.getElementById('set-locker-auto-days').value || 5, 10),
                 lockerPortalUrl: document.getElementById('set-locker-portal-url').value.trim(),
                 lockerMerchantKey: document.getElementById('set-locker-merchant-key').value.trim(),
-                lockerWarnBeforeDisburse: document.getElementById('set-locker-warn').checked
+                lockerWarnBeforeDisburse: document.getElementById('set-locker-warn').checked,
+                financeLogoData: brandState.financeLogoData,
+                financeSealData: brandState.financeSealData,
+                financeSignatureData: brandState.financeSignatureData
             });
+            setAgreementBrandCache(savedSettings);
             await reloadAll();
-            Swal.fire({ icon: 'success', title: 'Settings Saved', timer: 1400, showConfirmButton: false });
+            Swal.fire({
+                icon: 'success',
+                title: 'Settings & Branding Saved',
+                text: 'New Agreements, Receipts & Reprinted Agreements will automatically use your uploaded Logo, Seal & Signature.',
+                timer: 2000,
+                showConfirmButton: false
+            });
         } catch (err) {
             Swal.fire('Settings Error', err.message, 'error');
         }
