@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v201'; // Add Manage MAB module and sidebar link
+const CACHE_NAME = 'biz-report-v202'; // Split Manage MAB Overview and Account Cards into separate tabs
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

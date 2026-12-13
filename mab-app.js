@@ -132,12 +132,14 @@ function populateAccountSelects() {
 // ─── Render Pipeline ──────────────────────────────────────────────────────────
 function renderAll() {
     const calculated = getAllCalculatedForMonth(state.selectedMonth);
-    renderOverviewKPIs(calculated);
-    renderSmartAlerts(calculated);
 
     if (state.activeTab === 'overview') {
-        renderAccountCards(calculated);
+        renderOverviewKPIs(calculated);
+        renderSmartAlerts(calculated);
+        renderOverviewSummaryTable(calculated);
         renderCharts(calculated);
+    } else if (state.activeTab === 'accounts') {
+        renderAccountCards(calculated);
     } else if (state.activeTab === 'history') {
         renderHistoryTab(calculated);
     } else if (state.activeTab === 'calendar') {
@@ -145,6 +147,42 @@ function renderAll() {
     } else if (state.activeTab === 'reports') {
         renderReportsTab(calculated);
     }
+}
+
+function renderOverviewSummaryTable(calculated) {
+    const wrap = document.getElementById('mab-overview-summary-wrap');
+    const tbody = document.getElementById('mab-overview-summary-tbody');
+    if (!wrap || !tbody) return;
+    if (calculated.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 font-bold">No bank accounts added yet. Click "Add Bank Account" to get started.</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = calculated.map(({ account, metrics }) => {
+        const badgeStyles = metrics.status === 'ACHIEVED'
+            ? 'bg-emerald-500/15 text-emerald-500'
+            : (metrics.status === 'AT_RISK' ? 'bg-amber-500/15 text-amber-500' : 'bg-rose-500/15 text-rose-500');
+        const maintainTxt = metrics.remainingRequiredTotal <= 0.01
+            ? 'Secured ✓'
+            : (metrics.isMathematicallyImpossible ? 'Impossible' : `${formatINR(metrics.requiredRemainingDailyAvg)}/d`);
+        return `
+            <tr class="hover:bg-primary/5 transition-colors cursor-pointer" onclick="window.openAccountCardTab('${escapeHtml(account.id)}')">
+                <td class="px-4 py-3">
+                    <div class="flex items-center gap-2.5">
+                        ${renderBankLogoHtml(account.bankId || account.bankName, 'size-8', 'rounded-xl')}
+                        <div>
+                            <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(account.bankName)}</div>
+                            <div class="text-[10px] font-mono text-slate-400">${escapeHtml(account.accountNumberMasked)} · ${escapeHtml(account.accountHolder)}</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="px-4 py-3 text-right font-mono font-bold">${formatINR(metrics.requiredMab)}</td>
+                <td class="px-4 py-3 text-right font-mono font-black text-primary">${formatINR(metrics.currentActualMab)}</td>
+                <td class="px-4 py-3 text-right font-mono font-bold">${formatINR(metrics.currentAvailableBalance)}</td>
+                <td class="px-4 py-3 text-right font-mono font-black ${metrics.isMathematicallyImpossible ? 'text-rose-500' : 'text-slate-900 dark:text-white'}">${escapeHtml(maintainTxt)}</td>
+                <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${badgeStyles}">${escapeHtml(metrics.statusLabel)}</span></td>
+            </tr>
+        `;
+    }).join('');
 }
 
 function renderOverviewKPIs(calculated) {
@@ -1241,16 +1279,25 @@ window.selectMabMonth = (monthStr) => {
     renderAll();
 };
 
+window.openAccountCardTab = (accountId = 'ALL') => {
+    state.overviewAccountFilter = accountId || 'ALL';
+    const sel = document.getElementById('mab-overview-account-filter');
+    if (sel) sel.value = state.overviewAccountFilter;
+    switchMabTab('accounts');
+};
+
+window.switchMabTab = switchMabTab;
+
 function switchMabTab(tabName) {
     state.activeTab = tabName;
     document.querySelectorAll('.mab-tab-btn').forEach(btn => {
         const isActive = btn.dataset.mabTab === tabName;
         btn.className = isActive
-            ? 'mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 bg-primary text-white shadow-md shadow-primary/25 transition-all'
-            : 'mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all';
+            ? 'mab-tab-btn focus:outline-none px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 bg-primary text-white shadow-md shadow-primary/25 transition-all'
+            : 'mab-tab-btn focus:outline-none px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all';
     });
 
-    ['overview', 'history', 'calendar', 'reports'].forEach(p => {
+    ['overview', 'accounts', 'history', 'calendar', 'reports'].forEach(p => {
         document.getElementById(`mab-panel-${p}`)?.classList.toggle('hidden', p !== tabName);
     });
 

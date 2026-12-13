@@ -303,19 +303,23 @@
 
             <!-- Navigation Tabs -->
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                <button data-mab-tab="overview" class="mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 bg-primary text-white shadow-md shadow-primary/25 transition-all">
+                <button data-mab-tab="overview" class="mab-tab-btn focus:outline-none px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 bg-primary text-white shadow-md shadow-primary/25 transition-all">
                     <span class="material-symbols-outlined text-[16px]">dashboard</span>
-                    <span>Overview & Account Cards</span>
+                    <span>Overview</span>
                 </button>
-                <button data-mab-tab="history" class="mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
+                <button data-mab-tab="accounts" class="mab-tab-btn focus:outline-none px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
+                    <span class="material-symbols-outlined text-[16px]">account_balance_wallet</span>
+                    <span>Account Cards</span>
+                </button>
+                <button data-mab-tab="history" class="mab-tab-btn focus:outline-none px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
                     <span class="material-symbols-outlined text-[16px]">receipt_long</span>
                     <span>Daily Balance History</span>
                 </button>
-                <button data-mab-tab="calendar" class="mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
+                <button data-mab-tab="calendar" class="mab-tab-btn focus:outline-none px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
                     <span class="material-symbols-outlined text-[16px]">calendar_month</span>
                     <span>MAB Calendar</span>
                 </button>
-                <button data-mab-tab="reports" class="mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
+                <button data-mab-tab="reports" class="mab-tab-btn focus:outline-none px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
                     <span class="material-symbols-outlined text-[16px]">analytics</span>
                     <span>Month-wise Reports</span>
                 </button>
@@ -323,8 +327,10 @@
         </header>
 
         <div class="p-3 sm:p-5 lg:p-7 space-y-5 max-w-[1600px] w-full mx-auto">
+            <!-- TAB 1: OVERVIEW (KPIs, Alerts & Trends) -->
+            <section id="mab-panel-overview" class="space-y-5">
             <!-- Smart Alerts Banner -->
-            <section id="mab-alerts-section" class="hidden">
+            <div id="mab-alerts-section" class="hidden">
                 <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-amber-500/30">
                     <div class="flex items-center justify-between gap-2 mb-2.5">
                         <div class="flex items-center gap-2">
@@ -340,10 +346,10 @@
                     </div>
                     <div id="mab-alerts-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5"></div>
                 </div>
-            </section>
+            </div>
 
             <!-- 6 Overview Summary KPI Cards -->
-            <section class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+            <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
                 <div class="glass-card rounded-2xl p-4 flex flex-col justify-between">
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Bank Accounts</span>
@@ -397,31 +403,36 @@
                     <p id="kpi-total-shortfall" class="text-xl sm:text-2xl font-black text-amber-500 truncate">₹0</p>
                     <p id="kpi-total-shortfall-sub" class="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-medium">Cumulative shortfall</p>
                 </div>
-            </section>
+            </div>
 
-            <!-- TAB 1: OVERVIEW & ACCOUNT CARDS -->
-            <section id="mab-panel-overview" class="space-y-5">
-                <!-- Filter Bar -->
-                <div class="glass-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <select id="mab-overview-account-filter" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white focus:ring-primary">
-                            <option value="ALL">All Bank Accounts</option>
-                        </select>
-                        <select id="mab-overview-status-filter" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white focus:ring-primary">
-                            <option value="ALL">All Statuses</option>
-                            <option value="ACHIEVED">MAB Achieved</option>
-                            <option value="AT_RISK">MAB at Risk</option>
-                            <option value="NOT_ACHIEVED">MAB Not Achieved</option>
-                        </select>
+                <!-- Quick Overview Summary Table -->
+                <div id="mab-overview-summary-wrap" class="glass-card rounded-2xl overflow-hidden">
+                    <div class="px-4 py-3 border-b border-primary/15 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-black text-slate-900 dark:text-white">Accounts MAB Quick Summary</h3>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Actual MAB uses full calendar days denominator (missing days = ₹0)</p>
+                        </div>
+                        <button type="button" onclick="window.switchMabTab('accounts')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/15 text-primary hover:bg-primary hover:text-white text-xs font-extrabold transition-colors">
+                            <span class="material-symbols-outlined text-[16px]">account_balance_wallet</span>
+                            <span>Open Account Cards &amp; Calculator</span>
+                        </button>
                     </div>
-                    <div id="mab-month-summary-pill" class="text-[11px] font-bold text-slate-500 dark:text-slate-300 flex items-center gap-2">
-                        <span class="material-symbols-outlined text-sm text-primary">info</span>
-                        <span>Actual MAB = Sum of Daily Closing Balances ÷ Full Calendar Days (missing days = ₹0)</span>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-primary/5 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-primary/15">
+                                    <th class="px-4 py-2.5">Bank &amp; Account</th>
+                                    <th class="px-4 py-2.5 text-right">Required MAB</th>
+                                    <th class="px-4 py-2.5 text-right">Actual MAB</th>
+                                    <th class="px-4 py-2.5 text-right">Available Bal</th>
+                                    <th class="px-4 py-2.5 text-right">Maintain/Day</th>
+                                    <th class="px-4 py-2.5 text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mab-overview-summary-tbody" class="divide-y divide-primary/10 text-xs"></tbody>
+                        </table>
                     </div>
                 </div>
-
-                <!-- Individual Bank Account Cards Grid -->
-                <div id="mab-account-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
 
                 <!-- Charts Grid -->
                 <div id="mab-charts-wrapper" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -449,6 +460,31 @@
                         </div>
                     </div>
                 </div>
+            </section>
+
+            <!-- TAB 2: INDIVIDUAL BANK ACCOUNT CARDS & SMART CALCULATOR -->
+            <section id="mab-panel-accounts" class="hidden space-y-5">
+                <!-- Filter Bar -->
+                <div class="glass-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="mab-overview-account-filter" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white focus:ring-primary">
+                            <option value="ALL">All Bank Accounts</option>
+                        </select>
+                        <select id="mab-overview-status-filter" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white focus:ring-primary">
+                            <option value="ALL">All Statuses</option>
+                            <option value="ACHIEVED">MAB Achieved</option>
+                            <option value="AT_RISK">MAB at Risk</option>
+                            <option value="NOT_ACHIEVED">MAB Not Achieved</option>
+                        </select>
+                    </div>
+                    <div id="mab-month-summary-pill" class="text-[11px] font-bold text-slate-500 dark:text-slate-300 flex items-center gap-2">
+                        <span class="material-symbols-outlined text-sm text-primary">info</span>
+                        <span>Actual MAB = Sum of Daily Closing Balances ÷ Full Calendar Days (missing days = ₹0)</span>
+                    </div>
+                </div>
+
+                <!-- Individual Bank Account Cards Grid -->
+                <div id="mab-account-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
             </section>
 
             <!-- TAB 2: DAILY BALANCE HISTORY -->
