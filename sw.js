@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v217'; // Stack MAB Calendar days vertically on mobile so full balance digits display clearly
+const CACHE_NAME = 'biz-report-v218'; // Constrain Calendar and History select boxes within card width and structure legend bar
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

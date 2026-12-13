@@ -793,10 +793,9 @@ function renderCalendarTab(calculated) {
     if (badge) {
         badge.innerHTML = `
             ${renderBankLogoHtml(account.bankId || account.bankName, 'size-8', 'rounded-xl')}
-            <div class="text-xs">
-                <span class="font-black text-slate-900 dark:text-white">${escapeHtml(account.bankName)}</span>
-                <span class="text-slate-400 mx-1">·</span>
-                <span class="font-bold text-primary">Actual MAB: ${formatINR(metrics.currentActualMab)} / ${formatINR(metrics.requiredMab)}</span>
+            <div class="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:gap-2">
+                <span class="text-xs font-black text-slate-900 dark:text-white truncate">${escapeHtml(account.bankName)}</span>
+                <span class="text-[11px] font-bold text-primary whitespace-nowrap">Actual MAB: ${formatINR(metrics.currentActualMab)} / ${formatINR(metrics.requiredMab)}</span>
             </div>
         `;
     }

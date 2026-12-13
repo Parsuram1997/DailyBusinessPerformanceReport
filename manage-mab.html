@@ -177,9 +177,10 @@
 
         * { touch-action: manipulation; }
         @media screen and (max-width: 767px) {
-            input:not(#mab-month-picker):not(.mab-whatif-input), select, textarea { font-size: 16px !important; }
+            input:not(#mab-month-picker):not(.mab-whatif-input), select:not(#mab-cal-account):not(#mab-history-account), textarea { font-size: 16px !important; }
             #mab-month-picker { font-size: 10.5px !important; padding: 0 !important; width: 100%; min-width: 0; }
             .mab-whatif-input { font-size: 12px !important; }
+            #mab-cal-account, #mab-history-account { font-size: 13px !important; max-width: 100%; width: 100%; }
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -539,17 +540,17 @@
 
             <!-- TAB 2: DAILY BALANCE HISTORY -->
             <section id="mab-panel-history" class="hidden space-y-4">
-                <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        <select id="mab-history-account" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white"></select>
-                        <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer px-2">
+                <div class="glass-card rounded-2xl p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0 w-full lg:w-auto">
+                        <select id="mab-history-account" class="w-full sm:w-auto sm:max-w-xs min-w-0 truncate rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2.5 text-slate-800 dark:text-white"></select>
+                        <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer px-1">
                             <input id="mab-history-show-missing" type="checkbox" checked class="rounded border-primary/30 text-primary focus:ring-primary">
                             <span>Show Missing Days (Counted as ₹0)</span>
                         </label>
                     </div>
-                    <div class="relative">
+                    <div class="relative w-full lg:w-64 shrink-0">
                         <span class="material-symbols-outlined text-base text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">search</span>
-                        <input id="mab-history-search" type="text" placeholder="Search date or remarks..." class="pl-9 pr-3 py-2 rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-medium text-slate-800 dark:text-white"/>
+                        <input id="mab-history-search" type="text" placeholder="Search date or remarks..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-medium text-slate-800 dark:text-white"/>
                     </div>
                 </div>
 
@@ -577,15 +578,17 @@
 
             <!-- TAB 3: MAB CALENDAR -->
             <section id="mab-panel-calendar" class="hidden space-y-4">
-                <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex flex-wrap items-center gap-3">
-                        <select id="mab-cal-account" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white"></select>
-                        <div id="mab-cal-account-badge" class="flex items-center gap-2"></div>
+                <div class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
+                        <select id="mab-cal-account" class="w-full lg:max-w-md min-w-0 truncate rounded-xl border border-primary/25 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2.5 text-slate-800 dark:text-white"></select>
+                        <div id="mab-cal-account-badge" class="w-full lg:w-auto min-w-0 rounded-xl bg-primary/10 border border-primary/20 px-3 py-2 flex items-center gap-2.5"></div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold">
-                        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-emerald-500"></span>≥ Required MAB</span>
-                        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-amber-500"></span>Recorded &lt; Target</span>
-                        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-rose-500"></span>Missing (₹0)</span>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-primary/10 text-[11px] font-bold">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-emerald-500"></span>≥ Required MAB</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-amber-500"></span>Recorded &lt; Target</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-rose-500"></span>Missing (₹0)</span>
+                        </div>
                         <span class="text-slate-400 font-medium">Click any day to add or edit</span>
                     </div>
                 </div>
