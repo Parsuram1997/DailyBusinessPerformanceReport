@@ -13,7 +13,8 @@ import {
     query,
     where,
     onSnapshot,
-    writeBatch
+    writeBatch,
+    getCountFromServer
 } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
 
 const VILLAGES_COLLECTION = 'villages';
@@ -744,16 +745,17 @@ export async function initVillageMasterSettings() {
         if (btnFixHistory) btnFixHistory.classList.add('hidden');
     }
 
-    let allTxns = [];
+    let allTxns = null;
     let txnCountByVillageId = new Map();
     let unlinkedNameCountByNorm = new Map();
 
     const recomputeTxnStats = () => {
+        if (!allTxns) return;
         txnCountByVillageId = new Map();
         unlinkedNameCountByNorm = new Map();
         let linkedTotal = 0;
 
-        (allTxns || []).forEach(t => {
+        allTxns.forEach(t => {
             if (t.villageId && String(t.villageId).trim() !== '') {
                 const vid = String(t.villageId).trim();
                 txnCountByVillageId.set(vid, (txnCountByVillageId.get(vid) || 0) + 1);
@@ -766,14 +768,46 @@ export async function initVillageMasterSettings() {
         if (statTxns) statTxns.textContent = linkedTotal.toLocaleString('en-IN');
     };
 
-    const loadAllTxnsForStats = async () => {
+    // Fast server-side per-village transaction count using getCountFromServer (downloads 0 txn docs)
+    const loadLinkedVillageCounts = async () => {
+        if (!db) return;
+        try {
+            const villages = getCachedVillages({ includeInactive: true });
+            const nextCounts = new Map();
+            let linkedTotal = 0;
+            for (let i = 0; i < villages.length; i += 20) {
+                const chunk = villages.slice(i, i + 20);
+                const results = await Promise.all(chunk.map(async (v) => {
+                    try {
+                        const q = query(collection(db, TXNS_COLLECTION), where('villageId', '==', String(v.id)));
+                        const snap = await getCountFromServer(q);
+                        return { id: String(v.id), count: snap.data().count || 0 };
+                    } catch (_) {
+                        return { id: String(v.id), count: 0 };
+                    }
+                }));
+                results.forEach(r => {
+                    nextCounts.set(r.id, r.count);
+                    linkedTotal += r.count;
+                });
+            }
+            txnCountByVillageId = nextCounts;
+            if (statTxns) statTxns.textContent = linkedTotal.toLocaleString('en-IN');
+        } catch (err) {
+            console.error('[VillageMaster] Failed to load server-side village counts:', err);
+        }
+    };
+
+    // Heavy scan — ONLY triggered on-demand when Admin opens "Fix Old Spellings"
+    const loadAllTxnsForHistoryScan = async () => {
         if (!db) return;
         try {
             const snap = await getDocs(collection(db, TXNS_COLLECTION));
             allTxns = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             recomputeTxnStats();
         } catch (err) {
-            console.error('[VillageMaster] Failed to load txn counts:', err);
+            console.error('[VillageMaster] Failed to scan historical txns:', err);
+            throw err;
         }
     };
 
@@ -875,7 +909,7 @@ export async function initVillageMasterSettings() {
                     mode: 'edit',
                     village: target,
                     onSuccess: async () => {
-                        await loadAllTxnsForStats();
+                        await loadLinkedVillageCounts();
                         renderTable();
                     }
                 });
@@ -984,7 +1018,7 @@ export async function initVillageMasterSettings() {
             confirmBtn.innerHTML = '<span class="material-symbols-outlined animate-spin text-sm">sync</span> Merging...';
             try {
                 const res = await mergeVillages(sid, tid);
-                await loadAllTxnsForStats();
+                await loadLinkedVillageCounts();
                 renderTable();
                 closeMerge();
                 if (typeof Swal !== 'undefined') {
@@ -1022,13 +1056,18 @@ export async function initVillageMasterSettings() {
         document.getElementById('vm-history-done').onclick = closeHist;
         document.getElementById('vm-history-backdrop').onclick = closeHist;
 
-        listEl.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">Scanning historical transactions...</div>';
+        listEl.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">Scanning historical transactions (on-demand)...</div>';
         modal.classList.remove('hidden');
 
-        await loadAllTxnsForStats();
+        try {
+            await loadAllTxnsForHistoryScan();
+        } catch (err) {
+            listEl.innerHTML = `<div class="py-8 text-center text-xs text-rose-500 font-semibold">Failed to scan historical transactions: ${escapeHtml(err?.message || 'Error')}</div>`;
+            return;
+        }
 
         const renderHistoryList = () => {
-            const groups = groupHistoricalUnlinkedSpellings(allTxns);
+            const groups = groupHistoricalUnlinkedSpellings(allTxns || []);
             const term = normalizeVillageName(searchEl ? searchEl.value : '');
             const filtered = term ? groups.filter(g => g.normalized.includes(term) || g.rawVariants.some(r => r.toLowerCase().includes(term))) : groups;
 
@@ -1144,8 +1183,8 @@ export async function initVillageMasterSettings() {
         }
     }
 
-    // Load transaction counts in background so villages list renders immediately
-    loadAllTxnsForStats().then(() => renderTable()).catch(() => {});
+    // Load server-side counts without downloading all 24k+ daily_transactions docs
+    loadLinkedVillageCounts().then(() => renderTable()).catch(() => {});
 
     // Re-check for late Chrome autofill injection right after page load
     setTimeout(() => {

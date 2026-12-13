@@ -27,7 +27,7 @@ import {
     openVillageModal,
     initVillageMasterSettings,
     escapeHtml as escapeVillageHtml
-} from './village-master.js?v=229';
+} from './village-master.js?v=230';
 
 // Global Dashboard State for Real-Time listeners and Charts
 window.db = db;
