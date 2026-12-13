@@ -10358,8 +10358,9 @@ if (submitBtn) {
             const amountVal = isChargesOnly ? 0 : parseFloat(txnAmount.value);
             const chargesVal = parseFloat(txnCharges.value || 0);
 
-            // Strict Customer Validation for Credit and Customer Deposit Transactions
-            if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT'].includes(txnType.value)) {
+            // Strict Customer Validation for Credit and Customer Deposit Transactions (skip when explicitly adding a new Credit Given customer)
+            const isAddingNewCreditCustomer = txnType.value === 'CREDIT_GIVEN' && txnCreditCustomerSelect && txnCreditCustomerSelect.value === '__NEW__';
+            if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT'].includes(txnType.value) && !isAddingNewCreditCustomer) {
                 const isDeposit = ['CUST_MONEY_IN', 'CUST_MONEY_OUT'].includes(txnType.value);
                 const customers = await loadCustomers(isDeposit ? 'deposit_customers' : 'customers');
                 const inputName = txnNote.value.trim().toLowerCase();

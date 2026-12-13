@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v224'; // Add Credit Book customer dropdown with Add New Customer for Credit Given
+const CACHE_NAME = 'biz-report-v225'; // Allow + Add New Customer on Credit Given without Customer Not Found error
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
