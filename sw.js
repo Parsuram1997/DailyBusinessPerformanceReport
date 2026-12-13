@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v214'; // Make MAB Calendar cells true squares across all orientations
+const CACHE_NAME = 'biz-report-v215'; // Enforce strict 5-col full-width grid for Manage MAB tabs on tablet/desktop
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

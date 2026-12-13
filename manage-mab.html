@@ -110,6 +110,30 @@
             color: color-mix(in srgb, var(--bank-color) 48%, #ffffff 52%);
         }
 
+        /* Manage MAB Tabs: horizontally scrollable on mobile, strict 5 equal full-width columns on tablet/desktop */
+        .mab-tabs-strip {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 0.5rem;
+            width: 100%;
+            overflow-x: auto;
+        }
+        .mab-tabs-strip .mab-tab-btn {
+            flex: 0 0 auto;
+        }
+        @media (min-width: 768px) {
+            .mab-tabs-strip {
+                display: grid;
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+                overflow-x: visible;
+            }
+            .mab-tabs-strip .mab-tab-btn {
+                width: 100%;
+                min-width: 0;
+            }
+        }
+
         /* Sidebar Hover Expansion Styles (Matching BizPerform Portal) */
         #sidebar {
             width: 5.5rem !important;
@@ -347,31 +371,31 @@
             </div>
 
             <!-- Navigation Tabs -->
-            <div class="flex flex-nowrap items-center gap-2 w-full overflow-x-auto no-scrollbar pb-0.5">
-                <button data-mab-tab="overview" class="mab-tab-btn focus:outline-none shrink-0 sm:shrink sm:flex-1 px-4 sm:px-3 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center justify-center gap-1.5 bg-primary text-white shadow-md shadow-primary/25 transition-all">
-                    <span class="material-symbols-outlined text-[16px]">dashboard</span>
-                    <span>Overview</span>
+            <div class="mab-tabs-strip no-scrollbar pb-0.5">
+                <button data-mab-tab="overview" class="mab-tab-btn focus:outline-none px-4 md:px-3 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center justify-center gap-1.5 bg-primary text-white shadow-md shadow-primary/25 transition-all">
+                    <span class="material-symbols-outlined text-[16px] shrink-0">dashboard</span>
+                    <span class="truncate">Overview</span>
                 </button>
-                <button data-mab-tab="accounts" class="mab-tab-btn focus:outline-none shrink-0 sm:shrink sm:flex-1 px-4 sm:px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
-                    <span class="material-symbols-outlined text-[16px]">account_balance_wallet</span>
-                    <span>Account Cards</span>
+                <button data-mab-tab="accounts" class="mab-tab-btn focus:outline-none px-4 md:px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
+                    <span class="material-symbols-outlined text-[16px] shrink-0">account_balance_wallet</span>
+                    <span class="truncate">Account Cards</span>
                 </button>
-                <button data-mab-tab="history" class="mab-tab-btn focus:outline-none shrink-0 sm:shrink sm:flex-1 px-4 sm:px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
-                    <span class="material-symbols-outlined text-[16px]">receipt_long</span>
-                    <span>Daily Balance History</span>
+                <button data-mab-tab="history" class="mab-tab-btn focus:outline-none px-4 md:px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
+                    <span class="material-symbols-outlined text-[16px] shrink-0">receipt_long</span>
+                    <span class="truncate">Daily Balance History</span>
                 </button>
-                <button data-mab-tab="calendar" class="mab-tab-btn focus:outline-none shrink-0 sm:shrink sm:flex-1 px-4 sm:px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
-                    <span class="material-symbols-outlined text-[16px]">calendar_month</span>
-                    <span>MAB Calendar</span>
+                <button data-mab-tab="calendar" class="mab-tab-btn focus:outline-none px-4 md:px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
+                    <span class="material-symbols-outlined text-[16px] shrink-0">calendar_month</span>
+                    <span class="truncate">MAB Calendar</span>
                 </button>
-                <button data-mab-tab="reports" class="mab-tab-btn focus:outline-none shrink-0 sm:shrink sm:flex-1 px-4 sm:px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
-                    <span class="material-symbols-outlined text-[16px]">analytics</span>
-                    <span>Month-wise Reports</span>
+                <button data-mab-tab="reports" class="mab-tab-btn focus:outline-none px-4 md:px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
+                    <span class="material-symbols-outlined text-[16px] shrink-0">analytics</span>
+                    <span class="truncate">Month-wise Reports</span>
                 </button>
             </div>
         </header>
 
-        <div class="p-3 sm:p-5 lg:p-7 space-y-5 max-w-[1600px] w-full mx-auto">
+        <div class="p-3 sm:p-5 lg:p-7 space-y-5 w-full">
             <!-- TAB 1: OVERVIEW (KPIs, Alerts & Trends) -->
             <section id="mab-panel-overview" class="space-y-5">
             <!-- Smart Alerts Banner -->
