@@ -1292,8 +1292,11 @@ function switchMabTab(tabName) {
     document.querySelectorAll('.mab-tab-btn').forEach(btn => {
         const isActive = btn.dataset.mabTab === tabName;
         btn.className = isActive
-            ? 'mab-tab-btn focus:outline-none flex-1 min-w-[140px] sm:min-w-0 px-3 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center justify-center gap-1.5 bg-primary text-white shadow-md shadow-primary/25 transition-all'
-            : 'mab-tab-btn focus:outline-none flex-1 min-w-[140px] sm:min-w-0 px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all';
+            ? 'mab-tab-btn focus:outline-none shrink-0 sm:shrink sm:flex-1 px-4 sm:px-3 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center justify-center gap-1.5 bg-primary text-white shadow-md shadow-primary/25 transition-all'
+            : 'mab-tab-btn focus:outline-none shrink-0 sm:shrink sm:flex-1 px-4 sm:px-3 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all';
+        if (isActive && typeof btn.scrollIntoView === 'function') {
+            btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
     });
 
     ['overview', 'accounts', 'history', 'calendar', 'reports'].forEach(p => {

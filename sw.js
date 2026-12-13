@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v207'; // Align Manage MAB month selector and action buttons on one row on mobile
+const CACHE_NAME = 'biz-report-v208'; // Make Manage MAB tabs horizontally scrollable on mobile and full-width on desktop
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
