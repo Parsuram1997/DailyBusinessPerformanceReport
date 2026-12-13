@@ -378,27 +378,29 @@ function renderAccountCards(calculated) {
         return `
             <article class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col gap-4 border border-primary/20 hover:border-primary/40 transition-all shadow-lg">
                 <!-- Card Header -->
-                <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-center gap-3 min-w-0">
-                        ${renderBankLogoHtml(account.bankId || account.bankName, 'size-12', 'rounded-2xl')}
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-1.5">
+                <div class="flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                            ${renderBankLogoHtml(account.bankId || account.bankName, 'size-11', 'rounded-2xl')}
+                            <div class="min-w-0 flex-1">
                                 <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">${escapeHtml(account.bankName)}</h3>
-                                <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">${escapeHtml(account.accountType)}</span>
+                                <p class="text-xs font-bold text-slate-500 dark:text-slate-300 truncate">${escapeHtml(account.accountHolder)}</p>
                             </div>
-                            <p class="text-xs font-bold text-slate-600 dark:text-slate-300 truncate">${escapeHtml(account.accountHolder)}</p>
-                            <p class="text-[11px] font-mono font-bold text-slate-400 flex items-center gap-1 mt-0.5">
-                                <span class="material-symbols-outlined text-[13px] text-primary">lock</span>
-                                <span>A/C: ${escapeHtml(account.accountNumberMasked)}</span>
-                            </p>
                         </div>
-                    </div>
-
-                    <div class="flex flex-col items-end gap-1.5 shrink-0">
-                        <span class="px-2.5 py-1 rounded-full text-[10.5px] font-bold border ${badgeStyles}">
+                        <span class="px-2.5 py-1 rounded-full text-[10.5px] font-bold border shrink-0 whitespace-nowrap ${badgeStyles}">
                             ${escapeHtml(metrics.statusLabel)}
                         </span>
-                        <span class="text-[10px] font-bold text-slate-400">${metrics.remainingDays} / ${metrics.daysInMonth} days left</span>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-primary/10 px-3 py-1.5 text-[11px]">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary/10 text-primary shrink-0">${escapeHtml(account.accountType)}</span>
+                            <span class="font-mono font-bold text-slate-500 dark:text-slate-300 flex items-center gap-1 truncate">
+                                <span class="material-symbols-outlined text-[13px] text-primary shrink-0">lock</span>
+                                <span>${escapeHtml(account.accountNumberMasked)}</span>
+                            </span>
+                        </div>
+                        <span class="font-bold text-slate-400 whitespace-nowrap shrink-0">${metrics.remainingDays} / ${metrics.daysInMonth} days left</span>
                     </div>
                 </div>
 

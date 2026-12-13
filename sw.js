@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v210'; // Use sentence case labels on Manage MAB account cards and calculator
+const CACHE_NAME = 'biz-report-v211'; // Structure Manage MAB account card header into clean aligned rows
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
