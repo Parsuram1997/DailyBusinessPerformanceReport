@@ -1326,7 +1326,6 @@ function initEvents() {
 
     document.getElementById('open-account-modal-btn')?.addEventListener('click', () => window.openMabAccountModal());
     document.getElementById('open-balance-modal-btn')?.addEventListener('click', () => window.openMabBalanceModal());
-    document.getElementById('mab-refresh-btn')?.addEventListener('click', () => loadMabData(true));
     document.getElementById('mab-export-excel-btn')?.addEventListener('click', exportMonthlyExcel);
     document.getElementById('mab-export-pdf-btn')?.addEventListener('click', exportMonthlyPDF);
 

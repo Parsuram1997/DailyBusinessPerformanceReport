@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v205'; // Remove filter/info bar from Manage MAB Account Cards tab
+const CACHE_NAME = 'biz-report-v206'; // Remove Excel, PDF & Refresh buttons from Manage MAB top header
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
