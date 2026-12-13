@@ -11424,8 +11424,10 @@ if (submitBtn) {
 
             const villageModal = document.getElementById('village-master-modal');
             const isVillageModalOpen = villageModal && !villageModal.classList.contains('hidden');
+            const calcDrawer = document.getElementById('daily-calc-drawer');
+            const isCalcDrawerOpen = calcDrawer && !calcDrawer.classList.contains('hidden');
             const isSwalOpen = Boolean(document.querySelector('.swal2-container'));
-            if (isVillageModalOpen || isSwalOpen) return;
+            if (isVillageModalOpen || isCalcDrawerOpen || isSwalOpen) return;
 
             if (e.key === 'Tab') {
                 e.preventDefault(); // Completely prevent default browser TAB behavior
