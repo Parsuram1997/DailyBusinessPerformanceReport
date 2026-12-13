@@ -807,17 +807,6 @@
                 <input id="mab-bal-amount" type="number" min="0" step="0.01" required placeholder="Enter end-of-day closing balance" class="w-full px-3.5 py-3 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-base font-black text-slate-900 dark:text-white"/>
             </div>
 
-            <div>
-                <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Optional Remarks</label>
-                <input id="mab-bal-remarks" type="text" placeholder="e.g. RTGS settled, cheque cleared, EOD verified..." class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-medium text-slate-900 dark:text-white"/>
-            </div>
-
-            <!-- Previous Entries Quick View -->
-            <div class="pt-2 border-t border-primary/10">
-                <p class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Recent Entries for Selected Account (Click to Edit)</p>
-                <div id="mab-bal-recent-list" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div>
-            </div>
-
             <div class="pt-3 flex gap-3 border-t border-primary/15">
                 <button type="button" onclick="window.closeMabBalanceModal()" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-[#25183b] text-slate-600 dark:text-slate-300 font-black text-xs uppercase tracking-wider">Cancel</button>
                 <button id="mab-bal-submit-btn" type="submit" class="flex-[2] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-600/25">Save Balance</button>

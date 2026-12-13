@@ -1359,37 +1359,18 @@ function syncBalanceModalExistingState() {
     const banner = document.getElementById('mab-bal-existing-banner');
     const bannerText = document.getElementById('mab-bal-existing-text');
     const amtInput = document.getElementById('mab-bal-amount');
-    const remInput = document.getElementById('mab-bal-remarks');
     const submitBtn = document.getElementById('mab-bal-submit-btn');
-    const recentList = document.getElementById('mab-bal-recent-list');
 
     const existing = state.balances.find(b => b.accountId === accId && b.date === date);
     if (existing) {
         banner?.classList.remove('hidden');
         if (bannerText) bannerText.textContent = `Existing closing balance (${formatINR(existing.closingBalance)}) found for ${date}. Editing updates this single record without creating duplicates.`;
         if (amtInput) amtInput.value = existing.closingBalance;
-        if (remInput) remInput.value = existing.remarks || '';
         if (submitBtn) submitBtn.textContent = 'Update Existing Balance';
     } else {
         banner?.classList.add('hidden');
         if (amtInput) amtInput.value = '';
-        if (remInput) remInput.value = '';
         if (submitBtn) submitBtn.textContent = 'Save Balance';
-    }
-
-    if (recentList) {
-        const recent = state.balances.filter(b => b.accountId === accId).slice(0, 6);
-        if (recent.length === 0) {
-            recentList.innerHTML = `<p class="text-[11px] text-slate-400 italic">No previous balance entries recorded for this account.</p>`;
-        } else {
-            recentList.innerHTML = recent.map(r => `
-                <button type="button" onclick="window.prefillMabDate('${escapeHtml(r.date)}')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.04] hover:bg-primary/15 transition-colors text-left">
-                    <span class="font-mono font-bold text-slate-700 dark:text-slate-200">${escapeHtml(r.date)}</span>
-                    <span class="text-slate-400 truncate max-w-[140px]">${escapeHtml(r.remarks || '-')}</span>
-                    <span class="font-mono font-black text-emerald-500">${formatINR(r.closingBalance)}</span>
-                </button>
-            `).join('');
-        }
     }
 }
 
@@ -1681,7 +1662,8 @@ function initEvents() {
             const accountId = document.getElementById('mab-bal-account').value;
             const date = document.getElementById('mab-bal-date').value;
             const closingBalance = document.getElementById('mab-bal-amount').value;
-            const remarks = document.getElementById('mab-bal-remarks').value;
+            const existingEntry = state.balances.find(b => b.accountId === accountId && b.date === date);
+            const remarks = existingEntry?.remarks || '';
 
             const { isEdit } = await upsertMabDailyBalance({ accountId, date, closingBalance, remarks });
             window.closeMabBalanceModal();
