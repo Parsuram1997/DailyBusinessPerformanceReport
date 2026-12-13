@@ -8897,8 +8897,12 @@ async function initDailyTxn() {
 
         customVillageSearch.onblur = () => {
             setTimeout(() => {
-                if (!_isVillageModalOpening) {
+                const modalEl = document.getElementById('village-master-modal');
+                const isModalOpen = modalEl && !modalEl.classList.contains('hidden');
+                if (!_isVillageModalOpening && !isModalOpen) {
                     closeVillageDropdown({ commitExactOrRevert: true });
+                } else if (!isModalOpen) {
+                    _isVillageModalOpening = false;
                 }
             }, 180);
         };
@@ -11423,6 +11427,11 @@ if (submitBtn) {
         window._dailyTxnFocusTrapHandler = (e) => {
             const currentForm = document.getElementById('daily-txn-form');
             if (!currentForm) return;
+
+            const villageModal = document.getElementById('village-master-modal');
+            const isVillageModalOpen = villageModal && !villageModal.classList.contains('hidden');
+            const isSwalOpen = Boolean(document.querySelector('.swal2-container'));
+            if (isVillageModalOpen || isSwalOpen) return;
 
             if (e.key === 'Tab') {
                 e.preventDefault(); // Completely prevent default browser TAB behavior

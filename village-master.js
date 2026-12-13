@@ -536,6 +536,7 @@ export function ensureVillageModalDOM() {
 }
 
 let _activeModalSuccessCb = null;
+let _activeModalKeydownHandler = null;
 
 export function openVillageModal({ mode = 'add', initialName = '', village = null, onSuccess = null } = {}) {
     ensureVillageModalDOM();
@@ -607,8 +608,38 @@ export function openVillageModal({ mode = 'add', initialName = '', village = nul
 
     const closeModal = () => {
         if (modal) modal.classList.add('hidden');
+        if (_activeModalKeydownHandler) {
+            document.removeEventListener('keydown', _activeModalKeydownHandler, true);
+            _activeModalKeydownHandler = null;
+        }
         _activeModalSuccessCb = null;
     };
+
+    const handleModalKeydown = (e) => {
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closeModal();
+            return;
+        }
+        if (e.key === 'Tab') {
+            const focusables = Array.from(modal.querySelectorAll('input:not([disabled]):not([type="hidden"]), select:not([disabled]), button:not([disabled]), textarea:not([disabled])'))
+                .filter(el => el.offsetParent !== null);
+            if (focusables.length === 0) return;
+            e.preventDefault();
+            const idx = focusables.indexOf(document.activeElement);
+            const nextIdx = e.shiftKey
+                ? (idx <= 0 ? focusables.length - 1 : idx - 1)
+                : (idx === -1 || idx >= focusables.length - 1 ? 0 : idx + 1);
+            focusables[nextIdx].focus();
+        }
+    };
+
+    if (_activeModalKeydownHandler) {
+        document.removeEventListener('keydown', _activeModalKeydownHandler, true);
+    }
+    _activeModalKeydownHandler = handleModalKeydown;
+    document.addEventListener('keydown', _activeModalKeydownHandler, true);
 
     document.getElementById('vm-modal-close').onclick = closeModal;
     document.getElementById('vm-modal-cancel').onclick = closeModal;
