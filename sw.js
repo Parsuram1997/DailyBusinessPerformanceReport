@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v223'; // Add Customer Name, Address, and Loan Company Name fields for Loan Repayment
+const CACHE_NAME = 'biz-report-v224'; // Add Credit Book customer dropdown with Add New Customer for Credit Given
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

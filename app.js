@@ -8702,8 +8702,93 @@ async function initDailyTxn() {
     const pendingCountBadge = document.getElementById('pending-count-badge');
     const txnOriginalPendingId = document.getElementById('txn-original-pending-id');
     const txnPendingCustomerSelect = document.getElementById('txn-pending-customer-select');
+    const txnCreditCustomerSelect = document.getElementById('txn-credit-customer-select');
     let _activePendingList = [];
     let _allPendingCustomersList = [];
+    let _creditBookCustomersList = [];
+    let _creditBookLoadingPromise = null;
+
+    const renderCreditCustomerDropdownOptions = () => {
+        if (!txnCreditCustomerSelect) return;
+        const currentVal = txnCreditCustomerSelect.value;
+        txnCreditCustomerSelect.innerHTML = '<option value="">-- Select Customer --</option>';
+
+        const sorted = [...(_creditBookCustomersList || [])].sort((a, b) => a.name.localeCompare(b.name));
+        sorted.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.name;
+            if (c.due > 0.01) {
+                const amtStr = Math.round(c.due * 100) / 100;
+                opt.textContent = `${c.name} (Due: ₹${amtStr.toLocaleString('en-IN')})`;
+            } else {
+                opt.textContent = c.name;
+            }
+            txnCreditCustomerSelect.appendChild(opt);
+        });
+
+        const addNewOpt = document.createElement('option');
+        addNewOpt.value = '__NEW__';
+        addNewOpt.textContent = '+ Add New Customer';
+        txnCreditCustomerSelect.appendChild(addNewOpt);
+
+        if (currentVal === '__NEW__') {
+            txnCreditCustomerSelect.value = '__NEW__';
+        } else if (currentVal) {
+            const exact = sorted.find(c => c.name === currentVal) || sorted.find(c => c.name.toLowerCase() === currentVal.toLowerCase());
+            if (exact) txnCreditCustomerSelect.value = exact.name;
+        }
+    };
+
+    const populateCreditCustomerDropdown = async (forceRefresh = false) => {
+        if (!txnCreditCustomerSelect) return;
+        if (!forceRefresh && _creditBookCustomersList.length > 0) {
+            renderCreditCustomerDropdownOptions();
+            return _creditBookCustomersList;
+        }
+        if (_creditBookLoadingPromise && !forceRefresh) {
+            return _creditBookLoadingPromise;
+        }
+        _creditBookLoadingPromise = (async () => {
+            try {
+                const [customers, credits] = await Promise.all([
+                    loadCustomers('customers'),
+                    loadCredits()
+                ]);
+                const dueByCustId = new Map();
+                (credits || []).forEach(cr => {
+                    const cid = String(cr.customerId || '');
+                    if (!cid) return;
+                    const given = parseFloat(cr.amount || 0);
+                    const paid = parseFloat(cr.paid || 0);
+                    dueByCustId.set(cid, (dueByCustId.get(cid) || 0) + (given - paid));
+                });
+
+                const byKey = new Map();
+                (customers || []).forEach(c => {
+                    const cleanName = String(c.name || '').replace(/\s+/g, ' ').trim();
+                    if (!cleanName) return;
+                    const key = cleanName.toLowerCase();
+                    const due = dueByCustId.get(String(c.id || c.firebaseId || '')) || 0;
+                    if (!byKey.has(key)) {
+                        byKey.set(key, { name: cleanName, due });
+                    } else {
+                        byKey.get(key).due += due;
+                    }
+                });
+
+                _creditBookCustomersList = Array.from(byKey.values());
+                renderCreditCustomerDropdownOptions();
+            } catch (e) {
+                console.error('[DailyTxn] Failed to load Credit Book customers:', e);
+                renderCreditCustomerDropdownOptions();
+            } finally {
+                _creditBookLoadingPromise = null;
+            }
+            return _creditBookCustomersList;
+        })();
+        return _creditBookLoadingPromise;
+    };
+    populateCreditCustomerDropdown();
 
     const populatePendingAddCustomerDropdown = () => {
         if (!txnPendingCustomerSelect) return;
@@ -8841,6 +8926,25 @@ async function initDailyTxn() {
 
     if (txnPendingCustomerSelect) {
         txnPendingCustomerSelect.addEventListener('change', (e) => {
+            const selected = e.target.value;
+            if (!txnNote) return;
+            if (selected === '__NEW__') {
+                txnNote.value = '';
+                txnNote.classList.remove('hidden');
+                txnNote.placeholder = 'Enter new customer name...';
+                txnNote.focus();
+            } else if (selected) {
+                txnNote.value = selected;
+                txnNote.classList.add('hidden');
+            } else {
+                txnNote.value = '';
+                txnNote.classList.add('hidden');
+            }
+        });
+    }
+
+    if (txnCreditCustomerSelect) {
+        txnCreditCustomerSelect.addEventListener('change', (e) => {
             const selected = e.target.value;
             if (!txnNote) return;
             if (selected === '__NEW__') {
@@ -9130,6 +9234,10 @@ async function initDailyTxn() {
             txnPendingCustomerSelect.value = '';
             txnPendingCustomerSelect.classList.add('hidden');
         }
+        if (txnCreditCustomerSelect) {
+            txnCreditCustomerSelect.value = '';
+            txnCreditCustomerSelect.classList.add('hidden');
+        }
         if (editDateContainer) editDateContainer.classList.add('hidden');
         if (editTimeContainer) editTimeContainer.classList.add('hidden');
         txnType.value = 'AEPS';
@@ -9233,7 +9341,12 @@ if (submitBtn) {
         if (txnPendingCustomerSelect && txnType.value !== 'PENDING_ADD') {
             txnPendingCustomerSelect.value = '';
             txnPendingCustomerSelect.classList.add('hidden');
-            if (txnNote) txnNote.classList.remove('hidden');
+            if (txnNote && txnType.value !== 'CREDIT_GIVEN') txnNote.classList.remove('hidden');
+        }
+        if (txnCreditCustomerSelect && txnType.value !== 'CREDIT_GIVEN') {
+            txnCreditCustomerSelect.value = '';
+            txnCreditCustomerSelect.classList.add('hidden');
+            if (txnNote && txnType.value !== 'PENDING_ADD') txnNote.classList.remove('hidden');
         }
 
         if (isChargesOnly || isSimplified || isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked) {
@@ -9266,7 +9379,7 @@ if (submitBtn) {
                         }
                     } else {
                         if (label) {
-                            if (txnType.value === 'PENDING_REMOVE' || txnType.value === 'PENDING_ADD') label.innerText = 'Customer Name *';
+                            if (txnType.value === 'PENDING_REMOVE' || txnType.value === 'PENDING_ADD' || txnType.value === 'CREDIT_GIVEN') label.innerText = 'Customer Name *';
                             else label.innerText = 'Customer Name';
                         }
                         if (txnType.value === 'PENDING_ADD' && txnPendingCustomerSelect) {
@@ -9284,12 +9397,27 @@ if (submitBtn) {
                                     txnNote.classList.add('hidden');
                                 }
                             }
+                        } else if (txnType.value === 'CREDIT_GIVEN' && txnCreditCustomerSelect) {
+                            populateCreditCustomerDropdown();
+                            txnCreditCustomerSelect.classList.remove('hidden');
+                            if (txnNote) {
+                                txnNote.removeAttribute('list');
+                                if (txnCreditCustomerSelect.value === '__NEW__') {
+                                    txnNote.classList.remove('hidden');
+                                    txnNote.placeholder = 'Enter new customer name...';
+                                } else {
+                                    if (txnCreditCustomerSelect.value) {
+                                        txnNote.value = txnCreditCustomerSelect.value;
+                                    }
+                                    txnNote.classList.add('hidden');
+                                }
+                            }
                         } else if (txnNote) {
                             txnNote.classList.remove('hidden');
                             if (txnType.value === 'PENDING_REMOVE') txnNote.placeholder = 'Select from dropdown above or enter name...';
                             else if (txnType.value === 'PENDING_ADD') txnNote.placeholder = 'Enter customer name...';
                             else txnNote.placeholder = 'Enter Name...';
-                            if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT'].includes(txnType.value)) {
+                            if (['CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT'].includes(txnType.value)) {
                                 txnNote.setAttribute('list', 'customer-list');
                                 if (typeof populateCustomerSuggestions === 'function') {
                                     populateCustomerSuggestions();
@@ -9836,7 +9964,7 @@ if (submitBtn) {
         }
 
         if (txnNote) {
-            if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT'].includes(txnType.value)) {
+            if (['CREDIT_RECEIVED', 'CUST_MONEY_IN', 'CUST_MONEY_OUT'].includes(txnType.value)) {
                 txnNote.setAttribute('list', 'customer-list');
                 populateCustomerSuggestions();
             } else {
@@ -9859,6 +9987,8 @@ if (submitBtn) {
         if (txnAmount) txnAmount.tabIndex = 3;
         if (txnRemaining) txnRemaining.tabIndex = 3;
         if (txnNote) txnNote.tabIndex = 4;
+        if (txnPendingCustomerSelect) txnPendingCustomerSelect.tabIndex = 4;
+        if (txnCreditCustomerSelect) txnCreditCustomerSelect.tabIndex = 4;
         if (txnExpenseType) txnExpenseType.tabIndex = 4;
         if (txnRemark) txnRemark.tabIndex = 4;
         if (txnAddress) txnAddress.tabIndex = 5;
@@ -9895,7 +10025,12 @@ if (submitBtn) {
     };
 
     if (txnType) {
-        txnType.addEventListener('change', updateConditionalField);
+        txnType.addEventListener('change', () => {
+            if (txnType.value === 'CREDIT_GIVEN') {
+                populateCreditCustomerDropdown(true);
+            }
+            updateConditionalField();
+        });
         if (txnAmount) txnAmount.addEventListener('input', updateConditionalField);
     }
     if (txnProvider) {
@@ -10040,6 +10175,7 @@ if (submitBtn) {
         if (noteContainer && !noteContainer.classList.contains('hidden')) {
             const txnExpenseType = document.getElementById('txn-expense-type');
             const txnPendingCustomerSelect = document.getElementById('txn-pending-customer-select');
+            const txnCreditCustSelect = document.getElementById('txn-credit-customer-select');
             if (isVisible(txnExpenseType)) {
                 if (!txnExpenseType.value.trim()) {
                     return { valid: false, element: txnExpenseType, message: 'Please select Expense Type' };
@@ -10049,6 +10185,13 @@ if (submitBtn) {
                     return { valid: false, element: txnPendingCustomerSelect, message: 'Please select Customer Name or Add New Customer' };
                 }
                 if (txnPendingCustomerSelect.value === '__NEW__' && (!txnNote || !txnNote.value.trim())) {
+                    return { valid: false, element: txnNote, message: 'Please enter New Customer Name' };
+                }
+            } else if (isVisible(txnCreditCustSelect)) {
+                if (!txnCreditCustSelect.value.trim()) {
+                    return { valid: false, element: txnCreditCustSelect, message: 'Please select Customer Name or Add New Customer' };
+                }
+                if (txnCreditCustSelect.value === '__NEW__' && (!txnNote || !txnNote.value.trim())) {
                     return { valid: false, element: txnNote, message: 'Please enter New Customer Name' };
                 }
             } else if (isVisible(txnNote) && !isLegacyLoanRepayEdit) {
@@ -10941,6 +11084,9 @@ if (submitBtn) {
                 }
             }
 
+            if (['CREDIT_GIVEN', 'CREDIT_RECEIVED'].includes(newTxn.type)) {
+                populateCreditCustomerDropdown(true);
+            }
             resetFormState();
         } catch (err) {
             console.error('CRITICAL ERROR during save:', err);
@@ -12547,7 +12693,7 @@ if (submitBtn) {
         }
 
         document.querySelectorAll('.edit-txn-btn').forEach(btn => {
-            btn.onclick = () => {
+            btn.onclick = async () => {
                 const txn = allTxnsForDate.find(t => t.id === btn.dataset.id);
                 if (txn) {
                     const txnType = document.getElementById('txn-type');
@@ -12615,6 +12761,24 @@ if (submitBtn) {
                             }
                         } else {
                             txnPendingCustomerSelect.value = '__NEW__';
+                            if (txnNote) {
+                                txnNote.value = noteTrimmed;
+                                txnNote.classList.remove('hidden');
+                            }
+                        }
+                    }
+                    if (txn.type === 'CREDIT_GIVEN' && txnCreditCustomerSelect) {
+                        await populateCreditCustomerDropdown();
+                        const noteTrimmed = (txn.note || txn.customerName || '').trim();
+                        const matchCust = _creditBookCustomersList.find(c => c.name.toLowerCase() === noteTrimmed.toLowerCase());
+                        if (matchCust) {
+                            txnCreditCustomerSelect.value = matchCust.name;
+                            if (txnNote) {
+                                txnNote.value = matchCust.name;
+                                txnNote.classList.add('hidden');
+                            }
+                        } else {
+                            txnCreditCustomerSelect.value = '__NEW__';
                             if (txnNote) {
                                 txnNote.value = noteTrimmed;
                                 txnNote.classList.remove('hidden');
