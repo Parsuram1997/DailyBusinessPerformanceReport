@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v263'; // Compact Advanced Settings & Controls section
+const CACHE_NAME = 'biz-report-v264'; // Columnar Active Sessions table with login & logout times
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -303,29 +303,31 @@
 
 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 items-stretch">
 
-    <!-- Active Sessions -->
-    <div id="active-devices-section" class="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-primary/10 overflow-hidden flex flex-col justify-between">
+    <!-- Active Sessions & Login History (Full Width Table) -->
+    <div id="active-devices-section" class="md:col-span-2 xl:col-span-3 bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-primary/10 overflow-hidden flex flex-col justify-between">
         <div>
             <!-- Header -->
-            <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-primary/10">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-primary/10">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <div class="size-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
                         <span class="material-symbols-outlined text-lg">devices</span>
                     </div>
                     <div class="min-w-0">
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Active Sessions</h4>
-                        <p class="text-[11px] text-slate-500 truncate">Logged-in devices</p>
+                        <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Active Sessions &amp; Login History</h4>
+                        <p class="text-[11px] text-slate-500 truncate">Live logged-in devices with login &amp; logout timestamps</p>
                     </div>
                 </div>
-                <div id="active-device-count-badge" class="flex items-center gap-1 px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full shrink-0">
-                    <span class="size-1.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
-                    <span id="active-device-count" class="text-[11px] font-black text-emerald-600 dark:text-emerald-400">—</span>
-                    <span class="text-[10px] font-bold text-emerald-600/70 dark:text-emerald-400/70">online</span>
+                <div class="flex items-center gap-2 shrink-0">
+                    <div id="active-device-count-badge" class="flex items-center gap-1 px-2.5 py-0.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
+                        <span class="size-1.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
+                        <span id="active-device-count" class="text-[11px] font-black text-emerald-600 dark:text-emerald-400">—</span>
+                        <span class="text-[10px] font-bold text-emerald-600/70 dark:text-emerald-400/70">online</span>
+                    </div>
                 </div>
             </div>
 
-            <!-- Device List -->
-            <div id="active-devices-list" class="divide-y divide-slate-100 dark:divide-slate-800 min-h-[52px] max-h-[140px] overflow-y-auto">
+            <!-- Device Sessions Table Container -->
+            <div id="active-devices-list" class="overflow-x-auto max-h-[210px] overflow-y-auto">
                 <!-- Loading state -->
                 <div id="devices-loading" class="flex items-center justify-center gap-2 py-4 text-slate-400">
                     <svg class="animate-spin size-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -338,9 +340,12 @@
         </div>
 
         <!-- Footer note -->
-        <div class="px-3.5 py-1.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5">
-            <span class="material-symbols-outlined text-slate-400 text-xs">info</span>
-            <p class="text-[10px] text-slate-400 truncate">Auto-expires after 5m inactivity • Heartbeat 30s</p>
+        <div class="px-4 py-1.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[10px] text-slate-400">
+            <span class="flex items-center gap-1.5 truncate">
+                <span class="material-symbols-outlined text-xs">info</span>
+                <span>Auto-expires after 5m inactivity • Heartbeat 30s</span>
+            </span>
+            <span class="hidden sm:inline text-slate-400/80">Showing live &amp; recent 25 sessions</span>
         </div>
     </div>
 
@@ -541,58 +546,55 @@
         </div>
     </div>
 
-    <!-- Gold SIP Daily Auto-Entry Configuration Card (2 cols on xl) -->
-    <div class="md:col-span-2 xl:col-span-2 bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-amber-500/20 shadow-sm flex flex-col justify-between">
+    <!-- Gold SIP Daily Auto-Entry Configuration Card (fits 3rd col of row 3 cleanly) -->
+    <div class="md:col-span-2 xl:col-span-1 bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-amber-500/20 shadow-sm flex flex-col justify-between">
         <div>
             <!-- Card Header -->
             <div class="flex items-center justify-between border-b border-primary/5 pb-2.5 mb-2.5 gap-2">
-                <div class="flex items-center gap-2.5 min-w-0">
+                <div class="flex items-center gap-2 min-w-0">
                     <div class="size-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
                         <span class="material-symbols-outlined font-bold text-lg">savings</span>
                     </div>
                     <div class="min-w-0">
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap leading-tight">
-                            <span>Gold SIP Daily Auto-Entry</span>
-                            <span class="text-[9px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 dark:bg-amber-900/20 border border-amber-200/50 dark:border-amber-700/50 px-1.5 py-0.5 rounded-full">Global</span>
-                        </h4>
-                        <p class="text-[11px] text-slate-500 font-medium truncate">Daily SIP amount &amp; auto-debit online account</p>
+                        <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Gold SIP Auto-Entry</h4>
+                        <p class="text-[11px] text-slate-500 font-medium truncate">Daily SIP &amp; debit account</p>
                     </div>
                 </div>
                 <!-- Enable/Disable Toggle -->
-                <div class="flex items-center gap-2 shrink-0">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-emerald-600" id="gold-sip-status-label">Enabled</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="text-[9px] font-black uppercase tracking-wider text-emerald-600" id="gold-sip-status-label">Enabled</span>
                     <label class="relative inline-flex items-center cursor-pointer">
                         <input type="checkbox" id="toggle-gold-sip-enabled" class="sr-only peer" checked>
-                        <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+                        <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
                     </label>
                 </div>
             </div>
 
             <!-- Card Body Form Controls -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-2 gap-2">
                 <!-- Daily Amount Input -->
                 <div class="space-y-1">
-                    <label for="input-gold-sip-amount" class="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block flex items-center gap-1">
-                        <span class="material-symbols-outlined text-xs text-amber-600">currency_rupee</span> Daily SIP Amount
+                    <label for="input-gold-sip-amount" class="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block truncate">
+                        Amount (₹)
                     </label>
                     <div class="relative">
-                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-amber-600">₹</span>
+                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-black text-amber-600">₹</span>
                         <input type="number" id="input-gold-sip-amount" min="1" step="1"
-                            class="w-full pl-7 pr-2.5 py-1.5 text-xs font-bold rounded-lg border border-primary/20 bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all font-mono"
+                            class="w-full pl-6 pr-2 py-1.5 text-xs font-bold rounded-lg border border-primary/20 bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all font-mono"
                             placeholder="206">
                     </div>
                 </div>
 
                 <!-- Debited Online Account Selector -->
                 <div class="space-y-1">
-                    <label for="select-gold-sip-account" class="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block flex items-center gap-1">
-                        <span class="material-symbols-outlined text-xs text-amber-600">account_balance_wallet</span> Debited Account
+                    <label for="select-gold-sip-account" class="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block truncate">
+                        Debited Account
                     </label>
                     <select id="select-gold-sip-account"
-                        class="w-full px-2.5 py-1.5 text-xs font-bold rounded-lg border border-primary/20 bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all">
-                        <option value="online(shop)">online(shop) - Shop Account</option>
-                        <option value="online(parsu)">online(parsu) - Parsu Account</option>
-                        <option value="online(dalai)">online(dalai) - Dalai Account</option>
+                        class="w-full px-2 py-1.5 text-xs font-bold rounded-lg border border-primary/20 bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all">
+                        <option value="online(shop)">online(shop)</option>
+                        <option value="online(parsu)">online(parsu)</option>
+                        <option value="online(dalai)">online(dalai)</option>
                     </select>
                 </div>
             </div>
@@ -602,28 +604,28 @@
         <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 border-t border-primary/5 pt-2 mt-2.5">
             <span class="flex items-center gap-1 text-[10px] text-slate-400">
                 <span class="material-symbols-outlined text-xs text-emerald-500">cloud_sync</span>
-                <span>Syncs globally</span>
+                <span>Global</span>
             </span>
-            <span class="text-[10px] font-mono font-bold text-amber-600 bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 rounded border border-amber-200/50 dark:border-amber-700/50" id="gold-sip-preview-badge">₹ 206 • online(shop)</span>
+            <span class="text-[10px] font-mono font-bold text-amber-600 bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 rounded border border-amber-200/50 dark:border-amber-700/50 truncate" id="gold-sip-preview-badge">₹ 206 • online(shop)</span>
         </div>
     </div>
 
-    <!-- Locked Compact Access Card (1 col on xl next to Gold SIP) -->
-    <div id="compact-lock-card" class="md:col-span-2 xl:col-span-1 bg-gradient-to-br from-primary/5 via-primary/10 to-primary/5 dark:from-primary/10 dark:via-primary/20 dark:to-primary/10 border border-primary/20 rounded-xl p-3.5 shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer group flex flex-col justify-between gap-3">
-        <div class="flex items-center gap-2.5">
-            <div class="size-9 rounded-xl bg-primary/20 dark:bg-primary/30 text-primary flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform shrink-0">
-                <span class="material-symbols-outlined text-xl animate-pulse">lock</span>
+    <!-- Locked Compact Access Bar (Full Width Strip) -->
+    <div id="compact-lock-card" class="md:col-span-2 xl:col-span-3 bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 dark:from-primary/10 dark:via-primary/20 dark:to-primary/10 border border-primary/20 rounded-xl px-4 py-2.5 shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer group flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="size-8 rounded-lg bg-primary/20 dark:bg-primary/30 text-primary flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform shrink-0">
+                <span class="material-symbols-outlined text-lg animate-pulse">lock</span>
             </div>
-            <div class="min-w-0">
-                <h4 class="text-sm font-black text-slate-800 dark:text-white uppercase tracking-tight leading-tight">
-                    Advanced Settings
+            <div class="min-w-0 text-center sm:text-left">
+                <h4 class="text-xs sm:text-sm font-black text-slate-800 dark:text-white uppercase tracking-tight leading-tight">
+                    Advanced Settings &amp; Controls
                 </h4>
-                <p class="text-[11px] text-slate-500 font-medium mt-0.5 leading-snug">
-                    PIN security, UI toggles &amp; DB wipe
+                <p class="text-[11px] text-slate-500 font-medium truncate">
+                    PIN security, UI display toggles, validation limits &amp; DB wipe
                 </p>
             </div>
         </div>
-        <button type="button" id="btn-unlock-dtxn" class="w-full px-4 py-2 bg-primary hover:bg-primary/90 text-white text-xs font-black rounded-lg shadow-md shadow-primary/20 transition-all active:scale-95 flex items-center justify-center gap-1.5 uppercase tracking-wider">
+        <button type="button" id="btn-unlock-dtxn" class="px-4 py-1.5 bg-primary hover:bg-primary/90 text-white text-xs font-black rounded-lg shadow-sm shadow-primary/20 transition-all active:scale-95 flex items-center justify-center gap-1.5 uppercase tracking-wider shrink-0">
             <span class="material-symbols-outlined text-sm">key</span> Unlock Section
         </button>
     </div>
@@ -1431,7 +1433,7 @@
 <script type="module">
 import { db } from './firebase-config.js';
 import {
-    collection, onSnapshot, deleteDoc, doc, query, where, Timestamp
+    collection, onSnapshot, deleteDoc, doc, setDoc, query, where, orderBy, limit, Timestamp
 } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
 
 // Only show to admin — use localStorage (auth_ prefix) for PWA compatibility
@@ -1508,13 +1510,27 @@ function formatTime(s) {
     return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 }
 
-function renderDevices(sessions) {
+function formatDateTime(ms) {
+    if (!ms) return '—';
+    const d = new Date(ms);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+    });
+}
+
+let latestActiveSessions = [];
+let latestSessionLogs = [];
+
+function renderDevices(sessions = latestActiveSessions, sessionLogs = latestSessionLogs) {
     const list = document.getElementById('active-devices-list');
     const countEl = document.getElementById('active-device-count');
     if (!list || !countEl) return;
 
-    // Filter active: last heartbeat within 5 minutes
-    // Use lastSeenMs (plain number) first, then fallback to Firestore Timestamp
     const fiveMinsAgo = Date.now() - 5 * 60 * 1000;
     const active = sessions.filter(s => {
         const ts = s.lastSeenMs || (s.lastSeen?.toDate ? s.lastSeen.toDate().getTime() : 0);
@@ -1523,97 +1539,166 @@ function renderDevices(sessions) {
 
     countEl.textContent = active.length;
 
-    if (active.length === 0) {
+    const activeBySessionId = new Set(active.map(s => s.sessionId).filter(Boolean));
+    const activeByDeviceId = new Set(active.map(s => s.deviceId).filter(Boolean));
+
+    // Sort active: current device first, then by lastSeenMs desc
+    active.sort((a, b) => {
+        if (a.deviceId === currentDeviceId) return -1;
+        if (b.deviceId === currentDeviceId) return 1;
+        const ta = a.lastSeenMs || (a.lastSeen?.toDate ? a.lastSeen.toDate().getTime() : 0);
+        const tb = b.lastSeenMs || (b.lastSeen?.toDate ? b.lastSeen.toDate().getTime() : 0);
+        return tb - ta;
+    });
+
+    // Historical logs not currently active
+    const historical = (sessionLogs || []).filter(log => {
+        if (log.sessionId && activeBySessionId.has(log.sessionId)) return false;
+        if (!log.sessionId && log.deviceId && activeByDeviceId.has(log.deviceId)) return false;
+        return true;
+    }).map(log => {
+        const lastMs = log.lastSeenMs || (log.lastSeen?.toDate ? log.lastSeen.toDate().getTime() : 0);
+        const effectiveStatus = (log.status === 'online' && lastMs <= fiveMinsAgo) ? 'expired' : (log.status || 'logged_out');
+        return { ...log, _isOnline: false, _effectiveStatus: effectiveStatus };
+    });
+
+    historical.sort((a, b) => {
+        const ta = a.logoutTimeMs || a.lastSeenMs || a.loginTimeMs || 0;
+        const tb = b.logoutTimeMs || b.lastSeenMs || b.loginTimeMs || 0;
+        return tb - ta;
+    });
+
+    const rows = [
+        ...active.map(s => ({ ...s, _isOnline: true, _effectiveStatus: 'online' })),
+        ...historical
+    ].slice(0, 25);
+
+    if (rows.length === 0) {
         list.innerHTML = `
-            <div class="flex flex-col items-center justify-center gap-2 py-10 text-slate-400">
-                <span class="material-symbols-outlined text-3xl">device_unknown</span>
-                <span class="text-sm font-medium">No active sessions found</span>
+            <div class="flex flex-col items-center justify-center gap-1.5 py-6 text-slate-400">
+                <span class="material-symbols-outlined text-2xl">device_unknown</span>
+                <span class="text-xs font-medium">No session records found</span>
             </div>
         `;
         return;
     }
 
-    // Sort: current device first, then by lastSeen desc
-    active.sort((a, b) => {
-        if (a.deviceId === currentDeviceId) return -1;
-        if (b.deviceId === currentDeviceId) return 1;
-        const ta = a.lastSeen?.toDate ? a.lastSeen.toDate().getTime() : 0;
-        const tb = b.lastSeen?.toDate ? b.lastSeen.toDate().getTime() : 0;
-        return tb - ta;
-    });
+    const statusBadgeMap = {
+        online: '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/15 text-emerald-500 border border-emerald-500/30"><span class="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Online</span>',
+        logged_out: '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase bg-slate-500/15 text-slate-400 border border-slate-500/20">Logged Out</span>',
+        revoked: '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase bg-rose-500/15 text-rose-400 border border-rose-500/25">Revoked</span>',
+        closed: '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase bg-slate-500/15 text-slate-400 border border-slate-500/20">Tab Closed</span>',
+        expired: '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase bg-amber-500/15 text-amber-400 border border-amber-500/25">Expired</span>'
+    };
 
-    list.innerHTML = active.map(s => {
-        const isCurrent = s.deviceId === currentDeviceId;
+    const bodyHtml = rows.map(s => {
+        const isOnline = s._isOnline;
+        const isCurrent = isOnline && s.deviceId === currentDeviceId;
         const icon = getDeviceIcon(s.userAgent);
         const deviceLabel = getDeviceLabel(s.userAgent);
         const browserLabel = getBrowserLabel(s.userAgent);
         const timeLabel = formatTime(s);
         const username = s.username || 'Unknown';
         const roleLabel = s.role === 'admin' ? 'Admin' : 'User';
-        const roleColor = s.role === 'admin' ? 'text-purple-600 bg-purple-500/10 border-purple-500/20' : 'text-slate-500 bg-slate-100 dark:bg-slate-700 border-slate-200 dark:border-slate-600';
+        const roleColor = s.role === 'admin' ? 'text-purple-500 bg-purple-500/10 border-purple-500/25' : 'text-slate-400 bg-slate-500/10 border-slate-500/20';
 
-        const pageLabel = (s.page || '').replace('.html','').replace(/-code$/,'').replace(/-/g,' ') || 'unknown';
+        const pageLabel = (s.page || '').replace('.html','').replace(/-code$/,'').replace(/-/g,' ') || '—';
         const pageIcon = {
             'dashboard': 'dashboard', 'add entry': 'add_circle', 'daily txn': 'point_of_sale',
             'transactions': 'receipt_long', 'reports': 'bar_chart', 'credit ledger': 'menu_book', 'account register': 'how_to_reg',
             'bank withdrawals': 'account_balance', 'settings': 'settings',
-            'cash calculator': 'calculate', 'damaged currency': 'currency_rupee'
+            'cash calculator': 'calculate', 'damaged currency': 'currency_rupee',
+            'manage emi': 'payments', 'manage mab': 'account_balance'
         }[pageLabel] || 'web';
 
-        // Short unique tag for identification
         const shortTag = s.shortTag || s.deviceId?.slice(-4).toUpperCase() || '????';
         const screenRes = s.screenResolution || '';
-        const winSize   = s.windowSize || '';
-        const location  = s.location || '';
+        const loginText = formatDateTime(s.loginTimeMs || s.lastSeenMs);
+        let logoutHtml = '<span class="text-slate-500">—</span>';
+        if (isOnline) {
+            logoutHtml = '<span class="text-[10px] font-bold text-emerald-500">Active Now</span>';
+        } else if (s.logoutTimeMs) {
+            logoutHtml = `<span class="text-slate-300 font-medium">${formatDateTime(s.logoutTimeMs)}</span>`;
+        } else if (s.lastSeenMs) {
+            logoutHtml = `<span class="text-amber-400/80 font-medium" title="Last activity before timeout">~${formatDateTime(s.lastSeenMs)}</span>`;
+        }
+
+        const statusBadge = statusBadgeMap[s._effectiveStatus] || statusBadgeMap.logged_out;
 
         return `
-            <div class="flex items-center gap-2.5 px-3.5 py-2 ${isCurrent ? 'bg-emerald-50/60 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'} transition-colors group">
-                <!-- Device Icon with Session Tag -->
-                <div class="relative flex-shrink-0">
-                    <div class="size-8 rounded-lg ${isCurrent ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'} flex items-center justify-center">
-                        <span class="material-symbols-outlined text-base">${icon}</span>
+            <tr class="${isCurrent ? 'bg-emerald-500/5' : (isOnline ? 'hover:bg-slate-50 dark:hover:bg-slate-800/40' : 'opacity-75 hover:opacity-100 hover:bg-slate-50 dark:hover:bg-slate-800/30')} transition-colors">
+                <td class="px-3 py-2">
+                    <div class="flex items-center gap-2">
+                        <div class="size-7 rounded-lg ${isOnline ? 'bg-emerald-500/15 text-emerald-500' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'} flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-sm">${icon}</span>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-black bg-slate-700 text-white px-1 rounded">#${shortTag}</span>
+                                <span class="font-bold text-slate-800 dark:text-white">${deviceLabel} · ${browserLabel}</span>
+                                ${screenRes ? `<span class="hidden sm:inline text-[10px] text-slate-400 font-mono">${screenRes}</span>` : ''}
+                            </div>
+                        </div>
                     </div>
-                    <span class="absolute -bottom-1 -right-1 text-[8px] font-black bg-slate-700 dark:bg-slate-600 text-white px-1 py-0 rounded leading-3 tracking-wide">#${shortTag}</span>
-                </div>
-                
-                <!-- Info -->
-                <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="text-xs font-bold text-slate-800 dark:text-white truncate">${deviceLabel} · ${browserLabel}</span>
-                        ${isCurrent ? '<span class="text-[9px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0 rounded-full">This</span>' : ''}
-                        <span class="text-[9px] font-black uppercase tracking-wider ${roleColor} border px-1.5 py-0 rounded-full">${roleLabel}</span>
-                        ${screenRes ? `<span class="text-[9px] font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-1 py-0 rounded flex items-center gap-0.5"><span class="material-symbols-outlined text-[9px]">monitor</span>${screenRes}</span>` : ''}
+                </td>
+                <td class="px-3 py-2">
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-semibold text-slate-700 dark:text-slate-200">${username}</span>
+                        <span class="text-[9px] font-black uppercase px-1.5 py-0 rounded-full border ${roleColor}">${roleLabel}</span>
                     </div>
-                    <div class="flex items-center gap-2.5 mt-0.5 flex-wrap">
-                        <span class="text-[11px] text-slate-500 flex items-center gap-0.5">
-                            <span class="material-symbols-outlined text-[11px]">person</span>${username}
-                        </span>
-                        <span class="text-[11px] text-slate-400 flex items-center gap-0.5">
-                            <span class="material-symbols-outlined text-[11px]">schedule</span>${timeLabel}
-                        </span>
-                        <span class="text-[11px] text-slate-400 flex items-center gap-0.5 capitalize">
-                            <span class="material-symbols-outlined text-[11px]">${pageIcon}</span>${pageLabel}
-                        </span>
+                </td>
+                <td class="px-3 py-2 capitalize text-slate-500 dark:text-slate-400">
+                    <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-xs">${pageIcon}</span>${pageLabel}</span>
+                </td>
+                <td class="px-3 py-2">
+                    <div class="flex items-center gap-1">
+                        ${statusBadge}
+                        ${isCurrent ? '<span class="text-[9px] font-black uppercase text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0 rounded-full">This</span>' : ''}
                     </div>
-                </div>
-
-                <!-- Revoke (only admin can revoke non-current sessions) -->
-                ${(role === 'admin' && !isCurrent) ? `
-                <button onclick="revokeSession('${s.id}')" class="opacity-0 group-hover:opacity-100 transition-opacity px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded border border-rose-200 dark:border-rose-500/20 flex items-center gap-1 shrink-0">
-                    <span class="material-symbols-outlined text-xs">logout</span>Revoke
-                </button>` : ''}
-            </div>
+                </td>
+                <td class="px-3 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-300">${loginText}</td>
+                <td class="px-3 py-2 font-mono text-[11px]">${logoutHtml}</td>
+                <td class="px-3 py-2 text-[11px] text-slate-400">${timeLabel}</td>
+                <td class="px-3 py-2 text-right">
+                    ${(isOnline && role === 'admin' && !isCurrent) ? `
+                    <button onclick="revokeSession('${s.id}', '${s.sessionId || ''}')" class="px-2 py-0.5 text-[10px] font-bold text-rose-500 hover:bg-rose-500/10 rounded border border-rose-500/25 inline-flex items-center gap-1 transition-colors">
+                        <span class="material-symbols-outlined text-xs">logout</span>Revoke
+                    </button>` : '<span class="text-slate-500 text-[10px]">—</span>'}
+                </td>
+            </tr>
         `;
     }).join('');
+
+    list.innerHTML = `
+        <table class="w-full text-left text-xs whitespace-nowrap">
+            <thead class="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800/95 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px] border-b border-primary/10">
+                <tr>
+                    <th class="px-3 py-2">Device / Tag</th>
+                    <th class="px-3 py-2">User / Role</th>
+                    <th class="px-3 py-2">Page</th>
+                    <th class="px-3 py-2">Status</th>
+                    <th class="px-3 py-2">Login Time</th>
+                    <th class="px-3 py-2">Logout Time</th>
+                    <th class="px-3 py-2">Last Seen</th>
+                    <th class="px-3 py-2 text-right">Action</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${bodyHtml}
+            </tbody>
+        </table>
+    `;
 }
 
 let sessionToRevoke = null;
+let sessionLogToRevoke = null;
 
 // Expose revoke function globally
-window.revokeSession = function(sessionDocId) {
+window.revokeSession = function(sessionDocId, sessionId = '') {
     const modal = document.getElementById('session-confirm-modal');
     if (modal) {
         sessionToRevoke = sessionDocId;
+        sessionLogToRevoke = sessionId || null;
         modal.classList.remove('hidden');
     }
 };
@@ -1627,31 +1712,48 @@ if (cancelSessionBtn && confirmSessionBtn && sessionConfirmModal) {
     cancelSessionBtn.addEventListener('click', () => {
         sessionConfirmModal.classList.add('hidden');
         sessionToRevoke = null;
+        sessionLogToRevoke = null;
     });
 
     confirmSessionBtn.addEventListener('click', async () => {
         sessionConfirmModal.classList.add('hidden');
         if (sessionToRevoke) {
             try {
+                if (sessionLogToRevoke) {
+                    await setDoc(doc(db, 'session_logs', sessionLogToRevoke), {
+                        status: 'revoked',
+                        logoutTimeMs: Date.now(),
+                        logoutReason: 'admin_revoked'
+                    }, { merge: true });
+                }
                 await deleteDoc(doc(db, 'active_sessions', sessionToRevoke));
             } catch (e) {
                 console.error('Failed to revoke session:', e);
             }
             sessionToRevoke = null;
+            sessionLogToRevoke = null;
         }
     });
 }
 
-// Listen to active_sessions collection
+// Listen to active_sessions and session_logs collections
 if (db) {
     const sessionsRef = collection(db, 'active_sessions');
     onSnapshot(sessionsRef, (snapshot) => {
-        const sessions = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderDevices(sessions);
+        latestActiveSessions = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderDevices(latestActiveSessions, latestSessionLogs);
     }, (err) => {
         console.error('Active sessions listener error:', err);
         const list = document.getElementById('active-devices-list');
         if (list) list.innerHTML = `<div class="py-6 text-center text-xs text-red-500">Failed to load sessions: ${err.message}</div>`;
+    });
+
+    const logsQuery = query(collection(db, 'session_logs'), orderBy('lastSeenMs', 'desc'), limit(25));
+    onSnapshot(logsQuery, (snapshot) => {
+        latestSessionLogs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderDevices(latestActiveSessions, latestSessionLogs);
+    }, (err) => {
+        console.warn('Session logs listener warning:', err);
     });
 } else {
     const list = document.getElementById('active-devices-list');

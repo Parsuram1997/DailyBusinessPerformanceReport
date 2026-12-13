@@ -180,6 +180,8 @@ window.handleGoogleLoginSuccess = function(user) {
     window.authSet('userRole', role);
     window.authSet('username', name);
     window.authSet('userEmail', email);
+    window.authSet('loginTimeMs', String(Date.now()));
+    window.authSet('sessionId', 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
     if (photo) {
         window.authSet('userPhoto', photo);
     }
@@ -295,6 +297,8 @@ function handleLogin(event) {
         window.authSet('isLoggedIn', 'true');
         window.authSet('userRole', matched.role);
         window.authSet('username', matched.username);
+        window.authSet('loginTimeMs', String(Date.now()));
+        window.authSet('sessionId', 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
 
         // Generate a stable device ID tied to this device (not per-tab)
         // This persists across page loads and PWA restarts
@@ -355,6 +359,13 @@ function handleLogout(event) {
 
     document.getElementById('logout-cancel').addEventListener('click', closeModal);
     document.getElementById('logout-confirm').addEventListener('click', () => {
+        // Record explicit logout timestamp before clearing auth state
+        try {
+            if (typeof window._markSessionLoggedOut === 'function') {
+                window._markSessionLoggedOut('logout');
+            }
+        } catch (_) {}
+
         // Show smooth logout animation
         const modal = document.getElementById('logout-confirm-modal');
         if (modal) modal.remove();
@@ -387,6 +398,8 @@ function handleLogout(event) {
             window.authRemove('username');
             window.authRemove('userEmail');
             window.authRemove('userPhoto');
+            window.authRemove('loginTimeMs');
+            window.authRemove('sessionId');
             // Remove stable device ID so session tracker cleans up too
             localStorage.removeItem('auth_deviceId');
             try {

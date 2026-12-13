@@ -124,6 +124,20 @@ window._startGlobalEntriesListener();
     // Short unique tag (last 4 chars) for display
     const shortTag = deviceId.slice(-4).toUpperCase();
 
+    // Ensure a stable sessionId and loginTimeMs exist for this login session
+    let sessionId = (window.authGet && window.authGet('sessionId')) || '';
+    if (!sessionId) {
+        sessionId = 'sess_' + Date.now() + '_' + shortTag;
+        if (window.authSet) window.authSet('sessionId', sessionId);
+        else sessionStorage.setItem('sessionId', sessionId);
+    }
+    let loginTimeMs = Number((window.authGet && window.authGet('loginTimeMs')) || 0);
+    if (!loginTimeMs) {
+        loginTimeMs = Date.now();
+        if (window.authSet) window.authSet('loginTimeMs', String(loginTimeMs));
+        else sessionStorage.setItem('loginTimeMs', String(loginTimeMs));
+    }
+
     // Fetch approximate location from IP (no permission needed)
     async function fetchLocation() {
         try {
@@ -143,8 +157,11 @@ window._startGlobalEntriesListener();
         const email = (window.authGet && window.authGet('userEmail')) || '';
         const photoURL = (window.authGet && window.authGet('userPhoto')) || '';
         try {
+            const nowMs = Date.now();
+            const currentPage = window.location.pathname.split('/').pop() || 'index.html';
             await setDoc(doc(db, 'active_sessions', deviceId), {
                 deviceId,
+                sessionId,
                 shortTag,
                 username,
                 email,
@@ -154,10 +171,30 @@ window._startGlobalEntriesListener();
                 screenResolution: `${screen.width}x${screen.height}`,
                 windowSize: `${window.innerWidth}x${window.innerHeight}`,
                 location: sessionLocation,
+                loginTimeMs,
+                status: 'online',
                 lastSeen: serverTimestamp(),
-                lastSeenMs: Date.now(),
-                page: window.location.pathname.split('/').pop() || 'index.html'
+                lastSeenMs: nowMs,
+                page: currentPage
             });
+            await setDoc(doc(db, 'session_logs', sessionId), {
+                sessionId,
+                deviceId,
+                shortTag,
+                username,
+                email,
+                role,
+                userAgent: ua,
+                screenResolution: `${screen.width}x${screen.height}`,
+                windowSize: `${window.innerWidth}x${window.innerHeight}`,
+                location: sessionLocation,
+                loginTimeMs,
+                status: 'online',
+                lastSeen: serverTimestamp(),
+                lastSeenMs: nowMs,
+                logoutTimeMs: null,
+                page: currentPage
+            }, { merge: true });
             console.log('[Session] Heartbeat written for', deviceId);
 
             // Also keep user profile in Firestore 'users' collection
@@ -209,10 +246,19 @@ window._startGlobalEntriesListener();
 
                     // Confirmed gone â†’ admin revoked us
                     console.warn('[Session] Session revoked by admin. Logging out...');
+                    try {
+                        await setDoc(doc(db, 'session_logs', sessionId), {
+                            status: 'revoked',
+                            logoutTimeMs: Date.now(),
+                            logoutReason: 'admin_revoked'
+                        }, { merge: true });
+                    } catch (_) {}
                     if (window.authRemove) {
                         window.authRemove('isLoggedIn');
                         window.authRemove('userRole');
                         window.authRemove('username');
+                        window.authRemove('loginTimeMs');
+                        window.authRemove('sessionId');
                     } else {
                         sessionStorage.removeItem('isLoggedIn');
                         sessionStorage.removeItem('userRole');
@@ -274,6 +320,22 @@ window._startGlobalEntriesListener();
             }
         });
 
+        window._markSessionLoggedOut = async function(reason = 'logout') {
+            if (!db) return;
+            const nowMs = Date.now();
+            try {
+                await setDoc(doc(db, 'session_logs', sessionId), {
+                    status: reason === 'revoked' ? 'revoked' : 'logged_out',
+                    logoutTimeMs: nowMs,
+                    logoutReason: reason,
+                    lastSeenMs: nowMs
+                }, { merge: true });
+            } catch (_) {}
+            try {
+                await deleteDoc(doc(db, 'active_sessions', deviceId));
+            } catch (_) {}
+        };
+
         // Only clean up on explicit browser tab close (not PWA minimize)
         // pagehide with persisted=false means the page is truly being destroyed
         window.addEventListener('pagehide', (e) => {
@@ -281,6 +343,13 @@ window._startGlobalEntriesListener();
             // Only delete session if page is NOT being put in bfcache
             // and this is a real tab close (not PWA minimize/background)
             if (!e.persisted) {
+                try {
+                    setDoc(doc(db, 'session_logs', sessionId), {
+                        status: 'closed',
+                        logoutTimeMs: Date.now(),
+                        logoutReason: 'tab_closed'
+                    }, { merge: true }).catch(() => {});
+                } catch (_) {}
                 try { deleteDoc(doc(db, 'active_sessions', deviceId)).catch(() => {}); } catch (_) {}
             }
         });
