@@ -1693,6 +1693,8 @@
                     nanoseconds: 0
                 },
                 branch: localStorage.getItem('selected_branch') || 'Branch-1',
+                enteredBy: (window.authGet && window.authGet('username')) || sessionStorage.getItem('username') || 'Unknown',
+                enteredRole: (((window.authGet && window.authGet('userRole')) || sessionStorage.getItem('userRole') || 'user').toLowerCase() === 'admin') ? 'admin' : 'user',
                 resolved: false,
                 createdAt: new Date().toISOString()
             };
@@ -1797,6 +1799,8 @@
                     nanoseconds: 0
                 },
                 branch: localStorage.getItem('selected_branch') || 'Branch-1',
+                enteredBy: (window.authGet && window.authGet('username')) || sessionStorage.getItem('username') || 'Unknown',
+                enteredRole: (((window.authGet && window.authGet('userRole')) || sessionStorage.getItem('userRole') || 'user').toLowerCase() === 'admin') ? 'admin' : 'user',
                 pendingRefId: pendingId || '',
                 originalPendingId: pendingId || '',
                 createdAt: new Date().toISOString()

@@ -179,6 +179,13 @@ function applyDailyEntryDelta(tx, entrySnap, entryRef, delta, mode, onlineAccoun
 
 function buildDailyTxnRecord({ type, amount, mode, onlineAccount, referenceNo, note, remark, branch, date, tsSec, nowIso, extraFields }) {
     const isOnline = mode === 'ONLINE';
+    const actorName = (typeof localStorage !== 'undefined' && localStorage.getItem('auth_username'))
+        || (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('username'))
+        || 'Unknown';
+    const actorRoleRaw = String((typeof localStorage !== 'undefined' && localStorage.getItem('auth_userRole'))
+        || (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('userRole'))
+        || 'user').toLowerCase();
+    const actorRole = actorRoleRaw === 'admin' ? 'admin' : 'user';
     return {
         type,
         amount: round2(amount),
@@ -192,6 +199,8 @@ function buildDailyTxnRecord({ type, amount, mode, onlineAccount, referenceNo, n
         remark,
         ...(extraFields || {}),
         branch: branch || localStorage.getItem('selected_branch') || 'Branch-1',
+        enteredBy: actorName,
+        enteredRole: actorRole,
         date,
         timestamp: { seconds: tsSec, nanoseconds: 0 },
         createdAt: nowIso

@@ -11744,6 +11744,12 @@ if (submitBtn) {
                     customerName: capitalizeWords(txnNote.value.trim())
                 } : {}),
                 accountId: (['CASH_WITHDRAWAL', 'CASH_DEPOSIT'].includes(txnType.value)) ? (document.getElementById('txn-bank-select')?.options[document.getElementById('txn-bank-select')?.selectedIndex]?.getAttribute('data-account-id') || '') : '',
+                enteredBy: (editingTxnId && existingTxn?.enteredBy) ? existingTxn.enteredBy : ((window.authGet && window.authGet('username')) || sessionStorage.getItem('username') || 'Unknown'),
+                enteredRole: (editingTxnId && existingTxn?.enteredRole) ? existingTxn.enteredRole : ((((window.authGet && window.authGet('userRole')) || sessionStorage.getItem('userRole') || 'user').toLowerCase() === 'admin') ? 'admin' : 'user'),
+                ...(editingTxnId ? {
+                    updatedBy: (window.authGet && window.authGet('username')) || sessionStorage.getItem('username') || 'Unknown',
+                    updatedRole: (((window.authGet && window.authGet('userRole')) || sessionStorage.getItem('userRole') || 'user').toLowerCase() === 'admin') ? 'admin' : 'user'
+                } : {}),
                 date: (editingTxnId && txnEditDate && txnEditDate.value) ? txnEditDate.value : currentSelectedDate,
                 timestamp: (editingTxnId && txnEditDate && txnEditDate.value && txnEditTime && txnEditTime.value) ? { seconds: Math.floor(new Date(`${txnEditDate.value}T${txnEditTime.value}`).getTime() / 1000), nanoseconds: 0 } : (editingTxnId && editingTxnTimestamp ? editingTxnTimestamp : { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 })
             };
@@ -13208,8 +13214,10 @@ if (submitBtn) {
                     const amount = (txn.amount || '').toString();
                     const date = (txn.date || '').toLowerCase();
                     const provider = (txn.provider || '').toLowerCase();
+                    const enteredBy = (txn.enteredBy || '').toLowerCase();
+                    const enteredRole = (txn.enteredRole || '').toLowerCase();
 
-                    const fullText = `${bankName} ${note} ${remark} ${address} ${extraDetails} ${type} ${amount} ${date} ${provider}`;
+                    const fullText = `${bankName} ${note} ${remark} ${address} ${extraDetails} ${type} ${amount} ${date} ${provider} ${enteredBy} ${enteredRole}`;
                     return keywords.every(keyword => {
                         if (!isNaN(keyword) && keyword !== '') {
                             const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -13656,6 +13664,30 @@ if (submitBtn) {
                     </div>
                 </td>
                 <td class="px-1 py-1">
+                    <div class="flex flex-col gap-0.5 w-full min-w-[92px] max-w-[115px] mx-auto">
+                        ${(() => {
+                            const rawUser = txn.enteredBy || (safeType === 'GOLD_SIP' ? 'Auto System' : 'NA');
+                            const rawRole = String(txn.enteredRole || (safeType === 'GOLD_SIP' ? 'system' : '')).toLowerCase();
+                            const roleDisplay = rawRole === 'admin' ? 'Admin' : (rawRole === 'user' ? 'User' : (rawRole === 'system' ? 'System' : 'NA'));
+                            const roleClasses = rawRole === 'admin'
+                                ? 'bg-purple-50 dark:bg-purple-500/15 border-purple-200 dark:border-purple-500/30 text-purple-700 dark:text-purple-300'
+                                : (rawRole === 'user'
+                                    ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300'
+                                    : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/50 text-slate-400');
+                            const userDisplay = rawUser === 'NA' ? 'NA' : String(rawUser).replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+                            const safeTitle = String(userDisplay).replace(/"/g, '&quot;');
+                            return `
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]" title="${safeTitle}">
+                                    <span class="text-[10px] font-bold ${rawUser === 'NA' ? 'text-slate-400' : 'text-slate-700 dark:text-slate-200'} truncate w-full text-center">${userDisplay}</span>
+                                </div>
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md border w-full h-[22px] ${roleClasses}">
+                                    <span class="text-[9px] font-black uppercase tracking-wider truncate w-full text-center">${roleDisplay}</span>
+                                </div>
+                            `;
+                        })()}
+                    </div>
+                </td>
+                <td class="px-1 py-1">
                     <div class="flex flex-col gap-0.5 w-[66px] mx-auto opacity-100 lg:opacity-20 lg:group-hover:opacity-100 transition-opacity">
                         <button class="edit-txn-btn flex items-center justify-center px-1 py-0.5 rounded-md bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400 w-full h-[22px] hover:bg-blue-500 hover:text-white dark:hover:bg-blue-500 dark:hover:text-white transition-colors" data-id="${txn.id}">
                             <span class="text-[9px] font-black uppercase tracking-widest flex items-center gap-1"><span class="material-symbols-outlined text-[10px]">edit</span> Edit</span>
@@ -13689,12 +13721,13 @@ if (submitBtn) {
                     <td class="px-1.5 py-1.5 text-right font-black text-slate-400 text-[10px]" colspan="2">Starting Balance:</td>
                     <td class="px-1.5 py-1.5 text-right">
                         <div class="flex flex-col items-center justify-center gap-1 min-w-[100px]">
-                            <span class="text-[10px] font-black text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded border border-blue-500/20 w-full flex justify-between items-center bg-blue-50/50 dark:bg-blue-500/10">
-                                <span>${accLabel}: ₹${accOp.toLocaleString('en-IN')}</span>
-                            </span>
-                        </div>
-                    </td>
-                    <td class="px-1.5 py-1.5 text-center"><span class="material-symbols-outlined text-slate-300 text-sm">start</span></td>
+                                <span class="text-[10px] font-black text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded border border-blue-500/20 w-full flex justify-between items-center bg-blue-50/50 dark:bg-blue-500/10">
+                                    <span>${accLabel}: ₹${accOp.toLocaleString('en-IN')}</span>
+                                </span>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1"></td>
+                        <td class="px-1.5 py-1.5 text-center"><span class="material-symbols-outlined text-slate-300 text-sm">start</span></td>
                 `;
             } else {
                 opRow.innerHTML = `
@@ -13706,12 +13739,13 @@ if (submitBtn) {
                             <span class="text-[10px] font-black text-emerald-500/70 px-2 py-0.5 rounded border border-emerald-500/10 w-full flex justify-between items-center">
                                 <span>C: ₹${currentStartCash.toLocaleString('en-IN')}</span>
                             </span>
-                            <span class="text-[10px] font-black text-blue-500/70 px-2 py-0.5 rounded border border-blue-500/10 w-full flex justify-between items-center">
-                                <span>O: ₹${currentStartOnline.toLocaleString('en-IN')}</span>
-                            </span>
-                        </div>
-                    </td>
-                    <td class="px-1.5 py-1.5 text-center"><span class="material-symbols-outlined text-slate-300 text-sm">start</span></td>
+                                <span class="text-[10px] font-black text-blue-500/70 px-2 py-0.5 rounded border border-blue-500/10 w-full flex justify-between items-center">
+                                    <span>O: ₹${currentStartOnline.toLocaleString('en-IN')}</span>
+                                </span>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1"></td>
+                        <td class="px-1.5 py-1.5 text-center"><span class="material-symbols-outlined text-slate-300 text-sm">start</span></td>
                 `;
             }
             tableBody.appendChild(opRow);
@@ -14082,6 +14116,8 @@ if (submitBtn) {
                             extraDetails: '',
                             remainingAmount: 0,
                             bankName: '',
+                            enteredBy: 'Auto System',
+                            enteredRole: 'system',
                             date: todayStr,
                             timestamp: { seconds: Math.floor(new Date().setHours(0, 0, 0, 0) / 1000) + 60, nanoseconds: 0 }
                         };
@@ -15890,6 +15926,8 @@ if (submitBtn) {
                         }
                         rowObj[accNameExp + ' Balance (Rs)'] = balInfo.excelBal;
                         rowObj['Balance Change (Rs)'] = balInfo.excelDiff || 0;
+                        rowObj['User Name'] = txn.enteredBy || (txn.type === 'GOLD_SIP' ? 'Auto System' : '');
+                        rowObj['Role'] = txn.enteredRole ? String(txn.enteredRole).toUpperCase() : (txn.type === 'GOLD_SIP' ? 'SYSTEM' : '');
                         return rowObj;
                     } else {
                         const rowObj = {
@@ -15917,6 +15955,8 @@ if (submitBtn) {
                             rowObj['Online Balance (Rs)'] = balInfo.excelOnlineBal;
                             rowObj['Online Change (Rs)'] = balInfo.excelOnlineDiff || 0;
                         }
+                        rowObj['User Name'] = txn.enteredBy || (txn.type === 'GOLD_SIP' ? 'Auto System' : '');
+                        rowObj['Role'] = txn.enteredRole ? String(txn.enteredRole).toUpperCase() : (txn.type === 'GOLD_SIP' ? 'SYSTEM' : '');
                         return rowObj;
                     }
                 });
