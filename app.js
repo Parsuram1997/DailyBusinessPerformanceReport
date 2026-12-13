@@ -5943,16 +5943,73 @@ async function initReports() {
         return _accountsPromise;
     }
 
-    function getDailyTxns(forceRefresh = false) {
-        if (!forceRefresh && cachedDailyTxns) return Promise.resolve(cachedDailyTxns);
-        if (!_dailyTxnsPromise || forceRefresh) {
-            const dailyTxnCollection = collection(db, 'daily_transactions');
-            _dailyTxnsPromise = getDocs(dailyTxnCollection).then(snap => {
-                cachedDailyTxns = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                return cachedDailyTxns;
-            });
+    const _scopedDailyTxnsCache = new Map();
+    const _scopedDailyTxnsPromises = new Map();
+
+    function getDateBoundsForScope(mode) {
+        if (mode === 'date' && dateInput && dateInput.value) {
+            const d = dateInput.value.trim();
+            return { key: `date:${d}`, start: d, end: d, exact: d };
         }
-        return _dailyTxnsPromise;
+        if (mode === 'month' && monthSelect && monthSelect.value) {
+            const parts = monthSelect.value.trim().split(' ');
+            const mName = parts[0];
+            const yStr = parts[1];
+            const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+            const mIdx = monthNames.findIndex(n => n.toLowerCase() === String(mName || '').toLowerCase());
+            if (mIdx >= 0 && /^\d{4}$/.test(String(yStr || ''))) {
+                const mm = String(mIdx + 1).padStart(2, '0');
+                return { key: `month:${yStr}-${mm}`, start: `${yStr}-${mm}-01`, end: `${yStr}-${mm}-31` };
+            }
+        }
+        if (mode === 'year' && yearSelect && yearSelect.value) {
+            const m = String(yearSelect.value).match(/FY\s+(\d{4})-/i);
+            if (m) {
+                const startYear = parseInt(m[1], 10);
+                return { key: `year:${yearSelect.value}`, start: `${startYear}-04-01`, end: `${startYear + 1}-03-31` };
+            }
+        }
+        return { key: 'overall', start: null, end: null };
+    }
+
+    async function getDailyTxnsForScope(mode, forceRefresh = false) {
+        const bounds = getDateBoundsForScope(mode);
+        if (!forceRefresh && cachedDailyTxns && cachedDailyTxns.length > 0) {
+            if (!bounds.start) return cachedDailyTxns;
+            return cachedDailyTxns.filter(t => t.date && t.date >= bounds.start && t.date <= bounds.end);
+        }
+        if (!forceRefresh && _scopedDailyTxnsCache.has(bounds.key)) {
+            return _scopedDailyTxnsCache.get(bounds.key);
+        }
+        if (!forceRefresh && _scopedDailyTxnsPromises.has(bounds.key)) {
+            return _scopedDailyTxnsPromises.get(bounds.key);
+        }
+
+        const dailyTxnCollection = collection(db, 'daily_transactions');
+        let qRef = dailyTxnCollection;
+        if (bounds.exact) {
+            qRef = query(dailyTxnCollection, where('date', '==', bounds.exact));
+        } else if (bounds.start && bounds.end) {
+            qRef = query(dailyTxnCollection, where('date', '>=', bounds.start), where('date', '<=', bounds.end));
+        }
+
+        const p = getDocs(qRef).then(snap => {
+            const docs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            _scopedDailyTxnsCache.set(bounds.key, docs);
+            if (bounds.key === 'overall') cachedDailyTxns = docs;
+            _scopedDailyTxnsPromises.delete(bounds.key);
+            return docs;
+        }).catch(err => {
+            _scopedDailyTxnsPromises.delete(bounds.key);
+            throw err;
+        });
+
+        _scopedDailyTxnsPromises.set(bounds.key, p);
+        return p;
+    }
+
+    function getDailyTxns(forceRefresh = false) {
+        return getDailyTxnsForScope('overall', forceRefresh);
     }
 
     const tabs = document.querySelectorAll('.filter-tab');
@@ -6120,16 +6177,21 @@ async function initReports() {
         renderReport();
     }
 
+    let _reportRenderSeq = 0;
+
     async function renderReport() {
+        const renderSeq = ++_reportRenderSeq;
         const isPrivacyActive = localStorage.getItem('biz_hide_values') === null ? true : localStorage.getItem('biz_hide_values') === 'true';
         const divisor = isPrivacyActive ? 2 : 1;
 
-        const [entries, bankWithdrawals, bankAccounts, masterVillages] = await Promise.all([
+        const [entries, bankWithdrawals, bankAccounts, masterVillages, scopedDailyTxns] = await Promise.all([
             getEntries(),
             getWithdrawals(),
             getAccounts(),
-            loadVillages().catch(() => [])
+            loadVillages().catch(() => []),
+            getDailyTxnsForScope(currentMode).catch(() => [])
         ]);
+        if (renderSeq !== _reportRenderSeq) return;
         const masterVillageMap = new Map();
         (masterVillages || []).forEach(v => {
             masterVillageMap.set(String(v.id), v);
@@ -6151,6 +6213,8 @@ async function initReports() {
 
         console.log(`[Reports Debug] Mode: ${currentMode}, Query: "${term}", Total DB Entries: ${entries.length}`);
 
+        const scopeBounds = getDateBoundsForScope(currentMode);
+
         let filtered = entries.filter(e => {
             const desc = (e.description || '').toLowerCase();
             const cat = (e.category || '').toLowerCase();
@@ -6161,6 +6225,8 @@ async function initReports() {
             if (!matchesSearch) return false;
 
             if (currentMode === 'overall') return true;
+            if (scopeBounds.exact) return e.date === scopeBounds.exact;
+            if (scopeBounds.start && scopeBounds.end) return Boolean(e.date && e.date >= scopeBounds.start && e.date <= scopeBounds.end);
 
             const entryDate = new Date(e.date);
             if (isNaN(entryDate)) return false;
@@ -6188,6 +6254,8 @@ async function initReports() {
 
         const filterWithdrawals = (w) => {
             if (currentMode === 'overall') return true;
+            if (scopeBounds.exact) return w.date === scopeBounds.exact;
+            if (scopeBounds.start && scopeBounds.end) return Boolean(w.date && w.date >= scopeBounds.start && w.date <= scopeBounds.end);
             const wDate = new Date(w.date);
             if (isNaN(wDate)) return false;
 
@@ -6215,20 +6283,12 @@ async function initReports() {
             .filter(filterWithdrawals);
 
         // --- Daily Transaction Analytics Calculation ---
-        // Use already-loaded dailyTxns if ready; otherwise render Stage 1 KPIs immediately without blocking!
-        let dailyTxns = cachedDailyTxns ? [...cachedDailyTxns] : [];
-
-        // Apply same time filter as entries
-        if (currentMode === 'date' && dateInput) {
-            dailyTxns = dailyTxns.filter(t => t.date === dateInput.value);
-        } else if (currentMode === 'month' && monthSelect) {
-            const [selMonthName, selYearStr] = (monthSelect.value || '').split(' ');
-            dailyTxns = dailyTxns.filter(t => {
-                const d = new Date(t.date);
-                return d.toLocaleString('default', { month: 'long' }) === selMonthName && d.getFullYear().toString() === selYearStr;
-            });
-        } else if (currentMode === 'year' && yearSelect) {
-            dailyTxns = dailyTxns.filter(t => getFinancialYear(new Date(t.date)) === yearSelect.value);
+        // Scoped query only fetches active period (daily/month/FY) instead of downloading all 24k+ docs!
+        let dailyTxns = scopedDailyTxns ? [...scopedDailyTxns] : [];
+        if (scopeBounds.exact) {
+            dailyTxns = dailyTxns.filter(t => t.date === scopeBounds.exact);
+        } else if (scopeBounds.start && scopeBounds.end) {
+            dailyTxns = dailyTxns.filter(t => t.date && t.date >= scopeBounds.start && t.date <= scopeBounds.end);
         }
 
         const txnStats = dailyTxns.reduce((acc, t) => {
@@ -7454,14 +7514,13 @@ async function initReports() {
         renderReport();
     });
 
-    // Step 1: Try instant render from IndexedDB cache (~30ms) while refreshing live cloud data
-    const idbCached = await _reportsIdbGet('reports_snapshot_v1');
+    // Step 1: Try instant render from lightweight IndexedDB cache (no 24k+ dailyTxns blob)
+    const idbCached = await _reportsIdbGet('reports_snapshot_v2');
     if (idbCached && idbCached.entries && idbCached.entries.length > 0) {
         cachedEntries = idbCached.entries;
         cachedWithdrawals = idbCached.withdrawals || [];
         cachedAccounts = idbCached.accounts || [];
-        cachedDailyTxns = idbCached.dailyTxns || [];
-        console.log(`[Reports Perf] Instant cache hit: ${cachedEntries.length} entries, ${cachedDailyTxns.length} dailyTxns`);
+        console.log(`[Reports Perf] Instant cache hit: ${cachedEntries.length} entries`);
         await populateFilters();
         updateUI();
         await renderReport();
@@ -7469,8 +7528,7 @@ async function initReports() {
         updateUI();
     }
 
-    // Step 2: Reuse already-streaming global entries cache, fetch withdrawals & accounts in parallel FIRST
-    // (Do NOT fire heavy daily_transactions concurrently until entries arrive so Firestore WebChannel stays fast!)
+    // Step 2: Fetch entries, withdrawals, accounts, plus ONLY current scope dailyTxns (~50 docs for daily mode!)
     const freshEntriesP = (window._entriesCache && window._entriesCache.length > 0)
         ? Promise.resolve([...window._entriesCache])
         : (window._entriesFirstLoadPromise || getEntries(true));
@@ -7482,28 +7540,17 @@ async function initReports() {
     cachedWithdrawals = w;
     cachedAccounts = a;
 
-    // Stage 1: Render financial KPIs immediately on cold cache (~2s instead of 18s!)
-    if (!idbCached) {
-        await populateFilters();
-        await renderReport();
-    }
+    await populateFilters();
+    await getDailyTxnsForScope(currentMode, true).catch(() => []);
+    await renderReport();
 
-    // Stage 2: Now fetch daily_transactions without starving Stage 1, then update & cache full snapshot
-    getDailyTxns(true)
-        .then(async (d) => {
-            cachedDailyTxns = d;
-            if (idbCached) await populateFilters();
-            await renderReport();
-            await _reportsIdbSet('reports_snapshot_v1', {
-                entries: cachedEntries,
-                withdrawals: cachedWithdrawals,
-                accounts: cachedAccounts,
-                dailyTxns: d,
-                updatedAt: Date.now()
-            });
-            console.log(`[Reports Perf] Live cloud sync complete & cached (${d.length} dailyTxns).`);
-        })
-        .catch(err => console.error('[Reports Perf] Background sync error:', err));
+    _reportsIdbSet('reports_snapshot_v2', {
+        entries: cachedEntries,
+        withdrawals: cachedWithdrawals,
+        accounts: cachedAccounts,
+        updatedAt: Date.now()
+    }).catch(() => {});
+    console.log(`[Reports Perf] Live scoped sync complete (${currentMode}).`);
 }
 
 // --- Logic for Bank Withdrawals ---
