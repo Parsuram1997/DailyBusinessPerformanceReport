@@ -806,7 +806,7 @@ function renderCalendarTab(calculated) {
 
     const cellsHtml = [];
     for (let i = 0; i < firstWeekday; i++) {
-        cellsHtml.push(`<div class="rounded-[4px] aspect-square bg-slate-100/40 dark:bg-white/[0.02]"></div>`);
+        cellsHtml.push(`<div class="rounded-[4px] min-h-[82px] sm:min-h-[94px] bg-slate-100/40 dark:bg-white/[0.02]"></div>`);
     }
 
     metrics.dailyGrid.forEach(cell => {
@@ -832,15 +832,15 @@ function renderCalendarTab(calculated) {
 
         const todayRing = cell.isToday ? 'ring-2 ring-primary ring-offset-1 dark:ring-offset-[#140c20]' : '';
         cellsHtml.push(`
-            <button type="button" onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${escapeHtml(cell.date)}')" class="rounded-[4px] aspect-square border p-1 sm:p-2 flex flex-col justify-between text-left hover:scale-[1.02] hover:border-primary transition-all overflow-hidden ${cellTone} ${todayRing}">
+            <button type="button" onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${escapeHtml(cell.date)}')" class="rounded-[4px] min-h-[82px] sm:min-h-[94px] border p-1.5 sm:p-2 flex flex-col justify-between text-left hover:scale-[1.02] hover:border-primary transition-all ${cellTone} ${todayRing}">
                 <div class="flex items-center justify-between w-full">
                     <span class="text-[11px] sm:text-xs font-black leading-none">${cell.day}</span>
                     <span class="size-1.5 sm:size-2 rounded-full shrink-0 ${dotTone}"></span>
                 </div>
                 <div class="w-full min-w-0">
-                    <p class="sm:hidden text-[9px] font-black font-mono truncate leading-tight">${escapeHtml(balMobile)}</p>
-                    <p class="hidden sm:block text-xs font-black font-mono truncate leading-tight">${escapeHtml(balDesktop)}</p>
-                    ${cell.entry?.remarks ? `<p class="hidden sm:block text-[9px] opacity-75 truncate">${escapeHtml(cell.entry.remarks)}</p>` : ''}
+                    <p class="sm:hidden text-[9.5px] font-black font-mono break-all whitespace-normal leading-[1.15]">${escapeHtml(balMobile)}</p>
+                    <p class="hidden sm:block text-xs font-black font-mono break-words whitespace-normal leading-tight">${escapeHtml(balDesktop)}</p>
+                    ${cell.entry?.remarks ? `<p class="hidden sm:block text-[9px] opacity-75 truncate mt-0.5">${escapeHtml(cell.entry.remarks)}</p>` : ''}
                 </div>
             </button>
         `);
