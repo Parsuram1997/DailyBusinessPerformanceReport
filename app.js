@@ -6336,6 +6336,23 @@ async function initReports() {
     if (!reportContainer) return;
     const tableBody = document.getElementById('reports-table-body'); // Still kept as null if missing
 
+    const setReportsCenterLoading = (show, title = 'Loading Analytics', subtitle = 'Calculating report metrics & insights...') => {
+        const overlay = document.getElementById('reports-center-loading-overlay');
+        const titleEl = document.getElementById('reports-loading-title');
+        const subEl = document.getElementById('reports-loading-subtitle');
+        if (!overlay) return;
+        if (titleEl && title) titleEl.textContent = title;
+        if (subEl && subtitle) subEl.textContent = subtitle;
+        if (show) {
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        } else {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+    };
+    setReportsCenterLoading(true);
+
     let cachedEntries = null;
     let cachedWithdrawals = null;
     let cachedAccounts = null;
@@ -6610,8 +6627,12 @@ async function initReports() {
 
     let _reportRenderSeq = 0;
 
-    async function renderReport() {
+    async function renderReport({ showLoader = true } = {}) {
         const renderSeq = ++_reportRenderSeq;
+        if (showLoader) {
+            setReportsCenterLoading(true, 'Loading Analytics', 'Syncing report metrics & insights...');
+        }
+        try {
         const isPrivacyActive = localStorage.getItem('biz_hide_values') === null ? true : localStorage.getItem('biz_hide_values') === 'true';
         const divisor = isPrivacyActive ? 2 : 1;
 
@@ -7923,6 +7944,11 @@ async function initReports() {
         updateCard('recon-manual-income-card', `₹${Math.round(totalManualIncome / divisor).toLocaleString('en-IN')}`);
         updateCard('recon-system-income-card', `₹${Math.round(totalSysIncome / divisor).toLocaleString('en-IN')}`);
         updateCard('recon-income-diff-card', `${finalIncomeDiff > 0 ? '+' : ''}${Math.round(finalIncomeDiff / divisor).toLocaleString('en-IN')}`);
+        } finally {
+            if (renderSeq === _reportRenderSeq) {
+                setReportsCenterLoading(false);
+            }
+        }
     }
 
     function modeToTitle(mode) {
@@ -7933,55 +7959,65 @@ async function initReports() {
     }
 
     // Reactive Events
-    [searchInput, dateInput, monthSelect, yearSelect].forEach(el => {
+    [dateInput, monthSelect, yearSelect].forEach(el => {
         if (el) el.oninput = () => {
             updateNavLabel();
             renderReport();
         };
     });
-    if (btnApply) btnApply.onclick = renderReport;
+    if (searchInput) {
+        searchInput.oninput = () => renderReport({ showLoader: false });
+    }
+    if (btnApply) btnApply.onclick = () => renderReport();
 
     document.addEventListener('privacyModeChanged', () => {
-        renderReport();
+        renderReport({ showLoader: false });
     });
 
-    // Step 1: Try instant render from lightweight IndexedDB cache (no 24k+ dailyTxns blob)
-    const idbCached = await _reportsIdbGet('reports_snapshot_v2');
-    if (idbCached && idbCached.entries && idbCached.entries.length > 0) {
-        cachedEntries = idbCached.entries;
-        cachedWithdrawals = idbCached.withdrawals || [];
-        cachedAccounts = idbCached.accounts || [];
-        console.log(`[Reports Perf] Instant cache hit: ${cachedEntries.length} entries`);
+    try {
+        // Step 1: Try instant render from lightweight IndexedDB cache (no 24k+ dailyTxns blob)
+        const idbCached = await _reportsIdbGet('reports_snapshot_v2');
+        const hasInstantCache = Boolean(idbCached && idbCached.entries && idbCached.entries.length > 0);
+        if (hasInstantCache) {
+            cachedEntries = idbCached.entries;
+            cachedWithdrawals = idbCached.withdrawals || [];
+            cachedAccounts = idbCached.accounts || [];
+            console.log(`[Reports Perf] Instant cache hit: ${cachedEntries.length} entries`);
+            await populateFilters();
+            updateUI();
+            await renderReport({ showLoader: true });
+        } else {
+            updateUI();
+            setReportsCenterLoading(true, 'Loading Analytics', 'Fetching entries & scoped metrics...');
+        }
+
+        // Step 2: Fetch entries, withdrawals, accounts, plus ONLY current scope dailyTxns (~50 docs for daily mode!)
+        const freshEntriesP = (window._entriesCache && window._entriesCache.length > 0)
+            ? Promise.resolve([...window._entriesCache])
+            : (window._entriesFirstLoadPromise || getEntries(true));
+        const freshWithdrawalsP = getWithdrawals(true);
+        const freshAccountsP = getAccounts(true);
+
+        const [e, w, a] = await Promise.all([freshEntriesP, freshWithdrawalsP, freshAccountsP]);
+        cachedEntries = (e && e.length > 0) ? e : await getEntries(true);
+        cachedWithdrawals = w;
+        cachedAccounts = a;
+
         await populateFilters();
-        updateUI();
-        await renderReport();
-    } else {
-        updateUI();
+        await getDailyTxnsForScope(currentMode, true).catch(() => []);
+        await renderReport({ showLoader: !hasInstantCache });
+
+        _reportsIdbSet('reports_snapshot_v2', {
+            entries: cachedEntries,
+            withdrawals: cachedWithdrawals,
+            accounts: cachedAccounts,
+            updatedAt: Date.now()
+        }).catch(() => {});
+        console.log(`[Reports Perf] Live scoped sync complete (${currentMode}).`);
+    } catch (err) {
+        console.error('[Reports Init Error]', err);
+        setReportsCenterLoading(false);
     }
-
-    // Step 2: Fetch entries, withdrawals, accounts, plus ONLY current scope dailyTxns (~50 docs for daily mode!)
-    const freshEntriesP = (window._entriesCache && window._entriesCache.length > 0)
-        ? Promise.resolve([...window._entriesCache])
-        : (window._entriesFirstLoadPromise || getEntries(true));
-    const freshWithdrawalsP = getWithdrawals(true);
-    const freshAccountsP = getAccounts(true);
-
-    const [e, w, a] = await Promise.all([freshEntriesP, freshWithdrawalsP, freshAccountsP]);
-    cachedEntries = (e && e.length > 0) ? e : await getEntries(true);
-    cachedWithdrawals = w;
-    cachedAccounts = a;
-
-    await populateFilters();
-    await getDailyTxnsForScope(currentMode, true).catch(() => []);
-    await renderReport();
-
-    _reportsIdbSet('reports_snapshot_v2', {
-        entries: cachedEntries,
-        withdrawals: cachedWithdrawals,
-        accounts: cachedAccounts,
-        updatedAt: Date.now()
-    }).catch(() => {});
-    console.log(`[Reports Perf] Live scoped sync complete (${currentMode}).`);
 }
 
 // --- Logic for Bank Withdrawals ---
