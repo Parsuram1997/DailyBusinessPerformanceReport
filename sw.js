@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v225'; // Allow + Add New Customer on Credit Given without Customer Not Found error
+const CACHE_NAME = 'biz-report-v226'; // Add centralized Village Master Management, searchable Village dropdown, and Village ID analytics grouping
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -29,6 +29,7 @@ const ASSETS_TO_CACHE = [
   './mab-engine.js',
   './mab-db.js',
   './mab-app.js',
+  './village-master.js',
   './quick-note-code.html',
   './img-to-pdf.html',
   './passport-tool.html',

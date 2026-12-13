@@ -18,6 +18,17 @@ import {
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
 
+import {
+    normalizeVillageName,
+    formatVillageTitleCase,
+    loadVillages,
+    getCachedVillages,
+    subscribeVillages,
+    openVillageModal,
+    initVillageMasterSettings,
+    escapeHtml as escapeVillageHtml
+} from './village-master.js';
+
 // Global Dashboard State for Real-Time listeners and Charts
 window.db = db;
 window.collection = collection;
@@ -4140,6 +4151,8 @@ async function initSettings() {
     const isSettings = document.querySelector('h3') && document.querySelector('h3').innerText.includes('App Settings');
     if (!isSettings) return;
 
+    initVillageMasterSettings().catch(err => console.error('[Settings] VillageMaster init failed:', err));
+
     const btnExport = document.getElementById('btn-export');
     const fileImport = document.getElementById('file-import');
     const btnImportTrigger = document.getElementById('btn-import-trigger');
@@ -6111,11 +6124,25 @@ async function initReports() {
         const isPrivacyActive = localStorage.getItem('biz_hide_values') === null ? true : localStorage.getItem('biz_hide_values') === 'true';
         const divisor = isPrivacyActive ? 2 : 1;
 
-        const [entries, bankWithdrawals, bankAccounts] = await Promise.all([
+        const [entries, bankWithdrawals, bankAccounts, masterVillages] = await Promise.all([
             getEntries(),
             getWithdrawals(),
-            getAccounts()
+            getAccounts(),
+            loadVillages().catch(() => [])
         ]);
+        const masterVillageMap = new Map();
+        (masterVillages || []).forEach(v => {
+            masterVillageMap.set(String(v.id), v);
+        });
+        const resolveMasterVillage = (vid) => {
+            let cur = masterVillageMap.get(String(vid || ''));
+            let hops = 0;
+            while (cur && cur.mergedIntoId && masterVillageMap.has(String(cur.mergedIntoId)) && hops < 5) {
+                cur = masterVillageMap.get(String(cur.mergedIntoId));
+                hops++;
+            }
+            return cur || null;
+        };
         const activeAccountIds = new Set(bankAccounts.map(a => String(a.id)));
 
         const searchInput = document.getElementById('report-search');
@@ -6847,49 +6874,57 @@ async function initReports() {
             }
         }
 
-        // Render Top Villages Table
+        // Render Top Villages Table (grouped by unique Village ID for Master villages, preserving historical unlinked addresses)
         const topVillagesBody = document.getElementById('top-villages-body');
         if (topVillagesBody) {
             const villageCounts = {};
             dailyTxns.forEach(t => {
-                if (t.address && t.address.trim() !== '') {
-                    // Normalize the address string to group effectively
-                    const raw = t.address.trim().toLowerCase();
-                    const words = raw.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1));
-                    const normalized = words.join(' ');
-                    
-                    const amt = parseFloat(t.amount) || 0;
-                    const chg = parseFloat(t.charges) || 0;
+                const hasVid = Boolean(t.villageId && String(t.villageId).trim() !== '');
+                const hasAddr = Boolean(t.address && String(t.address).trim() !== '');
+                if (!hasVid && !hasAddr) return;
 
-                    if (!villageCounts[normalized]) {
-                        villageCounts[normalized] = { 
-                            count: 0, 
-                            volume: 0, 
-                            fees: 0,
-                            aepsCount: 0,
-                            matmCount: 0,
-                            depositCount: 0,
-                            withdrawCount: 0
-                        };
-                    }
-                    villageCounts[normalized].count++;
-                    villageCounts[normalized].volume += amt;
-                    villageCounts[normalized].fees += chg;
-
-                    if (t.type === 'AEPS') villageCounts[normalized].aepsCount++;
-                    else if (t.type === 'MATM') villageCounts[normalized].matmCount++;
-                    else if (['DEPOSIT', 'AADHAAR_DEPOSIT', 'FREE_DEPOSIT'].includes(t.type)) villageCounts[normalized].depositCount++;
-                    else if (['WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL'].includes(t.type)) villageCounts[normalized].withdrawCount++;
+                let groupKey = '';
+                let displayName = '';
+                if (hasVid) {
+                    const resolved = resolveMasterVillage(t.villageId);
+                    groupKey = `vid:${resolved ? resolved.id : String(t.villageId).trim()}`;
+                    displayName = resolved ? resolved.name : formatVillageTitleCase(t.address || 'Unknown Village');
+                } else {
+                    const norm = normalizeVillageName(t.address);
+                    if (!norm) return;
+                    groupKey = `addr:${norm}`;
+                    displayName = formatVillageTitleCase(t.address);
                 }
+
+                const amt = parseFloat(t.amount) || 0;
+                const chg = parseFloat(t.charges) || 0;
+
+                if (!villageCounts[groupKey]) {
+                    villageCounts[groupKey] = {
+                        name: displayName,
+                        count: 0,
+                        volume: 0,
+                        fees: 0,
+                        aepsCount: 0,
+                        matmCount: 0,
+                        depositCount: 0,
+                        withdrawCount: 0
+                    };
+                }
+                villageCounts[groupKey].count++;
+                villageCounts[groupKey].volume += amt;
+                villageCounts[groupKey].fees += chg;
+
+                if (t.type === 'AEPS') villageCounts[groupKey].aepsCount++;
+                else if (t.type === 'MATM') villageCounts[groupKey].matmCount++;
+                else if (['DEPOSIT', 'AADHAAR_DEPOSIT', 'FREE_DEPOSIT'].includes(t.type)) villageCounts[groupKey].depositCount++;
+                else if (['WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL'].includes(t.type)) villageCounts[groupKey].withdrawCount++;
             });
             // Calculate total customers across all valid villages
             const totalValidCustomers = Object.values(villageCounts).reduce((sum, v) => sum + v.count, 0);
 
             // Sort to array
-            const allVillages = Object.keys(villageCounts).map(v => ({
-                name: v,
-                ...villageCounts[v]
-            })).sort((a, b) => b.count - a.count);
+            const allVillages = Object.values(villageCounts).sort((a, b) => b.count - a.count);
             
             const top20 = allVillages.slice(0, 20);
             const remaining = allVillages.slice(20);
@@ -6984,12 +7019,12 @@ async function initReports() {
                     const nameWords = rawName.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1));
                     const normalizedName = nameWords.join(' ');
                     
-                    // Normalize the address/village
-                    const rawAddress = (t.address || '').trim().toLowerCase();
-                    const addressWords = rawAddress.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1));
-                    const normalizedAddress = addressWords.join(' ');
-                    
-                    const key = `${normalizedName} | ${normalizedAddress}`;
+                    // Resolve Village Master name via villageId first, preserving historical raw address
+                    const resolvedVillage = t.villageId ? resolveMasterVillage(t.villageId) : null;
+                    const normalizedAddress = resolvedVillage ? resolvedVillage.name : formatVillageTitleCase(t.address || '');
+                    const villageKeyPart = resolvedVillage ? `vid:${resolvedVillage.id}` : normalizeVillageName(t.address || '');
+
+                    const key = `${normalizedName} | ${villageKeyPart}`;
                     
                     const amt = parseFloat(t.amount) || 0;
                     const chg = parseFloat(t.charges) || 0;
@@ -8627,10 +8662,265 @@ async function initDailyTxn() {
     const txnRemaining = document.getElementById('txn-remaining');
     const remainingContainer = document.getElementById('remaining-field-container');
     const txnType = document.getElementById('txn-type');
+    // --- Searchable Village Master Dropdown for Transaction Entry ---
+    let _activeMasterVillages = [];
+    let _villageDropdownHighlightIdx = -1;
+    let _isVillageModalOpening = false;
+
+    const selectVillageInForm = (village) => {
+        if (!village) return;
+        if (txnVillageId) txnVillageId.value = village.id || '';
+        if (txnAddress) txnAddress.value = village.name || '';
+        if (customVillageSearch) {
+            customVillageSearch.value = village.name || '';
+            customVillageSearch.classList.remove('border-rose-500', 'ring-2', 'ring-rose-500');
+        }
+        if (customVillageSelectedBox) {
+            customVillageSelectedBox.classList.remove('border-rose-500', 'ring-2', 'ring-rose-500');
+        }
+    };
+
+    const closeVillageDropdown = ({ commitExactOrRevert = true } = {}) => {
+        if (customVillageDropdown) customVillageDropdown.classList.add('hidden');
+        if (customVillageArrow) customVillageArrow.classList.remove('rotate-180');
+        _villageDropdownHighlightIdx = -1;
+        if (!commitExactOrRevert || !customVillageSearch) return;
+
+        const typed = customVillageSearch.value.trim();
+        if (!typed) {
+            if (txnAddress) txnAddress.value = '';
+            if (txnVillageId) txnVillageId.value = '';
+            return;
+        }
+        // Check if already selected and matches
+        if (txnVillageId && txnVillageId.value && txnAddress && normalizeVillageName(txnAddress.value) === normalizeVillageName(typed)) {
+            customVillageSearch.value = txnAddress.value;
+            return;
+        }
+        // Try exact match in active master villages
+        const exact = _activeMasterVillages.find(v => normalizeVillageName(v.name) === normalizeVillageName(typed));
+        if (exact) {
+            selectVillageInForm(exact);
+            return;
+        }
+        // Preserve unlinked legacy address only when editing a historical transaction without villageId
+        if (editingTxnId && txnVillageId && !txnVillageId.value && txnAddress && normalizeVillageName(txnAddress.value) === normalizeVillageName(typed)) {
+            return;
+        }
+        // Otherwise revert display back to valid selected value (or empty)
+        customVillageSearch.value = (txnAddress && txnAddress.value) ? txnAddress.value : '';
+    };
+
+    const renderVillageDropdownItems = (filterText = '') => {
+        if (!customVillageList) return;
+        const term = normalizeVillageName(filterText);
+        const filtered = term
+            ? _activeMasterVillages.filter(v => {
+                const hay = [v.name, v.gramPanchayat, v.district, v.pinCode].filter(Boolean).join(' ').toLowerCase();
+                return hay.includes(term);
+            })
+            : _activeMasterVillages;
+
+        customVillageList.innerHTML = '';
+        if (filtered.length === 0) {
+            const emptyDiv = document.createElement('div');
+            emptyDiv.className = 'px-3 py-3 text-center text-xs text-slate-400 font-medium';
+            emptyDiv.textContent = _activeMasterVillages.length === 0
+                ? 'No villages added yet. Click "+ Add New Village" below.'
+                : `No match for "${filterText.trim()}". Use "+ Add New Village" below.`;
+            customVillageList.appendChild(emptyDiv);
+            _villageDropdownHighlightIdx = -1;
+            return;
+        }
+
+        filtered.forEach((v, idx) => {
+            const isSelected = txnVillageId && String(txnVillageId.value) === String(v.id);
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.dataset.villageId = v.id;
+            const metaParts = [v.gramPanchayat, v.district, v.pinCode].filter(Boolean);
+            const metaStr = metaParts.join(' · ');
+            item.className = `w-full px-3 py-2 text-left transition-colors flex items-center justify-between gap-2 ${
+                idx === _villageDropdownHighlightIdx
+                    ? 'bg-primary/15 text-primary dark:text-purple-200'
+                    : (isSelected ? 'bg-primary/10 text-primary dark:text-purple-300' : 'hover:bg-primary/10 text-slate-800 dark:text-slate-100')
+            }`;
+            item.innerHTML = `
+                <div class="min-w-0 flex-1">
+                    <div class="text-xs font-bold truncate">${escapeVillageHtml(v.name)}</div>
+                    ${metaStr ? `<div class="text-[10px] text-slate-400 truncate">${escapeVillageHtml(metaStr)}</div>` : ''}
+                </div>
+                ${isSelected ? '<span class="material-symbols-outlined text-sm text-primary shrink-0">check_circle</span>' : ''}
+            `;
+            item.onmousedown = (e) => {
+                e.preventDefault();
+                selectVillageInForm(v);
+                closeVillageDropdown({ commitExactOrRevert: false });
+            };
+            customVillageList.appendChild(item);
+        });
+    };
+
+    const openVillageDropdown = () => {
+        if (!customVillageDropdown || (customVillageSearch && customVillageSearch.disabled)) return;
+        const currentIsValid = txnVillageId && txnVillageId.value && txnAddress && normalizeVillageName(customVillageSearch?.value) === normalizeVillageName(txnAddress.value);
+        renderVillageDropdownItems(currentIsValid ? '' : (customVillageSearch?.value || ''));
+        customVillageDropdown.classList.remove('hidden');
+        if (customVillageArrow) customVillageArrow.classList.add('rotate-180');
+    };
+
+    if (customVillageSelectedBox && customVillageSearch) {
+        customVillageSelectedBox.onclick = (e) => {
+            if (customVillageSearch.disabled) return;
+            if (e.target === customVillageSearch) {
+                if (customVillageDropdown && customVillageDropdown.classList.contains('hidden')) openVillageDropdown();
+                return;
+            }
+            if (customVillageDropdown && customVillageDropdown.classList.contains('hidden')) {
+                customVillageSearch.focus();
+                openVillageDropdown();
+            } else {
+                closeVillageDropdown();
+            }
+        };
+
+        customVillageSearch.onfocus = () => {
+            if (customVillageSearch.disabled) return;
+            customVillageSearch.select();
+            openVillageDropdown();
+        };
+
+        customVillageSearch.oninput = (e) => {
+            _villageDropdownHighlightIdx = 0;
+            renderVillageDropdownItems(e.target.value);
+            if (customVillageDropdown && customVillageDropdown.classList.contains('hidden')) {
+                customVillageDropdown.classList.remove('hidden');
+                if (customVillageArrow) customVillageArrow.classList.add('rotate-180');
+            }
+        };
+
+        customVillageSearch.onkeydown = (e) => {
+            if (!customVillageDropdown || customVillageDropdown.classList.contains('hidden')) {
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    openVillageDropdown();
+                }
+                return;
+            }
+            const itemBtns = customVillageList ? Array.from(customVillageList.querySelectorAll('button[data-village-id]')) : [];
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (itemBtns.length > 0) {
+                    _villageDropdownHighlightIdx = (_villageDropdownHighlightIdx + 1) % itemBtns.length;
+                    renderVillageDropdownItems(customVillageSearch.value);
+                    const targetEl = customVillageList.querySelectorAll('button[data-village-id]')[_villageDropdownHighlightIdx];
+                    if (targetEl) targetEl.scrollIntoView({ block: 'nearest' });
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (itemBtns.length > 0) {
+                    _villageDropdownHighlightIdx = (_villageDropdownHighlightIdx <= 0 ? itemBtns.length - 1 : _villageDropdownHighlightIdx - 1);
+                    renderVillageDropdownItems(customVillageSearch.value);
+                    const targetEl = customVillageList.querySelectorAll('button[data-village-id]')[_villageDropdownHighlightIdx];
+                    if (targetEl) targetEl.scrollIntoView({ block: 'nearest' });
+                }
+            } else if (e.key === 'Enter') {
+                if (_villageDropdownHighlightIdx >= 0 && itemBtns[_villageDropdownHighlightIdx]) {
+                    e.preventDefault();
+                    const vid = itemBtns[_villageDropdownHighlightIdx].dataset.villageId;
+                    const chosen = _activeMasterVillages.find(v => String(v.id) === String(vid));
+                    if (chosen) {
+                        selectVillageInForm(chosen);
+                        closeVillageDropdown({ commitExactOrRevert: false });
+                    }
+                }
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closeVillageDropdown();
+            }
+        };
+
+        customVillageSearch.onblur = () => {
+            setTimeout(() => {
+                if (!_isVillageModalOpening) {
+                    closeVillageDropdown({ commitExactOrRevert: true });
+                }
+            }, 180);
+        };
+    }
+
+    if (customVillageAddNewBtn) {
+        const triggerAddVillage = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            _isVillageModalOpening = true;
+            const rawSearch = customVillageSearch ? customVillageSearch.value.trim() : '';
+            const currentSelectedName = txnAddress ? txnAddress.value.trim() : '';
+            const seedName = (rawSearch && normalizeVillageName(rawSearch) !== normalizeVillageName(currentSelectedName)) ? rawSearch : '';
+            closeVillageDropdown({ commitExactOrRevert: false });
+
+            openVillageModal({
+                mode: 'add',
+                initialName: seedName,
+                onSuccess: (createdVillage) => {
+                    _isVillageModalOpening = false;
+                    if (createdVillage) {
+                        selectVillageInForm(createdVillage);
+                        // Keep focus flow moving forward cleanly
+                        setTimeout(() => {
+                            if (txnLoanCompany && !loanCompanyFieldContainer?.classList.contains('hidden')) {
+                                txnLoanCompany.focus();
+                            } else if (txnConditional && !conditionalContainer?.classList.contains('hidden')) {
+                                txnConditional.focus();
+                            } else if (txnCharges && !chargesFieldContainer?.classList.contains('hidden')) {
+                                txnCharges.focus();
+                            }
+                        }, 50);
+                    }
+                }
+            });
+
+            // Reset opening flag if modal is dismissed without save
+            const modalCancel = document.getElementById('vm-modal-cancel');
+            const modalClose = document.getElementById('vm-modal-close');
+            const modalBackdrop = document.getElementById('vm-modal-backdrop');
+            [modalCancel, modalClose, modalBackdrop].forEach(btn => {
+                if (btn) {
+                    btn.addEventListener('click', () => { _isVillageModalOpening = false; }, { once: true });
+                }
+            });
+        };
+        customVillageAddNewBtn.onmousedown = triggerAddVillage;
+        customVillageAddNewBtn.onclick = triggerAddVillage;
+    }
+
+    subscribeVillages((allVillages) => {
+        _activeMasterVillages = (allVillages || []).filter(v => v.active !== false && !v.mergedIntoId);
+        // Keep currently selected village name synced if edited/renamed in Village Master
+        if (txnVillageId && txnVillageId.value) {
+            const match = (allVillages || []).find(v => String(v.id) === String(txnVillageId.value));
+            if (match && txnAddress && customVillageSearch) {
+                txnAddress.value = match.name;
+                customVillageSearch.value = match.name;
+            }
+        }
+        if (customVillageDropdown && !customVillageDropdown.classList.contains('hidden')) {
+            renderVillageDropdownItems(customVillageSearch ? customVillageSearch.value : '');
+        }
+    });
+
     const txnNote = document.getElementById('txn-note');
     const txnRemark = document.getElementById('txn-remark');
     const txnExpenseType = document.getElementById('txn-expense-type');
     const txnAddress = document.getElementById('txn-address');
+    const txnVillageId = document.getElementById('txn-village-id');
+    const customVillageContainer = document.getElementById('custom-village-select-container');
+    const customVillageSelectedBox = document.getElementById('custom-village-selected-box');
+    const customVillageSearch = document.getElementById('custom-village-search');
+    const customVillageArrow = document.getElementById('custom-village-arrow');
+    const customVillageDropdown = document.getElementById('custom-village-dropdown');
+    const customVillageList = document.getElementById('custom-village-list');
+    const customVillageAddNewBtn = document.getElementById('custom-village-add-new-btn');
     const txnLoanCompany = document.getElementById('txn-loan-company');
     const txnCharges = document.getElementById('txn-charges');
     const txnChargesType = document.getElementById('txn-charges-type');
@@ -9238,6 +9528,13 @@ async function initDailyTxn() {
             txnCreditCustomerSelect.value = '';
             txnCreditCustomerSelect.classList.add('hidden');
         }
+        if (txnAddress) txnAddress.value = '';
+        if (txnVillageId) txnVillageId.value = '';
+        if (customVillageSearch) {
+            customVillageSearch.value = '';
+            customVillageSearch.disabled = false;
+        }
+        if (customVillageDropdown) customVillageDropdown.classList.add('hidden');
         if (editDateContainer) editDateContainer.classList.add('hidden');
         if (editTimeContainer) editTimeContainer.classList.add('hidden');
         txnType.value = 'AEPS';
@@ -9321,6 +9618,7 @@ if (submitBtn) {
         txnAmount.title = lockEmiAmt ? 'EMI principal/interest split is managed in Manage EMI; edit Cash/Online, Date & Note here.' : '';
         txnNote.disabled = (isChargesOnly && txnType.value !== 'OTHER_INCOME') || (isSimplified && !isLoanRepayment) || isAmountOnly || isDamagedRecovery || isCashMovement;
         txnAddress.disabled = isChargesOnly || (isSimplified && !isLoanRepayment) || isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked;
+        if (customVillageSearch) customVillageSearch.disabled = Boolean(txnAddress.disabled);
         txnConditional.disabled = isChargesOnly || isSimplified || isAmountOnly || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked;
         if (txnLoanCompany) txnLoanCompany.disabled = !isLoanRepayment;
 
@@ -9499,7 +9797,11 @@ if (submitBtn) {
             if (isChargesOnly) txnAmount.value = '';
             if (isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement) txnCharges.value = '';
             if (!isNoteAndAmount && !isCredit && txnType.value !== 'OTHER_INCOME' && !isDamagedRecovery && !isPending && !isEmiLinked && !isLoanRepayment) txnNote.value = '';
-            if (!isLoanRepayment) txnAddress.value = '';
+            if (!isLoanRepayment) {
+                txnAddress.value = '';
+                if (txnVillageId) txnVillageId.value = '';
+                if (customVillageSearch) customVillageSearch.value = '';
+            }
             if (!isLoanRepayment && txnLoanCompany) txnLoanCompany.value = '';
             txnConditional.value = '';
         } else {
@@ -9540,8 +9842,14 @@ if (submitBtn) {
                 if (txnRemark) txnRemark.value = '';
             }
             if (addressFieldContainer) {
-                if (['ONLINE_WORK', 'ELECTRICITY_BILL', 'PAN_CARD'].includes(txnType.value)) addressFieldContainer.classList.add('hidden');
-                else addressFieldContainer.classList.remove('hidden');
+                if (['ONLINE_WORK', 'ELECTRICITY_BILL', 'PAN_CARD'].includes(txnType.value)) {
+                    addressFieldContainer.classList.add('hidden');
+                    if (txnAddress) txnAddress.value = '';
+                    if (txnVillageId) txnVillageId.value = '';
+                    if (customVillageSearch) customVillageSearch.value = '';
+                } else {
+                    addressFieldContainer.classList.remove('hidden');
+                }
             }
             if (loanCompanyFieldContainer) {
                 loanCompanyFieldContainer.classList.add('hidden');
@@ -9992,6 +10300,7 @@ if (submitBtn) {
         if (txnExpenseType) txnExpenseType.tabIndex = 4;
         if (txnRemark) txnRemark.tabIndex = 4;
         if (txnAddress) txnAddress.tabIndex = 5;
+        if (customVillageSearch) customVillageSearch.tabIndex = 5;
         if (txnLoanCompany) txnLoanCompany.tabIndex = 6;
         if (txnConditional) txnConditional.tabIndex = 6;
         if (txnLaminationSize) txnLaminationSize.tabIndex = 6;
@@ -10214,8 +10523,9 @@ if (submitBtn) {
         const addressContainer = document.getElementById('address-field-container');
         if (addressContainer && !addressContainer.classList.contains('hidden') && !isLegacyLoanRepayEdit) {
             const txnAddress = document.getElementById('txn-address');
+            const customVillageSearchEl = document.getElementById('custom-village-search');
             if (txnAddress && !txnAddress.value.trim()) {
-                return { valid: false, element: txnAddress, message: 'Please enter Address / City / Village' };
+                return { valid: false, element: customVillageSearchEl || txnAddress, message: 'Please select Village / Address or + Add New Village' };
             }
         }
 
@@ -10625,6 +10935,7 @@ if (submitBtn) {
                 note: isEmiTxnSave ? (txnNote.value.trim() || existingTxn?.note || '') : (txnType.value === 'GOLD_SIP' ? (existingTxn?.note || 'Auto Daily Deduction') : ((txnType.value === 'DAILY_EXPENSE' || txnType.value === 'CSP_SUBSCRIPTION') ? (txnExpenseType.value || (txnType.value === 'CSP_SUBSCRIPTION' ? 'CSP SUBSCRIPTION' : 'Daily Expense')) : capitalizeWords(txnNote.value.trim()))),
                 remark: isEmiTxnSave ? (txnRemark ? txnRemark.value.trim() : (existingTxn?.remark || '')) : (txnRemark ? capitalizeWords(txnRemark.value.trim()) : ''),
                 address: capitalizeWords(txnAddress.value.trim()),
+                villageId: (!isEmiTxnSave && addressFieldContainer && !addressFieldContainer.classList.contains('hidden')) ? (txnVillageId ? txnVillageId.value.trim() : '') : (existingTxn?.villageId || ''),
                 loanCompany: (txnType.value === 'LOAN_REPAYMENT' && txnLoanCompany) ? capitalizeWords(txnLoanCompany.value.trim()) : '',
                 extraDetails: isEmiTxnSave ? (existingTxn?.extraDetails || '') : ((['AEPS', 'MATM', 'DEPOSIT', 'WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'QR_WITHDRAWAL', 'AADHAAR_DEPOSIT', 'AADHAAR_PAY', 'OPEN_ACCOUNT'].includes(txnType.value)) ? txnConditional.value.trim() : ''),
                 accountNumber: document.getElementById('txn-acc-number') ? document.getElementById('txn-acc-number').value.trim() : '',
@@ -12787,6 +13098,16 @@ if (submitBtn) {
                         }
                     }
                     if (txnAddress) txnAddress.value = txn.address || '';
+                    if (txnVillageId) txnVillageId.value = txn.villageId || '';
+                    if (customVillageSearch) {
+                        const masterMatch = txn.villageId ? _activeMasterVillages.find(v => String(v.id) === String(txn.villageId)) : null;
+                        if (masterMatch) {
+                            customVillageSearch.value = masterMatch.name;
+                            if (txnAddress) txnAddress.value = masterMatch.name;
+                        } else {
+                            customVillageSearch.value = txn.address || '';
+                        }
+                    }
                     if (txnLoanCompany) txnLoanCompany.value = txn.loanCompany || '';
                     if (txnConditional) txnConditional.value = txn.extraDetails || '';
                     const editAccNumber = document.getElementById('txn-acc-number');
