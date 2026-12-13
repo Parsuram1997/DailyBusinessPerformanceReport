@@ -1330,8 +1330,6 @@ function initEvents() {
     document.getElementById('mab-refresh-btn')?.addEventListener('click', () => loadMabData(true));
     document.getElementById('mab-export-excel-btn')?.addEventListener('click', exportMonthlyExcel);
     document.getElementById('mab-export-pdf-btn')?.addEventListener('click', exportMonthlyPDF);
-    document.getElementById('mab-rep-excel-btn')?.addEventListener('click', exportMonthlyExcel);
-    document.getElementById('mab-rep-pdf-btn')?.addEventListener('click', exportMonthlyPDF);
 
     document.getElementById('mab-toggle-alerts-btn')?.addEventListener('click', () => {
         state.alertsExpanded = !state.alertsExpanded;

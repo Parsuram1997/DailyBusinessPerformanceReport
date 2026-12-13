@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v202'; // Split Manage MAB Overview and Account Cards into separate tabs
+const CACHE_NAME = 'biz-report-v203'; // Remove redundant reports header card from Manage MAB
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
