@@ -2480,8 +2480,11 @@ async function initAddEntry() {
             return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         };
 
+        const getOtherBalanceKey = (dateStr) => `mab_other_account_${dateStr}`;
+
         const recalcMabClosingSum = () => {
             const inputs = Array.from(mabAccountsListEl.querySelectorAll('input[data-mab-acc-id]'));
+            const otherInput = document.getElementById('mab-closing-other-account-input');
             let sum = 0;
             let filled = 0;
             inputs.forEach(inp => {
@@ -2494,8 +2497,21 @@ async function initAddEntry() {
                     filled += 1;
                 }
             });
+            let hasOther = false;
+            if (otherInput) {
+                const otherRaw = String(otherInput.value ?? '').trim();
+                if (otherRaw !== '') {
+                    hasOther = true;
+                    const otherNum = Number(otherRaw);
+                    if (Number.isFinite(otherNum) && otherNum >= 0) {
+                        sum += otherNum;
+                    }
+                }
+            }
             const roundedSum = Math.round(sum * 100) / 100;
-            if (mabFilledCountEl) mabFilledCountEl.textContent = `${filled} / ${inputs.length}`;
+            if (mabFilledCountEl) {
+                mabFilledCountEl.textContent = hasOther ? `${filled} / ${inputs.length} + Other` : `${filled} / ${inputs.length}`;
+            }
             if (mabTotalDisplayEl) mabTotalDisplayEl.textContent = formatCurrency(roundedSum);
 
             const expectedP1El = document.getElementById('expected-online_p1');
@@ -2511,7 +2527,7 @@ async function initAddEntry() {
                     ? 'font-black text-emerald-500'
                     : (diff < 0 ? 'font-black text-rose-500' : 'font-black text-slate-400');
             }
-            return { sum: roundedSum, filled, totalCount: inputs.length };
+            return { sum: roundedSum, filled, totalCount: inputs.length, hasOther };
         };
 
         const closeMabModal = () => {
@@ -2523,42 +2539,77 @@ async function initAddEntry() {
             }, 250);
         };
 
-        const renderMabAccountRows = (accounts, existingMap) => {
-            if (!accounts.length) {
-                mabAccountsListEl.innerHTML = `
-                    <div class="text-center py-8 px-4 rounded-2xl border border-dashed border-primary/25 bg-primary/5">
-                        <span class="material-symbols-outlined text-3xl text-primary/60 mb-2">account_balance</span>
+        const renderMabAccountRows = (accounts, existingMap, dateStr) => {
+            let otherSavedVal = '';
+            try {
+                otherSavedVal = localStorage.getItem(getOtherBalanceKey(dateStr)) || '';
+            } catch (_) {}
+
+            const accountsHtml = accounts.length
+                ? accounts.map((acc, idx) => {
+                    const existing = existingMap[acc.id];
+                    const hasSaved = existing && existing.closingBalance !== undefined && existing.closingBalance !== null;
+                    const valStr = hasSaved ? String(existing.closingBalance) : '';
+                    const badgeHtml = hasSaved
+                        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 border border-emerald-500/20">Saved</span>`
+                        : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/20">Pending</span>`;
+
+                    return `
+                        <div class="p-3 rounded-2xl border border-primary/15 bg-slate-50/80 dark:bg-slate-800/50 hover:border-primary/35 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                ${renderBankLogoHtml(acc.bankId || acc.bankName, 'size-9', 'rounded-xl')}
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">${escapeMabHtml(acc.bankName || 'Bank')}</span>
+                                        ${badgeHtml}
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                        ${escapeMabHtml(acc.accountHolder || '')} &bull; ${escapeMabHtml(acc.accountNumberMasked || '')}
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="relative w-full sm:w-40 shrink-0">
+                                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold pointer-events-none select-none">₹</span>
+                                <input
+                                    type="number"
+                                    step="any"
+                                    min="0"
+                                    data-mab-acc-id="${escapeMabHtml(acc.id)}"
+                                    data-mab-idx="${idx}"
+                                    value="${escapeMabHtml(valStr)}"
+                                    placeholder="0.00"
+                                    class="mab-closing-acc-input w-full pl-6 pr-3 py-2 rounded-xl text-sm font-bold text-right border border-primary/25 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/25 focus:border-primary outline-none transition-all"
+                                />
+                            </div>
+                        </div>
+                    `;
+                }).join('')
+                : `
+                    <div class="text-center py-6 px-4 rounded-2xl border border-dashed border-primary/25 bg-primary/5">
+                        <span class="material-symbols-outlined text-3xl text-primary/60 mb-1.5">account_balance</span>
                         <p class="text-sm font-bold text-slate-700 dark:text-slate-200">No bank accounts found in Manage MAB</p>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3">Add your bank accounts in Manage MAB first, then enter their closing balances here.</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3">Add your bank accounts in Manage MAB, or use Other Account below.</p>
                         <a href="manage-mab.html" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-colors">
                             <span class="material-symbols-outlined text-sm">open_in_new</span>
                             <span>Open Manage MAB</span>
                         </a>
                     </div>
                 `;
-                recalcMabClosingSum();
-                return;
-            }
 
-            mabAccountsListEl.innerHTML = accounts.map((acc, idx) => {
-                const existing = existingMap[acc.id];
-                const hasSaved = existing && existing.closingBalance !== undefined && existing.closingBalance !== null;
-                const valStr = hasSaved ? String(existing.closingBalance) : '';
-                const badgeHtml = hasSaved
-                    ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 border border-emerald-500/20">Saved</span>`
-                    : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/20">Pending</span>`;
-
-                return `
-                    <div class="p-3 rounded-2xl border border-primary/15 bg-slate-50/80 dark:bg-slate-800/50 hover:border-primary/35 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            const otherRowHtml = `
+                <div class="pt-1.5 mt-1.5 border-t border-primary/15">
+                    <div class="p-3 rounded-2xl border border-indigo-400/25 bg-indigo-500/5 hover:border-indigo-400/45 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                            ${renderBankLogoHtml(acc.bankId || acc.bankName, 'size-9', 'rounded-xl')}
+                            <div class="size-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                <span class="material-symbols-outlined text-lg">account_balance_wallet</span>
+                            </div>
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-1.5 flex-wrap">
-                                    <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">${escapeMabHtml(acc.bankName || 'Bank')}</span>
-                                    ${badgeHtml}
+                                    <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">Other Account</span>
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-400 border border-indigo-400/25">Sum Only</span>
                                 </div>
                                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                    ${escapeMabHtml(acc.accountHolder || '')} &bull; ${escapeMabHtml(acc.accountNumberMasked || '')}
+                                    Other balance for online(parsu) sum (not saved in Manage MAB)
                                 </p>
                             </div>
                         </div>
@@ -2568,24 +2619,28 @@ async function initAddEntry() {
                                 type="number"
                                 step="any"
                                 min="0"
-                                data-mab-acc-id="${escapeMabHtml(acc.id)}"
-                                data-mab-idx="${idx}"
-                                value="${escapeMabHtml(valStr)}"
+                                id="mab-closing-other-account-input"
+                                value="${escapeMabHtml(otherSavedVal)}"
                                 placeholder="0.00"
-                                class="mab-closing-acc-input w-full pl-6 pr-3 py-2 rounded-xl text-sm font-bold text-right border border-primary/25 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/25 focus:border-primary outline-none transition-all"
+                                class="w-full pl-6 pr-3 py-2 rounded-xl text-sm font-bold text-right border border-indigo-400/30 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-indigo-400/25 focus:border-indigo-400 outline-none transition-all"
                             />
                         </div>
                     </div>
-                `;
-            }).join('');
+                </div>
+            `;
+
+            mabAccountsListEl.innerHTML = accountsHtml + otherRowHtml;
 
             const inputs = Array.from(mabAccountsListEl.querySelectorAll('input[data-mab-acc-id]'));
-            inputs.forEach((inp, idx) => {
+            const otherInput = document.getElementById('mab-closing-other-account-input');
+            const navInputs = otherInput ? [...inputs, otherInput] : inputs;
+
+            navInputs.forEach((inp, idx) => {
                 inp.addEventListener('input', recalcMabClosingSum);
                 inp.addEventListener('keydown', (e) => {
                     if (e.key === 'Enter') {
                         e.preventDefault();
-                        const next = inputs[idx + 1];
+                        const next = navInputs[idx + 1];
                         if (next) {
                             next.focus();
                             next.select();
@@ -2597,7 +2652,7 @@ async function initAddEntry() {
             });
 
             recalcMabClosingSum();
-            const firstFocus = inputs.find(i => i.value.trim() === '') || inputs[0];
+            const firstFocus = navInputs.find(i => i.value.trim() === '') || navInputs[0];
             if (firstFocus) {
                 setTimeout(() => {
                     firstFocus.focus();
@@ -2623,7 +2678,7 @@ async function initAddEntry() {
                 balances.forEach(b => {
                     mabExistingMap[b.accountId] = b;
                 });
-                renderMabAccountRows(mabAccountsCache, mabExistingMap);
+                renderMabAccountRows(mabAccountsCache, mabExistingMap, dateStr);
             } catch (err) {
                 console.error('[MAB Closing Modal] Load failed:', err);
                 mabAccountsListEl.innerHTML = `
@@ -2671,7 +2726,8 @@ async function initAddEntry() {
                     : getEffectiveMabDate();
 
                 const inputs = Array.from(mabAccountsListEl.querySelectorAll('input[data-mab-acc-id]'));
-                if (!inputs.length) {
+                const otherInput = document.getElementById('mab-closing-other-account-input');
+                if (!inputs.length && !otherInput) {
                     closeMabModal();
                     return;
                 }
@@ -2706,14 +2762,40 @@ async function initAddEntry() {
                     });
                 }
 
-                if (!entriesToApply.length) {
+                const otherRaw = otherInput ? String(otherInput.value ?? '').trim() : '';
+                let hasOther = false;
+                if (otherRaw !== '') {
+                    const otherVal = Number(otherRaw);
+                    if (!Number.isFinite(otherVal) || otherVal < 0) {
+                        otherInput.focus();
+                        otherInput.select();
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire({ icon: 'warning', title: 'Invalid Other Balance', text: 'Please enter a valid non-negative balance in Other Account.' });
+                        } else {
+                            alert('Please enter a valid non-negative balance in Other Account.');
+                        }
+                        return;
+                    }
+                    hasOther = true;
+                    totalSum += Math.round(otherVal * 100) / 100;
+                }
+
+                if (!entriesToApply.length && !hasOther) {
                     if (typeof Swal !== 'undefined') {
-                        Swal.fire({ icon: 'warning', title: 'No Balance Entered', text: 'Enter closing balance for at least one Manage MAB account.' });
+                        Swal.fire({ icon: 'warning', title: 'No Balance Entered', text: 'Enter closing balance for at least one account.' });
                     } else {
-                        alert('Enter closing balance for at least one Manage MAB account.');
+                        alert('Enter closing balance for at least one account.');
                     }
                     return;
                 }
+
+                try {
+                    if (hasOther) {
+                        localStorage.setItem(getOtherBalanceKey(targetDate), String(Math.round(Number(otherRaw) * 100) / 100));
+                    } else {
+                        localStorage.removeItem(getOtherBalanceKey(targetDate));
+                    }
+                } catch (_) {}
 
                 const toWrite = entriesToApply.filter(e => e.changed);
                 saveMabBtn.disabled = true;
