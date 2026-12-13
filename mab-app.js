@@ -165,11 +165,11 @@ function renderOverviewSummaryTable(calculated) {
             ? 'Secured ✓'
             : (metrics.isMathematicallyImpossible ? 'Impossible' : `${formatINR(metrics.requiredRemainingDailyAvg)}/d`);
         return `
-            <tr class="hover:bg-primary/5 transition-colors cursor-pointer" onclick="window.openAccountCardTab('${escapeHtml(account.id)}')">
-                <td class="px-4 py-3">
+            <tr class="hover:bg-primary/5 transition-colors cursor-pointer whitespace-nowrap" onclick="window.openAccountCardTab('${escapeHtml(account.id)}')">
+                <td class="px-4 py-3 whitespace-nowrap">
                     <div class="flex items-center gap-2.5">
                         ${renderBankLogoHtml(account.bankId || account.bankName, 'size-8', 'rounded-xl')}
-                        <div>
+                        <div class="whitespace-nowrap">
                             <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(account.bankName)}</div>
                             <div class="text-[10px] font-mono text-slate-400">${escapeHtml(account.accountNumberMasked)} · ${escapeHtml(account.accountHolder)}</div>
                         </div>
@@ -915,11 +915,11 @@ function renderReportsTab(calculated) {
                     ? 'bg-emerald-500/15 text-emerald-500'
                     : (metrics.status === 'AT_RISK' ? 'bg-amber-500/15 text-amber-500' : 'bg-rose-500/15 text-rose-500');
                 return `
-                    <tr class="hover:bg-primary/5 transition-colors">
-                        <td class="px-4 py-3">
-                            <div class="flex items-center gap-2">
+                    <tr class="hover:bg-primary/5 transition-colors whitespace-nowrap">
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            <div class="flex items-center gap-2.5">
                                 ${renderBankLogoHtml(account.bankId || account.bankName, 'size-7', 'rounded-lg')}
-                                <div>
+                                <div class="whitespace-nowrap">
                                     <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(account.bankName)}</div>
                                     <div class="text-[10px] font-mono text-slate-400">${escapeHtml(account.accountNumberMasked)} · ${escapeHtml(account.accountHolder)}</div>
                                 </div>

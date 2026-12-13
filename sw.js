@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v218'; // Constrain Calendar and History select boxes within card width and structure legend bar
+const CACHE_NAME = 'biz-report-v219'; // Keep all Manage MAB tables crisp single-line rows with horizontal scroll
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
