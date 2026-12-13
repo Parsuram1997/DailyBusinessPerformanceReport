@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v208'; // Make Manage MAB tabs horizontally scrollable on mobile and full-width on desktop
+const CACHE_NAME = 'biz-report-v209'; // Make Manage MAB card action buttons equal full width
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

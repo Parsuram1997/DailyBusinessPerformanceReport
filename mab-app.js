@@ -491,24 +491,26 @@ function renderAccountCards(calculated) {
                 </div>
 
                 <!-- Card Actions -->
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-primary/10">
-                    <div class="text-[10px] text-slate-400 font-medium truncate max-w-[200px]" title="${escapeHtml(account.notes || account.calculationCycle)}">
+                <div class="flex flex-col gap-2 pt-2 border-t border-primary/10">
+                    <div class="text-[10px] text-slate-400 font-medium truncate" title="${escapeHtml(account.notes || account.calculationCycle)}">
                         ${escapeHtml(account.calculationCycle || 'Calendar Month')}
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        <button onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${toLocalISODate()}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white text-[11px] font-bold transition-colors">
-                            <span class="material-symbols-outlined text-[15px]">add_chart</span>
-                            <span>Update Bal</span>
+                    <div class="grid grid-cols-4 gap-1.5 sm:gap-2 w-full">
+                        <button onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${toLocalISODate()}')" class="w-full h-9 inline-flex items-center justify-center gap-1 px-1.5 rounded-xl bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white text-[10.5px] sm:text-[11px] font-bold transition-colors whitespace-nowrap">
+                            <span class="material-symbols-outlined text-[15px] shrink-0">add_chart</span>
+                            <span class="truncate">Update Bal</span>
                         </button>
-                        <button onclick="window.jumpToAccountCalendar('${escapeHtml(account.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary/15 text-primary hover:bg-primary hover:text-white text-[11px] font-bold transition-colors">
-                            <span class="material-symbols-outlined text-[15px]">calendar_month</span>
-                            <span>Calendar</span>
+                        <button onclick="window.jumpToAccountCalendar('${escapeHtml(account.id)}')" class="w-full h-9 inline-flex items-center justify-center gap-1 px-1.5 rounded-xl bg-primary/15 text-primary hover:bg-primary hover:text-white text-[10.5px] sm:text-[11px] font-bold transition-colors whitespace-nowrap">
+                            <span class="material-symbols-outlined text-[15px] shrink-0">calendar_month</span>
+                            <span class="truncate">Calendar</span>
                         </button>
-                        <button onclick="window.openMabAccountModal('${escapeHtml(account.id)}')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-300 hover:text-primary transition-colors" title="Edit Account">
-                            <span class="material-symbols-outlined text-[16px]">edit</span>
+                        <button onclick="window.openMabAccountModal('${escapeHtml(account.id)}')" class="w-full h-9 inline-flex items-center justify-center gap-1 px-1.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-200 hover:bg-primary hover:text-white text-[10.5px] sm:text-[11px] font-bold transition-colors whitespace-nowrap" title="Edit Account">
+                            <span class="material-symbols-outlined text-[15px] shrink-0">edit</span>
+                            <span class="truncate">Edit</span>
                         </button>
-                        <button onclick="window.confirmDeleteMabAccount('${escapeHtml(account.id)}')" class="p-1.5 rounded-xl bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white transition-colors" title="Delete Account">
-                            <span class="material-symbols-outlined text-[16px]">delete</span>
+                        <button onclick="window.confirmDeleteMabAccount('${escapeHtml(account.id)}')" class="w-full h-9 inline-flex items-center justify-center gap-1 px-1.5 rounded-xl bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white text-[10.5px] sm:text-[11px] font-bold transition-colors whitespace-nowrap" title="Delete Account">
+                            <span class="material-symbols-outlined text-[15px] shrink-0">delete</span>
+                            <span class="truncate">Delete</span>
                         </button>
                     </div>
                 </div>
