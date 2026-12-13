@@ -62,13 +62,15 @@ export async function fetchMabAccounts() {
             ? matchedMeta.name
             : (data.bankName || 'Custom Bank');
         const normalizedShort = matchedMeta ? matchedMeta.short : (data.bankShort || 'BANK');
+        const rawLast4 = String(data.accountLast4 || data.accountNumberMasked || '').replace(/[\s-]+/g, '').slice(-4);
         list.push({
             id: d.id,
             ...data,
             bankId: normalizedBankId,
             bankName: normalizedBankName,
             bankShort: normalizedShort,
-            accountNumberMasked: data.accountNumberMasked || maskAccountNumber(data.accountLast4 || '')
+            accountLast4: rawLast4,
+            accountNumberMasked: maskAccountNumber(rawLast4 || data.accountNumberMasked || '')
         });
     });
     list.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
@@ -105,7 +107,10 @@ export async function saveMabAccount(payload, existingId = null) {
     }
 
     // Preserve prior encrypted account number if admin didn't change masked input
-    const isUneditedMask = existingData && rawAccNo && rawAccNo === existingData.accountNumberMasked;
+    const isUneditedMask = existingData && rawAccNo && (
+        rawAccNo === existingData.accountNumberMasked ||
+        rawAccNo === maskAccountNumber(existingData.accountLast4 || existingData.accountNumberMasked || '')
+    );
     const finalMasked = isUneditedMask ? existingData.accountNumberMasked : maskAccountNumber(rawAccNo || existingData?.accountLast4 || '');
     const finalEnc = isUneditedMask ? existingData.accountNumberEnc : (rawAccNo ? obfuscateAccountNumber(rawAccNo) : (existingData?.accountNumberEnc || ''));
     const finalLast4 = isUneditedMask ? (existingData.accountLast4 || '') : String(rawAccNo || '').slice(-4);

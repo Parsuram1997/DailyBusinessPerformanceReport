@@ -148,13 +148,10 @@ export function getBankTheme(bankIdOrName) {
 }
 
 export function maskAccountNumber(raw) {
-    const clean = String(raw || '').replace(/\s+/g, '');
-    if (!clean) return 'XXXX-XXXX';
-    if (clean.length <= 4) return 'XXXX-' + clean;
+    const clean = String(raw || '').replace(/[\s-]+/g, '');
+    if (!clean) return '••••';
     const last4 = clean.slice(-4);
-    const maskedPrefix = clean.slice(0, -4).replace(/./g, 'X');
-    const grouped = (maskedPrefix + last4).match(/.{1,4}/g);
-    return grouped ? grouped.join('-') : ('XXXX-' + last4);
+    return `•••• ${last4}`;
 }
 
 export function obfuscateAccountNumber(raw) {

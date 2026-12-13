@@ -33,12 +33,12 @@ import {
     fetchMabAccounts,
     fetchMabBalancesForDate,
     upsertMabDailyBalance
-} from './mab-db.js?v=238';
+} from './mab-db.js?v=241';
 
 import {
     renderBankLogoHtml,
     escapeHtml as escapeMabHtml
-} from './mab-banks.js?v=238';
+} from './mab-banks.js?v=241';
 
 // Global Dashboard State for Real-Time listeners and Charts
 window.db = db;
