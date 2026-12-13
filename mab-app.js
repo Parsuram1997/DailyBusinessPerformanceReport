@@ -804,43 +804,54 @@ function renderCalendarTab(calculated) {
     const [y, m] = state.selectedMonth.split('-').map(Number);
     const firstWeekday = new Date(y, m - 1, 1).getDay(); // 0=Sun..6=Sat
 
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const cellsHtml = [];
     for (let i = 0; i < firstWeekday; i++) {
-        cellsHtml.push(`<div class="rounded-[4px] min-h-[82px] sm:min-h-[94px] bg-slate-100/40 dark:bg-white/[0.02]"></div>`);
+        cellsHtml.push(`<div class="hidden md:block rounded-[4px] md:min-h-[94px] bg-slate-100/40 dark:bg-white/[0.02]"></div>`);
     }
 
     metrics.dailyGrid.forEach(cell => {
         let cellTone = 'bg-slate-50 dark:bg-white/[0.03] border-primary/10 text-slate-500';
         let dotTone = 'bg-slate-400';
-        let balDesktop = cell.isFuture ? 'Upcoming' : 'Missing ₹0';
-        let balMobile = cell.isFuture ? '—' : '₹0';
+        let statusText = cell.isFuture ? 'Upcoming' : 'Missing (₹0)';
+        let balText = cell.isFuture ? '—' : '₹0';
 
         if (cell.hasEntry) {
-            balDesktop = formatINR(cell.closingBalance);
-            balMobile = balDesktop;
+            balText = formatINR(cell.closingBalance);
             if (cell.closingBalance >= metrics.requiredMab) {
                 cellTone = 'bg-emerald-500/12 border-emerald-500/35 text-emerald-700 dark:text-emerald-300';
                 dotTone = 'bg-emerald-500';
+                statusText = '≥ Target';
             } else {
                 cellTone = 'bg-amber-500/12 border-amber-500/35 text-amber-700 dark:text-amber-300';
                 dotTone = 'bg-amber-500';
+                statusText = '< Target';
             }
         } else if (cell.isPastOrToday) {
             cellTone = 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300';
             dotTone = 'bg-rose-500';
+            statusText = 'Missing (₹0)';
         }
 
+        const weekdayLabel = dayNames[(firstWeekday + cell.day - 1) % 7];
         const todayRing = cell.isToday ? 'ring-2 ring-primary ring-offset-1 dark:ring-offset-[#140c20]' : '';
+        const desktopLabel = cell.hasEntry ? balText : (cell.isFuture ? 'Upcoming' : 'Missing ₹0');
         cellsHtml.push(`
-            <button type="button" onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${escapeHtml(cell.date)}')" class="rounded-[4px] min-h-[82px] sm:min-h-[94px] border p-1.5 sm:p-2 flex flex-col justify-between text-left hover:scale-[1.02] hover:border-primary transition-all ${cellTone} ${todayRing}">
-                <div class="flex items-center justify-between w-full">
-                    <span class="text-[11px] sm:text-xs font-black leading-none">${cell.day}</span>
-                    <span class="size-1.5 sm:size-2 rounded-full shrink-0 ${dotTone}"></span>
+            <button type="button" onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${escapeHtml(cell.date)}')" class="rounded-[4px] md:min-h-[94px] border px-3 py-2.5 md:p-2 flex flex-row md:flex-col items-center md:items-stretch justify-between gap-3 md:gap-2 text-left hover:border-primary transition-all ${cellTone} ${todayRing}">
+                <div class="flex items-center md:justify-between gap-2.5 md:w-full shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="size-7 md:size-auto rounded-[4px] bg-black/5 dark:bg-white/10 md:bg-transparent md:dark:bg-transparent flex items-center justify-center text-xs font-black leading-none">${cell.day}</span>
+                        <span class="md:hidden text-[11px] font-extrabold uppercase tracking-wide opacity-80">${weekdayLabel}</span>
+                    </div>
+                    <span class="size-2 rounded-full shrink-0 ${dotTone}"></span>
                 </div>
-                <div class="w-full min-w-0">
-                    <p class="sm:hidden text-[9.5px] font-black font-mono break-all whitespace-normal leading-[1.15]">${escapeHtml(balMobile)}</p>
-                    <p class="hidden sm:block text-xs font-black font-mono break-words whitespace-normal leading-tight">${escapeHtml(balDesktop)}</p>
-                    ${cell.entry?.remarks ? `<p class="hidden sm:block text-[9px] opacity-75 truncate mt-0.5">${escapeHtml(cell.entry.remarks)}</p>` : ''}
+                <div class="md:hidden flex-1 min-w-0 text-[11px] font-semibold opacity-85 truncate">
+                    ${escapeHtml(cell.entry?.remarks || statusText)}
+                </div>
+                <div class="md:w-full min-w-0 text-right md:text-left shrink-0 md:shrink">
+                    <p class="md:hidden text-sm font-black font-mono whitespace-nowrap">${escapeHtml(balText)}</p>
+                    <p class="hidden md:block text-xs font-black font-mono break-words whitespace-normal leading-tight">${escapeHtml(desktopLabel)}</p>
+                    ${cell.entry?.remarks ? `<p class="hidden md:block text-[9px] opacity-75 truncate mt-0.5">${escapeHtml(cell.entry.remarks)}</p>` : ''}
                 </div>
             </button>
         `);

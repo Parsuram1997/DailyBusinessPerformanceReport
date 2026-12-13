@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v216'; // Make MAB Calendar cells vertical sharp rectangles showing full balance digits
+const CACHE_NAME = 'biz-report-v217'; // Stack MAB Calendar days vertically on mobile so full balance digits display clearly
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
