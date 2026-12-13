@@ -8680,7 +8680,7 @@ async function initDailyTxn() {
         const updateBranchUI = (activeBranch) => {
             branchBtns.forEach(btn => {
                 const isActive = btn.dataset.branch === activeBranch;
-                btn.className = `branch-btn px-4 py-1.5 rounded-xl text-xs font-black tracking-widest uppercase transition-all duration-200 focus:outline-none ${
+                btn.className = `branch-btn flex-1 sm:flex-initial text-center whitespace-nowrap px-4 py-1.5 rounded-xl text-xs font-black tracking-widest uppercase transition-all duration-200 focus:outline-none ${
                     isActive
                         ? (activeBranch === 'Branch-2'
                             ? 'bg-amber-500 text-white shadow-md shadow-amber-500/30'
