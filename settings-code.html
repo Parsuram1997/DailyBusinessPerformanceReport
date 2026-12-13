@@ -293,80 +293,78 @@
 <!-- Main Content Wrapper -->
 <main class="flex-1 flex flex-col overflow-hidden w-full pb-20 lg:pb-0">
 
-<div class="flex-1 overflow-y-auto p-3 md:p-8 w-full space-y-4 md:space-y-8 pb-20 md:pb-6">
+<div class="flex-1 overflow-y-auto p-3 md:p-5 w-full space-y-3 pb-16 md:pb-6">
 
 <!-- Page Title -->
-<section class="flex flex-col gap-1">
-<h3 class="text-2xl font-bold tracking-tight">App Settings</h3>
-<p class="text-slate-500 text-sm">Manage your local data and application settings.</p>
+<section class="flex flex-wrap items-baseline justify-between gap-2">
+<h3 class="text-lg font-bold tracking-tight">App Settings</h3>
+<p class="text-slate-500 text-xs">Manage local data, UI preferences, and global controls.</p>
 </section>
 
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 items-stretch">
 
-    <!-- Row 1, Left: Active Sessions -->
-    <div id="active-devices-section" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-primary/10 overflow-hidden flex flex-col justify-between">
+    <!-- Active Sessions -->
+    <div id="active-devices-section" class="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-primary/10 overflow-hidden flex flex-col justify-between">
         <div>
             <!-- Header -->
-            <div class="flex items-center justify-between p-5 md:p-6 border-b border-primary/10">
-                <div class="flex items-center gap-3">
-                    <div class="size-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                        <span class="material-symbols-outlined text-xl">devices</span>
+            <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-primary/10">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="size-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <span class="material-symbols-outlined text-lg">devices</span>
                     </div>
-                    <div>
-                        <h4 class="text-base font-bold text-slate-900 dark:text-white">Active Sessions</h4>
-                        <p class="text-xs text-slate-500">Devices currently logged in to this dashboard</p>
+                    <div class="min-w-0">
+                        <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Active Sessions</h4>
+                        <p class="text-[11px] text-slate-500 truncate">Logged-in devices</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-2">
-                    <div id="active-device-count-badge" class="flex items-center gap-1.5 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
-                        <span class="size-2 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
-                        <span id="active-device-count" class="text-xs font-black text-emerald-600 dark:text-emerald-400">—</span>
-                        <span class="text-xs font-bold text-emerald-600/70 dark:text-emerald-400/70">online</span>
-                    </div>
+                <div id="active-device-count-badge" class="flex items-center gap-1 px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full shrink-0">
+                    <span class="size-1.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
+                    <span id="active-device-count" class="text-[11px] font-black text-emerald-600 dark:text-emerald-400">—</span>
+                    <span class="text-[10px] font-bold text-emerald-600/70 dark:text-emerald-400/70">online</span>
                 </div>
             </div>
 
             <!-- Device List -->
-            <div id="active-devices-list" class="divide-y divide-slate-100 dark:divide-slate-800 min-h-[70px]">
+            <div id="active-devices-list" class="divide-y divide-slate-100 dark:divide-slate-800 min-h-[52px] max-h-[140px] overflow-y-auto">
                 <!-- Loading state -->
-                <div id="devices-loading" class="flex items-center justify-center gap-3 py-6 text-slate-400">
-                    <svg class="animate-spin size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <div id="devices-loading" class="flex items-center justify-center gap-2 py-4 text-slate-400">
+                    <svg class="animate-spin size-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                     </svg>
-                    <span class="text-sm">Loading sessions...</span>
+                    <span class="text-xs">Loading sessions...</span>
                 </div>
             </div>
         </div>
-        
+
         <!-- Footer note -->
-        <div class="px-5 md:px-6 py-2.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
-            <span class="material-symbols-outlined text-slate-400 text-sm">info</span>
-            <p class="text-[11px] text-slate-400">Sessions auto-expire after 5m of inactivity. Heartbeat updates every 30s.</p>
+        <div class="px-3.5 py-1.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-slate-400 text-xs">info</span>
+            <p class="text-[10px] text-slate-400 truncate">Auto-expires after 5m inactivity • Heartbeat 30s</p>
         </div>
     </div>
 
-    <!-- Row 1, Right: System Diagnostics -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 md:p-6 border border-primary/10 shadow-sm flex flex-col justify-between">
+    <!-- System Diagnostics -->
+    <div class="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-primary/10 shadow-sm flex flex-col justify-between">
         <div>
-            <div class="flex items-center justify-between border-b border-primary/5 pb-4 mb-4">
-                <div class="flex items-center gap-3">
-                    <div class="size-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                        <span class="material-symbols-outlined font-bold text-xl">speed</span>
+            <div class="flex items-center justify-between border-b border-primary/5 pb-2.5 mb-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="size-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <span class="material-symbols-outlined font-bold text-lg">speed</span>
                     </div>
-                    <div>
-                        <h4 class="text-base font-bold text-slate-900 dark:text-white">System Diagnostics</h4>
-                        <p class="text-xs text-slate-500 font-medium">Real-time platform & DB health status</p>
+                    <div class="min-w-0">
+                        <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">System Diagnostics</h4>
+                        <p class="text-[11px] text-slate-500 font-medium truncate">Platform &amp; DB health</p>
                     </div>
                 </div>
-                <span class="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase">
+                <span class="flex items-center gap-1 px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-[9px] font-black text-emerald-600 dark:text-emerald-400 uppercase shrink-0">
                     <span class="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Connected
                 </span>
             </div>
-            
-            <div class="space-y-3">
-                <div class="space-y-1.5">
-                    <div class="flex justify-between text-xs">
+
+            <div class="space-y-2">
+                <div class="space-y-1">
+                    <div class="flex justify-between text-[11px]">
                         <span class="font-semibold text-slate-500 dark:text-slate-400">Local Cache Storage</span>
                         <span class="font-bold text-slate-700 dark:text-slate-200" id="local-storage-percentage">0% Used</span>
                     </div>
@@ -381,170 +379,161 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2 pt-1">
-                    <div class="p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-primary/5 text-center">
-                        <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Total Cached Txns</p>
-                        <p class="text-base font-black text-primary mt-0.5" id="diagnostic-txns-count">—</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="p-2 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-primary/5 text-center">
+                        <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Cached Txns</p>
+                        <p class="text-sm font-black text-primary mt-0.5" id="diagnostic-txns-count">—</p>
                     </div>
-                    <div class="p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-primary/5 text-center">
+                    <div class="p-2 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-primary/5 text-center">
                         <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Avg Latency</p>
-                        <p class="text-base font-black text-emerald-600 mt-0.5" id="diagnostic-avg-latency">—</p>
+                        <p class="text-sm font-black text-emerald-600 mt-0.5" id="diagnostic-avg-latency">—</p>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Row 2, Left: Theme Accent Color -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 md:p-6 border border-primary/10 shadow-sm flex flex-col justify-between">
+    <!-- Theme Accent Color -->
+    <div class="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-primary/10 shadow-sm flex flex-col justify-between">
         <div>
-            <div class="flex items-center gap-3 border-b border-primary/5 pb-4 mb-4">
-                <div class="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                    <span class="material-symbols-outlined font-bold text-xl">palette</span>
+            <div class="flex items-center gap-2.5 border-b border-primary/5 pb-2.5 mb-2.5">
+                <div class="size-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                    <span class="material-symbols-outlined font-bold text-lg">palette</span>
                 </div>
-                <div>
-                    <h4 class="text-base font-bold text-slate-900 dark:text-white">Theme Accent Color</h4>
-                    <p class="text-xs text-slate-500 font-medium">Choose primary color for buttons, highlights & charts</p>
+                <div class="min-w-0">
+                    <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Theme Accent Color</h4>
+                    <p class="text-[11px] text-slate-500 font-medium truncate">Buttons, highlights &amp; charts</p>
                 </div>
             </div>
-            
+
             <div>
-                <label class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest block mb-2.5">Select Primary Accent Color</label>
-                <div class="flex flex-wrap items-center gap-3" id="accent-picker-container">
-                    <button type="button" class="accent-btn size-9 rounded-full bg-[#7f13ec] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-md transition-all active:scale-95" data-color="#7f13ec" title="Purple (Default)"></button>
-                    <button type="button" class="accent-btn size-9 rounded-full bg-[#10b981] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-md transition-all active:scale-95" data-color="#10b981" title="Emerald Green"></button>
-                    <button type="button" class="accent-btn size-9 rounded-full bg-[#3b82f6] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-md transition-all active:scale-95" data-color="#3b82f6" title="Ocean Blue"></button>
-                    <button type="button" class="accent-btn size-9 rounded-full bg-[#f43f5e] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-md transition-all active:scale-95" data-color="#f43f5e" title="Crimson Rose"></button>
-                    <button type="button" class="accent-btn size-9 rounded-full bg-[#f59e0b] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-md transition-all active:scale-95" data-color="#f59e0b" title="Amber Gold"></button>
-                    <button type="button" class="accent-btn size-9 rounded-full bg-[#06b6d4] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-md transition-all active:scale-95" data-color="#06b6d4" title="Cyan Spark"></button>
+                <label class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest block mb-2">Primary Accent</label>
+                <div class="flex flex-wrap items-center gap-2.5" id="accent-picker-container">
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#7f13ec] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#7f13ec" title="Purple (Default)"></button>
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#10b981] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#10b981" title="Emerald Green"></button>
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#3b82f6] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#3b82f6" title="Ocean Blue"></button>
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#f43f5e] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#f43f5e" title="Crimson Rose"></button>
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#f59e0b] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#f59e0b" title="Amber Gold"></button>
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#06b6d4] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#06b6d4" title="Cyan Spark"></button>
                 </div>
             </div>
         </div>
 
-        <div class="flex items-center justify-between text-xs font-semibold text-slate-500 border-t border-primary/5 pt-3 mt-4">
+        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 border-t border-primary/5 pt-2 mt-2.5">
             <span>Current Accent:</span>
-            <span class="font-mono bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded text-primary font-bold" id="accent-hex-value">#7f13ec</span>
+            <span class="font-mono bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-primary font-bold" id="accent-hex-value">#7f13ec</span>
         </div>
     </div>
 
-    <!-- Row 2, Right: Side Navigation Bar Mode -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 md:p-6 border border-primary/10 shadow-sm flex flex-col justify-between">
+    <!-- Side Navigation Bar Mode -->
+    <div class="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-primary/10 shadow-sm flex flex-col justify-between">
         <div>
-            <div class="flex items-center gap-3 border-b border-primary/5 pb-4 mb-4">
-                <div class="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                    <span class="material-symbols-outlined font-bold text-xl">view_sidebar</span>
+            <div class="flex items-center gap-2.5 border-b border-primary/5 pb-2.5 mb-2.5">
+                <div class="size-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                    <span class="material-symbols-outlined font-bold text-lg">view_sidebar</span>
                 </div>
-                <div>
-                    <h4 class="text-base font-bold text-slate-900 dark:text-white">Side Navigation Bar Mode</h4>
-                    <p class="text-xs text-slate-500 font-medium">Control sidebar hover, expand, or contract behavior</p>
+                <div class="min-w-0">
+                    <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Side Navigation Bar</h4>
+                    <p class="text-[11px] text-slate-500 font-medium truncate">Hover, expand, or mini mode</p>
                 </div>
             </div>
-            
+
             <div>
-                <label class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest block mb-2.5">Behavior Mode</label>
-                <div class="grid grid-cols-3 gap-2" id="sidebar-mode-selector">
+                <div class="grid grid-cols-3 gap-1.5" id="sidebar-mode-selector">
                     <!-- Option 1: Hover -->
-                    <button type="button" data-mode="hover" class="sidebar-mode-btn p-2.5 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1 text-center cursor-pointer group bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-300 hover:border-primary/50">
-                        <span class="material-symbols-outlined text-lg text-primary">swipe</span>
-                        <span class="text-xs font-black leading-none">Hover</span>
-                        <span class="text-[9px] text-slate-400 font-medium leading-tight">Auto Expand</span>
+                    <button type="button" data-mode="hover" class="sidebar-mode-btn p-2 rounded-lg border-2 transition-all flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-300 hover:border-primary/50">
+                        <span class="material-symbols-outlined text-base text-primary">swipe</span>
+                        <span class="text-[11px] font-black leading-none">Hover</span>
+                        <span class="text-[9px] text-slate-400 font-medium leading-tight">Auto</span>
                     </button>
 
                     <!-- Option 2: Expand -->
-                    <button type="button" data-mode="expand" class="sidebar-mode-btn p-2.5 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1 text-center cursor-pointer group bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-300 hover:border-primary/50">
-                        <span class="material-symbols-outlined text-lg text-primary">dock_to_right</span>
-                        <span class="text-xs font-black leading-none">Expand</span>
-                        <span class="text-[9px] text-slate-400 font-medium leading-tight">Always Open</span>
+                    <button type="button" data-mode="expand" class="sidebar-mode-btn p-2 rounded-lg border-2 transition-all flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-300 hover:border-primary/50">
+                        <span class="material-symbols-outlined text-base text-primary">dock_to_right</span>
+                        <span class="text-[11px] font-black leading-none">Expand</span>
+                        <span class="text-[9px] text-slate-400 font-medium leading-tight">Open</span>
                     </button>
 
                     <!-- Option 3: Contract -->
-                    <button type="button" data-mode="contract" class="sidebar-mode-btn p-2.5 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1 text-center cursor-pointer group bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-300 hover:border-primary/50">
-                        <span class="material-symbols-outlined text-lg text-primary">view_sidebar</span>
-                        <span class="text-xs font-black leading-none">Contract</span>
-                        <span class="text-[9px] text-slate-400 font-medium leading-tight">Always Mini</span>
+                    <button type="button" data-mode="contract" class="sidebar-mode-btn p-2 rounded-lg border-2 transition-all flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-300 hover:border-primary/50">
+                        <span class="material-symbols-outlined text-base text-primary">view_sidebar</span>
+                        <span class="text-[11px] font-black leading-none">Contract</span>
+                        <span class="text-[9px] text-slate-400 font-medium leading-tight">Mini</span>
                     </button>
                 </div>
             </div>
         </div>
 
-        <div class="flex items-center justify-between text-xs font-semibold text-slate-500 border-t border-primary/5 pt-3 mt-4">
+        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 border-t border-primary/5 pt-2 mt-2.5">
             <span class="flex items-center gap-1.5">
-                <span class="size-2 rounded-full bg-emerald-500"></span>
+                <span class="size-1.5 rounded-full bg-emerald-500"></span>
                 <span>Active Mode:</span>
             </span>
-            <span class="font-mono bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded text-primary font-bold uppercase" id="sidebar-mode-label">Hover</span>
+            <span class="font-mono bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-primary font-bold uppercase text-[10px]" id="sidebar-mode-label">Hover</span>
         </div>
     </div>
 
-    <!-- Row 3, Left: Bulk Historical Import (CSV) -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 md:p-6 border border-primary/10 shadow-sm flex flex-col justify-between">
+    <!-- Bulk Historical Import (CSV) -->
+    <div class="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-primary/10 shadow-sm flex flex-col justify-between">
         <div>
-            <div class="flex items-center gap-3 border-b border-primary/5 pb-4 mb-4">
-                <div class="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                    <span class="material-symbols-outlined font-bold text-xl">upload_file</span>
+            <div class="flex items-center gap-2.5 border-b border-primary/5 pb-2.5 mb-2.5">
+                <div class="size-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                    <span class="material-symbols-outlined font-bold text-lg">upload_file</span>
                 </div>
-                <div>
-                    <h4 class="text-base font-bold text-slate-900 dark:text-white">Bulk Historical Import (CSV)</h4>
-                    <p class="text-xs text-slate-500 font-medium">Upload legacy Excel / CSV data to populate history</p>
+                <div class="min-w-0">
+                    <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Bulk Historical Import (CSV)</h4>
+                    <p class="text-[11px] text-slate-500 font-medium truncate">Upload legacy Excel / CSV history</p>
                 </div>
             </div>
 
-            <p class="text-xs text-slate-500 mb-3 leading-relaxed">
-                Export multi-year records to CSV format and upload here. Your dashboard will instantly update with all-time historical totals and charts.
-            </p>
-
-            <div class="inline-flex items-center gap-2 p-2 px-3 bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/30 rounded-xl text-xs text-amber-700 dark:text-amber-400 mb-3 w-full">
-                <span class="material-symbols-outlined text-sm shrink-0">info</span>
-                <span class="text-[11px] font-medium leading-tight">Ensure your CSV follows our template column headers exactly.</span>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/30 rounded-lg text-[11px] text-amber-700 dark:text-amber-400 mb-2.5 w-full">
+                <span class="material-symbols-outlined text-xs shrink-0">info</span>
+                <span class="font-medium leading-tight truncate">Use exact template headers to sync multi-year history.</span>
             </div>
         </div>
 
-        <div class="flex flex-col sm:flex-row gap-2.5 pt-3 border-t border-primary/5">
-            <button id="btn-download-template" class="flex-1 border-2 border-dashed border-primary/30 hover:border-primary/60 text-primary text-xs font-bold py-2.5 px-3 rounded-xl transition-all flex items-center justify-center gap-1.5">
-                <span class="material-symbols-outlined text-sm">download</span> Download Template
+        <div class="flex flex-row gap-2 pt-2 border-t border-primary/5">
+            <button id="btn-download-template" class="flex-1 border border-dashed border-primary/40 hover:border-primary/70 text-primary text-[11px] font-bold py-1.5 px-2.5 rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap">
+                <span class="material-symbols-outlined text-sm">download</span> Template
             </button>
             <input type="file" id="file-bulk-csv" accept=".csv" class="hidden">
-            <button id="btn-bulk-import-trigger" class="flex-1 bg-primary hover:bg-primary/90 text-white text-xs font-black py-2.5 px-3 rounded-xl shadow-md shadow-primary/20 transition-all active:scale-95 flex items-center justify-center gap-1.5">
+            <button id="btn-bulk-import-trigger" class="flex-1 bg-primary hover:bg-primary/90 text-white text-[11px] font-black py-1.5 px-2.5 rounded-lg shadow-sm shadow-primary/20 transition-all active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap">
                 <span class="material-symbols-outlined text-sm">publish</span> Upload CSV
             </button>
         </div>
     </div>
 
-    <!-- Row 3, Right: Developer API Key -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 md:p-6 border border-primary/10 shadow-sm flex flex-col justify-between">
+    <!-- Developer API Key -->
+    <div class="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-primary/10 shadow-sm flex flex-col justify-between">
         <div>
-            <div class="flex items-center gap-3 border-b border-primary/5 pb-4 mb-4">
-                <div class="size-10 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0">
-                    <span class="material-symbols-outlined font-bold text-xl">token</span>
+            <div class="flex items-center gap-2.5 border-b border-primary/5 pb-2.5 mb-2.5">
+                <div class="size-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0">
+                    <span class="material-symbols-outlined font-bold text-lg">token</span>
                 </div>
-                <div>
-                    <h4 class="text-base font-bold text-slate-900 dark:text-white">Developer API Key</h4>
-                    <p class="text-xs text-slate-500 font-medium">Integration keys for external systems & webhooks</p>
+                <div class="min-w-0">
+                    <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Developer API Key</h4>
+                    <p class="text-[11px] text-slate-500 font-medium truncate">Keys for external apps &amp; webhooks</p>
                 </div>
             </div>
 
-            <p class="text-xs text-slate-500 mb-3 leading-relaxed">
-                Programmatic access key to query transactions, check live performance, or sync with external databases.
-            </p>
-
-            <div class="space-y-1.5 mb-2">
-                <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Primary Secret Key</label>
-                <div class="flex gap-2">
-                    <div class="flex-1 bg-slate-50 dark:bg-slate-800 border border-primary/10 rounded-xl px-3 py-2 flex items-center justify-between font-mono text-[11px] overflow-hidden select-all text-slate-600 dark:text-slate-300">
+            <div class="space-y-1">
+                <label class="text-[9px] font-bold text-slate-400 uppercase tracking-widest block">Primary Secret Key</label>
+                <div class="flex gap-1.5">
+                    <div class="flex-1 bg-slate-50 dark:bg-slate-800 border border-primary/10 rounded-lg px-2.5 py-1.5 flex items-center justify-between font-mono text-[11px] overflow-hidden select-all text-slate-600 dark:text-slate-300">
                         <span id="api-key-masked">••••••••••••••••••••••••</span>
                         <span id="api-key-raw" class="hidden">biz_live_7a39efbc82910d54a2fe901c</span>
                     </div>
-                    <button type="button" id="btn-toggle-api-key" class="p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl transition-all" title="Show Key">
+                    <button type="button" id="btn-toggle-api-key" class="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg transition-all" title="Show Key">
                         <span class="material-symbols-outlined text-sm" id="api-key-toggle-icon">visibility</span>
                     </button>
-                    <button type="button" id="btn-copy-api-key" class="p-2 bg-primary text-white rounded-xl hover:bg-primary/95 transition-all shadow-md active:scale-95" title="Copy Key">
+                    <button type="button" id="btn-copy-api-key" class="px-2 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/95 transition-all shadow-sm active:scale-95" title="Copy Key">
                         <span class="material-symbols-outlined text-sm">content_copy</span>
                     </button>
                 </div>
             </div>
         </div>
 
-        <div class="flex items-center justify-between font-medium text-xs border-t border-primary/5 pt-3 mt-2">
+        <div class="flex items-center justify-between font-medium text-xs border-t border-primary/5 pt-2 mt-2.5">
             <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Status: <span class="text-emerald-500 font-bold">Active</span></span>
             <button type="button" id="btn-regenerate-api-key" class="text-[10px] text-primary hover:underline font-black uppercase tracking-wider">
                 Regenerate Key
@@ -552,99 +541,95 @@
         </div>
     </div>
 
-    <!-- Row 4, Full Width: Advanced Settings Lock & Controls -->
-    <div class="col-span-1 lg:col-span-2 space-y-4">
-        <!-- Gold SIP Daily Auto-Entry Configuration Card -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 md:p-6 border border-amber-500/20 shadow-sm flex flex-col justify-between">
-            <div>
-                <!-- Card Header -->
-                <div class="flex items-center justify-between border-b border-primary/5 pb-4 mb-4">
-                    <div class="flex items-center gap-3">
-                        <div class="size-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
-                            <span class="material-symbols-outlined font-bold text-xl">savings</span>
-                        </div>
-                        <div>
-                            <h4 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                Gold SIP Daily Auto-Entry
-                                <span class="text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 dark:bg-amber-900/20 border border-amber-200/50 dark:border-amber-700/50 px-2 py-0.5 rounded-full">Global Setting</span>
-                            </h4>
-                            <p class="text-xs text-slate-500 font-medium">Configure daily Gold SIP amount and which online account it deducts from automatically</p>
-                        </div>
+    <!-- Gold SIP Daily Auto-Entry Configuration Card (2 cols on xl) -->
+    <div class="md:col-span-2 xl:col-span-2 bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-amber-500/20 shadow-sm flex flex-col justify-between">
+        <div>
+            <!-- Card Header -->
+            <div class="flex items-center justify-between border-b border-primary/5 pb-2.5 mb-2.5 gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="size-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                        <span class="material-symbols-outlined font-bold text-lg">savings</span>
                     </div>
-                    <!-- Enable/Disable Toggle -->
-                    <div class="flex items-center gap-2.5">
-                        <span class="text-[11px] font-black uppercase tracking-wider text-emerald-600" id="gold-sip-status-label">Enabled</span>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" id="toggle-gold-sip-enabled" class="sr-only peer" checked>
-                            <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-                        </label>
+                    <div class="min-w-0">
+                        <h4 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap leading-tight">
+                            <span>Gold SIP Daily Auto-Entry</span>
+                            <span class="text-[9px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 dark:bg-amber-900/20 border border-amber-200/50 dark:border-amber-700/50 px-1.5 py-0.5 rounded-full">Global</span>
+                        </h4>
+                        <p class="text-[11px] text-slate-500 font-medium truncate">Daily SIP amount &amp; auto-debit online account</p>
                     </div>
                 </div>
-
-                <!-- Card Body Form Controls -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <!-- Daily Amount Input -->
-                    <div class="space-y-1.5">
-                        <label for="input-gold-sip-amount" class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block flex items-center gap-1">
-                            <span class="material-symbols-outlined text-xs text-amber-600">currency_rupee</span> Daily SIP Amount
-                        </label>
-                        <div class="relative">
-                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-black text-amber-600">₹</span>
-                            <input type="number" id="input-gold-sip-amount" min="1" step="1"
-                                class="w-full pl-8 pr-3 py-2.5 text-sm font-bold rounded-xl border border-primary/20 bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all font-mono"
-                                placeholder="206">
-                        </div>
-                        <p class="text-[11px] text-slate-400">Amount auto-deducted daily (e.g. ₹ 206, ₹ 300, etc.)</p>
-                    </div>
-
-                    <!-- Debited Online Account Selector -->
-                    <div class="space-y-1.5">
-                        <label for="select-gold-sip-account" class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block flex items-center gap-1">
-                            <span class="material-symbols-outlined text-xs text-amber-600">account_balance_wallet</span> Debited Account
-                        </label>
-                        <div class="relative">
-                            <select id="select-gold-sip-account"
-                                class="w-full px-3 py-2.5 text-sm font-bold rounded-xl border border-primary/20 bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all">
-                                <option value="online(shop)">online(shop) - Shop Account</option>
-                                <option value="online(parsu)">online(parsu) - Parsu Account</option>
-                                <option value="online(dalai)">online(dalai) - Dalai Account</option>
-                            </select>
-                        </div>
-                        <p class="text-[11px] text-slate-400">Online account from which Gold SIP is deducted</p>
-                    </div>
+                <!-- Enable/Disable Toggle -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-[10px] font-black uppercase tracking-wider text-emerald-600" id="gold-sip-status-label">Enabled</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="toggle-gold-sip-enabled" class="sr-only peer" checked>
+                        <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+                    </label>
                 </div>
             </div>
 
-            <!-- Card Footer -->
-            <div class="flex items-center justify-between text-xs font-semibold text-slate-500 border-t border-primary/5 pt-3 mt-4">
-                <span class="flex items-center gap-1.5 text-[11px] text-slate-400">
-                    <span class="material-symbols-outlined text-xs text-emerald-500">cloud_sync</span>
-                    <span>Syncs globally across all devices</span>
-                </span>
-                <span class="text-[11px] font-mono font-bold text-amber-600 bg-amber-50 dark:bg-amber-900/20 px-2.5 py-0.5 rounded-lg border border-amber-200/50 dark:border-amber-700/50" id="gold-sip-preview-badge">₹ 206 • online(shop)</span>
+            <!-- Card Body Form Controls -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Daily Amount Input -->
+                <div class="space-y-1">
+                    <label for="input-gold-sip-amount" class="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block flex items-center gap-1">
+                        <span class="material-symbols-outlined text-xs text-amber-600">currency_rupee</span> Daily SIP Amount
+                    </label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-amber-600">₹</span>
+                        <input type="number" id="input-gold-sip-amount" min="1" step="1"
+                            class="w-full pl-7 pr-2.5 py-1.5 text-xs font-bold rounded-lg border border-primary/20 bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all font-mono"
+                            placeholder="206">
+                    </div>
+                </div>
+
+                <!-- Debited Online Account Selector -->
+                <div class="space-y-1">
+                    <label for="select-gold-sip-account" class="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest block flex items-center gap-1">
+                        <span class="material-symbols-outlined text-xs text-amber-600">account_balance_wallet</span> Debited Account
+                    </label>
+                    <select id="select-gold-sip-account"
+                        class="w-full px-2.5 py-1.5 text-xs font-bold rounded-lg border border-primary/20 bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all">
+                        <option value="online(shop)">online(shop) - Shop Account</option>
+                        <option value="online(parsu)">online(parsu) - Parsu Account</option>
+                        <option value="online(dalai)">online(dalai) - Dalai Account</option>
+                    </select>
+                </div>
             </div>
         </div>
 
-        <!-- Locked Compact Access Card -->
-        <div id="compact-lock-card" class="bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 dark:from-primary/10 dark:via-primary/20 dark:to-primary/10 border border-primary/20 rounded-2xl p-5 md:p-6 shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer group flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-            <div class="flex flex-col sm:flex-row items-center gap-4">
-                <div class="size-12 rounded-2xl bg-primary/20 dark:bg-primary/30 text-primary flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform shrink-0">
-                    <span class="material-symbols-outlined text-2xl animate-pulse">lock</span>
-                </div>
-                <div>
-                    <h4 class="text-base font-black text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2 justify-center sm:justify-start">
-                        Advanced Settings & Controls
-                    </h4>
-                    <p class="text-xs text-slate-500 font-medium mt-0.5">
-                        Protected section • Security controls, UI customization & database wipe
-                    </p>
-                </div>
-            </div>
-            <button type="button" id="btn-unlock-dtxn" class="px-6 py-3 bg-primary hover:bg-primary/90 text-white text-xs font-black rounded-xl shadow-lg shadow-primary/20 transition-all active:scale-95 flex items-center gap-2 uppercase tracking-wider shrink-0 group-hover:bg-primary">
-                <span class="material-symbols-outlined text-sm">key</span> Unlock Section
-            </button>
+        <!-- Card Footer -->
+        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 border-t border-primary/5 pt-2 mt-2.5">
+            <span class="flex items-center gap-1 text-[10px] text-slate-400">
+                <span class="material-symbols-outlined text-xs text-emerald-500">cloud_sync</span>
+                <span>Syncs globally</span>
+            </span>
+            <span class="text-[10px] font-mono font-bold text-amber-600 bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 rounded border border-amber-200/50 dark:border-amber-700/50" id="gold-sip-preview-badge">₹ 206 • online(shop)</span>
         </div>
+    </div>
 
+    <!-- Locked Compact Access Card (1 col on xl next to Gold SIP) -->
+    <div id="compact-lock-card" class="md:col-span-2 xl:col-span-1 bg-gradient-to-br from-primary/5 via-primary/10 to-primary/5 dark:from-primary/10 dark:via-primary/20 dark:to-primary/10 border border-primary/20 rounded-xl p-3.5 shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer group flex flex-col justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+            <div class="size-9 rounded-xl bg-primary/20 dark:bg-primary/30 text-primary flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform shrink-0">
+                <span class="material-symbols-outlined text-xl animate-pulse">lock</span>
+            </div>
+            <div class="min-w-0">
+                <h4 class="text-sm font-black text-slate-800 dark:text-white uppercase tracking-tight leading-tight">
+                    Advanced Settings
+                </h4>
+                <p class="text-[11px] text-slate-500 font-medium mt-0.5 leading-snug">
+                    PIN security, UI toggles &amp; DB wipe
+                </p>
+            </div>
+        </div>
+        <button type="button" id="btn-unlock-dtxn" class="w-full px-4 py-2 bg-primary hover:bg-primary/90 text-white text-xs font-black rounded-lg shadow-md shadow-primary/20 transition-all active:scale-95 flex items-center justify-center gap-1.5 uppercase tracking-wider">
+            <span class="material-symbols-outlined text-sm">key</span> Unlock Section
+        </button>
+    </div>
+
+    <!-- Row: Advanced Settings Expandable Content (PIN Protected, Full Width) -->
+    <div class="col-span-1 md:col-span-2 xl:col-span-3">
         <!-- Advanced Settings Expandable Content (PIN Protected) -->
 <div id="advanced-settings-container" class="max-h-0 opacity-0 overflow-hidden transition-all duration-700 ease-in-out">
     <div id="dtxn-settings-container" class="bg-white dark:bg-slate-900 rounded-2xl p-6 md:p-8 shadow-sm border border-primary/10 space-y-6">
@@ -1088,7 +1073,7 @@
     </div>
 
 <!-- Row: Village Master Management (Full Width) -->
-<div id="village-master-settings-section" class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-5 md:p-6 border border-primary/10 shadow-sm space-y-5">
+<div id="village-master-settings-section" class="md:col-span-2 xl:col-span-3 bg-white dark:bg-slate-900 rounded-2xl p-4 md:p-5 border border-primary/10 shadow-sm space-y-4">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-primary/10 pb-4">
         <div class="flex items-center gap-3">
             <div class="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
@@ -1573,43 +1558,40 @@ function renderDevices(sessions) {
         const location  = s.location || '';
 
         return `
-            <div class="flex items-center gap-3 px-5 md:px-6 py-4 ${isCurrent ? 'bg-emerald-50/60 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'} transition-colors group">
+            <div class="flex items-center gap-2.5 px-3.5 py-2 ${isCurrent ? 'bg-emerald-50/60 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'} transition-colors group">
                 <!-- Device Icon with Session Tag -->
                 <div class="relative flex-shrink-0">
-                    <div class="size-10 rounded-xl ${isCurrent ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'} flex items-center justify-center">
-                        <span class="material-symbols-outlined text-xl">${icon}</span>
+                    <div class="size-8 rounded-lg ${isCurrent ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'} flex items-center justify-center">
+                        <span class="material-symbols-outlined text-base">${icon}</span>
                     </div>
-                    <!-- Unique session tag badge -->
-                    <span class="absolute -bottom-1.5 -right-1.5 text-[8px] font-black bg-slate-700 dark:bg-slate-600 text-white px-1 py-0 rounded-md leading-4 tracking-wide">#${shortTag}</span>
+                    <span class="absolute -bottom-1 -right-1 text-[8px] font-black bg-slate-700 dark:bg-slate-600 text-white px-1 py-0 rounded leading-3 tracking-wide">#${shortTag}</span>
                 </div>
                 
                 <!-- Info -->
                 <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-sm font-bold text-slate-800 dark:text-white truncate">${deviceLabel} · ${browserLabel}</span>
-                        ${isCurrent ? '<span class="text-[10px] font-black uppercase tracking-widest text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">This Device</span>' : ''}
-                        <span class="text-[10px] font-black uppercase tracking-widest ${roleColor} border px-2 py-0.5 rounded-full">${roleLabel}</span>
-                        ${screenRes ? `<span class="text-[10px] font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-md flex items-center gap-0.5"><span class="material-symbols-outlined text-[10px]">monitor</span>${screenRes}</span>` : ''}
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-xs font-bold text-slate-800 dark:text-white truncate">${deviceLabel} · ${browserLabel}</span>
+                        ${isCurrent ? '<span class="text-[9px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0 rounded-full">This</span>' : ''}
+                        <span class="text-[9px] font-black uppercase tracking-wider ${roleColor} border px-1.5 py-0 rounded-full">${roleLabel}</span>
+                        ${screenRes ? `<span class="text-[9px] font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-1 py-0 rounded flex items-center gap-0.5"><span class="material-symbols-outlined text-[9px]">monitor</span>${screenRes}</span>` : ''}
                     </div>
-                    <div class="flex items-center gap-3 mt-0.5 flex-wrap">
-                        <span class="text-xs text-slate-500 flex items-center gap-1">
-                            <span class="material-symbols-outlined text-xs">person</span>${username}
+                    <div class="flex items-center gap-2.5 mt-0.5 flex-wrap">
+                        <span class="text-[11px] text-slate-500 flex items-center gap-0.5">
+                            <span class="material-symbols-outlined text-[11px]">person</span>${username}
                         </span>
-                        <span class="text-xs text-slate-400 flex items-center gap-1">
-                            <span class="material-symbols-outlined text-xs">schedule</span>${timeLabel}
+                        <span class="text-[11px] text-slate-400 flex items-center gap-0.5">
+                            <span class="material-symbols-outlined text-[11px]">schedule</span>${timeLabel}
                         </span>
-                        <span class="text-xs text-slate-400 flex items-center gap-1 capitalize">
-                            <span class="material-symbols-outlined text-xs">${pageIcon}</span>${pageLabel}
+                        <span class="text-[11px] text-slate-400 flex items-center gap-0.5 capitalize">
+                            <span class="material-symbols-outlined text-[11px]">${pageIcon}</span>${pageLabel}
                         </span>
-                        ${winSize ? `<span class="text-xs text-slate-400 flex items-center gap-1"><span class="material-symbols-outlined text-xs">open_in_full</span>${winSize}</span>` : ''}
-                        ${location ? `<span class="text-xs text-slate-400 flex items-center gap-1"><span class="material-symbols-outlined text-xs">location_on</span>${location}</span>` : ''}
                     </div>
                 </div>
 
                 <!-- Revoke (only admin can revoke non-current sessions) -->
                 ${(role === 'admin' && !isCurrent) ? `
-                <button onclick="revokeSession('${s.id}')" class="opacity-0 group-hover:opacity-100 transition-opacity px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg border border-rose-200 dark:border-rose-500/20 flex items-center gap-1 shrink-0">
-                    <span class="material-symbols-outlined text-sm">logout</span>Revoke
+                <button onclick="revokeSession('${s.id}')" class="opacity-0 group-hover:opacity-100 transition-opacity px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded border border-rose-200 dark:border-rose-500/20 flex items-center gap-1 shrink-0">
+                    <span class="material-symbols-outlined text-xs">logout</span>Revoke
                 </button>` : ''}
             </div>
         `;
