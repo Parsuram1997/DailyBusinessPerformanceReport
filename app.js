@@ -9445,8 +9445,8 @@ async function initDailyTxn() {
             }`;
             item.innerHTML = `
                 <div class="min-w-0 flex-1">
-                    <div class="text-xs font-bold truncate">${escapeVillageHtml(v.name)}</div>
-                    ${metaStr ? `<div class="text-[10px] text-slate-400 truncate">${escapeVillageHtml(metaStr)}</div>` : ''}
+                    <div class="text-sm font-black tracking-tight text-slate-900 dark:text-white truncate">${escapeVillageHtml(v.name)}</div>
+                    ${metaStr ? `<div class="text-[10px] font-medium text-slate-400/90 leading-tight mt-0.5 truncate">${escapeVillageHtml(metaStr)}</div>` : ''}
                 </div>
                 ${isSelected ? '<span class="material-symbols-outlined text-sm text-primary shrink-0">check_circle</span>' : ''}
             `;
