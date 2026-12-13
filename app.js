@@ -13909,26 +13909,25 @@ if (submitBtn) {
             const dateQueries = getPossibleDateFormats(date);
             console.log("Querying transactions for formats:", dateQueries);
 
+            const setTxnCenterLoading = (show, title = 'Fetching Transactions', subtitle = 'Please wait while we sync with database...') => {
+                const overlay = document.getElementById('txn-center-loading-overlay');
+                const titleEl = document.getElementById('txn-loading-title');
+                const subEl = document.getElementById('txn-loading-subtitle');
+                if (!overlay) return;
+                if (titleEl && title) titleEl.textContent = title;
+                if (subEl && subtitle) subEl.textContent = subtitle;
+                if (show) {
+                    overlay.classList.remove('hidden');
+                    overlay.classList.add('flex');
+                } else {
+                    overlay.classList.add('hidden');
+                    overlay.classList.remove('flex');
+                }
+            };
+            window.setTxnCenterLoading = setTxnCenterLoading;
+
             const tableBody = document.getElementById('daily-txn-table-body');
-            if (tableBody) {
-                tableBody.innerHTML = `
-                    <tr>
-                        <td colspan="100" class="px-6 py-24 text-center">
-                            <div class="inline-flex flex-col items-center justify-center gap-5 p-8 rounded-3xl bg-white/50 dark:bg-slate-900/50 border border-slate-200/50 dark:border-white/10 backdrop-blur-xl shadow-xl max-w-sm w-full mx-auto animate-fadeIn">
-                                <div class="relative flex items-center justify-center">
-                                    <div class="absolute size-14 rounded-full bg-primary/20 blur-md animate-pulse"></div>
-                                    <div class="size-12 rounded-full border-4 border-primary/10 border-t-primary border-r-primary/50 animate-spin"></div>
-                                    <div class="absolute size-3 rounded-full bg-primary animate-ping"></div>
-                                </div>
-                                <div class="space-y-2">
-                                    <h4 class="text-sm font-black text-slate-800 dark:text-white uppercase tracking-widest leading-none">Fetching Transactions</h4>
-                                    <p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide">Please wait while we sync with database...</p>
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            }
+            setTxnCenterLoading(true, 'Fetching Transactions', 'Please wait while we sync with database...');
 
             const txnCollection = collection(db, 'daily_transactions');
             const q = query(txnCollection, where('date', 'in', dateQueries));
@@ -14588,7 +14587,9 @@ if (submitBtn) {
 
                 // Update daily summary badges
                 updateDailyBalances(date, txns);
+                if (typeof window.setTxnCenterLoading === 'function') window.setTxnCenterLoading(false);
             }, (error) => {
+                if (typeof window.setTxnCenterLoading === 'function') window.setTxnCenterLoading(false);
                 console.error('Daily Transactions Listener Error:', error);
                 if (tableBody) {
                     tableBody.innerHTML = `
@@ -14604,6 +14605,7 @@ if (submitBtn) {
                 }
             });
         } catch (e) {
+            if (typeof window.setTxnCenterLoading === 'function') window.setTxnCenterLoading(false);
             console.error('Error setting up daily txn listener:', e);
         }
     };
@@ -14773,24 +14775,8 @@ if (submitBtn) {
                 window.setDateRangeLoadingState(true, rangeLabel);
             }
 
-            if (tableBody) {
-                tableBody.innerHTML = `
-                    <tr>
-                        <td colspan="100" class="px-6 py-24 text-center">
-                            <div class="inline-flex flex-col items-center justify-center gap-5 p-8 rounded-3xl bg-white/50 dark:bg-slate-900/50 border border-slate-200/50 dark:border-white/10 backdrop-blur-xl shadow-xl max-w-sm w-full mx-auto animate-fadeIn">
-                                <div class="relative flex items-center justify-center">
-                                    <div class="absolute size-14 rounded-full bg-primary/20 blur-md animate-pulse"></div>
-                                    <div class="size-12 rounded-full border-4 border-primary/10 border-t-primary border-r-primary/50 animate-spin"></div>
-                                    <div class="absolute size-3 rounded-full bg-primary animate-ping"></div>
-                                </div>
-                                <div class="space-y-2">
-                                    <h4 class="text-sm font-black text-slate-800 dark:text-white uppercase tracking-widest leading-none">Loading Transactions</h4>
-                                    <p class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide">Fetching ${rangeLabel}...</p>
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                `;
+            if (typeof window.setTxnCenterLoading === 'function') {
+                window.setTxnCenterLoading(true, 'Loading Transactions', `Fetching ${rangeLabel}...`);
             }
 
             if (allTimeSearchCountBadge) allTimeSearchCountBadge.innerText = "Fetching...";
@@ -14858,10 +14844,16 @@ if (submitBtn) {
                 if (typeof window.setDateRangeLoadingState === 'function') {
                     window.setDateRangeLoadingState(false);
                 }
+                if (typeof window.setTxnCenterLoading === 'function') {
+                    window.setTxnCenterLoading(false);
+                }
             }, (error) => {
                 console.error('Date Range Transactions Listener Error:', error);
                 if (typeof window.setDateRangeLoadingState === 'function') {
                     window.setDateRangeLoadingState(false);
+                }
+                if (typeof window.setTxnCenterLoading === 'function') {
+                    window.setTxnCenterLoading(false);
                 }
                 if (allTimeSearchCountBadge) allTimeSearchCountBadge.innerText = 'Error loading';
                 if (tableBody) {
@@ -14877,6 +14869,7 @@ if (submitBtn) {
                 }
             });
         } catch (e) {
+            if (typeof window.setTxnCenterLoading === 'function') window.setTxnCenterLoading(false);
             console.error('Error setting up date range transactions listener:', e);
         }
     };
