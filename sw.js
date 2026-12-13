@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v200'; // Archive cleared pending txns cleanly without corrupting past entries or profit reports
+const CACHE_NAME = 'biz-report-v201'; // Add Manage MAB module and sidebar link
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -24,6 +24,11 @@ const ASSETS_TO_CACHE = [
   './settings-code.html',
   './account-register-code.html',
   './bank-withdrawals-code.html',
+  './manage-mab.html',
+  './mab-banks.js',
+  './mab-engine.js',
+  './mab-db.js',
+  './mab-app.js',
   './quick-note-code.html',
   './img-to-pdf.html',
   './passport-tool.html',

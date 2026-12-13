@@ -1,0 +1,1451 @@
+// mab-app.js — Controller for Manage MAB (Monthly Average Balance Management)
+
+import {
+    BANK_CATALOG, escapeHtml, findBankMeta, renderBankLogoHtml, maskAccountNumber
+} from './mab-banks.js';
+import {
+    round2, formatINR, toLocalISODate, getCurrentMonthStr, formatMonthLabel,
+    getDaysInMonth, calculateAccountMAB, simulateWhatIfMab, generateSmartAlerts
+} from './mab-engine.js';
+import {
+    fetchMabAccounts, saveMabAccount, deleteMabAccountCascade, revealAccountNumberForEdit,
+    fetchMabDailyBalances, upsertMabDailyBalance, deleteMabDailyBalance
+} from './mab-db.js';
+
+const state = {
+    accounts: [],
+    balances: [],
+    selectedMonth: getCurrentMonthStr(),
+    activeTab: 'overview',
+    overviewAccountFilter: 'ALL',
+    overviewStatusFilter: 'ALL',
+    historyAccountId: 'ALL',
+    historyShowMissing: true,
+    historySearch: '',
+    calendarAccountId: '',
+    alertsExpanded: true,
+    charts: {
+        comparison: null,
+        trend: null
+    }
+};
+
+function getBalanceMapByAccountMonth(accountId, monthStr) {
+    return state.balances.filter(b => b.accountId === accountId && String(b.date || '').startsWith(monthStr + '-'));
+}
+
+function getAllCalculatedForMonth(monthStr = state.selectedMonth) {
+    const todayStr = toLocalISODate();
+    return state.accounts.map(account => {
+        const monthEntries = getBalanceMapByAccountMonth(account.id, monthStr);
+        // If no entry in target month, also track latest overall available balance strictly for reference note,
+        // while keeping month calculations strictly month-specific.
+        const metrics = calculateAccountMAB(account, monthEntries, monthStr, todayStr);
+        return { account, metrics, monthEntries };
+    });
+}
+
+function getRecentMonthsList(count = 6, endMonthStr = state.selectedMonth) {
+    const [y, m] = endMonthStr.split('-').map(Number);
+    const out = [];
+    for (let i = count - 1; i >= 0; i--) {
+        const dt = new Date(y, m - 1 - i, 1);
+        out.push(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`);
+    }
+    return out;
+}
+
+function getAllDistinctMonths() {
+    const set = new Set([getCurrentMonthStr(), state.selectedMonth]);
+    state.balances.forEach(b => {
+        if (b.date && /^\d{4}-\d{2}/.test(b.date)) set.add(b.date.slice(0, 7));
+    });
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+}
+
+// ─── Data Loading ─────────────────────────────────────────────────────────────
+async function loadMabData(showToast = false) {
+    try {
+        const [accounts, balances] = await Promise.all([
+            fetchMabAccounts(),
+            fetchMabDailyBalances()
+        ]);
+        state.accounts = accounts;
+        state.balances = balances;
+
+        if (!state.calendarAccountId || !accounts.some(a => a.id === state.calendarAccountId)) {
+            state.calendarAccountId = accounts[0]?.id || '';
+        }
+        if (state.historyAccountId !== 'ALL' && !accounts.some(a => a.id === state.historyAccountId)) {
+            state.historyAccountId = 'ALL';
+        }
+
+        populateAccountSelects();
+        renderAll();
+
+        if (showToast && typeof Swal !== 'undefined') {
+            Swal.fire({ icon: 'success', title: 'Refreshed', timer: 900, showConfirmButton: false, toast: true, position: 'top-end' });
+        }
+    } catch (err) {
+        console.error('[MAB Load Error]', err);
+        if (typeof Swal !== 'undefined') {
+            Swal.fire('Error Loading MAB Data', err.message || 'Please check your connection.', 'error');
+        }
+    }
+}
+
+function populateAccountSelects() {
+    const optsAll = ['<option value="ALL">All Bank Accounts</option>']
+        .concat(state.accounts.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.bankName)} · ${escapeHtml(a.accountNumberMasked)} (${escapeHtml(a.accountHolder)})</option>`))
+        .join('');
+
+    const optsSingle = state.accounts.length === 0
+        ? '<option value="">No Bank Accounts Added</option>'
+        : state.accounts.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.bankName)} · ${escapeHtml(a.accountNumberMasked)} (${escapeHtml(a.accountHolder)})</option>`).join('');
+
+    const ovSel = document.getElementById('mab-overview-account-filter');
+    if (ovSel) {
+        ovSel.innerHTML = optsAll;
+        ovSel.value = state.overviewAccountFilter;
+    }
+
+    const histSel = document.getElementById('mab-history-account');
+    if (histSel) {
+        histSel.innerHTML = optsAll;
+        histSel.value = state.historyAccountId;
+    }
+
+    const calSel = document.getElementById('mab-cal-account');
+    if (calSel) {
+        calSel.innerHTML = optsSingle;
+        if (state.calendarAccountId) calSel.value = state.calendarAccountId;
+    }
+
+    const modalSel = document.getElementById('mab-bal-account');
+    if (modalSel) {
+        const prev = modalSel.value;
+        modalSel.innerHTML = optsSingle;
+        if (prev && state.accounts.some(a => a.id === prev)) modalSel.value = prev;
+    }
+}
+
+// ─── Render Pipeline ──────────────────────────────────────────────────────────
+function renderAll() {
+    const calculated = getAllCalculatedForMonth(state.selectedMonth);
+    renderOverviewKPIs(calculated);
+    renderSmartAlerts(calculated);
+
+    if (state.activeTab === 'overview') {
+        renderAccountCards(calculated);
+        renderCharts(calculated);
+    } else if (state.activeTab === 'history') {
+        renderHistoryTab(calculated);
+    } else if (state.activeTab === 'calendar') {
+        renderCalendarTab(calculated);
+    } else if (state.activeTab === 'reports') {
+        renderReportsTab(calculated);
+    }
+}
+
+function renderOverviewKPIs(calculated) {
+    const totalAcc = calculated.length;
+    let totalMab = 0;
+    let totalRequired = 0;
+    let totalShortfall = 0;
+    let totalMonthlyCumShortfall = 0;
+    let meetingCount = 0;
+    let belowCount = 0;
+    let savingsCount = 0;
+    let currentCount = 0;
+
+    calculated.forEach(({ account, metrics }) => {
+        if (account.accountType === 'Current') currentCount++;
+        else savingsCount++;
+
+        totalMab += metrics.currentActualMab;
+        totalRequired += metrics.requiredMab;
+        totalShortfall += metrics.mabShortfall;
+        totalMonthlyCumShortfall += metrics.remainingRequiredTotal;
+
+        if (metrics.status === 'ACHIEVED') meetingCount++;
+        else belowCount++;
+    });
+
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setText('kpi-total-accounts', String(totalAcc));
+    setText('kpi-accounts-sub', `${savingsCount} Savings · ${currentCount} Current`);
+    setText('kpi-total-mab', formatINR(totalMab));
+    setText('kpi-total-mab-sub', `${formatMonthLabel(state.selectedMonth)} (${getDaysInMonth(state.selectedMonth)} days)`);
+    setText('kpi-meeting-mab', String(meetingCount));
+    setText('kpi-meeting-sub', totalAcc > 0 ? `${Math.round((meetingCount / totalAcc) * 100)}% meeting MAB` : 'No accounts');
+    setText('kpi-below-mab', String(belowCount));
+    const atRiskCount = calculated.filter(x => x.metrics.status === 'AT_RISK').length;
+    const criticalCount = calculated.filter(x => x.metrics.status === 'NOT_ACHIEVED').length;
+    setText('kpi-below-sub', `${atRiskCount} at risk · ${criticalCount} critical`);
+    setText('kpi-total-required', formatINR(totalRequired));
+    setText('kpi-total-required-sub', `Monthly sum: ${formatINR(totalRequired * getDaysInMonth(state.selectedMonth))}`);
+    setText('kpi-total-shortfall', formatINR(totalShortfall));
+    setText('kpi-total-shortfall-sub', `Cum. day bal needed: ${formatINR(totalMonthlyCumShortfall)}`);
+}
+
+function renderSmartAlerts(calculated) {
+    const section = document.getElementById('mab-alerts-section');
+    const listEl = document.getElementById('mab-alerts-list');
+    const subEl = document.getElementById('mab-alerts-subtitle');
+    if (!section || !listEl) return;
+
+    if (calculated.length === 0) {
+        section.classList.add('hidden');
+        return;
+    }
+
+    const alerts = generateSmartAlerts(calculated, state.selectedMonth, toLocalISODate());
+    if (alerts.length === 0) {
+        section.classList.add('hidden');
+        return;
+    }
+
+    section.classList.remove('hidden');
+    if (subEl) subEl.textContent = `${alerts.length} active alert(s) for ${formatMonthLabel(state.selectedMonth)}`;
+
+    if (!state.alertsExpanded) {
+        listEl.classList.add('hidden');
+        return;
+    }
+    listEl.classList.remove('hidden');
+
+    listEl.innerHTML = alerts.map(al => {
+        const tone = al.severity === 'critical'
+            ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300'
+            : (al.severity === 'warning'
+                ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                : 'bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300');
+        const icon = al.severity === 'critical' ? 'error' : (al.severity === 'warning' ? 'warning' : 'schedule');
+        return `
+            <div class="rounded-xl border p-3 ${tone} flex flex-col justify-between gap-2">
+                <div class="flex items-start gap-2">
+                    <span class="material-symbols-outlined text-base shrink-0 mt-0.5">${icon}</span>
+                    <div class="min-w-0">
+                        <p class="text-xs font-extrabold leading-snug">${escapeHtml(al.title)}</p>
+                        <p class="text-[11px] opacity-90 mt-0.5 leading-snug">${escapeHtml(al.message)}</p>
+                    </div>
+                </div>
+                <div class="flex items-center justify-end gap-2">
+                    <button onclick="window.openMabBalanceModal('${escapeHtml(al.accountId)}', '${toLocalISODate()}')" class="px-2.5 py-1 rounded-lg bg-white/70 dark:bg-black/25 text-[10px] font-black uppercase tracking-wider hover:opacity-80 transition-opacity">
+                        Update Balance
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderAccountCards(calculated) {
+    const grid = document.getElementById('mab-account-cards-grid');
+    if (!grid) return;
+
+    if (state.accounts.length === 0) {
+        grid.innerHTML = `
+            <div class="lg:col-span-2 glass-card rounded-3xl p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-4">
+                <div class="size-16 rounded-3xl bg-primary/15 text-primary flex items-center justify-center border border-primary/25 shadow-lg shadow-primary/15">
+                    <span class="material-symbols-outlined text-4xl">assured_workload</span>
+                </div>
+                <div class="max-w-md space-y-1.5">
+                    <h3 class="text-lg font-black text-slate-900 dark:text-white">No Bank Accounts Added Yet</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Add your Savings or Current bank accounts with their Monthly Average Balance (MAB) targets, then enter daily closing balances to track exact MAB, projections, shortfall & daily targets.
+                    </p>
+                </div>
+                <button onclick="window.openMabAccountModal()" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-primary to-purple-600 text-white font-black text-xs uppercase tracking-wider shadow-xl shadow-primary/25 hover:opacity-95 transition-all">
+                    <span class="material-symbols-outlined text-lg">add_business</span>
+                    <span>Add Your First Bank Account</span>
+                </button>
+            </div>
+        `;
+        return;
+    }
+
+    const filtered = calculated.filter(({ account, metrics }) => {
+        if (state.overviewAccountFilter !== 'ALL' && account.id !== state.overviewAccountFilter) return false;
+        if (state.overviewStatusFilter !== 'ALL' && metrics.status !== state.overviewStatusFilter) return false;
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        grid.innerHTML = `
+            <div class="lg:col-span-2 glass-card rounded-2xl p-8 text-center text-xs font-bold text-slate-500 dark:text-slate-400">
+                No bank accounts match the selected filter criteria.
+            </div>
+        `;
+        return;
+    }
+
+    grid.innerHTML = filtered.map(({ account, metrics }) => {
+        const badgeStyles = metrics.status === 'ACHIEVED'
+            ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+            : (metrics.status === 'AT_RISK'
+                ? 'bg-amber-500/15 text-amber-500 border-amber-500/30'
+                : 'bg-rose-500/15 text-rose-500 border-rose-500/30');
+        const barColor = metrics.status === 'ACHIEVED'
+            ? 'bg-emerald-500'
+            : (metrics.status === 'AT_RISK' ? 'bg-amber-500' : 'bg-rose-500');
+
+        const isSurplus = metrics.mabSurplus > 0.01;
+        const shortSurplusLabel = isSurplus ? 'Surplus' : 'Shortfall';
+        const shortSurplusVal = isSurplus ? `+${formatINR(metrics.mabSurplus)}` : `-${formatINR(metrics.mabShortfall)}`;
+        const shortSurplusColor = isSurplus ? 'text-emerald-500' : 'text-rose-500';
+        const barWidth = Math.min(100, Math.max(0, metrics.achievementPct));
+
+        let calcHeadlineHtml = '';
+        if (metrics.remainingRequiredTotal <= 0.01) {
+            calcHeadlineHtml = `
+                <div class="rounded-xl bg-emerald-500/15 border border-emerald-500/30 p-3 text-emerald-600 dark:text-emerald-300 flex items-center gap-2.5">
+                    <span class="material-symbols-outlined text-xl shrink-0">verified</span>
+                    <div>
+                        <p class="text-xs font-black">Monthly Target Already Secured!</p>
+                        <p class="text-[11px] opacity-90">Required balance total (${formatINR(metrics.totalRequiredMonthlyBalance)}) is already covered by accumulated closing balances (${formatINR(metrics.accumulatedBalanceTotal)}).</p>
+                    </div>
+                </div>
+            `;
+        } else if (metrics.isMathematicallyImpossible) {
+            calcHeadlineHtml = `
+                <div class="rounded-xl bg-rose-500/15 border border-rose-500/35 p-3 text-rose-600 dark:text-rose-300 flex items-center gap-2.5">
+                    <span class="material-symbols-outlined text-xl shrink-0">block</span>
+                    <div>
+                        <p class="text-xs font-black">Target Mathematically Impossible for ${escapeHtml(formatMonthLabel(metrics.monthStr))}</p>
+                        <p class="text-[11px] opacity-90">0 remaining days left in this month. Shortfall total: ${formatINR(metrics.remainingRequiredTotal)} (${formatINR(metrics.mabShortfall)} MAB short).</p>
+                    </div>
+                </div>
+            `;
+        } else {
+            const highWarn = metrics.isUnusuallyHighDailyReq
+                ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 text-[9px] font-black uppercase">High</span>`
+                : '';
+            calcHeadlineHtml = `
+                <div class="rounded-xl bg-primary/10 border border-primary/25 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <p class="text-[10px] font-black uppercase tracking-wider text-primary flex items-center">Required Daily Closing Balance (${metrics.remainingDays} days left) ${highWarn}</p>
+                        <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Maintain at least this closing balance daily from today to hit ${formatINR(metrics.requiredMab)} MAB.</p>
+                    </div>
+                    <div class="text-left sm:text-right shrink-0">
+                        <p class="text-lg sm:text-xl font-black text-slate-900 dark:text-white">${formatINR(metrics.requiredRemainingDailyAvg)}<span class="text-[11px] font-bold text-slate-400">/day</span></p>
+                    </div>
+                </div>
+            `;
+        }
+
+        const defaultSimAmt = Math.round(metrics.currentAvailableBalance || metrics.requiredMab || 0);
+        const initialSim = simulateWhatIfMab(metrics, defaultSimAmt);
+
+        return `
+            <article class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col gap-4 border border-primary/20 hover:border-primary/40 transition-all shadow-lg">
+                <!-- Card Header -->
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        ${renderBankLogoHtml(account.bankId || account.bankName, 'size-12', 'rounded-2xl')}
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">${escapeHtml(account.bankName)}</h3>
+                                <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">${escapeHtml(account.accountType)}</span>
+                            </div>
+                            <p class="text-xs font-bold text-slate-600 dark:text-slate-300 truncate">${escapeHtml(account.accountHolder)}</p>
+                            <p class="text-[11px] font-mono font-bold text-slate-400 flex items-center gap-1 mt-0.5">
+                                <span class="material-symbols-outlined text-[13px] text-primary">lock</span>
+                                <span>A/C: ${escapeHtml(account.accountNumberMasked)}</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col items-end gap-1.5 shrink-0">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${badgeStyles}">
+                            ${escapeHtml(metrics.statusLabel)}
+                        </span>
+                        <span class="text-[10px] font-bold text-slate-400">${metrics.remainingDays} / ${metrics.daysInMonth} days left</span>
+                    </div>
+                </div>
+
+                <!-- Primary Metrics Grid -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    <div class="rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-primary/10 p-2.5">
+                        <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Required MAB</p>
+                        <p class="text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">${formatINR(metrics.requiredMab)}</p>
+                        <p class="text-[9.5px] text-slate-400">Min: ${formatINR(metrics.minMabRequirement)}</p>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-primary/10 p-2.5">
+                        <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Current Actual MAB</p>
+                        <p class="text-sm sm:text-base font-black text-primary mt-0.5">${formatINR(metrics.currentActualMab)}</p>
+                        <p class="text-[9.5px] text-slate-400">${metrics.recordedDaysCount}/${metrics.daysInMonth} days (missing=₹0)</p>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-primary/10 p-2.5">
+                        <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Available Balance</p>
+                        <p class="text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">${formatINR(metrics.currentAvailableBalance)}</p>
+                        <p class="text-[9.5px] text-slate-400">${metrics.latestEntryDate ? `Closing on ${metrics.latestEntryDate}` : 'No entry this month'}</p>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-primary/10 p-2.5">
+                        <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">${shortSurplusLabel}</p>
+                        <p class="text-sm sm:text-base font-black ${shortSurplusColor} mt-0.5">${shortSurplusVal}</p>
+                        <p class="text-[9.5px] text-slate-400">Avg pace: ${formatINR(metrics.mabPaceToDate)}</p>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-primary/10 p-2.5">
+                        <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Projected MAB <span class="text-[8px] px-1 py-0.2 rounded bg-purple-500/20 text-purple-400">EST</span></p>
+                        <p class="text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">${formatINR(metrics.projectedMonthEndMab)}</p>
+                        <p class="text-[9.5px] text-slate-400">Assumes latest bal stays</p>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-primary/10 p-2.5">
+                        <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">MAB Achievement</p>
+                        <p class="text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">${metrics.achievementPct.toFixed(1)}%</p>
+                        <p class="text-[9.5px] text-slate-400">Est. EOM: ${metrics.projectedAchievementPct.toFixed(1)}%</p>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div>
+                    <div class="h-2 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                        <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width:${barWidth}%"></div>
+                    </div>
+                </div>
+
+                <!-- Smart "How Much Should I Maintain?" Calculator -->
+                <div class="rounded-2xl bg-slate-100/80 dark:bg-[#12091e] border border-primary/20 p-3.5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-base text-primary">calculate</span>
+                            <span>How Much Should I Maintain?</span>
+                        </h4>
+                        <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                            ${metrics.daysInMonth}d Month Target Total: ${formatINR(metrics.totalRequiredMonthlyBalance)}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 text-[11px]">
+                        <div class="rounded-xl bg-white dark:bg-white/[0.04] p-2 border border-primary/10">
+                            <span class="block text-[9.5px] text-slate-400 font-bold uppercase">Accumulated Total</span>
+                            <span class="font-black text-slate-900 dark:text-white">${formatINR(metrics.accumulatedBalanceTotal)}</span>
+                        </div>
+                        <div class="rounded-xl bg-white dark:bg-white/[0.04] p-2 border border-primary/10">
+                            <span class="block text-[9.5px] text-slate-400 font-bold uppercase">Remaining Total Req.</span>
+                            <span class="font-black text-amber-500">${formatINR(metrics.remainingRequiredTotal)}</span>
+                        </div>
+                        <div class="rounded-xl bg-white dark:bg-white/[0.04] p-2 border border-primary/10">
+                            <span class="block text-[9.5px] text-slate-400 font-bold uppercase">Remaining Days</span>
+                            <span class="font-black text-slate-900 dark:text-white">${metrics.remainingDays} Days</span>
+                        </div>
+                    </div>
+
+                    ${calcHeadlineHtml}
+
+                    <!-- Interactive What-If Check -->
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                        <div class="flex items-center gap-2 flex-1">
+                            <label class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 whitespace-nowrap">If I keep ₹</label>
+                            <input type="number" min="0" value="${defaultSimAmt}" data-sim-account="${escapeHtml(account.id)}" class="mab-whatif-input w-28 px-2.5 py-1.5 rounded-lg border border-primary/25 bg-white dark:bg-[#1f1330] text-xs font-black text-slate-900 dark:text-white focus:ring-primary" />
+                            <span class="text-[10px] text-slate-400 font-bold">/day</span>
+                        </div>
+                        <div id="mab-whatif-result-${escapeHtml(account.id)}" class="text-[11px] font-bold ${initialSim.willAchieve ? 'text-emerald-500' : 'text-rose-500'}">
+                            EOM Est. MAB: ${formatINR(initialSim.projectedMab)} (${initialSim.willAchieve ? 'Achievable ✓' : 'Below Target ✗'})
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Actions -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-primary/10">
+                    <div class="text-[10px] text-slate-400 font-medium truncate max-w-[200px]" title="${escapeHtml(account.notes || account.calculationCycle)}">
+                        ${escapeHtml(account.calculationCycle || 'Calendar Month')}
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${toLocalISODate()}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white text-[11px] font-bold transition-colors">
+                            <span class="material-symbols-outlined text-[15px]">add_chart</span>
+                            <span>Update Bal</span>
+                        </button>
+                        <button onclick="window.jumpToAccountCalendar('${escapeHtml(account.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary/15 text-primary hover:bg-primary hover:text-white text-[11px] font-bold transition-colors">
+                            <span class="material-symbols-outlined text-[15px]">calendar_month</span>
+                            <span>Calendar</span>
+                        </button>
+                        <button onclick="window.openMabAccountModal('${escapeHtml(account.id)}')" class="p-1.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-300 hover:text-primary transition-colors" title="Edit Account">
+                            <span class="material-symbols-outlined text-[16px]">edit</span>
+                        </button>
+                        <button onclick="window.confirmDeleteMabAccount('${escapeHtml(account.id)}')" class="p-1.5 rounded-xl bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white transition-colors" title="Delete Account">
+                            <span class="material-symbols-outlined text-[16px]">delete</span>
+                        </button>
+                    </div>
+                </div>
+            </article>
+        `;
+    }).join('');
+
+    // Wire interactive What-If inputs inside cards
+    grid.querySelectorAll('.mab-whatif-input').forEach(inp => {
+        inp.addEventListener('input', () => {
+            const accId = inp.dataset.simAccount;
+            const item = calculated.find(x => x.account.id === accId);
+            const resEl = document.getElementById(`mab-whatif-result-${accId}`);
+            if (!item || !resEl) return;
+            const sim = simulateWhatIfMab(item.metrics, inp.value);
+            resEl.className = `text-[11px] font-bold ${sim.willAchieve ? 'text-emerald-500' : 'text-rose-500'}`;
+            resEl.textContent = `EOM Est. MAB: ${formatINR(sim.projectedMab)} (${sim.willAchieve ? 'Achievable ✓' : 'Below Target ✗'})`;
+        });
+    });
+}
+
+function renderCharts(calculated) {
+    const wrapper = document.getElementById('mab-charts-wrapper');
+    if (!wrapper) return;
+    if (calculated.length === 0) {
+        wrapper.classList.add('hidden');
+        return;
+    }
+    wrapper.classList.remove('hidden');
+
+    if (typeof Chart === 'undefined') return;
+    const isDark = document.documentElement.classList.contains('dark');
+    const tickColor = isDark ? '#cbd5e1' : '#475569';
+    const gridColor = isDark ? 'rgba(168, 85, 247, 0.12)' : 'rgba(127, 19, 236, 0.08)';
+
+    // Chart 1: Comparison Bar Chart
+    const compCtx = document.getElementById('mab-comparison-chart')?.getContext('2d');
+    if (compCtx) {
+        if (state.charts.comparison) state.charts.comparison.destroy();
+        state.charts.comparison = new Chart(compCtx, {
+            type: 'bar',
+            data: {
+                labels: calculated.map(x => `${x.account.bankShort || x.account.bankName} (${x.account.accountLast4 || 'XXXX'})`),
+                datasets: [
+                    {
+                        label: 'Actual MAB',
+                        data: calculated.map(x => x.metrics.currentActualMab),
+                        backgroundColor: '#7f13ec',
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Projected Est.',
+                        data: calculated.map(x => x.metrics.projectedMonthEndMab),
+                        backgroundColor: '#10b981',
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Required MAB',
+                        data: calculated.map(x => x.metrics.requiredMab),
+                        backgroundColor: '#f59e0b',
+                        borderRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: tickColor, font: { weight: 'bold', size: 11 } } } },
+                scales: {
+                    x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
+                    y: { ticks: { color: tickColor, font: { size: 10 }, callback: v => '₹' + Number(v).toLocaleString('en-IN') }, grid: { color: gridColor } }
+                }
+            }
+        });
+    }
+
+    // Chart 2: 6-Month Portfolio Actual vs Required MAB Trend
+    const trendCtx = document.getElementById('mab-trend-chart')?.getContext('2d');
+    if (trendCtx) {
+        if (state.charts.trend) state.charts.trend.destroy();
+        const months = getRecentMonthsList(6, state.selectedMonth);
+        const todayStr = toLocalISODate();
+        const actualSeries = [];
+        const targetSeries = [];
+
+        months.forEach(mStr => {
+            let sumActual = 0;
+            let sumReq = 0;
+            state.accounts.forEach(acc => {
+                const mRes = calculateAccountMAB(acc, getBalanceMapByAccountMonth(acc.id, mStr), mStr, todayStr);
+                sumActual += mRes.currentActualMab;
+                sumReq += mRes.requiredMab;
+            });
+            actualSeries.push(round2(sumActual));
+            targetSeries.push(round2(sumReq));
+        });
+
+        state.charts.trend = new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: months.map(m => formatMonthLabel(m)),
+                datasets: [
+                    {
+                        label: 'Combined Actual MAB',
+                        data: actualSeries,
+                        borderColor: '#a855f7',
+                        backgroundColor: 'rgba(168, 85, 247, 0.16)',
+                        fill: true,
+                        tension: 0.35,
+                        borderWidth: 2.5,
+                        pointRadius: 4
+                    },
+                    {
+                        label: 'Combined Target MAB',
+                        data: targetSeries,
+                        borderColor: '#f59e0b',
+                        borderDash: [5, 5],
+                        fill: false,
+                        tension: 0.2,
+                        borderWidth: 2,
+                        pointRadius: 3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: tickColor, font: { weight: 'bold', size: 11 } } } },
+                scales: {
+                    x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
+                    y: { ticks: { color: tickColor, font: { size: 10 }, callback: v => '₹' + Number(v).toLocaleString('en-IN') }, grid: { color: gridColor } }
+                }
+            }
+        });
+    }
+}
+
+// ─── TAB 2: DAILY BALANCE HISTORY ─────────────────────────────────────────────
+function renderHistoryTab(calculated) {
+    const tbody = document.getElementById('mab-history-tbody');
+    const statsBar = document.getElementById('mab-history-stats-bar');
+    if (!tbody || !statsBar) return;
+
+    const targetList = state.historyAccountId === 'ALL'
+        ? calculated
+        : calculated.filter(x => x.account.id === state.historyAccountId);
+
+    const rows = [];
+    let totalRecordedDays = 0;
+    let totalMissingDays = 0;
+    let totalAccumulated = 0;
+    let totalReqSum = 0;
+
+    targetList.forEach(({ account, metrics }) => {
+        totalRecordedDays += metrics.recordedDaysCount;
+        totalMissingDays += metrics.missingPassedDaysCount;
+        totalAccumulated += metrics.accumulatedBalanceTotal;
+        totalReqSum += metrics.requiredMab;
+
+        let runningSum = 0;
+        metrics.dailyGrid.forEach((cell, idx) => {
+            runningSum += cell.closingBalance;
+            const paceAvg = round2(runningSum / (idx + 1));
+
+            if (!cell.hasEntry && (!state.historyShowMissing || cell.isFuture)) return;
+            rows.push({
+                account,
+                metrics,
+                cell,
+                runningSum: round2(runningSum),
+                paceAvg
+            });
+        });
+    });
+
+    const search = state.historySearch.trim().toLowerCase();
+    const visibleRows = search
+        ? rows.filter(r =>
+            r.cell.date.includes(search) ||
+            r.account.bankName.toLowerCase().includes(search) ||
+            r.account.accountHolder.toLowerCase().includes(search) ||
+            String(r.cell.entry?.remarks || '').toLowerCase().includes(search))
+        : rows;
+
+    // Sort newest date first
+    visibleRows.sort((a, b) => b.cell.date.localeCompare(a.cell.date) || a.account.bankName.localeCompare(b.account.bankName));
+
+    statsBar.innerHTML = `
+        <div class="glass-card rounded-2xl p-3">
+            <span class="text-[10px] font-black uppercase text-slate-400">Recorded Days</span>
+            <p class="text-lg font-black text-emerald-500">${totalRecordedDays}</p>
+        </div>
+        <div class="glass-card rounded-2xl p-3">
+            <span class="text-[10px] font-black uppercase text-slate-400">Missing Days (₹0)</span>
+            <p class="text-lg font-black text-rose-500">${totalMissingDays}</p>
+        </div>
+        <div class="glass-card rounded-2xl p-3">
+            <span class="text-[10px] font-black uppercase text-slate-400">Accumulated Total</span>
+            <p class="text-lg font-black text-slate-900 dark:text-white">${formatINR(totalAccumulated)}</p>
+        </div>
+        <div class="glass-card rounded-2xl p-3">
+            <span class="text-[10px] font-black uppercase text-slate-400">Combined Target MAB</span>
+            <p class="text-lg font-black text-primary">${formatINR(totalReqSum)}</p>
+        </div>
+    `;
+
+    if (visibleRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-10 text-center text-slate-400 font-bold">No daily balance records match this view.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = visibleRows.map(({ account, metrics, cell, runningSum, paceAvg }) => {
+        const balBadge = cell.hasEntry
+            ? (cell.closingBalance >= metrics.requiredMab
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-500">≥ Target</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-500">&lt; Target</span>')
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/15 text-rose-500">Missing (₹0)</span>';
+
+        return `
+            <tr class="hover:bg-primary/5 transition-colors">
+                <td class="px-4 py-3 font-mono font-bold whitespace-nowrap text-slate-800 dark:text-slate-200">
+                    ${escapeHtml(cell.date)}
+                    ${cell.isToday ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[9px] font-black">TODAY</span>' : ''}
+                </td>
+                <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
+                        ${renderBankLogoHtml(account.bankId || account.bankName, 'size-7', 'rounded-lg')}
+                        <div>
+                            <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(account.bankName)}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(account.accountNumberMasked)} · ${escapeHtml(account.accountHolder)}</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="px-4 py-3 text-right font-mono font-black ${cell.hasEntry ? 'text-slate-900 dark:text-white' : 'text-rose-500'}">
+                    ${formatINR(cell.closingBalance)}
+                </td>
+                <td class="px-4 py-3 text-right font-mono font-bold text-slate-600 dark:text-slate-300">${formatINR(runningSum)}</td>
+                <td class="px-4 py-3 text-right font-mono font-bold text-primary">${formatINR(paceAvg)}</td>
+                <td class="px-4 py-3">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        ${balBadge}
+                        <span class="text-slate-500 dark:text-slate-400">${escapeHtml(cell.entry?.remarks || (cell.hasEntry ? 'Recorded' : 'Counted as ₹0 in Actual MAB'))}</span>
+                    </div>
+                </td>
+                <td class="px-4 py-3 text-center whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1">
+                        <button onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${escapeHtml(cell.date)}')" class="p-1.5 rounded-lg hover:bg-primary/15 text-primary transition-colors" title="${cell.hasEntry ? 'Edit Balance' : 'Add Balance'}">
+                            <span class="material-symbols-outlined text-base">${cell.hasEntry ? 'edit' : 'add_circle'}</span>
+                        </button>
+                        ${cell.hasEntry ? `
+                            <button onclick="window.confirmDeleteMabBalance('${escapeHtml(cell.entry.id)}', '${escapeHtml(cell.date)}')" class="p-1.5 rounded-lg hover:bg-rose-500/15 text-rose-500 transition-colors" title="Delete Entry">
+                                <span class="material-symbols-outlined text-base">delete</span>
+                            </button>
+                        ` : ''}
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+// ─── TAB 3: MAB CALENDAR ──────────────────────────────────────────────────────
+function renderCalendarTab(calculated) {
+    const grid = document.getElementById('mab-calendar-grid');
+    const badge = document.getElementById('mab-cal-account-badge');
+    if (!grid) return;
+
+    const item = calculated.find(x => x.account.id === state.calendarAccountId) || calculated[0];
+    if (!item) {
+        if (badge) badge.innerHTML = '';
+        grid.innerHTML = `<div class="col-span-7 py-10 text-center text-xs font-bold text-slate-400">Add a bank account first to inspect its MAB Calendar.</div>`;
+        return;
+    }
+
+    const { account, metrics } = item;
+    if (badge) {
+        badge.innerHTML = `
+            ${renderBankLogoHtml(account.bankId || account.bankName, 'size-8', 'rounded-xl')}
+            <div class="text-xs">
+                <span class="font-black text-slate-900 dark:text-white">${escapeHtml(account.bankName)}</span>
+                <span class="text-slate-400 mx-1">·</span>
+                <span class="font-bold text-primary">Actual MAB: ${formatINR(metrics.currentActualMab)} / ${formatINR(metrics.requiredMab)}</span>
+            </div>
+        `;
+    }
+
+    const [y, m] = state.selectedMonth.split('-').map(Number);
+    const firstWeekday = new Date(y, m - 1, 1).getDay(); // 0=Sun..6=Sat
+
+    const cellsHtml = [];
+    for (let i = 0; i < firstWeekday; i++) {
+        cellsHtml.push(`<div class="rounded-xl bg-slate-100/40 dark:bg-white/[0.02] min-h-[76px] sm:min-h-[86px]"></div>`);
+    }
+
+    metrics.dailyGrid.forEach(cell => {
+        let cellTone = 'bg-slate-50 dark:bg-white/[0.03] border-primary/10 text-slate-500';
+        let dotTone = 'bg-slate-400';
+        let balLabel = cell.isFuture ? 'Upcoming' : 'Missing ₹0';
+
+        if (cell.hasEntry) {
+            balLabel = formatINR(cell.closingBalance);
+            if (cell.closingBalance >= metrics.requiredMab) {
+                cellTone = 'bg-emerald-500/12 border-emerald-500/35 text-emerald-700 dark:text-emerald-300';
+                dotTone = 'bg-emerald-500';
+            } else {
+                cellTone = 'bg-amber-500/12 border-amber-500/35 text-amber-700 dark:text-amber-300';
+                dotTone = 'bg-amber-500';
+            }
+        } else if (cell.isPastOrToday) {
+            cellTone = 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300';
+            dotTone = 'bg-rose-500';
+        }
+
+        const todayRing = cell.isToday ? 'ring-2 ring-primary ring-offset-1 dark:ring-offset-[#140c20]' : '';
+        cellsHtml.push(`
+            <button type="button" onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${escapeHtml(cell.date)}')" class="rounded-xl border p-1.5 sm:p-2 min-h-[76px] sm:min-h-[86px] flex flex-col justify-between text-left hover:scale-[1.02] hover:border-primary transition-all ${cellTone} ${todayRing}">
+                <div class="flex items-center justify-between w-full">
+                    <span class="text-xs font-black">${cell.day}</span>
+                    <span class="size-2 rounded-full ${dotTone}"></span>
+                </div>
+                <div class="w-full">
+                    <p class="text-[10px] sm:text-xs font-black font-mono truncate">${escapeHtml(balLabel)}</p>
+                    ${cell.entry?.remarks ? `<p class="text-[9px] opacity-75 truncate">${escapeHtml(cell.entry.remarks)}</p>` : ''}
+                </div>
+            </button>
+        `);
+    });
+
+    grid.innerHTML = cellsHtml.join('');
+}
+
+// ─── TAB 4: MONTH-WISE & HISTORICAL REPORTS ───────────────────────────────────
+function renderReportsTab(calculated) {
+    const monthlyTbody = document.getElementById('mab-monthly-report-tbody');
+    const accTbody = document.getElementById('mab-account-report-tbody');
+    const accTitle = document.getElementById('mab-acc-report-title');
+    if (accTitle) accTitle.textContent = `Account-wise MAB Breakdown — ${formatMonthLabel(state.selectedMonth)}`;
+
+    if (monthlyTbody) {
+        const months = getAllDistinctMonths();
+        const todayStr = toLocalISODate();
+        if (state.accounts.length === 0) {
+            monthlyTbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 font-bold">No bank accounts added yet.</td></tr>`;
+        } else {
+            monthlyTbody.innerHTML = months.map(mStr => {
+                let sumActual = 0;
+                let sumReq = 0;
+                let achieved = 0;
+                let below = 0;
+                state.accounts.forEach(acc => {
+                    const res = calculateAccountMAB(acc, getBalanceMapByAccountMonth(acc.id, mStr), mStr, todayStr);
+                    sumActual += res.currentActualMab;
+                    sumReq += res.requiredMab;
+                    if (res.status === 'ACHIEVED') achieved++;
+                    else below++;
+                });
+                const diff = round2(sumActual - sumReq);
+                const diffCls = diff >= 0 ? 'text-emerald-500' : 'text-rose-500';
+                return `
+                    <tr class="hover:bg-primary/5 transition-colors cursor-pointer" onclick="window.selectMabMonth('${escapeHtml(mStr)}')">
+                        <td class="px-4 py-3 font-black text-slate-900 dark:text-white">${escapeHtml(formatMonthLabel(mStr))}</td>
+                        <td class="px-4 py-3 text-center font-bold">${state.accounts.length}</td>
+                        <td class="px-4 py-3 text-right font-mono font-black text-primary">${formatINR(sumActual)}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold">${formatINR(sumReq)}</td>
+                        <td class="px-4 py-3 text-right font-mono font-black ${diffCls}">${diff >= 0 ? '+' : ''}${formatINR(diff)}</td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="text-emerald-500 font-black">${achieved}</span>
+                            <span class="text-slate-400 mx-1">/</span>
+                            <span class="text-rose-500 font-black">${below}</span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+
+    if (accTbody) {
+        if (calculated.length === 0) {
+            accTbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 font-bold">No bank accounts added yet.</td></tr>`;
+        } else {
+            accTbody.innerHTML = calculated.map(({ account, metrics }) => {
+                const diff = round2(metrics.currentActualMab - metrics.requiredMab);
+                const diffCls = diff >= 0 ? 'text-emerald-500' : 'text-rose-500';
+                const statusBadge = metrics.status === 'ACHIEVED'
+                    ? 'bg-emerald-500/15 text-emerald-500'
+                    : (metrics.status === 'AT_RISK' ? 'bg-amber-500/15 text-amber-500' : 'bg-rose-500/15 text-rose-500');
+                return `
+                    <tr class="hover:bg-primary/5 transition-colors">
+                        <td class="px-4 py-3">
+                            <div class="flex items-center gap-2">
+                                ${renderBankLogoHtml(account.bankId || account.bankName, 'size-7', 'rounded-lg')}
+                                <div>
+                                    <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(account.bankName)}</div>
+                                    <div class="text-[10px] font-mono text-slate-400">${escapeHtml(account.accountNumberMasked)} · ${escapeHtml(account.accountHolder)}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono font-bold">${formatINR(metrics.requiredMab)}</td>
+                        <td class="px-4 py-3 text-right font-mono font-black text-primary">${formatINR(metrics.currentActualMab)}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold">${formatINR(metrics.projectedMonthEndMab)}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold">${formatINR(metrics.currentAvailableBalance)}</td>
+                        <td class="px-4 py-3 text-center font-bold">${metrics.recordedDaysCount}/${metrics.daysInMonth}</td>
+                        <td class="px-4 py-3 text-right font-mono font-black ${diffCls}">${diff >= 0 ? '+' : ''}${formatINR(diff)}</td>
+                        <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${statusBadge}">${escapeHtml(metrics.statusLabel)}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+}
+
+// ─── Excel & PDF Export (Account Numbers Strictly Masked) ──────────────────────
+function exportMonthlyExcel() {
+    if (typeof XLSX === 'undefined') {
+        Swal.fire('Library Loading', 'Excel library is still loading. Please try again.', 'warning');
+        return;
+    }
+    const calculated = getAllCalculatedForMonth(state.selectedMonth);
+    if (calculated.length === 0) {
+        Swal.fire('No Accounts', 'Add at least one bank account before exporting.', 'info');
+        return;
+    }
+
+    const summaryRows = calculated.map(({ account, metrics }, idx) => ({
+        'S.No': idx + 1,
+        'Bank Name': account.bankName,
+        'Account Holder': account.accountHolder,
+        'Account Type': account.accountType,
+        'Account Number': account.accountNumberMasked,
+        'Month': formatMonthLabel(state.selectedMonth),
+        'Days in Month': metrics.daysInMonth,
+        'Recorded Days': metrics.recordedDaysCount,
+        'Required MAB (Rs)': metrics.requiredMab,
+        'Actual MAB (Rs)': metrics.currentActualMab,
+        'Projected Est. MAB (Rs)': metrics.projectedMonthEndMab,
+        'Latest Available Balance (Rs)': metrics.currentAvailableBalance,
+        'Accumulated Balance Total (Rs)': metrics.accumulatedBalanceTotal,
+        'Required Daily Remaining Avg (Rs)': metrics.isMathematicallyImpossible ? 'Impossible' : (metrics.requiredRemainingDailyAvg ?? 0),
+        'Shortfall (Rs)': metrics.mabShortfall,
+        'Surplus (Rs)': metrics.mabSurplus,
+        'Achievement %': `${metrics.achievementPct.toFixed(1)}%`,
+        'Status': metrics.statusLabel
+    }));
+
+    const dailyRows = [];
+    calculated.forEach(({ account, metrics }) => {
+        metrics.dailyGrid.forEach(cell => {
+            if (!cell.hasEntry && cell.isFuture) return;
+            dailyRows.push({
+                'Date': cell.date,
+                'Bank Name': account.bankName,
+                'Account Number': account.accountNumberMasked,
+                'Account Holder': account.accountHolder,
+                'Closing Balance (Rs)': cell.closingBalance,
+                'Entry Status': cell.hasEntry ? 'Recorded' : 'Missing (Counted as 0)',
+                'Remarks': cell.entry?.remarks || ''
+            });
+        });
+    });
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'MAB_Summary');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dailyRows), 'Daily_Closing_Balances');
+    XLSX.writeFile(wb, `BizPerform_MAB_Report_${state.selectedMonth}.xlsx`);
+}
+
+function exportMonthlyPDF() {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        Swal.fire('Library Loading', 'PDF generator is still loading. Please try again.', 'warning');
+        return;
+    }
+    const calculated = getAllCalculatedForMonth(state.selectedMonth);
+    if (calculated.length === 0) {
+        Swal.fire('No Accounts', 'Add at least one bank account before exporting.', 'info');
+        return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const docPdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    docPdf.setFillColor(127, 19, 236);
+    docPdf.rect(0, 0, 297, 22, 'F');
+    docPdf.setTextColor(255, 255, 255);
+    docPdf.setFontSize(14);
+    docPdf.setFont('helvetica', 'bold');
+    docPdf.text(`BizPerform — Monthly Average Balance (MAB) Report (${formatMonthLabel(state.selectedMonth)})`, 14, 13.5);
+
+    docPdf.setTextColor(60, 60, 70);
+    docPdf.setFontSize(9);
+    docPdf.text(`Generated: ${toLocalISODate()}  |  Denominator: ${getDaysInMonth(state.selectedMonth)} Calendar Days (Missing Days = Rs. 0)`, 14, 29);
+
+    const head = [['Bank Name', 'Holder', 'A/C (Masked)', 'Type', 'Req MAB', 'Actual MAB', 'Proj. Est.', 'Latest Bal', 'Days', 'Shortfall/Surplus', 'Status']];
+    const body = calculated.map(({ account, metrics }) => {
+        const diff = metrics.mabSurplus > 0 ? `+Rs.${metrics.mabSurplus.toLocaleString('en-IN')}` : `-Rs.${metrics.mabShortfall.toLocaleString('en-IN')}`;
+        return [
+            account.bankName,
+            account.accountHolder,
+            account.accountNumberMasked,
+            account.accountType,
+            `Rs.${metrics.requiredMab.toLocaleString('en-IN')}`,
+            `Rs.${metrics.currentActualMab.toLocaleString('en-IN')}`,
+            `Rs.${metrics.projectedMonthEndMab.toLocaleString('en-IN')}`,
+            `Rs.${metrics.currentAvailableBalance.toLocaleString('en-IN')}`,
+            `${metrics.recordedDaysCount}/${metrics.daysInMonth}`,
+            diff,
+            metrics.statusLabel
+        ];
+    });
+
+    docPdf.autoTable({
+        startY: 34,
+        head,
+        body,
+        theme: 'grid',
+        headStyles: { fillColor: [127, 19, 236], textColor: 255, fontSize: 8 },
+        bodyStyles: { fontSize: 8 },
+        alternateRowStyles: { fillColor: [248, 245, 252] }
+    });
+
+    docPdf.save(`BizPerform_MAB_Report_${state.selectedMonth}.pdf`);
+}
+
+// ─── Searchable Bank Picker & Modals ──────────────────────────────────────────
+let reqMabManuallyEdited = false;
+
+function renderBankDropdown(filterText = '') {
+    const dd = document.getElementById('mab-bank-dropdown');
+    if (!dd) return;
+    const q = String(filterText || '').trim().toLowerCase();
+    const matches = BANK_CATALOG.filter(b =>
+        !q || b.name.toLowerCase().includes(q) || b.short.toLowerCase().includes(q) || b.id.includes(q)
+    );
+
+    if (matches.length === 0) {
+        dd.innerHTML = `
+            <button type="button" data-bank-id="other" class="mab-bank-opt w-full px-3.5 py-2.5 flex items-center gap-3 hover:bg-primary/10 text-left">
+                ${renderBankLogoHtml('other', 'size-8', 'rounded-xl')}
+                <div>
+                    <div class="text-xs font-extrabold text-slate-900 dark:text-white">Use Custom Bank: "${escapeHtml(filterText)}"</div>
+                    <div class="text-[10px] text-slate-400">Select to enter a custom bank name</div>
+                </div>
+            </button>
+        `;
+    } else {
+        dd.innerHTML = matches.map(b => `
+            <button type="button" data-bank-id="${escapeHtml(b.id)}" class="mab-bank-opt w-full px-3.5 py-2.5 flex items-center gap-3 hover:bg-primary/10 text-left transition-colors">
+                ${renderBankLogoHtml(b.id, 'size-8', 'rounded-xl')}
+                <div class="min-w-0">
+                    <div class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(b.name)}</div>
+                    <div class="text-[10px] text-slate-400 font-semibold">${escapeHtml(b.short)}</div>
+                </div>
+            </button>
+        `).join('');
+    }
+
+    dd.querySelectorAll('.mab-bank-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const bid = btn.dataset.bankId;
+            selectBankOption(bid, filterText);
+            dd.classList.add('hidden');
+        });
+    });
+}
+
+function selectBankOption(bankId, fallbackCustomName = '') {
+    const meta = findBankMeta(bankId) || BANK_CATALOG[BANK_CATALOG.length - 1];
+    const hiddenId = document.getElementById('mab-bank-id');
+    const searchInput = document.getElementById('mab-bank-search');
+    const customWrap = document.getElementById('mab-custom-bank-wrap');
+    const customInput = document.getElementById('mab-custom-bank-name');
+    const preview = document.getElementById('mab-modal-logo-preview');
+
+    if (hiddenId) hiddenId.value = meta.id;
+    if (searchInput) searchInput.value = meta.name;
+    if (preview) preview.innerHTML = renderBankLogoHtml(meta.id, 'size-10', 'rounded-2xl');
+
+    if (meta.id === 'other') {
+        customWrap?.classList.remove('hidden');
+        if (customInput) {
+            customInput.required = true;
+            if (fallbackCustomName && !customInput.value) customInput.value = fallbackCustomName;
+        }
+    } else {
+        customWrap?.classList.add('hidden');
+        if (customInput) { customInput.required = false; customInput.value = ''; }
+    }
+}
+
+window.openMabAccountModal = (accountId = null) => {
+    const modal = document.getElementById('mab-account-modal');
+    const form = document.getElementById('mab-account-form');
+    if (!modal || !form) return;
+
+    form.reset();
+    reqMabManuallyEdited = false;
+    document.getElementById('mab-edit-account-id').value = accountId || '';
+    document.getElementById('mab-account-modal-title').textContent = accountId ? 'Edit Bank Account' : 'Add Bank Account';
+    document.getElementById('mab-account-submit-btn').textContent = accountId ? 'Update Bank Account' : 'Save Bank Account';
+    document.getElementById('mab-bank-dropdown')?.classList.add('hidden');
+
+    if (accountId) {
+        const acc = state.accounts.find(a => a.id === accountId);
+        if (acc) {
+            const meta = findBankMeta(acc.bankId || acc.bankName);
+            selectBankOption(meta ? meta.id : 'other', acc.bankName);
+            if (!meta || meta.id === 'other') {
+                document.getElementById('mab-custom-bank-name').value = acc.bankName;
+                document.getElementById('mab-bank-search').value = acc.bankName;
+            }
+            document.getElementById('mab-acc-holder').value = acc.accountHolder || '';
+            document.getElementById('mab-acc-number').value = revealAccountNumberForEdit(acc);
+            document.getElementById('mab-acc-type').value = acc.accountType === 'Current' ? 'Current' : 'Savings';
+            document.getElementById('mab-opening-date').value = acc.openingDate || '';
+            document.getElementById('mab-min-mab').value = acc.minMabRequirement ?? 0;
+            document.getElementById('mab-req-mab').value = acc.requiredMabAmount ?? acc.minMabRequirement ?? 0;
+            document.getElementById('mab-calc-cycle').value = acc.calculationCycle || 'Calendar Month (1st to End of Month)';
+            document.getElementById('mab-alert-threshold').value = acc.alertThreshold ?? 85;
+            document.getElementById('mab-acc-notes').value = acc.notes || '';
+            reqMabManuallyEdited = true;
+        }
+    } else {
+        selectBankOption('sbi');
+        document.getElementById('mab-bank-search').value = '';
+        document.getElementById('mab-alert-threshold').value = '85';
+    }
+
+    modal.classList.remove('hidden');
+};
+
+window.closeMabAccountModal = () => {
+    document.getElementById('mab-account-modal')?.classList.add('hidden');
+};
+
+function syncBalanceModalExistingState() {
+    const accId = document.getElementById('mab-bal-account')?.value;
+    const date = document.getElementById('mab-bal-date')?.value;
+    const banner = document.getElementById('mab-bal-existing-banner');
+    const bannerText = document.getElementById('mab-bal-existing-text');
+    const amtInput = document.getElementById('mab-bal-amount');
+    const remInput = document.getElementById('mab-bal-remarks');
+    const submitBtn = document.getElementById('mab-bal-submit-btn');
+    const recentList = document.getElementById('mab-bal-recent-list');
+
+    const existing = state.balances.find(b => b.accountId === accId && b.date === date);
+    if (existing) {
+        banner?.classList.remove('hidden');
+        if (bannerText) bannerText.textContent = `Existing closing balance (${formatINR(existing.closingBalance)}) found for ${date}. Editing updates this single record without creating duplicates.`;
+        if (amtInput) amtInput.value = existing.closingBalance;
+        if (remInput) remInput.value = existing.remarks || '';
+        if (submitBtn) submitBtn.textContent = 'Update Existing Balance';
+    } else {
+        banner?.classList.add('hidden');
+        if (amtInput) amtInput.value = '';
+        if (remInput) remInput.value = '';
+        if (submitBtn) submitBtn.textContent = 'Save Balance';
+    }
+
+    if (recentList) {
+        const recent = state.balances.filter(b => b.accountId === accId).slice(0, 6);
+        if (recent.length === 0) {
+            recentList.innerHTML = `<p class="text-[11px] text-slate-400 italic">No previous balance entries recorded for this account.</p>`;
+        } else {
+            recentList.innerHTML = recent.map(r => `
+                <button type="button" onclick="window.prefillMabDate('${escapeHtml(r.date)}')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.04] hover:bg-primary/15 transition-colors text-left">
+                    <span class="font-mono font-bold text-slate-700 dark:text-slate-200">${escapeHtml(r.date)}</span>
+                    <span class="text-slate-400 truncate max-w-[140px]">${escapeHtml(r.remarks || '-')}</span>
+                    <span class="font-mono font-black text-emerald-500">${formatINR(r.closingBalance)}</span>
+                </button>
+            `).join('');
+        }
+    }
+}
+
+window.prefillMabDate = (dateStr) => {
+    const dEl = document.getElementById('mab-bal-date');
+    if (dEl) {
+        dEl.value = dateStr;
+        syncBalanceModalExistingState();
+    }
+};
+
+window.openMabBalanceModal = (accountId = null, dateStr = toLocalISODate()) => {
+    if (state.accounts.length === 0) {
+        Swal.fire({
+            icon: 'info',
+            title: 'Add a Bank Account First',
+            text: 'Please add at least one bank account before recording daily closing balances.',
+            confirmButtonText: 'Add Bank Account'
+        }).then(r => { if (r.isConfirmed) window.openMabAccountModal(); });
+        return;
+    }
+
+    const modal = document.getElementById('mab-balance-modal');
+    if (!modal) return;
+    populateAccountSelects();
+
+    const accSel = document.getElementById('mab-bal-account');
+    const dateEl = document.getElementById('mab-bal-date');
+    if (accSel) accSel.value = (accountId && state.accounts.some(a => a.id === accountId)) ? accountId : state.accounts[0].id;
+    if (dateEl) dateEl.value = dateStr || toLocalISODate();
+
+    syncBalanceModalExistingState();
+    modal.classList.remove('hidden');
+};
+
+window.closeMabBalanceModal = () => {
+    document.getElementById('mab-balance-modal')?.classList.add('hidden');
+};
+
+window.confirmDeleteMabAccount = async (accountId) => {
+    const acc = state.accounts.find(a => a.id === accountId);
+    if (!acc) return;
+    const count = state.balances.filter(b => b.accountId === accountId).length;
+    const res = await Swal.fire({
+        icon: 'warning',
+        title: `Delete ${acc.bankName}?`,
+        html: `This permanently deletes <b>${escapeHtml(acc.bankName)} (${escapeHtml(acc.accountNumberMasked)})</b> and its <b>${count}</b> daily closing balance record(s).<br><br>Type <b>DELETE</b> below to confirm:`,
+        input: 'text',
+        inputPlaceholder: 'Type DELETE',
+        showCancelButton: true,
+        confirmButtonColor: '#e11d48',
+        confirmButtonText: 'Delete Permanently',
+        preConfirm: (val) => {
+            if (String(val || '').trim().toUpperCase() !== 'DELETE') {
+                Swal.showValidationMessage('Please type DELETE to confirm.');
+                return false;
+            }
+            return true;
+        }
+    });
+    if (!res.isConfirmed) return;
+    try {
+        await deleteMabAccountCascade(accountId);
+        await loadMabData();
+        Swal.fire({ icon: 'success', title: 'Account Deleted', timer: 1400, showConfirmButton: false });
+    } catch (e) {
+        Swal.fire('Delete Failed', e.message, 'error');
+    }
+};
+
+window.confirmDeleteMabBalance = async (docId, dateStr) => {
+    const res = await Swal.fire({
+        icon: 'warning',
+        title: `Delete balance entry for ${dateStr}?`,
+        text: 'Missing day will count as ₹0 toward Actual MAB until re-entered.',
+        showCancelButton: true,
+        confirmButtonColor: '#e11d48',
+        confirmButtonText: 'Yes, Delete'
+    });
+    if (!res.isConfirmed) return;
+    try {
+        await deleteMabDailyBalance(docId);
+        await loadMabData();
+        Swal.fire({ icon: 'success', title: 'Entry Deleted', timer: 1100, showConfirmButton: false });
+    } catch (e) {
+        Swal.fire('Delete Failed', e.message, 'error');
+    }
+};
+
+window.jumpToAccountCalendar = (accountId) => {
+    state.calendarAccountId = accountId;
+    switchMabTab('calendar');
+};
+
+window.selectMabMonth = (monthStr) => {
+    state.selectedMonth = monthStr;
+    const mp = document.getElementById('mab-month-picker');
+    if (mp) mp.value = monthStr;
+    renderAll();
+};
+
+function switchMabTab(tabName) {
+    state.activeTab = tabName;
+    document.querySelectorAll('.mab-tab-btn').forEach(btn => {
+        const isActive = btn.dataset.mabTab === tabName;
+        btn.className = isActive
+            ? 'mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 bg-primary text-white shadow-md shadow-primary/25 transition-all'
+            : 'mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all';
+    });
+
+    ['overview', 'history', 'calendar', 'reports'].forEach(p => {
+        document.getElementById(`mab-panel-${p}`)?.classList.toggle('hidden', p !== tabName);
+    });
+
+    renderAll();
+}
+
+// ─── Event Wiring ─────────────────────────────────────────────────────────────
+function initEvents() {
+    const monthPicker = document.getElementById('mab-month-picker');
+    if (monthPicker) {
+        monthPicker.value = state.selectedMonth;
+        monthPicker.addEventListener('change', () => {
+            if (monthPicker.value) {
+                state.selectedMonth = monthPicker.value;
+                renderAll();
+            }
+        });
+    }
+
+    const shiftMonth = (delta) => {
+        const [y, m] = state.selectedMonth.split('-').map(Number);
+        const dt = new Date(y, m - 1 + delta, 1);
+        window.selectMabMonth(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`);
+    };
+    document.getElementById('mab-prev-month')?.addEventListener('click', () => shiftMonth(-1));
+    document.getElementById('mab-next-month')?.addEventListener('click', () => shiftMonth(1));
+
+    document.getElementById('open-account-modal-btn')?.addEventListener('click', () => window.openMabAccountModal());
+    document.getElementById('open-balance-modal-btn')?.addEventListener('click', () => window.openMabBalanceModal());
+    document.getElementById('mab-refresh-btn')?.addEventListener('click', () => loadMabData(true));
+    document.getElementById('mab-export-excel-btn')?.addEventListener('click', exportMonthlyExcel);
+    document.getElementById('mab-export-pdf-btn')?.addEventListener('click', exportMonthlyPDF);
+    document.getElementById('mab-rep-excel-btn')?.addEventListener('click', exportMonthlyExcel);
+    document.getElementById('mab-rep-pdf-btn')?.addEventListener('click', exportMonthlyPDF);
+
+    document.getElementById('mab-toggle-alerts-btn')?.addEventListener('click', () => {
+        state.alertsExpanded = !state.alertsExpanded;
+        document.getElementById('mab-toggle-alerts-btn').textContent = state.alertsExpanded ? 'Hide' : 'Show';
+        renderSmartAlerts(getAllCalculatedForMonth(state.selectedMonth));
+    });
+
+    document.querySelectorAll('.mab-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchMabTab(btn.dataset.mabTab));
+    });
+
+    document.getElementById('mab-overview-account-filter')?.addEventListener('change', e => {
+        state.overviewAccountFilter = e.target.value;
+        renderAll();
+    });
+    document.getElementById('mab-overview-status-filter')?.addEventListener('change', e => {
+        state.overviewStatusFilter = e.target.value;
+        renderAll();
+    });
+
+    document.getElementById('mab-history-account')?.addEventListener('change', e => {
+        state.historyAccountId = e.target.value;
+        renderAll();
+    });
+    document.getElementById('mab-history-show-missing')?.addEventListener('change', e => {
+        state.historyShowMissing = e.target.checked;
+        renderAll();
+    });
+    document.getElementById('mab-history-search')?.addEventListener('input', e => {
+        state.historySearch = e.target.value;
+        renderAll();
+    });
+
+    document.getElementById('mab-cal-account')?.addEventListener('change', e => {
+        state.calendarAccountId = e.target.value;
+        renderAll();
+    });
+
+    // Searchable Bank Dropdown behavior
+    const bankSearch = document.getElementById('mab-bank-search');
+    const bankDropdown = document.getElementById('mab-bank-dropdown');
+    const bankToggle = document.getElementById('mab-bank-dropdown-toggle');
+    if (bankSearch && bankDropdown) {
+        bankSearch.addEventListener('focus', () => {
+            renderBankDropdown(bankSearch.value);
+            bankDropdown.classList.remove('hidden');
+        });
+        bankSearch.addEventListener('input', () => {
+            renderBankDropdown(bankSearch.value);
+            bankDropdown.classList.remove('hidden');
+            const meta = findBankMeta(bankSearch.value);
+            if (meta) {
+                document.getElementById('mab-bank-id').value = meta.id;
+                document.getElementById('mab-modal-logo-preview').innerHTML = renderBankLogoHtml(meta.id, 'size-10', 'rounded-2xl');
+            }
+        });
+        bankToggle?.addEventListener('click', () => {
+            renderBankDropdown('');
+            bankDropdown.classList.toggle('hidden');
+        });
+        document.addEventListener('click', (ev) => {
+            if (!bankSearch.contains(ev.target) && !bankDropdown.contains(ev.target) && !bankToggle?.contains(ev.target)) {
+                bankDropdown.classList.add('hidden');
+            }
+        });
+    }
+
+    // Auto-sync Minimum MAB -> Required MAB unless user customized Required MAB
+    const minMabEl = document.getElementById('mab-min-mab');
+    const reqMabEl = document.getElementById('mab-req-mab');
+    minMabEl?.addEventListener('input', () => {
+        if (!reqMabManuallyEdited && reqMabEl) reqMabEl.value = minMabEl.value;
+    });
+    reqMabEl?.addEventListener('input', () => { reqMabManuallyEdited = true; });
+
+    // Submit Add/Edit Account
+    document.getElementById('mab-account-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('mab-account-submit-btn');
+        if (btn) btn.disabled = true;
+        try {
+            const editId = document.getElementById('mab-edit-account-id').value || null;
+            const bankId = document.getElementById('mab-bank-id').value || 'other';
+            const customName = document.getElementById('mab-custom-bank-name').value.trim();
+            const searchName = document.getElementById('mab-bank-search').value.trim();
+            const bankName = bankId === 'other' ? (customName || searchName || 'Custom Bank') : (findBankMeta(bankId)?.name || searchName);
+
+            await saveMabAccount({
+                bankId,
+                bankName,
+                accountHolder: document.getElementById('mab-acc-holder').value,
+                accountNumber: document.getElementById('mab-acc-number').value,
+                accountType: document.getElementById('mab-acc-type').value,
+                openingDate: document.getElementById('mab-opening-date').value,
+                minMabRequirement: document.getElementById('mab-min-mab').value,
+                requiredMabAmount: document.getElementById('mab-req-mab').value,
+                calculationCycle: document.getElementById('mab-calc-cycle').value,
+                alertThreshold: document.getElementById('mab-alert-threshold').value,
+                notes: document.getElementById('mab-acc-notes').value
+            }, editId);
+
+            window.closeMabAccountModal();
+            await loadMabData();
+            Swal.fire({ icon: 'success', title: editId ? 'Account Updated!' : 'Bank Account Added!', timer: 1400, showConfirmButton: false });
+        } catch (err) {
+            Swal.fire('Validation Error', err.message, 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+
+    // Balance modal account/date changes -> Duplicate Guard
+    document.getElementById('mab-bal-account')?.addEventListener('change', syncBalanceModalExistingState);
+    document.getElementById('mab-bal-date')?.addEventListener('change', syncBalanceModalExistingState);
+
+    // Submit Update Daily Balance
+    document.getElementById('mab-balance-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('mab-bal-submit-btn');
+        if (btn) btn.disabled = true;
+        try {
+            const accountId = document.getElementById('mab-bal-account').value;
+            const date = document.getElementById('mab-bal-date').value;
+            const closingBalance = document.getElementById('mab-bal-amount').value;
+            const remarks = document.getElementById('mab-bal-remarks').value;
+
+            const { isEdit } = await upsertMabDailyBalance({ accountId, date, closingBalance, remarks });
+            window.closeMabBalanceModal();
+            if (date && date.slice(0, 7) !== state.selectedMonth) {
+                state.selectedMonth = date.slice(0, 7);
+                const mp = document.getElementById('mab-month-picker');
+                if (mp) mp.value = state.selectedMonth;
+            }
+            await loadMabData();
+            Swal.fire({
+                icon: 'success',
+                title: isEdit ? 'Daily Balance Updated!' : 'Daily Balance Saved!',
+                text: `Closing balance ${formatINR(closingBalance)} recorded for ${date}.`,
+                timer: 1500,
+                showConfirmButton: false
+            });
+        } catch (err) {
+            Swal.fire('Save Failed', err.message, 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+
+    window.addEventListener('mab-theme-changed', () => {
+        if (state.activeTab === 'overview') renderCharts(getAllCalculatedForMonth(state.selectedMonth));
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            window.closeMabAccountModal();
+            window.closeMabBalanceModal();
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initEvents();
+    loadMabData();
+});

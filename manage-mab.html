@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
+    <title>Manage MAB - BizPerform</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#7f13ec",
+                        "background-light": "#f8f7fa",
+                        "background-dark": "#0d0814"
+                    },
+                    fontFamily: { "display": ["Inter", "sans-serif"] },
+                    borderRadius: {"DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f8f7fa 0%, #ede8f5 100%);
+            min-height: 100vh;
+        }
+        .dark body {
+            background: linear-gradient(135deg, #0d0814 0%, #150d22 100%);
+        }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(127, 19, 236, 0.25); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(127, 19, 236, 0.5); }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(127, 19, 236, 0.14);
+        }
+        .dark .glass-card {
+            background: rgba(20, 12, 32, 0.78);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(127, 19, 236, 0.26);
+        }
+
+        /* Sidebar Hover Expansion Styles (Matching BizPerform Portal) */
+        #sidebar {
+            width: 5.5rem !important;
+            overflow: hidden;
+            white-space: nowrap;
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #sidebar .sidebar-logo-container { padding-top: 0.625rem !important; padding-bottom: 0.375rem !important; justify-content: center !important; padding-left: 0 !important; padding-right: 0 !important; transition: all 0.3s; }
+        #sidebar .nav-link { justify-content: center !important; padding-left: 0 !important; padding-right: 0 !important; padding-top: 0.375rem !important; padding-bottom: 0.375rem !important; min-height: 2.125rem !important; transition: all 0.3s; margin-left: auto; margin-right: auto; }
+        #sidebar .toggle-container { display: none !important; }
+        #sidebar .sidebar-text, #sidebar .nav-text {
+            opacity: 0;
+            transform: translateX(-10px);
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            display: inline-block;
+            width: 0;
+            overflow: hidden;
+        }
+        #sidebar .profile-card {
+            background: transparent !important;
+            border-color: transparent !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            transition: all 0.3s;
+        }
+        #sidebar .profile-card > div { justify-content: center !important; transition: all 0.3s; }
+
+        @media (min-width: 1024px) {
+            #sidebar:hover { width: 13.5rem !important; box-shadow: 4px 0 25px rgba(0,0,0,0.08); }
+            #sidebar:hover .sidebar-logo-container { justify-content: flex-start !important; padding-left: 1.25rem !important; }
+            #sidebar:hover .nav-link { justify-content: flex-start !important; padding-left: 0.75rem !important; padding-right: 0.75rem !important; margin-left: 0; margin-right: 0; }
+            #sidebar:hover .sidebar-text, #sidebar:hover .nav-text { opacity: 1; transform: translateX(0); transition: opacity 0.3s ease 0.1s, transform 0.3s ease 0.1s; width: auto; margin-left: 0.75rem; }
+            #sidebar:hover .profile-card {
+                background: rgba(127, 19, 236, 0.06) !important;
+                border-color: rgba(127, 19, 236, 0.2) !important;
+                padding-left: 0.5rem !important;
+                padding-right: 0.5rem !important;
+            }
+            #sidebar:hover .profile-card > div { justify-content: flex-start !important; }
+        }
+
+        * { touch-action: manipulation; }
+        @media screen and (max-width: 767px) {
+            input, select, textarea { font-size: 16px !important; }
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+    </style>
+    <script src="auth.js"></script>
+    <link rel="icon" type="image/png" href="favicon.png"/>
+    <script>
+        (function() {
+            const saved = localStorage.getItem('biz_theme');
+            if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            const accent = localStorage.getItem('biz_accent_color');
+            if (accent) {
+                const style = document.createElement('style');
+                style.id = 'dynamic-accent-styles';
+                style.innerHTML = `
+                    :root { --color-primary: ${accent} !important; }
+                    .text-primary { color: ${accent} !important; }
+                    .bg-primary { background-color: ${accent} !important; }
+                    .border-primary { border-color: ${accent} !important; }
+                    .border-primary\\/10 { border-color: ${accent}1a !important; }
+                    .border-primary\\/20 { border-color: ${accent}33 !important; }
+                    .bg-primary\\/5 { background-color: ${accent}0d !important; }
+                    .bg-primary\\/10 { background-color: ${accent}1a !important; }
+                `;
+                document.head.appendChild(style);
+            }
+        })();
+    </script>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 antialiased min-h-screen">
+<div class="flex h-screen overflow-hidden">
+    <!-- Portal Sidebar -->
+    <aside id="sidebar" class="hidden lg:flex lg:flex-col w-[13.5rem] flex-shrink-0 border-r border-primary/15 bg-white dark:bg-[#140c20] z-20 transition-all duration-300 h-screen">
+        <div class="px-4 py-2 flex justify-end toggle-container flex-shrink-0">
+            <button id="sidebar-toggle" class="p-1.5 text-slate-400 hover:text-primary rounded-lg hover:bg-primary/10 transition-colors flex items-center justify-center">
+                <span class="material-symbols-outlined" id="toggle-icon">menu_open</span>
+            </button>
+        </div>
+        <div class="px-5 py-2.5 flex items-center gap-3 sidebar-logo-container flex-shrink-0">
+            <div class="size-8 rounded-lg overflow-hidden flex-shrink-0">
+                <img src="favicon.png" class="w-full h-full object-cover" alt="BizPerform">
+            </div>
+            <div class="sidebar-text overflow-hidden whitespace-nowrap">
+                <h1 class="text-sm font-bold leading-none">BizPerform</h1>
+                <p class="text-[9px] text-primary/80 uppercase tracking-wider font-semibold">Management Portal</p>
+            </div>
+        </div>
+        <div class="sidebar-scroll-container flex-1 min-h-0 overflow-y-auto overflow-x-hidden sidebar-nav-scroll flex flex-col justify-between">
+            <nav class="flex-1 px-2.5 py-1 space-y-0.5">
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="dashboard-code.html" data-page="dashboard-code.html">
+                    <span class="material-symbols-outlined text-[20px]">dashboard</span>
+                    <span class="text-sm nav-text">Dashboard</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="add-entry-code.html" data-page="add-entry-code.html">
+                    <span class="material-symbols-outlined text-[20px]">add_circle</span>
+                    <span class="text-sm nav-text">Add Entry</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="daily-txn.html" data-page="daily-txn.html">
+                    <span class="material-symbols-outlined text-[20px]">point_of_sale</span>
+                    <span class="text-sm nav-text">Daily Txn</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="transactions-code.html" data-page="transactions-code.html">
+                    <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+                    <span class="text-sm nav-text">Txn Table</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="reports-code.html" data-page="reports-code.html">
+                    <span class="material-symbols-outlined text-[20px]">bar_chart</span>
+                    <span class="text-sm nav-text">Analytics</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="credit-ledger-code.html" data-page="credit-ledger-code.html">
+                    <span class="material-symbols-outlined text-[20px]">menu_book</span>
+                    <span class="text-sm nav-text">Credit Book</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="account-register-code.html" data-page="account-register-code.html">
+                    <span class="material-symbols-outlined text-[20px]">how_to_reg</span>
+                    <span class="text-sm nav-text">Acc Register</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="customer-deposit-code.html" data-page="customer-deposit-code.html">
+                    <span class="material-symbols-outlined text-[20px]">savings</span>
+                    <span class="text-sm nav-text">Cust Deposit</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="pending-code.html" data-page="pending-code.html">
+                    <span class="material-symbols-outlined text-[20px]">pending_actions</span>
+                    <span class="text-sm nav-text">Pending Txns</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="manage-emi.html" data-page="manage-emi.html">
+                    <span class="material-symbols-outlined text-[20px]">credit_score</span>
+                    <span class="text-sm nav-text">Manage EMI</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="bank-withdrawals-code.html" data-page="bank-withdrawals-code.html">
+                    <span class="material-symbols-outlined text-[20px]">account_balance</span>
+                    <span class="text-sm nav-text">Bank Cashout</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-primary/15 text-primary font-semibold border border-primary/25" href="manage-mab.html" data-page="manage-mab.html">
+                    <span class="material-symbols-outlined text-[20px]">assured_workload</span>
+                    <span class="text-sm nav-text">Manage MAB</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="quick-note-code.html" data-page="quick-note-code.html">
+                    <span class="material-symbols-outlined text-[20px]">sticky_note_2</span>
+                    <span class="text-sm nav-text">Quick Note</span>
+                </a>
+                <a class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-primary/5 transition-colors" href="settings-code.html" data-page="settings-code.html">
+                    <span class="material-symbols-outlined text-[20px]">settings</span>
+                    <span class="text-sm nav-text">App Settings</span>
+                </a>
+                <a id="logout-btn" href="#" class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px]">logout</span>
+                    <span class="text-sm nav-text font-semibold">Exit Portal</span>
+                </a>
+            </nav>
+
+            <div class="flex-shrink-0 mt-auto">
+                <div class="px-2.5 pb-1 pt-1 theme-toggle-container">
+                    <button id="theme-toggle-btn" onclick="(function(){const isDark=document.documentElement.classList.toggle('dark');localStorage.setItem('biz_theme',isDark?'dark':'light');const icon=document.getElementById('theme-icon');if(icon)icon.textContent=isDark?'light_mode':'dark_mode';const lbl=document.getElementById('theme-label');if(lbl)lbl.textContent=isDark?'Light Mode':'Dark Mode';window.dispatchEvent(new Event('mab-theme-changed'));})()" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-primary/10 hover:text-primary transition-all nav-link">
+                        <span id="theme-icon" class="material-symbols-outlined text-[20px]">light_mode</span>
+                        <span id="theme-label" class="text-xs nav-text font-semibold">Light Mode</span>
+                    </button>
+                </div>
+
+                <div class="p-2 pb-6 border-t border-primary/10 profile-card-container">
+                    <div class="profile-card bg-primary/5 dark:bg-primary/10 rounded-xl p-1.5 border border-primary/20 group transition-all duration-300">
+                        <div class="flex items-center gap-2.5">
+                            <div class="size-8 rounded-lg border-2 border-primary/30 p-0.5 overflow-hidden flex-shrink-0">
+                                <img src="assets/parsuram.png" alt="Parsuram Naik" class="size-full rounded-md object-cover">
+                            </div>
+                            <div class="sidebar-text overflow-hidden whitespace-nowrap">
+                                <p class="text-[7.5px] text-primary/80 font-bold uppercase tracking-widest leading-none mb-0.5">Author</p>
+                                <h6 class="text-[10px] font-black text-slate-900 dark:text-white leading-none uppercase tracking-tight">PARSURAM NAIK</h6>
+                                <p class="text-[7.5px] text-slate-500 font-medium leading-none mt-0.5">Designed and Developed By</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main MAB Workspace -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-y-auto pb-24 lg:pb-8 w-full">
+        <!-- Sticky Top Header -->
+        <header class="sticky top-0 z-20 bg-white/85 dark:bg-[#140c20]/90 backdrop-blur-xl border-b border-primary/15 px-3 sm:px-5 lg:px-7 py-3 flex flex-col gap-3">
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="size-10 sm:size-11 rounded-2xl bg-gradient-to-br from-primary to-purple-700 text-white flex items-center justify-center shadow-lg shadow-primary/25 shrink-0">
+                        <span class="material-symbols-outlined text-2xl">assured_workload</span>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">Manage MAB</h2>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-primary/15 text-primary border border-primary/25">Monthly Average Balance</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 font-medium truncate">Bank-wise Daily Closing Balances, Smart MAB Calculator, Calendar & Alerts</p>
+                    </div>
+                </div>
+
+                <!-- Controls & Action Buttons -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Month Selector -->
+                    <div class="flex items-center bg-slate-100 dark:bg-[#1f1330] border border-primary/20 rounded-xl p-1 gap-1">
+                        <button id="mab-prev-month" title="Previous Month" class="size-8 rounded-lg hover:bg-primary/15 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors">
+                            <span class="material-symbols-outlined text-lg">chevron_left</span>
+                        </button>
+                        <input id="mab-month-picker" type="month" class="bg-transparent border-none text-xs font-extrabold text-slate-800 dark:text-white focus:ring-0 py-1 px-1.5 cursor-pointer"/>
+                        <button id="mab-next-month" title="Next Month" class="size-8 rounded-lg hover:bg-primary/15 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors">
+                            <span class="material-symbols-outlined text-lg">chevron_right</span>
+                        </button>
+                    </div>
+
+                    <!-- Primary Action Buttons -->
+                    <button id="open-balance-modal-btn" class="inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-lg shadow-emerald-600/20 active:scale-95 transition-all">
+                        <span class="material-symbols-outlined text-[18px]">edit_calendar</span>
+                        <span>Update Daily Balance</span>
+                    </button>
+                    <button id="open-account-modal-btn" class="inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:opacity-95 text-white font-bold text-xs shadow-lg shadow-primary/25 active:scale-95 transition-all">
+                        <span class="material-symbols-outlined text-[18px]">add_business</span>
+                        <span>Add Bank Account</span>
+                    </button>
+                    <button id="mab-export-excel-btn" title="Download Monthly Excel" class="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-xl bg-white dark:bg-[#1f1330] border border-primary/25 text-slate-700 dark:text-slate-200 hover:bg-primary/10 font-bold text-xs transition-all">
+                        <span class="material-symbols-outlined text-[18px] text-emerald-500">table_view</span>
+                        <span class="hidden sm:inline">Excel</span>
+                    </button>
+                    <button id="mab-export-pdf-btn" title="Download Monthly PDF" class="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-xl bg-white dark:bg-[#1f1330] border border-primary/25 text-slate-700 dark:text-slate-200 hover:bg-primary/10 font-bold text-xs transition-all">
+                        <span class="material-symbols-outlined text-[18px] text-rose-500">picture_as_pdf</span>
+                        <span class="hidden sm:inline">PDF</span>
+                    </button>
+                    <button id="mab-refresh-btn" title="Refresh Data" class="inline-flex items-center justify-center size-10 rounded-xl bg-white dark:bg-[#1f1330] border border-primary/25 text-slate-600 dark:text-slate-300 hover:text-primary hover:bg-primary/10 transition-all">
+                        <span class="material-symbols-outlined text-[19px]">refresh</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <button data-mab-tab="overview" class="mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 bg-primary text-white shadow-md shadow-primary/25 transition-all">
+                    <span class="material-symbols-outlined text-[16px]">dashboard</span>
+                    <span>Overview & Account Cards</span>
+                </button>
+                <button data-mab-tab="history" class="mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
+                    <span class="material-symbols-outlined text-[16px]">receipt_long</span>
+                    <span>Daily Balance History</span>
+                </button>
+                <button data-mab-tab="calendar" class="mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
+                    <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+                    <span>MAB Calendar</span>
+                </button>
+                <button data-mab-tab="reports" class="mab-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 hover:bg-primary/10 transition-all">
+                    <span class="material-symbols-outlined text-[16px]">analytics</span>
+                    <span>Month-wise Reports</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="p-3 sm:p-5 lg:p-7 space-y-5 max-w-[1600px] w-full mx-auto">
+            <!-- Smart Alerts Banner -->
+            <section id="mab-alerts-section" class="hidden">
+                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-amber-500/30">
+                    <div class="flex items-center justify-between gap-2 mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="size-8 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center">
+                                <span class="material-symbols-outlined text-lg">notifications_active</span>
+                            </span>
+                            <div>
+                                <h3 class="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">Smart MAB Alerts</h3>
+                                <p id="mab-alerts-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">Live threshold & daily update monitoring</p>
+                            </div>
+                        </div>
+                        <button id="mab-toggle-alerts-btn" class="text-xs font-bold text-primary hover:underline px-2 py-1 rounded-lg">Hide</button>
+                    </div>
+                    <div id="mab-alerts-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5"></div>
+                </div>
+            </section>
+
+            <!-- 6 Overview Summary KPI Cards -->
+            <section class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+                <div class="glass-card rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Bank Accounts</span>
+                        <span class="size-7 rounded-lg bg-primary/15 text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[17px]">account_balance</span></span>
+                    </div>
+                    <p id="kpi-total-accounts" class="text-2xl font-black text-slate-900 dark:text-white">0</p>
+                    <p id="kpi-accounts-sub" class="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-medium">Savings & Current</p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Current Month MAB</span>
+                        <span class="size-7 rounded-lg bg-purple-500/15 text-purple-400 flex items-center justify-center"><span class="material-symbols-outlined text-[17px]">stacked_line_chart</span></span>
+                    </div>
+                    <p id="kpi-total-mab" class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white truncate">₹0</p>
+                    <p id="kpi-total-mab-sub" class="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-medium">Actual full-month denominator</p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Accounts Meeting MAB</span>
+                        <span class="size-7 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center"><span class="material-symbols-outlined text-[17px]">verified</span></span>
+                    </div>
+                    <p id="kpi-meeting-mab" class="text-2xl font-black text-emerald-500">0</p>
+                    <p id="kpi-meeting-sub" class="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-medium">Target secured</p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Accounts Below MAB</span>
+                        <span class="size-7 rounded-lg bg-rose-500/15 text-rose-500 flex items-center justify-center"><span class="material-symbols-outlined text-[17px]">warning</span></span>
+                    </div>
+                    <p id="kpi-below-mab" class="text-2xl font-black text-rose-500">0</p>
+                    <p id="kpi-below-sub" class="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-medium">At risk / short</p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Required Balance</span>
+                        <span class="size-7 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center"><span class="material-symbols-outlined text-[17px]">target</span></span>
+                    </div>
+                    <p id="kpi-total-required" class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white truncate">₹0</p>
+                    <p id="kpi-total-required-sub" class="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-medium">Combined MAB target</p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Balance Shortfall</span>
+                        <span class="size-7 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center"><span class="material-symbols-outlined text-[17px]">trending_down</span></span>
+                    </div>
+                    <p id="kpi-total-shortfall" class="text-xl sm:text-2xl font-black text-amber-500 truncate">₹0</p>
+                    <p id="kpi-total-shortfall-sub" class="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-medium">Cumulative shortfall</p>
+                </div>
+            </section>
+
+            <!-- TAB 1: OVERVIEW & ACCOUNT CARDS -->
+            <section id="mab-panel-overview" class="space-y-5">
+                <!-- Filter Bar -->
+                <div class="glass-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="mab-overview-account-filter" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white focus:ring-primary">
+                            <option value="ALL">All Bank Accounts</option>
+                        </select>
+                        <select id="mab-overview-status-filter" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white focus:ring-primary">
+                            <option value="ALL">All Statuses</option>
+                            <option value="ACHIEVED">MAB Achieved</option>
+                            <option value="AT_RISK">MAB at Risk</option>
+                            <option value="NOT_ACHIEVED">MAB Not Achieved</option>
+                        </select>
+                    </div>
+                    <div id="mab-month-summary-pill" class="text-[11px] font-bold text-slate-500 dark:text-slate-300 flex items-center gap-2">
+                        <span class="material-symbols-outlined text-sm text-primary">info</span>
+                        <span>Actual MAB = Sum of Daily Closing Balances ÷ Full Calendar Days (missing days = ₹0)</span>
+                    </div>
+                </div>
+
+                <!-- Individual Bank Account Cards Grid -->
+                <div id="mab-account-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+
+                <!-- Charts Grid -->
+                <div id="mab-charts-wrapper" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="glass-card rounded-2xl p-4 sm:p-5">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <h3 class="text-sm font-black text-slate-900 dark:text-white">Account MAB vs Required Target</h3>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">Actual MAB vs Estimated Projection vs Target</p>
+                            </div>
+                        </div>
+                        <div class="h-64 relative">
+                            <canvas id="mab-comparison-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-4 sm:p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h3 class="text-sm font-black text-slate-900 dark:text-white">Monthly MAB Trend</h3>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">6-Month Actual MAB Trajectory</p>
+                            </div>
+                        </div>
+                        <div class="h-64 relative">
+                            <canvas id="mab-trend-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: DAILY BALANCE HISTORY -->
+            <section id="mab-panel-history" class="hidden space-y-4">
+                <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <select id="mab-history-account" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white"></select>
+                        <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer px-2">
+                            <input id="mab-history-show-missing" type="checkbox" checked class="rounded border-primary/30 text-primary focus:ring-primary">
+                            <span>Show Missing Days (Counted as ₹0)</span>
+                        </label>
+                    </div>
+                    <div class="relative">
+                        <span class="material-symbols-outlined text-base text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">search</span>
+                        <input id="mab-history-search" type="text" placeholder="Search date or remarks..." class="pl-9 pr-3 py-2 rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-medium text-slate-800 dark:text-white"/>
+                    </div>
+                </div>
+
+                <div id="mab-history-stats-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+                <div class="glass-card rounded-2xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-primary/15 bg-primary/5 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                    <th class="px-4 py-3">Date</th>
+                                    <th class="px-4 py-3">Account</th>
+                                    <th class="px-4 py-3 text-right">Closing Balance</th>
+                                    <th class="px-4 py-3 text-right">Accumulated Sum</th>
+                                    <th class="px-4 py-3 text-right">Pace Avg</th>
+                                    <th class="px-4 py-3">Remarks / Status</th>
+                                    <th class="px-4 py-3 text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mab-history-tbody" class="divide-y divide-primary/10 text-xs"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: MAB CALENDAR -->
+            <section id="mab-panel-calendar" class="hidden space-y-4">
+                <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <select id="mab-cal-account" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white"></select>
+                        <div id="mab-cal-account-badge" class="flex items-center gap-2"></div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold">
+                        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-emerald-500"></span>≥ Required MAB</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-amber-500"></span>Recorded &lt; Target</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-rose-500"></span>Missing (₹0)</span>
+                        <span class="text-slate-400 font-medium">Click any day to add or edit</span>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-2xl p-4 sm:p-5">
+                    <div class="grid grid-cols-7 gap-2 mb-2 text-center text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                    </div>
+                    <div id="mab-calendar-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+                </div>
+            </section>
+
+            <!-- TAB 4: MONTH-WISE & HISTORICAL REPORTS -->
+            <section id="mab-panel-reports" class="hidden space-y-5">
+                <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900 dark:text-white">Month-wise & Account-wise Historical MAB Reports</h3>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">Compare historical monthly averages and export audit-ready Excel or PDF reports (account numbers remain masked).</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="mab-rep-excel-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition-all">
+                            <span class="material-symbols-outlined text-base">table_view</span>
+                            <span>Download Excel</span>
+                        </button>
+                        <button id="mab-rep-pdf-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition-all">
+                            <span class="material-symbols-outlined text-base">picture_as_pdf</span>
+                            <span>Download PDF</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Month-wise Summary Table -->
+                <div class="glass-card rounded-2xl overflow-hidden">
+                    <div class="px-4 py-3 border-b border-primary/15 flex items-center justify-between">
+                        <h4 class="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">Month-wise Portfolio MAB Summary</h4>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-primary/5 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-primary/15">
+                                    <th class="px-4 py-3">Month</th>
+                                    <th class="px-4 py-3 text-center">Accounts</th>
+                                    <th class="px-4 py-3 text-right">Combined Actual MAB</th>
+                                    <th class="px-4 py-3 text-right">Combined Required MAB</th>
+                                    <th class="px-4 py-3 text-right">Shortfall / Surplus</th>
+                                    <th class="px-4 py-3 text-center">Achieved / Below</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mab-monthly-report-tbody" class="divide-y divide-primary/10 text-xs"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Account-wise Historical MAB Breakdown (Selected Month) -->
+                <div class="glass-card rounded-2xl overflow-hidden">
+                    <div class="px-4 py-3 border-b border-primary/15 flex items-center justify-between">
+                        <h4 id="mab-acc-report-title" class="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">Account-wise MAB Breakdown</h4>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-primary/5 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-primary/15">
+                                    <th class="px-4 py-3">Bank & Account</th>
+                                    <th class="px-4 py-3 text-right">Required MAB</th>
+                                    <th class="px-4 py-3 text-right">Actual MAB</th>
+                                    <th class="px-4 py-3 text-right">Projected Est.</th>
+                                    <th class="px-4 py-3 text-right">Latest Bal</th>
+                                    <th class="px-4 py-3 text-center">Recorded Days</th>
+                                    <th class="px-4 py-3 text-right">Shortfall / Surplus</th>
+                                    <th class="px-4 py-3 text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mab-account-report-tbody" class="divide-y divide-primary/10 text-xs"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+
+<!-- Mobile Bottom Navigation Container (Populated by auth.js) -->
+<nav id="bottom-nav" class="lg:hidden fixed bottom-0 left-0 right-0 z-50"></nav>
+
+<!-- MODAL: Add / Edit Bank Account -->
+<div id="mab-account-modal" class="hidden fixed inset-0 z-[100] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-[#191026] w-full max-w-2xl rounded-3xl shadow-2xl border border-primary/25 overflow-hidden my-auto max-h-[92vh] flex flex-col">
+        <div class="p-4 sm:p-5 border-b border-primary/15 flex items-center justify-between bg-gradient-to-r from-primary/10 to-transparent shrink-0">
+            <div class="flex items-center gap-3">
+                <div id="mab-modal-logo-preview" class="shrink-0"></div>
+                <div>
+                    <h3 id="mab-account-modal-title" class="text-base sm:text-lg font-black text-slate-900 dark:text-white">Add Bank Account</h3>
+                    <p class="text-[11px] font-bold text-primary uppercase tracking-wider">Monthly Average Balance Profile</p>
+                </div>
+            </div>
+            <button type="button" onclick="window.closeMabAccountModal()" class="p-2 rounded-xl hover:bg-primary/10 text-slate-400 hover:text-primary transition-colors">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+
+        <form id="mab-account-form" class="p-4 sm:p-6 space-y-4 overflow-y-auto">
+            <input type="hidden" id="mab-edit-account-id"/>
+            <input type="hidden" id="mab-bank-id"/>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Searchable Bank Name Dropdown -->
+                <div class="sm:col-span-2 relative">
+                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Bank Name *</label>
+                    <div class="relative">
+                        <span class="material-symbols-outlined text-base text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+                        <input id="mab-bank-search" type="text" autocomplete="off" placeholder="Search bank (e.g. SBI, HDFC, ICICI, Axis, CRGB...)" class="w-full pl-10 pr-10 py-3 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-primary/30 focus:border-primary" required/>
+                        <button type="button" id="mab-bank-dropdown-toggle" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary p-1">
+                            <span class="material-symbols-outlined text-lg">expand_more</span>
+                        </button>
+                    </div>
+                    <div id="mab-bank-dropdown" class="hidden absolute z-40 left-0 right-0 mt-1.5 max-h-60 overflow-y-auto rounded-2xl bg-white dark:bg-[#191026] border border-primary/25 shadow-2xl divide-y divide-primary/10"></div>
+                </div>
+
+                <!-- Custom Bank Name if Other selected -->
+                <div id="mab-custom-bank-wrap" class="hidden sm:col-span-2">
+                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Custom Bank Name *</label>
+                    <input id="mab-custom-bank-name" type="text" placeholder="Enter Bank Name" class="w-full px-3.5 py-3 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-bold text-slate-900 dark:text-white"/>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Account Holder Name *</label>
+                    <input id="mab-acc-holder" type="text" required placeholder="e.g. Parsuram Naik" class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-bold text-slate-900 dark:text-white"/>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Account Number * <span class="text-[9px] font-semibold text-primary lowercase">(masked on cards)</span></label>
+                    <input id="mab-acc-number" type="text" required placeholder="Enter Account Number" class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-mono font-bold text-slate-900 dark:text-white"/>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Account Type *</label>
+                    <select id="mab-acc-type" class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-bold text-slate-900 dark:text-white">
+                        <option value="Savings">Savings Account</option>
+                        <option value="Current">Current Account</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Account Opening Date</label>
+                    <input id="mab-opening-date" type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-bold text-slate-900 dark:text-white"/>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Minimum MAB Requirement (₹) *</label>
+                    <input id="mab-min-mab" type="number" min="0" step="0.01" required placeholder="e.g. 10000" class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-bold text-slate-900 dark:text-white"/>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Required MAB Amount (₹) *</label>
+                    <input id="mab-req-mab" type="number" min="0" step="0.01" required placeholder="e.g. 10000" class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-bold text-slate-900 dark:text-white"/>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Monthly MAB Calculation Cycle</label>
+                    <select id="mab-calc-cycle" class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-bold text-slate-900 dark:text-white">
+                        <option value="Calendar Month (1st to End of Month)">Calendar Month (1st to End of Month)</option>
+                        <option value="Monthly Anniversary Cycle">Monthly Anniversary Cycle</option>
+                        <option value="Quarterly Average Balance (QAB)">Quarterly Average Balance (QAB)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Alert Threshold (%)</label>
+                    <input id="mab-alert-threshold" type="number" min="10" max="100" step="1" value="85" class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-bold text-slate-900 dark:text-white"/>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Notes</label>
+                    <textarea id="mab-acc-notes" rows="2" placeholder="Branch info, MAB exemption conditions, penalty notes..." class="w-full px-3.5 py-2 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-medium text-slate-900 dark:text-white"></textarea>
+                </div>
+            </div>
+
+            <div class="pt-3 flex gap-3 border-t border-primary/15">
+                <button type="button" onclick="window.closeMabAccountModal()" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-[#25183b] text-slate-600 dark:text-slate-300 font-black text-xs uppercase tracking-wider hover:bg-slate-200 dark:hover:bg-[#31204d] transition-colors">Cancel</button>
+                <button id="mab-account-submit-btn" type="submit" class="flex-[2] py-3 rounded-xl bg-gradient-to-r from-primary to-purple-600 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-primary/25 hover:opacity-95 transition-all">Save Bank Account</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: Update Daily Balance -->
+<div id="mab-balance-modal" class="hidden fixed inset-0 z-[100] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-[#191026] w-full max-w-lg rounded-3xl shadow-2xl border border-primary/25 overflow-hidden my-auto max-h-[92vh] flex flex-col">
+        <div class="p-4 sm:p-5 border-b border-primary/15 flex items-center justify-between bg-gradient-to-r from-emerald-500/10 to-transparent shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="size-10 rounded-2xl bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 flex items-center justify-center">
+                    <span class="material-symbols-outlined text-2xl">edit_calendar</span>
+                </div>
+                <div>
+                    <h3 id="mab-bal-modal-title" class="text-base sm:text-lg font-black text-slate-900 dark:text-white">Update Daily Balance</h3>
+                    <p class="text-[11px] font-bold text-emerald-500 uppercase tracking-wider">1 Closing Balance Entry Per Account Per Date</p>
+                </div>
+            </div>
+            <button type="button" onclick="window.closeMabBalanceModal()" class="p-2 rounded-xl hover:bg-primary/10 text-slate-400 hover:text-primary transition-colors">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+
+        <form id="mab-balance-form" class="p-4 sm:p-6 space-y-4 overflow-y-auto">
+            <div>
+                <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Select Bank Account *</label>
+                <select id="mab-bal-account" required class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-bold text-slate-900 dark:text-white"></select>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Select Date *</label>
+                <input id="mab-bal-date" type="date" required class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-bold text-slate-900 dark:text-white"/>
+            </div>
+
+            <!-- Existing Entry Notice (Duplicate Guard) -->
+            <div id="mab-bal-existing-banner" class="hidden rounded-xl p-3 bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-300 text-xs font-bold flex items-center gap-2">
+                <span class="material-symbols-outlined text-base shrink-0">edit_note</span>
+                <span id="mab-bal-existing-text">An entry already exists for this date. Saving will update it (no duplicates allowed).</span>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Closing Balance (₹) *</label>
+                <input id="mab-bal-amount" type="number" min="0" step="0.01" required placeholder="Enter end-of-day closing balance" class="w-full px-3.5 py-3 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-base font-black text-slate-900 dark:text-white"/>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Optional Remarks</label>
+                <input id="mab-bal-remarks" type="text" placeholder="e.g. RTGS settled, cheque cleared, EOD verified..." class="w-full px-3.5 py-2.5 rounded-xl border border-primary/25 bg-slate-50 dark:bg-[#110a1c] text-sm font-medium text-slate-900 dark:text-white"/>
+            </div>
+
+            <!-- Previous Entries Quick View -->
+            <div class="pt-2 border-t border-primary/10">
+                <p class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Recent Entries for Selected Account (Click to Edit)</p>
+                <div id="mab-bal-recent-list" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div>
+            </div>
+
+            <div class="pt-3 flex gap-3 border-t border-primary/15">
+                <button type="button" onclick="window.closeMabBalanceModal()" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-[#25183b] text-slate-600 dark:text-slate-300 font-black text-xs uppercase tracking-wider">Cancel</button>
+                <button id="mab-bal-submit-btn" type="submit" class="flex-[2] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-600/25">Save Balance</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script type="module" src="mab-app.js"></script>
+<script>
+    (function() {
+        const isDark = document.documentElement.classList.contains('dark');
+        const icon = document.getElementById('theme-icon');
+        const lbl = document.getElementById('theme-label');
+        if (icon) icon.textContent = isDark ? 'light_mode' : 'dark_mode';
+        if (lbl) lbl.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+    })();
+</script>
+</body>
+</html>

@@ -416,6 +416,7 @@ function initUnifiedMobileNav() {
         { href: 'pending-code.html', icon: 'pending_actions', label: 'Pending Txns' },
         { href: 'manage-emi.html', icon: 'credit_score', label: 'Manage EMI' },
         { href: 'bank-withdrawals-code.html', icon: 'account_balance', label: 'Bank Cashout' },
+        { href: 'manage-mab.html', icon: 'assured_workload', label: 'Manage MAB' },
         { href: 'quick-note-code.html', icon: 'sticky_note_2', label: 'Quick Note', match: ['quick-note-code.html', 'quick-note.html'] },
         ...(isAdmin ? [{ href: 'settings-code.html', icon: 'settings', label: 'App Settings' }] : [])
     ];
