@@ -799,7 +799,7 @@
                                     <span class="material-symbols-outlined text-base sm:text-lg">folder_zip</span>
                                     <span>PDF Compressor</span>
                                 </a>
-                                <button type="button" id="btn-open-calc-drawer" tabindex="-1" title="Open Keyboard Calculator (F9)"
+                                <button type="button" id="btn-open-calc-drawer" tabindex="-1" title="Open / Close Calculator (Esc)"
                                     class="col-span-2 lg:col-span-1 w-full lg:w-auto inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-violet-500 via-purple-600 to-fuchsia-600 hover:from-violet-600 hover:to-fuchsia-700 shadow-md shadow-purple-500/25 hover:shadow-lg hover:shadow-purple-500/35 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap">
                                     <span class="material-symbols-outlined text-base sm:text-lg">calculate</span>
                                     <span>Calculator</span>
@@ -3448,7 +3448,28 @@
                 });
             }
 
-            // Capture physical keyboard & number pad input when Calculator Drawer is open (F9 toggles)
+            function hasBlockingOverlayOpen() {
+                const overlayIds = [
+                    'village-master-modal',
+                    'custom-village-dropdown',
+                    'custom-bank-dropdown',
+                    'roinet-breakdown-modal',
+                    'online-breakdown-modal',
+                    'expense-breakdown-modal',
+                    'cust-deposit-breakdown-modal',
+                    'pending-type-modal',
+                    'delete-modal',
+                    'low-cash-alert-modal'
+                ];
+                if (overlayIds.some(id => {
+                    const el = document.getElementById(id);
+                    return el && !el.classList.contains('hidden');
+                })) return true;
+                if (document.querySelector('.swal2-container')) return true;
+                return false;
+            }
+
+            // Capture physical keyboard & number pad input when Calculator Drawer is open (Esc / F9 toggles)
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'F9') {
                     e.preventDefault();
@@ -3457,14 +3478,21 @@
                     else openCalcDrawer();
                     return;
                 }
-                if (!isDrawerOpen()) return;
-
                 if (e.key === 'Escape') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    closeCalcDrawer();
+                    if (isDrawerOpen()) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        closeCalcDrawer();
+                        return;
+                    }
+                    if (!hasBlockingOverlayOpen()) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openCalcDrawer();
+                    }
                     return;
                 }
+                if (!isDrawerOpen()) return;
 
                 // Allow Tab cycling inside drawer controls
                 if (e.key === 'Tab') {
