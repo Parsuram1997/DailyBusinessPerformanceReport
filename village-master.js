@@ -450,7 +450,7 @@ export async function mapHistoricalTxnsToVillage(txnsList, targetVillageId) {
     if (!isCurrentUserAdmin()) {
         throw new Error('Only Admin can map historical village spellings.');
     }
-    const liveList = await loadVillages(true);
+    const liveList = await loadVillages(false);
     const target = liveList.find(v => String(v.id) === String(targetVillageId) && !v.mergedIntoId);
     if (!target) throw new Error('Target Master Village not found.');
 
@@ -1077,6 +1077,15 @@ export async function initVillageMasterSettings() {
         if (!modal || !listEl) return;
 
         let isScanning = false;
+        const selectedTargetByNorm = new Map();
+        const linkingNorms = new Set();
+
+        const stopBackgroundScan = () => {
+            historyScanToken++;
+            isScanning = false;
+            updateScanControls();
+        };
+
         const closeHist = () => {
             historyScanToken++;
             isScanning = false;
@@ -1106,12 +1115,19 @@ export async function initVillageMasterSettings() {
             if (stopBtn) stopBtn.classList.toggle('hidden', !isScanning);
         };
 
-        const renderHistoryList = () => {
+        const renderHistoryList = (force = false) => {
             const groups = groupHistoricalUnlinkedSpellings(allTxns || []);
             const term = normalizeVillageName(searchEl ? searchEl.value : '');
             const filtered = term ? groups.filter(g => g.normalized.includes(term) || g.rawVariants.some(r => r.toLowerCase().includes(term))) : groups;
 
             if (countEl) countEl.textContent = `${groups.length} spelling group(s)`;
+
+            // Avoid wiping the DOM mid-scan while the user is interacting with a dropdown or linking
+            if (!force && document.activeElement && listEl.contains(document.activeElement)) {
+                return;
+            }
+
+            const prevScrollTop = listEl.scrollTop;
             const masterOptions = getCachedVillages({ includeInactive: false });
 
             if (filtered.length === 0) {
@@ -1124,9 +1140,13 @@ export async function initVillageMasterSettings() {
             }
 
             listEl.innerHTML = filtered.map((g, i) => {
+                const rememberedId = selectedTargetByNorm.get(g.normalized);
                 const suggestedMatch = masterOptions.find(v => normalizeVillageName(v.name) === g.normalized);
+                const activeSelectedId = rememberedId !== undefined ? rememberedId : (suggestedMatch ? suggestedMatch.id : '');
+                const isLinking = linkingNorms.has(g.normalized);
+
                 const optsHtml = '<option value="">-- Map to Existing Village --</option>' + masterOptions.map(v =>
-                    `<option value="${escapeHtml(v.id)}" ${suggestedMatch && suggestedMatch.id === v.id ? 'selected' : ''}>${escapeHtml(v.name)}${v.district ? ` (${escapeHtml(v.district)})` : ''}</option>`
+                    `<option value="${escapeHtml(v.id)}" ${String(activeSelectedId) === String(v.id) ? 'selected' : ''}>${escapeHtml(v.name)}${v.district ? ` (${escapeHtml(v.district)})` : ''}</option>`
                 ).join('');
                 return `
                     <div class="p-3 rounded-xl border border-primary/15 bg-slate-50 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-norm="${escapeHtml(g.normalized)}">
@@ -1141,63 +1161,121 @@ export async function initVillageMasterSettings() {
                             <select class="vm-hist-select px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-primary/20 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 max-w-[180px]" data-idx="${i}">
                                 ${optsHtml}
                             </select>
-                            <button type="button" class="vm-hist-link-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary/90 transition-colors" data-norm="${escapeHtml(g.normalized)}">Link</button>
-                            <button type="button" class="vm-hist-create-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors" data-norm="${escapeHtml(g.normalized)}" data-sample="${escapeHtml(g.displaySample)}" title="Create Master Village & Link">New + Link</button>
+                            <button type="button" class="vm-hist-link-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary/90 disabled:opacity-60 transition-colors cursor-pointer" data-norm="${escapeHtml(g.normalized)}" ${isLinking ? 'disabled' : ''}>${isLinking ? 'Linking...' : 'Link'}</button>
+                            <button type="button" class="vm-hist-create-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 transition-colors cursor-pointer" data-norm="${escapeHtml(g.normalized)}" data-sample="${escapeHtml(g.displaySample)}" title="Create Master Village & Link" ${isLinking ? 'disabled' : ''}>New + Link</button>
                         </div>
                     </div>
                 `;
             }).join('');
 
-            listEl.querySelectorAll('.vm-hist-link-btn').forEach(btn => {
-                btn.onclick = async () => {
-                    const row = btn.closest('[data-norm]');
-                    const sel = row?.querySelector('.vm-hist-select');
-                    const targetVid = sel ? sel.value : '';
-                    if (!targetVid) {
-                        alert('Please select a target Master Village first, or click "New + Link".');
-                        return;
-                    }
-                    const normKey = btn.dataset.norm;
-                    const matchingTxns = (allTxns || []).filter(t => (!t.villageId || String(t.villageId).trim() === '') && normalizeVillageName(t.address) === normKey);
-                    btn.disabled = true;
-                    btn.textContent = 'Linking...';
-                    try {
-                        const res = await mapHistoricalTxnsToVillage(matchingTxns, targetVid);
-                        matchingTxns.forEach(t => { t.villageId = res.target.id; t.address = res.target.name; });
-                        recomputeTxnStats();
-                        await loadLinkedVillageCounts();
-                        renderTable();
-                        renderHistoryList();
-                    } catch (err) {
-                        alert(err.message || 'Failed to link transactions.');
-                        btn.disabled = false;
-                        btn.textContent = 'Link';
-                    }
-                };
-            });
+            listEl.scrollTop = prevScrollTop;
+        };
 
-            listEl.querySelectorAll('.vm-hist-create-btn').forEach(btn => {
-                btn.onclick = () => {
-                    const normKey = btn.dataset.norm;
-                    const sample = btn.dataset.sample;
-                    openVillageModal({
-                        mode: 'add',
-                        initialName: sample,
-                        onSuccess: async (created) => {
-                            if (!created) return;
-                            const matchingTxns = (allTxns || []).filter(t => (!t.villageId || String(t.villageId).trim() === '') && normalizeVillageName(t.address) === normKey);
-                            if (matchingTxns.length > 0) {
-                                await mapHistoricalTxnsToVillage(matchingTxns, created.id);
-                                matchingTxns.forEach(t => { t.villageId = created.id; t.address = created.name; });
-                            }
-                            recomputeTxnStats();
-                            await loadLinkedVillageCounts();
-                            renderTable();
-                            renderHistoryList();
+        listEl.onchange = (e) => {
+            const sel = e.target.closest('.vm-hist-select');
+            if (!sel) return;
+            const row = sel.closest('[data-norm]');
+            if (row) {
+                selectedTargetByNorm.set(row.dataset.norm, sel.value);
+                sel.classList.remove('ring-2', 'ring-rose-500');
+            }
+        };
+
+        listEl.onclick = async (e) => {
+            const linkBtn = e.target.closest('.vm-hist-link-btn');
+            if (linkBtn) {
+                const row = linkBtn.closest('[data-norm]');
+                const normKey = linkBtn.dataset.norm || row?.dataset.norm || '';
+                const sel = row?.querySelector('.vm-hist-select');
+                const targetVid = (sel ? sel.value : '') || selectedTargetByNorm.get(normKey) || '';
+                if (!targetVid) {
+                    if (sel) {
+                        sel.classList.add('ring-2', 'ring-rose-500');
+                        sel.focus();
+                    }
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Select Village First',
+                            text: 'Please choose a Master Village from "-- Map to Existing Village --" dropdown, or click "New + Link".',
+                            confirmButtonColor: '#7c3aed'
+                        });
+                    } else {
+                        alert('Please select a target Master Village first, or click "New + Link".');
+                    }
+                    return;
+                }
+
+                if (isScanning) stopBackgroundScan();
+
+                const matchingTxns = (allTxns || []).filter(t => (!t.villageId || String(t.villageId).trim() === '') && normalizeVillageName(t.address) === normKey);
+                if (!matchingTxns.length) {
+                    renderHistoryList(true);
+                    return;
+                }
+
+                linkingNorms.add(normKey);
+                linkBtn.disabled = true;
+                linkBtn.textContent = 'Linking...';
+
+                try {
+                    const res = await mapHistoricalTxnsToVillage(matchingTxns, targetVid);
+                    matchingTxns.forEach(t => { t.villageId = res.target.id; t.address = res.target.name; });
+                    selectedTargetByNorm.delete(normKey);
+                    txnCountByVillageId.set(String(res.target.id), (txnCountByVillageId.get(String(res.target.id)) || 0) + res.updated);
+                    recomputeTxnStats();
+                    renderTable();
+                    renderHistoryList(true);
+                    loadLinkedVillageCounts().then(() => renderTable()).catch(() => {});
+
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'success',
+                            title: `Linked ${res.updated} transaction(s) to "${res.target.name}"`,
+                            showConfirmButton: false,
+                            timer: 2200
+                        });
+                    }
+                } catch (err) {
+                    console.error('[VillageMaster] Link failed:', err);
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({ icon: 'error', title: 'Link Failed', text: err?.message || 'Failed to link transactions.' });
+                    } else {
+                        alert(err?.message || 'Failed to link transactions.');
+                    }
+                } finally {
+                    linkingNorms.delete(normKey);
+                    linkBtn.disabled = false;
+                    linkBtn.textContent = 'Link';
+                }
+                return;
+            }
+
+            const createBtn = e.target.closest('.vm-hist-create-btn');
+            if (createBtn) {
+                const normKey = createBtn.dataset.norm;
+                const sample = createBtn.dataset.sample;
+                if (isScanning) stopBackgroundScan();
+                openVillageModal({
+                    mode: 'add',
+                    initialName: sample,
+                    onSuccess: async (created) => {
+                        if (!created) return;
+                        const matchingTxns = (allTxns || []).filter(t => (!t.villageId || String(t.villageId).trim() === '') && normalizeVillageName(t.address) === normKey);
+                        if (matchingTxns.length > 0) {
+                            const res = await mapHistoricalTxnsToVillage(matchingTxns, created.id);
+                            matchingTxns.forEach(t => { t.villageId = created.id; t.address = created.name; });
+                            txnCountByVillageId.set(String(created.id), (txnCountByVillageId.get(String(created.id)) || 0) + res.updated);
                         }
-                    });
-                };
-            });
+                        recomputeTxnStats();
+                        renderTable();
+                        renderHistoryList(true);
+                        loadLinkedVillageCounts().then(() => renderTable()).catch(() => {});
+                    }
+                });
+            }
         };
 
         const runBatchChunks = async (chunkSize, maxBatches) => {
@@ -1209,7 +1287,7 @@ export async function initVillageMasterSettings() {
                     if (myToken !== historyScanToken) return;
                     await fetchNextHistoryChunk(chunkSize);
                     if (myToken !== historyScanToken) return;
-                    renderHistoryList();
+                    renderHistoryList(false);
                     updateScanControls();
                     // Yield to browser UI thread so modal stays responsive
                     await new Promise(r => setTimeout(r, 20));
@@ -1220,19 +1298,16 @@ export async function initVillageMasterSettings() {
             } finally {
                 if (myToken === historyScanToken) {
                     isScanning = false;
+                    renderHistoryList(false);
                     updateScanControls();
                 }
             }
         };
 
-        if (searchEl) searchEl.oninput = renderHistoryList;
+        if (searchEl) searchEl.oninput = () => renderHistoryList(true);
         if (loadMoreBtn) loadMoreBtn.onclick = () => runBatchChunks(1000, 2);
         if (scanAllBtn) scanAllBtn.onclick = () => runBatchChunks(1500, 100);
-        if (stopBtn) stopBtn.onclick = () => {
-            historyScanToken++;
-            isScanning = false;
-            updateScanControls();
-        };
+        if (stopBtn) stopBtn.onclick = stopBackgroundScan;
 
         modal.classList.remove('hidden');
         if (!allTxns) {
