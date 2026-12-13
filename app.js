@@ -10047,27 +10047,27 @@ if (submitBtn) {
             providerContainer.classList.remove('hidden');
             if (['FREE_DEPOSIT', 'FREE_WITHDRAWAL'].includes(txnType.value)) {
                 if (providerLabel) providerLabel.innerText = 'Service Provider';
-                if (providerFirstOpt) providerFirstOpt.innerText = 'Select Provider...';
+                if (providerFirstOpt) providerFirstOpt.innerText = '-- Select Provider --';
                 if (amountLabel) amountLabel.innerText = 'Amount';
             } else if (txnType.value === 'ONLINE_EXCHANGE') {
                 if (providerLabel) providerLabel.innerText = 'Source Account';
-                if (providerFirstOpt) providerFirstOpt.innerText = 'Select Source...';
+                if (providerFirstOpt) providerFirstOpt.innerText = '-- Select Source --';
                 if (amountLabel) amountLabel.innerText = 'Amount';
             } else if (txnType.value === 'CSP_WALLET_LOAD') {
                 if (providerLabel) providerLabel.innerText = 'Debited Account';
-                if (providerFirstOpt) providerFirstOpt.innerText = 'Select Account...';
+                if (providerFirstOpt) providerFirstOpt.innerText = '-- Select Account --';
                 if (amountLabel) amountLabel.innerText = 'Load Amount';
             } else if (isCredit || isEmiLinked || ['JIO_RECHARGE', 'JIO_TOPUP', 'ONLINE_WORK', 'DAMAGED_RECOVERY', 'ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value)) {
                 if (providerLabel) providerLabel.innerText = txnType.value === 'DAILY_EXPENSE' ? 'Exp Mode' : (['ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value) ? 'Amount Mode' : (txnType.value === 'DAMAGED_RECOVERY' ? 'Recovered To' : 'Pay Mode'));
-                if (providerFirstOpt) providerFirstOpt.innerText = txnType.value === 'DAILY_EXPENSE' ? 'Select Exp Mode...' : (['ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value) ? 'Select Mode...' : (txnType.value === 'DAMAGED_RECOVERY' ? 'Select Option...' : 'Select Pay Mode...'));
+                if (providerFirstOpt) providerFirstOpt.innerText = txnType.value === 'DAILY_EXPENSE' ? '-- Select Exp Mode --' : (['ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value) ? '-- Select Mode --' : (txnType.value === 'DAMAGED_RECOVERY' ? '-- Select Option --' : '-- Select Pay Mode --'));
                 if (amountLabel) amountLabel.innerText = txnType.value === 'ONLINE_WORK' ? 'Txn Amount' : (['JIO_RECHARGE', 'JIO_TOPUP'].includes(txnType.value) ? 'Recharge Amount' : 'Amount');
             } else if (['DISHTV_RECHARGE', 'MOBILE_RECHARGE', 'ELECTRICITY_BILL', 'PAN_CARD', 'LOAN_REPAYMENT'].includes(txnType.value)) {
                 if (providerLabel) providerLabel.innerText = 'Service Provider';
-                if (providerFirstOpt) providerFirstOpt.innerText = 'Select Provider...';
+                if (providerFirstOpt) providerFirstOpt.innerText = '-- Select Provider --';
                 if (amountLabel) amountLabel.innerText = txnType.value === 'ELECTRICITY_BILL' ? 'Bill Amount' : (txnType.value === 'PAN_CARD' ? 'Pan Fee' : (txnType.value === 'LOAN_REPAYMENT' ? 'Repayment Amount' : 'Recharge Amount'));
             } else {
                 if (providerLabel) providerLabel.innerText = 'Service Provider';
-                if (providerFirstOpt) providerFirstOpt.innerText = 'Select Provider...';
+                if (providerFirstOpt) providerFirstOpt.innerText = '-- Select Provider --';
                 if (amountLabel) amountLabel.innerText = 'Txn Amount';
             }
         } else {
@@ -10198,31 +10198,33 @@ if (submitBtn) {
             Array.from(txnProvider.options).forEach(opt => {
                 if (!opt.value) return; // Skip placeholder
 
+                let show = true;
                 if (txnType.value === 'FREE_DEPOSIT') {
-                    opt.style.display = depositWithdrawProviders.includes(opt.value) ? '' : 'none';
+                    show = depositWithdrawProviders.includes(opt.value);
                 } else if (txnType.value === 'FREE_WITHDRAWAL') {
-                    opt.style.display = depositWithdrawProviders.includes(opt.value) ? '' : 'none';
+                    show = depositWithdrawProviders.includes(opt.value);
                 } else if (['ONLINE_EXCHANGE', 'CSP_WALLET_LOAD'].includes(txnType.value)) {
-                    opt.style.display = ['online(parsu)', 'online(shop)', 'online(dalai)'].includes(opt.value) ? '' : 'none';
+                    show = ['online(parsu)', 'online(shop)', 'online(dalai)'].includes(opt.value);
                 } else if (txnType.value === 'OPEN_ACCOUNT') {
-                    opt.style.display = openAccountProviders.includes(opt.value) ? '' : 'none';
+                    show = openAccountProviders.includes(opt.value);
                 } else if (isAepsMatm) {
-                    opt.style.display = aepsMatmProviders.includes(opt.value) ? '' : 'none';
+                    show = aepsMatmProviders.includes(opt.value);
                 } else if (isAadhaarDeposit) {
-                    opt.style.display = aadhaarDepositProviders.includes(opt.value) ? '' : 'none';
+                    show = aadhaarDepositProviders.includes(opt.value);
                 } else if (isDepositWithdraw) {
-                    opt.style.display = depositWithdrawProviders.includes(opt.value) ? '' : 'none';
+                    show = depositWithdrawProviders.includes(opt.value);
                 } else if (['DISHTV_RECHARGE', 'MOBILE_RECHARGE', 'ELECTRICITY_BILL', 'PAN_CARD', 'LOAN_REPAYMENT'].includes(txnType.value)) {
-                    opt.style.display = ['online(parsu)', 'online(shop)', 'online(dalai)', 'Airtel(Parsu)', 'Airtel(Dalai)', 'Roinet(Parsu)', 'Roinet(Dalai)', 'SpiceMoney'].includes(opt.value) ? '' : 'none';
+                    show = ['online(parsu)', 'online(shop)', 'online(dalai)', 'Airtel(Parsu)', 'Airtel(Dalai)', 'Roinet(Parsu)', 'Roinet(Dalai)', 'SpiceMoney'].includes(opt.value);
                 } else if (isCredit || isEmiLinked || ['JIO_RECHARGE', 'JIO_TOPUP', 'ONLINE_WORK', 'DAMAGED_RECOVERY', 'ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value)) {
-                    opt.style.display = ['Cash', 'Online'].includes(opt.value) ? '' : 'none';
-                } else {
-                    opt.style.display = ''; // Show all for other types
+                    show = ['Cash', 'Online'].includes(opt.value);
                 }
+                opt.style.display = show ? '' : 'none';
+                opt.hidden = !show;
+                opt.disabled = !show;
             });
 
             // If current selected option is now hidden, reset to empty
-            if (txnProvider.selectedOptions[0] && txnProvider.selectedOptions[0].style.display === 'none') {
+            if (txnProvider.selectedOptions[0] && (txnProvider.selectedOptions[0].style.display === 'none' || txnProvider.selectedOptions[0].disabled)) {
                 txnProvider.value = '';
             }
         }
@@ -10233,15 +10235,19 @@ if (submitBtn) {
             const onlineWallets = ['online(parsu)', 'online(shop)', 'online(dalai)'];
             Array.from(txnQrWallet.options).forEach(opt => {
                 if (!opt.value) return;
+                let show = true;
                 if (txnType.value === 'ONLINE_EXCHANGE') {
-                    opt.style.display = onlineWallets.includes(opt.value) ? '' : 'none';
+                    show = onlineWallets.includes(opt.value);
                 } else if (txnType.value === 'CSP_WALLET_LOAD') {
-                    opt.style.display = cspWallets.includes(opt.value) ? '' : 'none';
+                    show = cspWallets.includes(opt.value);
                 } else if (txnType.value === 'QR_WITHDRAWAL') {
-                    opt.style.display = qrWallets.includes(opt.value) ? '' : 'none';
+                    show = qrWallets.includes(opt.value);
                 }
+                opt.style.display = show ? '' : 'none';
+                opt.hidden = !show;
+                opt.disabled = !show;
             });
-            if (txnQrWallet.selectedOptions[0] && txnQrWallet.selectedOptions[0].style.display === 'none') {
+            if (txnQrWallet.selectedOptions[0] && (txnQrWallet.selectedOptions[0].style.display === 'none' || txnQrWallet.selectedOptions[0].disabled)) {
                 txnQrWallet.value = '';
             }
         }
@@ -10390,6 +10396,25 @@ if (submitBtn) {
     if (txnProvider) {
         txnProvider.addEventListener('change', updateConditionalField);
     }
+    const attachSelectQuickLetterNav = (selectEl) => {
+        if (!selectEl) return;
+        selectEl.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1 || !/^[a-z0-9]$/i.test(e.key)) return;
+            const ch = e.key.toLowerCase();
+            const visibleMatches = Array.from(selectEl.options).filter(opt => {
+                if (!opt.value || opt.disabled || opt.hidden || opt.style.display === 'none') return false;
+                return String(opt.text || opt.value).trim().toLowerCase().startsWith(ch);
+            });
+            if (visibleMatches.length === 0) return;
+            e.preventDefault();
+            const curIdx = visibleMatches.findIndex(opt => opt.value === selectEl.value);
+            const nextOpt = curIdx >= 0 ? visibleMatches[(curIdx + 1) % visibleMatches.length] : visibleMatches[0];
+            selectEl.value = nextOpt.value;
+            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    };
+    attachSelectQuickLetterNav(txnProvider);
+    attachSelectQuickLetterNav(txnQrWallet);
     if (txnChargesType) {
         txnChargesType.addEventListener('change', updateConditionalField);
     }
