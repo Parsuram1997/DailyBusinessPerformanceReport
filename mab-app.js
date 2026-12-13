@@ -9,8 +9,10 @@ import {
 } from './mab-engine.js';
 import {
     fetchMabAccounts, saveMabAccount, deleteMabAccountCascade, revealAccountNumberForEdit,
-    fetchMabDailyBalances, upsertMabDailyBalance, deleteMabDailyBalance
+    fetchMabDailyBalances, upsertMabDailyBalance, deleteMabDailyBalance, getCurrentActor
 } from './mab-db.js';
+
+const isMabAdmin = () => getCurrentActor().role === 'admin';
 
 const state = {
     accounts: [],
@@ -22,6 +24,8 @@ const state = {
     historyAccountId: 'ALL',
     historyShowMissing: true,
     historySearch: '',
+    historyPage: 1,
+    historyPageSize: 60,
     calendarAccountId: '',
     alertsExpanded: true,
     charts: {
@@ -484,10 +488,11 @@ function renderAccountCards(calculated) {
                         Add your Savings or Current bank accounts with their Monthly Average Balance (MAB) targets, then enter daily closing balances to track exact MAB, projections, shortfall & daily targets.
                     </p>
                 </div>
+                ${isMabAdmin() ? `
                 <button onclick="window.openMabAccountModal()" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-primary to-purple-600 text-white font-black text-xs uppercase tracking-wider shadow-xl shadow-primary/25 hover:opacity-95 transition-all">
                     <span class="material-symbols-outlined text-lg">add_business</span>
                     <span>Add Your First Bank Account</span>
-                </button>
+                </button>` : '<p class="text-xs font-bold text-amber-500">Admin access required to add bank accounts.</p>'}
             </div>
         `;
         return;
@@ -911,12 +916,26 @@ function renderHistoryTab(calculated) {
         </div>
     `;
 
-    if (visibleRows.length === 0) {
+    const pageInfoEl = document.getElementById('mab-history-page-info');
+    const pageCtrlEl = document.getElementById('mab-history-page-controls');
+    const totalRows = visibleRows.length;
+
+    if (totalRows === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 font-bold">No daily balance records match this view.</td></tr>`;
+        if (pageInfoEl) pageInfoEl.textContent = 'Showing 0 entries';
+        if (pageCtrlEl) pageCtrlEl.innerHTML = '';
         return;
     }
 
-    tbody.innerHTML = visibleRows.map(({ account, metrics, cell, runningSum, paceAvg }) => {
+    const pageSize = state.historyPageSize || 60;
+    const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+    if (state.historyPage > totalPages) state.historyPage = totalPages;
+    if (state.historyPage < 1) state.historyPage = 1;
+    const startIdx = (state.historyPage - 1) * pageSize;
+    const endIdx = Math.min(startIdx + pageSize, totalRows);
+    const pagedRows = visibleRows.slice(startIdx, endIdx);
+
+    tbody.innerHTML = pagedRows.map(({ account, metrics, cell, runningSum, paceAvg }) => {
         const balBadge = cell.hasEntry
             ? (cell.closingBalance >= metrics.requiredMab
                 ? '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-black bg-emerald-500/15 text-emerald-500">≥ Target</span>'
@@ -954,6 +973,47 @@ function renderHistoryTab(calculated) {
             </tr>
         `;
     }).join('');
+
+    if (pageInfoEl) {
+        pageInfoEl.textContent = `Showing ${startIdx + 1}–${endIdx} of ${totalRows} entries (Page ${state.historyPage} / ${totalPages})`;
+    }
+    if (pageCtrlEl) {
+        if (totalPages <= 1) {
+            pageCtrlEl.innerHTML = '';
+        } else {
+            const pages = [];
+            for (let p = 1; p <= totalPages; p++) {
+                if (p === 1 || p === totalPages || Math.abs(p - state.historyPage) <= 1) {
+                    pages.push(p);
+                } else if (pages[pages.length - 1] !== '...') {
+                    pages.push('...');
+                }
+            }
+            const btnBase = 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors';
+            const btns = [];
+            btns.push(`<button type="button" data-mab-page="${state.historyPage - 1}" ${state.historyPage <= 1 ? 'disabled' : ''} class="${btnBase} border border-primary/20 bg-white dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 disabled:opacity-40 cursor-pointer">Prev</button>`);
+            pages.forEach(p => {
+                if (p === '...') {
+                    btns.push(`<span class="px-1.5 text-slate-400">...</span>`);
+                } else {
+                    const active = p === state.historyPage;
+                    btns.push(`<button type="button" data-mab-page="${p}" class="${btnBase} ${active ? 'bg-primary text-white shadow-sm shadow-primary/25' : 'border border-primary/20 bg-white dark:bg-[#1f1330] text-slate-700 dark:text-slate-200 hover:bg-primary/10'} cursor-pointer">${p}</button>`);
+                }
+            });
+            btns.push(`<button type="button" data-mab-page="${state.historyPage + 1}" ${state.historyPage >= totalPages ? 'disabled' : ''} class="${btnBase} border border-primary/20 bg-white dark:bg-[#1f1330] text-slate-600 dark:text-slate-300 disabled:opacity-40 cursor-pointer">Next</button>`);
+            pageCtrlEl.innerHTML = btns.join('');
+            pageCtrlEl.querySelectorAll('button[data-mab-page]').forEach(btn => {
+                btn.onclick = () => {
+                    const nextP = Number(btn.dataset.mabPage);
+                    if (nextP >= 1 && nextP <= totalPages && nextP !== state.historyPage) {
+                        state.historyPage = nextP;
+                        renderHistoryTab(calculated);
+                        document.getElementById('mab-panel-history')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                };
+            });
+        }
+    }
 }
 
 // ─── TAB 3: MAB CALENDAR ──────────────────────────────────────────────────────
@@ -1296,6 +1356,14 @@ function selectBankOption(bankId, fallbackCustomName = '') {
 }
 
 window.openMabAccountModal = (accountId = null) => {
+    if (!accountId && !isMabAdmin()) {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire('Admin Only', 'Only Admin can add new bank accounts.', 'warning');
+        } else {
+            alert('Only Admin can add new bank accounts.');
+        }
+        return;
+    }
     const modal = document.getElementById('mab-account-modal');
     const form = document.getElementById('mab-account-form');
     if (!modal || !form) return;
@@ -1374,12 +1442,20 @@ window.prefillMabDate = (dateStr) => {
 
 window.openMabBalanceModal = (accountId = null, dateStr = toLocalISODate()) => {
     if (state.accounts.length === 0) {
-        Swal.fire({
-            icon: 'info',
-            title: 'Add a Bank Account First',
-            text: 'Please add at least one bank account before recording daily closing balances.',
-            confirmButtonText: 'Add Bank Account'
-        }).then(r => { if (r.isConfirmed) window.openMabAccountModal(); });
+        if (isMabAdmin()) {
+            Swal.fire({
+                icon: 'info',
+                title: 'Add a Bank Account First',
+                text: 'Please add at least one bank account before recording daily closing balances.',
+                confirmButtonText: 'Add Bank Account'
+            }).then(r => { if (r.isConfirmed) window.openMabAccountModal(); });
+        } else {
+            Swal.fire({
+                icon: 'info',
+                title: 'No Bank Accounts',
+                text: 'No bank accounts have been added yet. Ask an Admin to add bank accounts first.'
+            });
+        }
         return;
     }
 
@@ -1465,6 +1541,7 @@ window.jumpToAccountCalendar = (accountId) => {
 
 window.selectMabMonth = (monthStr) => {
     state.selectedMonth = monthStr;
+    state.historyPage = 1;
     const mp = document.getElementById('mab-month-picker');
     if (mp) mp.value = monthStr;
     renderAll();
@@ -1518,7 +1595,23 @@ function initEvents() {
     document.getElementById('mab-prev-month')?.addEventListener('click', () => shiftMonth(-1));
     document.getElementById('mab-next-month')?.addEventListener('click', () => shiftMonth(1));
 
-    document.getElementById('open-account-modal-btn')?.addEventListener('click', () => window.openMabAccountModal());
+    const addAccountBtn = document.getElementById('open-account-modal-btn');
+    const headerActionsBar = document.getElementById('mab-header-actions-bar');
+    if (isMabAdmin()) {
+        addAccountBtn?.classList.remove('hidden');
+        if (headerActionsBar) {
+            headerActionsBar.classList.remove('grid-cols-2');
+            headerActionsBar.classList.add('grid-cols-3');
+        }
+    } else {
+        addAccountBtn?.classList.add('hidden');
+        if (headerActionsBar) {
+            headerActionsBar.classList.remove('grid-cols-3');
+            headerActionsBar.classList.add('grid-cols-2');
+        }
+    }
+
+    addAccountBtn?.addEventListener('click', () => window.openMabAccountModal());
     document.getElementById('open-balance-modal-btn')?.addEventListener('click', () => window.openMabBalanceModal());
     document.getElementById('mab-export-excel-btn')?.addEventListener('click', exportMonthlyExcel);
     document.getElementById('mab-export-pdf-btn')?.addEventListener('click', exportMonthlyPDF);
@@ -1535,14 +1628,17 @@ function initEvents() {
 
     document.getElementById('mab-history-account')?.addEventListener('change', e => {
         state.historyAccountId = e.target.value;
+        state.historyPage = 1;
         renderAll();
     });
     document.getElementById('mab-history-show-missing')?.addEventListener('change', e => {
         state.historyShowMissing = e.target.checked;
+        state.historyPage = 1;
         renderAll();
     });
     document.getElementById('mab-history-search')?.addEventListener('input', e => {
         state.historySearch = e.target.value;
+        state.historyPage = 1;
         renderAll();
     });
 

@@ -345,7 +345,7 @@
                 </div>
 
                 <!-- Controls & Action Buttons -->
-                <div class="grid grid-cols-3 sm:flex sm:flex-nowrap items-center gap-1.5 sm:gap-2 w-full xl:w-auto">
+                <div id="mab-header-actions-bar" class="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-1.5 sm:gap-2 w-full xl:w-auto">
                     <!-- Month Selector -->
                     <div class="flex items-center justify-between bg-slate-100 dark:bg-[#1f1330] border border-primary/20 rounded-xl p-0.5 sm:p-1 gap-0.5 sm:gap-1 min-w-0 h-9 sm:h-10">
                         <button id="mab-prev-month" title="Previous Month" class="size-6 sm:size-8 rounded-lg hover:bg-primary/15 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 transition-colors">
@@ -363,7 +363,7 @@
                         <span class="sm:hidden truncate">Update Bal</span>
                         <span class="hidden sm:inline">Update Daily Balance</span>
                     </button>
-                    <button id="open-account-modal-btn" class="inline-flex items-center justify-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-1.5 sm:px-3.5 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:opacity-95 text-white font-bold text-[10px] sm:text-xs shadow-lg shadow-primary/25 active:scale-95 transition-all whitespace-nowrap min-w-0">
+                    <button id="open-account-modal-btn" class="hidden inline-flex items-center justify-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-1.5 sm:px-3.5 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:opacity-95 text-white font-bold text-[10px] sm:text-xs shadow-lg shadow-primary/25 active:scale-95 transition-all whitespace-nowrap min-w-0">
                         <span class="material-symbols-outlined text-[15px] sm:text-[18px] shrink-0">add_business</span>
                         <span class="sm:hidden truncate">Add Bank</span>
                         <span class="hidden sm:inline">Add Bank Account</span>
@@ -571,6 +571,11 @@
                             </thead>
                             <tbody id="mab-history-tbody" class="divide-y divide-primary/10 text-xs"></tbody>
                         </table>
+                    </div>
+                    <!-- Daily History Pagination Footer -->
+                    <div id="mab-history-pagination-bar" class="px-3.5 py-2.5 border-t border-primary/15 bg-primary/5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span id="mab-history-page-info" class="font-bold text-slate-500 dark:text-slate-400">Showing 0 entries</span>
+                        <div id="mab-history-page-controls" class="flex flex-wrap items-center gap-1"></div>
                     </div>
                 </div>
             </section>
