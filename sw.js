@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v209'; // Make Manage MAB card action buttons equal full width
+const CACHE_NAME = 'biz-report-v210'; // Use sentence case labels on Manage MAB account cards and calculator
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
