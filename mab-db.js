@@ -178,6 +178,17 @@ export async function fetchMabDailyBalances() {
     return list;
 }
 
+export async function fetchMabBalancesForDate(dateStr) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return [];
+    const snap = await getDocs(query(collection(db, MAB_COLLECTIONS.balances), where('date', '==', dateStr)));
+    const list = [];
+    snap.forEach(d => {
+        const data = d.data() || {};
+        list.push({ id: d.id, ...data, closingBalance: Number(data.closingBalance || 0) });
+    });
+    return list;
+}
+
 /**
  * Deterministic ID `${accountId}_${date}` prevents duplicate daily entries
  * for the same bank account and date, while allowing seamless editing!

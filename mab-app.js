@@ -1511,6 +1511,12 @@ function initEvents() {
         if (state.activeTab === 'overview') renderCharts(getAllCalculatedForMonth(state.selectedMonth));
     });
 
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'mab_last_sync') {
+            loadMabData(false);
+        }
+    });
+
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             window.closeMabAccountModal();
