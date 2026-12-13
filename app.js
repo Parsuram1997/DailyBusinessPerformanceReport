@@ -8631,6 +8631,7 @@ async function initDailyTxn() {
     const txnRemark = document.getElementById('txn-remark');
     const txnExpenseType = document.getElementById('txn-expense-type');
     const txnAddress = document.getElementById('txn-address');
+    const txnLoanCompany = document.getElementById('txn-loan-company');
     const txnCharges = document.getElementById('txn-charges');
     const txnChargesType = document.getElementById('txn-charges-type');
     const txnProviderCharge = document.getElementById('txn-provider-charge');
@@ -8654,6 +8655,7 @@ async function initDailyTxn() {
     const noteFieldContainer = document.getElementById('note-field-container');
     const remarkFieldContainer = document.getElementById('remark-field-container');
     const addressFieldContainer = document.getElementById('address-field-container');
+    const loanCompanyFieldContainer = document.getElementById('loan-company-field-container');
     const txnBank = document.getElementById('txn-bank');
     const bankContainer = document.getElementById('bank-field-container');
     const txnMethod = document.getElementById('txn-method');
@@ -9152,6 +9154,8 @@ async function initDailyTxn() {
         if (txnMethod) txnMethod.value = 'ATM';
         if (methodContainer) methodContainer.classList.add('hidden');
         if (remarkFieldContainer) remarkFieldContainer.classList.add('hidden');
+        if (txnLoanCompany) txnLoanCompany.value = '';
+        if (loanCompanyFieldContainer) loanCompanyFieldContainer.classList.add('hidden');
         if (txnReceivedIn) txnReceivedIn.value = '';
         if (receivedInContainer) receivedInContainer.classList.add('hidden');
         if (txnReason) txnReason.value = '';
@@ -9198,6 +9202,7 @@ if (submitBtn) {
         const isCapital = ['ADD_CAPITAL', 'SHARE_WITHDRAWN'].includes(txnType.value);
         const isPending = ['PENDING_ADD', 'PENDING_REMOVE'].includes(txnType.value);
         const isEmiLinked = ['EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txnType.value);
+        const isLoanRepayment = txnType.value === 'LOAN_REPAYMENT';
 
         // Disable/Enable fields
         const lockEmiAmt = ['EMI_COLLECTION', 'INTEREST_INCOME', 'EMI_REVERSAL'].includes(txnType.value);
@@ -9206,9 +9211,10 @@ if (submitBtn) {
         txnAmount.classList.toggle('opacity-75', lockEmiAmt);
         txnAmount.classList.toggle('cursor-not-allowed', lockEmiAmt);
         txnAmount.title = lockEmiAmt ? 'EMI principal/interest split is managed in Manage EMI; edit Cash/Online, Date & Note here.' : '';
-        txnNote.disabled = (isChargesOnly && txnType.value !== 'OTHER_INCOME') || isSimplified || isAmountOnly || isDamagedRecovery || isCashMovement;
-        txnAddress.disabled = isChargesOnly || isSimplified || isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked;
+        txnNote.disabled = (isChargesOnly && txnType.value !== 'OTHER_INCOME') || (isSimplified && !isLoanRepayment) || isAmountOnly || isDamagedRecovery || isCashMovement;
+        txnAddress.disabled = isChargesOnly || (isSimplified && !isLoanRepayment) || isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked;
         txnConditional.disabled = isChargesOnly || isSimplified || isAmountOnly || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked;
+        if (txnLoanCompany) txnLoanCompany.disabled = !isLoanRepayment;
 
         // Reset Labels
         if (chargesModeContainer) {
@@ -9237,7 +9243,7 @@ if (submitBtn) {
                 else amountFieldContainer.classList.add('hidden');
             }
             if (noteFieldContainer) {
-                if ((isNoteAndAmount || isCredit || txnType.value === 'OTHER_INCOME' || isPending || isEmiLinked) && !isDamagedRecovery && !isCashMovement && txnType.value !== 'CSP_SUBSCRIPTION') {
+                if ((isNoteAndAmount || isCredit || txnType.value === 'OTHER_INCOME' || isPending || isEmiLinked || isLoanRepayment) && !isDamagedRecovery && !isCashMovement && txnType.value !== 'CSP_SUBSCRIPTION') {
                     noteFieldContainer.classList.remove('hidden');
                     const label = noteFieldContainer.querySelector('label');
 
@@ -9316,7 +9322,14 @@ if (submitBtn) {
                     if (txnRemark) txnRemark.value = '';
                 }
             }
-            if (addressFieldContainer) addressFieldContainer.classList.add('hidden');
+            if (addressFieldContainer) {
+                if (isLoanRepayment) addressFieldContainer.classList.remove('hidden');
+                else addressFieldContainer.classList.add('hidden');
+            }
+            if (loanCompanyFieldContainer) {
+                if (isLoanRepayment) loanCompanyFieldContainer.classList.remove('hidden');
+                else loanCompanyFieldContainer.classList.add('hidden');
+            }
 
             // Charges Field Visibility
             if (chargesFieldContainer) {
@@ -9357,8 +9370,9 @@ if (submitBtn) {
 
             if (isChargesOnly) txnAmount.value = '';
             if (isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement) txnCharges.value = '';
-            if (!isNoteAndAmount && !isCredit && txnType.value !== 'OTHER_INCOME' && !isDamagedRecovery && !isPending) txnNote.value = '';
-            txnAddress.value = '';
+            if (!isNoteAndAmount && !isCredit && txnType.value !== 'OTHER_INCOME' && !isDamagedRecovery && !isPending && !isEmiLinked && !isLoanRepayment) txnNote.value = '';
+            if (!isLoanRepayment) txnAddress.value = '';
+            if (!isLoanRepayment && txnLoanCompany) txnLoanCompany.value = '';
             txnConditional.value = '';
         } else {
             if (amountFieldContainer) amountFieldContainer.classList.remove('hidden');
@@ -9400,6 +9414,10 @@ if (submitBtn) {
             if (addressFieldContainer) {
                 if (['ONLINE_WORK', 'ELECTRICITY_BILL', 'PAN_CARD'].includes(txnType.value)) addressFieldContainer.classList.add('hidden');
                 else addressFieldContainer.classList.remove('hidden');
+            }
+            if (loanCompanyFieldContainer) {
+                loanCompanyFieldContainer.classList.add('hidden');
+                if (txnLoanCompany) txnLoanCompany.value = '';
             }
             if (chargesFieldContainer) {
                 if (['FREE_DEPOSIT', 'FREE_WITHDRAWAL'].includes(txnType.value)) {
@@ -9827,7 +9845,7 @@ if (submitBtn) {
         }
 
         // Reset order for all form containers
-        [providerContainer, bankContainer, methodContainer, amountFieldContainer, remainingContainer, noteFieldContainer, remarkFieldContainer, addressFieldContainer, conditionalContainer, laminationSizeContainer, quantityFieldContainer, chargesFieldContainer, chargesModeContainer, depositByContainer, receivedInContainer, chargesAccountContainer].forEach(c => {
+        [providerContainer, bankContainer, methodContainer, amountFieldContainer, remainingContainer, noteFieldContainer, remarkFieldContainer, addressFieldContainer, loanCompanyFieldContainer, conditionalContainer, laminationSizeContainer, quantityFieldContainer, chargesFieldContainer, chargesModeContainer, depositByContainer, receivedInContainer, chargesAccountContainer].forEach(c => {
             if (c) c.style.order = '0';
         });
 
@@ -9844,6 +9862,7 @@ if (submitBtn) {
         if (txnExpenseType) txnExpenseType.tabIndex = 4;
         if (txnRemark) txnRemark.tabIndex = 4;
         if (txnAddress) txnAddress.tabIndex = 5;
+        if (txnLoanCompany) txnLoanCompany.tabIndex = 6;
         if (txnConditional) txnConditional.tabIndex = 6;
         if (txnLaminationSize) txnLaminationSize.tabIndex = 6;
         if (txnQuantity) txnQuantity.tabIndex = 6;
@@ -10007,6 +10026,16 @@ if (submitBtn) {
             }
         }
 
+        const existingEditTxn = editingTxnId ? allTxnsForDate.find(t => t.id === editingTxnId) : null;
+        const isLegacyLoanRepayEdit = Boolean(
+            valType === 'LOAN_REPAYMENT' &&
+            existingEditTxn &&
+            existingEditTxn.type === 'LOAN_REPAYMENT' &&
+            !existingEditTxn.loanCompany &&
+            !existingEditTxn.note &&
+            !existingEditTxn.address
+        );
+
         const noteContainer = document.getElementById('note-field-container');
         if (noteContainer && !noteContainer.classList.contains('hidden')) {
             const txnExpenseType = document.getElementById('txn-expense-type');
@@ -10022,7 +10051,7 @@ if (submitBtn) {
                 if (txnPendingCustomerSelect.value === '__NEW__' && (!txnNote || !txnNote.value.trim())) {
                     return { valid: false, element: txnNote, message: 'Please enter New Customer Name' };
                 }
-            } else if (isVisible(txnNote)) {
+            } else if (isVisible(txnNote) && !isLegacyLoanRepayEdit) {
                 if (!txnNote.value.trim()) {
                     const labelText = noteContainer.querySelector('label')?.innerText || 'Customer Name';
                     return { valid: false, element: txnNote, message: `Please enter ${labelText}` };
@@ -10040,10 +10069,18 @@ if (submitBtn) {
         }
 
         const addressContainer = document.getElementById('address-field-container');
-        if (addressContainer && !addressContainer.classList.contains('hidden')) {
+        if (addressContainer && !addressContainer.classList.contains('hidden') && !isLegacyLoanRepayEdit) {
             const txnAddress = document.getElementById('txn-address');
             if (txnAddress && !txnAddress.value.trim()) {
                 return { valid: false, element: txnAddress, message: 'Please enter Address / City / Village' };
+            }
+        }
+
+        const loanCompanyContainer = document.getElementById('loan-company-field-container');
+        if (loanCompanyContainer && !loanCompanyContainer.classList.contains('hidden') && !isLegacyLoanRepayEdit) {
+            const txnLoanComp = document.getElementById('txn-loan-company');
+            if (txnLoanComp && !txnLoanComp.value.trim()) {
+                return { valid: false, element: txnLoanComp, message: 'Please enter Loan Company Name' };
             }
         }
 
@@ -10444,6 +10481,7 @@ if (submitBtn) {
                 note: isEmiTxnSave ? (txnNote.value.trim() || existingTxn?.note || '') : (txnType.value === 'GOLD_SIP' ? (existingTxn?.note || 'Auto Daily Deduction') : ((txnType.value === 'DAILY_EXPENSE' || txnType.value === 'CSP_SUBSCRIPTION') ? (txnExpenseType.value || (txnType.value === 'CSP_SUBSCRIPTION' ? 'CSP SUBSCRIPTION' : 'Daily Expense')) : capitalizeWords(txnNote.value.trim()))),
                 remark: isEmiTxnSave ? (txnRemark ? txnRemark.value.trim() : (existingTxn?.remark || '')) : (txnRemark ? capitalizeWords(txnRemark.value.trim()) : ''),
                 address: capitalizeWords(txnAddress.value.trim()),
+                loanCompany: (txnType.value === 'LOAN_REPAYMENT' && txnLoanCompany) ? capitalizeWords(txnLoanCompany.value.trim()) : '',
                 extraDetails: isEmiTxnSave ? (existingTxn?.extraDetails || '') : ((['AEPS', 'MATM', 'DEPOSIT', 'WITHDRAWAL', 'FREE_DEPOSIT', 'FREE_WITHDRAWAL', 'QR_WITHDRAWAL', 'AADHAAR_DEPOSIT', 'AADHAAR_PAY', 'OPEN_ACCOUNT'].includes(txnType.value)) ? txnConditional.value.trim() : ''),
                 accountNumber: document.getElementById('txn-acc-number') ? document.getElementById('txn-acc-number').value.trim() : '',
                 mobileNumber: document.getElementById('txn-acc-mobile') ? document.getElementById('txn-acc-mobile').value.trim() : '',
@@ -10782,10 +10820,19 @@ if (submitBtn) {
                                 <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Customer Name</span>
                                 <span class="text-[15px] font-bold text-slate-800 dark:text-slate-200">${newTxn.note || 'N/A'}</span>
                             </div>
+                            ${newTxn.type === 'LOAN_REPAYMENT' ? `
+                            <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
+                                <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Loan Company</span>
+                                <span class="text-[15px] font-bold text-slate-800 dark:text-slate-200">${newTxn.loanCompany || 'N/A'}</span>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
+                                <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Address</span>
+                                <span class="text-[15px] font-bold text-slate-800 dark:text-slate-200">${newTxn.address || 'N/A'}</span>
+                            </div>` : `
                             <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
                                 <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Aadhaar/Account</span>
                                 <span class="text-[15px] font-mono font-bold text-slate-700 dark:text-slate-300">${newTxn.extraDetails || 'N/A'}</span>
-                            </div>
+                            </div>`}
                             <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
                                 <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Bank/Provider</span>
                                 <span class="text-[15px] font-bold text-slate-800 dark:text-slate-200">${newTxn.bankName || newTxn.depositBy || newTxn.receivedIn || 'N/A'}</span>
@@ -12224,6 +12271,11 @@ if (submitBtn) {
                                     if (txn.remark) d2Arr.push(txn.remark);
                                 }
                                 if (txn.extraDetails) d2Arr.push(txn.extraDetails);
+                            } else if (txn.type === 'LOAN_REPAYMENT') {
+                                d1 = txn.note || txn.customerName || txn.remark || 'No Details';
+                                if (txn.loanCompany) d2Arr.push('Co: ' + txn.loanCompany);
+                                if (txn.address) d2Arr.push(txn.address);
+                                if (txn.remark && txn.remark !== d1) d2Arr.push(txn.remark);
                             } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_REVERSAL'].includes(txn.type)) {
                                 d1 = txn.note || txn.customerName || (txn.type === 'DAILY_EXPENSE' ? 'Daily Expense' : 'No Name');
                                 if (txn.remark) d2Arr.push(txn.remark);
@@ -12507,6 +12559,7 @@ if (submitBtn) {
                     const txnRemark = document.getElementById('txn-remark');
                     const txnExpenseType = document.getElementById('txn-expense-type');
                     const txnAddress = document.getElementById('txn-address');
+                    const txnLoanCompany = document.getElementById('txn-loan-company');
                     const txnConditional = document.getElementById('txn-conditional');
                     const txnProvider = document.getElementById('txn-provider');
                     const txnRemaining = document.getElementById('txn-remaining');
@@ -12568,7 +12621,8 @@ if (submitBtn) {
                             }
                         }
                     }
-                    if (txnAddress) txnAddress.value = txn.address;
+                    if (txnAddress) txnAddress.value = txn.address || '';
+                    if (txnLoanCompany) txnLoanCompany.value = txn.loanCompany || '';
                     if (txnConditional) txnConditional.value = txn.extraDetails || '';
                     const editAccNumber = document.getElementById('txn-acc-number');
                     if (editAccNumber) editAccNumber.value = txn.accountNumber || '';
@@ -14180,6 +14234,11 @@ if (submitBtn) {
                 if (txn.remark) d2Arr.push(txn.remark);
             }
             if (txn.extraDetails) d2Arr.push(txn.extraDetails);
+        } else if (txn.type === 'LOAN_REPAYMENT') {
+            d1 = txn.note || txn.customerName || txn.remark || 'No Details';
+            if (txn.loanCompany) d2Arr.push('Co: ' + txn.loanCompany);
+            if (txn.address) d2Arr.push(txn.address);
+            if (txn.remark && txn.remark !== d1) d2Arr.push(txn.remark);
         } else if (['CREDIT_GIVEN', 'CREDIT_RECEIVED', 'DAILY_EXPENSE', 'EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_REVERSAL'].includes(txn.type)) {
             d1 = txn.note || txn.customerName || (txn.type === 'DAILY_EXPENSE' ? 'Daily Expense' : 'No Name');
             if (txn.remark) d2Arr.push(txn.remark);

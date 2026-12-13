@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v222'; // Fix Manage MAB edit form validation and Minimum/Required MAB sync
+const CACHE_NAME = 'biz-report-v223'; // Add Customer Name, Address, and Loan Company Name fields for Loan Repayment
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

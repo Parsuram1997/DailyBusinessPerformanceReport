@@ -635,6 +635,44 @@
                             <label class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Address</label>
                             <input id="txn-address" tabindex="5" type="text" placeholder="City / Village..." class="capitalize w-full px-3 py-2 rounded-lg text-sm border border-primary/20 bg-slate-50 dark:bg-background-dark/40 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all font-medium">
                         </div>
+                        <div id="loan-company-field-container" class="flex flex-col gap-2 hidden">
+                            <label class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Loan Company Name</label>
+                            <input id="txn-loan-company" tabindex="6" type="text" list="loan-company-list" placeholder="e.g. Bajaj Finserv, L&T, HDB..." class="capitalize w-full px-3 py-2 rounded-lg text-sm border border-primary/20 bg-slate-50 dark:bg-background-dark/40 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all font-medium">
+                            <datalist id="loan-company-list">
+                                <option value="Bajaj Finserv">
+                                <option value="HDB Financial">
+                                <option value="L&T Finance">
+                                <option value="TVS Credit">
+                                <option value="Hero FinCorp">
+                                <option value="Cholamandalam Finance">
+                                <option value="Muthoot Finance">
+                                <option value="Manappuram Finance">
+                                <option value="Shriram Finance">
+                                <option value="Home Credit">
+                                <option value="DMI Finance">
+                                <option value="Poonawalla Fincorp">
+                                <option value="Mahindra Finance">
+                                <option value="Kotak Mahindra">
+                                <option value="HDFC Bank">
+                                <option value="ICICI Bank">
+                                <option value="Axis Bank">
+                                <option value="SBI">
+                                <option value="IndusInd Bank">
+                                <option value="Bandhan Bank">
+                                <option value="Spandana Sphoorty">
+                                <option value="Annapurna Finance">
+                                <option value="Fusion Microfinance">
+                                <option value="Satin Creditcare">
+                                <option value="Bharat Financial (BFFL)">
+                                <option value="CreditAccess Grameen">
+                                <option value="Arohan Financial">
+                                <option value="Navi Finserv">
+                                <option value="Ring / Kissht">
+                                <option value="KreditBee">
+                                <option value="Stashfin">
+                                <option value="Paysense">
+                            </datalist>
+                        </div>
                         <div id="conditional-field-container" class="flex flex-col gap-2">
                             <label id="conditional-label" class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Aadhar (Last 4 Digits)</label>
                             <input id="txn-conditional" tabindex="6" type="text" maxlength="4" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, this.maxLength || 12)" placeholder="Last 4 digits..." class="w-full px-3 py-2 rounded-lg text-sm border border-primary/20 bg-slate-50 dark:bg-background-dark/40 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all font-medium">
