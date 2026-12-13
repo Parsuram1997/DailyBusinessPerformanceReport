@@ -842,7 +842,7 @@ export async function initVillageMasterSettings() {
         if (filtered.length === 0) {
             tableBody.innerHTML = `
                 <tr>
-                    <td colspan="7" class="px-4 py-8 text-center text-xs text-slate-400">
+                    <td colspan="11" class="px-3 py-6 text-center text-xs text-slate-400">
                         ${villages.length === 0 ? 'No villages found in Village Master. Click "+ Add New Village" to create one.' : 'No matching villages found for your search/filter.'}
                     </td>
                 </tr>
@@ -854,46 +854,42 @@ export async function initVillageMasterSettings() {
             const isActive = v.active !== false;
             const linkedCount = txnCountByVillageId.get(String(v.id)) || 0;
             const unlinkedMatch = unlinkedNameCountByNorm.get(normalizeVillageName(v.name)) || 0;
-            const metaParts = [
-                v.gramPanchayat ? `GP: ${escapeHtml(v.gramPanchayat)}` : '',
-                v.district ? `Dist: ${escapeHtml(v.district)}` : '',
-                v.pinCode ? `PIN: ${escapeHtml(v.pinCode)}` : ''
-            ].filter(Boolean);
+            const uidShort = String(v.id || '').slice(0, 8);
 
             return `
                 <tr class="hover:bg-primary/5 transition-colors ${!isActive ? 'opacity-65' : ''}">
-                    <td class="px-3 py-3 text-xs font-bold text-slate-400 text-center">${idx + 1}</td>
-                    <td class="px-3 py-3">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-sm font-bold text-slate-800 dark:text-slate-100">${escapeHtml(v.name)}</span>
-                            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">${escapeHtml(String(v.id).slice(0, 8))}</span>
-                        </div>
-                        ${metaParts.length ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${metaParts.join(' · ')}</div>` : ''}
+                    <td class="px-2 py-2 text-[11px] font-bold text-slate-400 text-center">${idx + 1}</td>
+                    <td class="px-2.5 py-2 font-bold text-xs text-slate-800 dark:text-slate-100">${escapeHtml(v.name)}</td>
+                    <td class="px-2 py-2">
+                        <span title="${escapeHtml(v.id)}" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">${escapeHtml(uidShort)}</span>
                     </td>
-                    <td class="px-3 py-3 text-xs text-slate-600 dark:text-slate-300 font-semibold">
+                    <td class="px-2 py-2 text-xs text-slate-600 dark:text-slate-300">${v.gramPanchayat ? escapeHtml(v.gramPanchayat) : '<span class="text-slate-400">—</span>'}</td>
+                    <td class="px-2 py-2 text-xs text-slate-600 dark:text-slate-300">${v.district ? escapeHtml(v.district) : '<span class="text-slate-400">—</span>'}</td>
+                    <td class="px-2 py-2 text-xs font-mono text-slate-600 dark:text-slate-300">${v.pinCode ? escapeHtml(v.pinCode) : '<span class="text-slate-400">—</span>'}</td>
+                    <td class="px-2 py-2 text-xs text-slate-600 dark:text-slate-300 font-semibold">
                         <span class="inline-flex items-center gap-1">
                             <span class="material-symbols-outlined text-xs text-primary">person</span>
                             ${escapeHtml(v.createdBy || 'System')}
                         </span>
                     </td>
-                    <td class="px-3 py-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">${formatCreatedDate(v.createdAt)}</td>
-                    <td class="px-3 py-3 text-right">
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-black bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                    <td class="px-2 py-2 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">${formatCreatedDate(v.createdAt)}</td>
+                    <td class="px-2 py-2 text-right">
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-black bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
                             ${linkedCount.toLocaleString('en-IN')}
                         </span>
-                        ${unlinkedMatch > 0 ? `<div class="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5">+${unlinkedMatch} old unlinked</div>` : ''}
+                        ${unlinkedMatch > 0 ? `<div class="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5">+${unlinkedMatch} unlinked</div>` : ''}
                     </td>
-                    <td class="px-3 py-3 text-center">
+                    <td class="px-2 py-2 text-center">
                         ${isActive
-                            ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">Active</span>'
-                            : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">Inactive</span>'}
+                            ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">Active</span>'
+                            : '<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">Inactive</span>'}
                     </td>
-                    <td class="px-3 py-3 text-right whitespace-nowrap">
+                    <td class="px-2 py-2 text-right whitespace-nowrap">
                         ${isAdmin ? `
-                        <div class="inline-flex items-center gap-1.5">
-                            <button type="button" class="vm-edit-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500 hover:text-white border border-blue-500/20 transition-colors" data-id="${escapeHtml(v.id)}" title="Edit Village">Edit</button>
-                            <button type="button" class="vm-toggle-btn px-2 py-1 rounded-lg text-[11px] font-bold ${isActive ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-white border-amber-500/20' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white border-emerald-500/20'} border transition-colors" data-id="${escapeHtml(v.id)}" data-next="${!isActive}">${isActive ? 'Deactivate' : 'Activate'}</button>
-                            <button type="button" class="vm-merge-row-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500 hover:text-white border border-purple-500/20 transition-colors" data-id="${escapeHtml(v.id)}" title="Merge into another village">Merge</button>
+                        <div class="inline-flex items-center gap-1">
+                            <button type="button" class="vm-edit-btn px-1.5 py-0.5 rounded-md text-[10.5px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500 hover:text-white border border-blue-500/20 transition-colors" data-id="${escapeHtml(v.id)}" title="Edit Village">Edit</button>
+                            <button type="button" class="vm-toggle-btn px-1.5 py-0.5 rounded-md text-[10.5px] font-bold ${isActive ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-white border-amber-500/20' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white border-emerald-500/20'} border transition-colors" data-id="${escapeHtml(v.id)}" data-next="${!isActive}">${isActive ? 'Deactivate' : 'Activate'}</button>
+                            <button type="button" class="vm-merge-row-btn px-1.5 py-0.5 rounded-md text-[10.5px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500 hover:text-white border border-purple-500/20 transition-colors" data-id="${escapeHtml(v.id)}" title="Merge into another village">Merge</button>
                         </div>
                         ` : '<span class="text-[11px] text-slate-400 italic">Admin Only</span>'}
                     </td>

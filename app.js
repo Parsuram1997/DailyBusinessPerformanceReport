@@ -27,7 +27,7 @@ import {
     openVillageModal,
     initVillageMasterSettings,
     escapeHtml as escapeVillageHtml
-} from './village-master.js?v=230';
+} from './village-master.js?v=243';
 
 import {
     fetchMabAccounts,
