@@ -23,8 +23,9 @@ import {
     updateAgreementStatusAndSignedDoc,
     recordAgreementPrintAudit,
     adminDeleteEmiPayment,
-    adminClearAllTrialEmiData
-} from './emi-db.js?v=196';
+    adminClearAllTrialEmiData,
+    triggerAisensyEmiPaidCampaign
+} from './emi-db.js?v=261';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
@@ -113,6 +114,13 @@ export function showReceiptModal(receipt) {
                 <span class="text-slate-500 dark:text-slate-400">Remaining Balance After Payment:</span>
                 <span class="font-mono text-slate-900 dark:text-white">${formatINR(receipt.outstandingAfter)}</span>
             </div>
+            ${receipt.whatsappStatus ? (
+                receipt.whatsappStatus.sent
+                    ? `<div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold flex items-center gap-2"><span class="material-symbols-outlined text-base shrink-0">mark_chat_read</span><span>WhatsApp receipt sent via AiSensy (${esc(receipt.whatsappStatus.destination || '')})</span></div>`
+                    : (!receipt.whatsappStatus.skipped
+                        ? `<div class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-300 text-[11px] font-bold flex items-center gap-2"><span class="material-symbols-outlined text-base shrink-0">warning</span><span>WhatsApp not sent: ${esc(receipt.whatsappStatus.error || 'Failed')}</span></div>`
+                        : '')
+            ) : ''}
             <div class="text-center text-[10px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-white/10">
                 ${esc(receipt.receiptFooter || 'Thank you for your payment.')} · Issued by ${esc(receipt.issuedBy || 'Staff')}
             </div>
@@ -1293,6 +1301,44 @@ export function renderSettingsView(container, ctx) {
                         Auto-check Safe EMI Locker registration during Finance creation
                     </label>
                 </div>
+                <!-- WhatsApp Notification (AiSensy API Campaign) -->
+                <div class="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/25 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-black uppercase tracking-wider text-emerald-500 flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-base">chat</span>
+                            WhatsApp Notification (AiSensy Campaign)
+                        </span>
+                        <label class="flex items-center gap-1.5 font-bold cursor-pointer">
+                            <input id="set-aisensy-enabled" type="checkbox" ${settings.aisensyEnabled ? 'checked' : ''} ${!isAdmin ? 'disabled' : ''} class="rounded text-emerald-500">
+                            <span>Auto-Send on Paid</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">AiSensy API Key</label>
+                            <div class="relative">
+                                <input id="set-aisensy-key" type="password" value="${isAdmin ? esc(settings.aisensyApiKey || '') : (settings.aisensyApiKey ? '••••••••••••' : '')}" ${!isAdmin ? 'disabled' : ''} placeholder="Paste AiSensy API Key" autocomplete="off" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 pl-3 pr-9 py-2 font-mono">
+                                ${isAdmin ? `<button type="button" id="set-aisensy-key-toggle" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-500 flex items-center justify-center" title="Show/Hide Key"><span class="material-symbols-outlined text-base">visibility</span></button>` : ''}
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Live API Campaign Name</label>
+                            <input id="set-aisensy-campaign" type="text" value="${esc(settings.aisensyCampaignName || '')}" ${!isAdmin ? 'disabled' : ''} placeholder="e.g. emi_payment_successful" autocomplete="off" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-mono font-semibold">
+                        </div>
+                    </div>
+                    <div class="px-2.5 py-2 rounded-lg bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                        Params: <b class="text-slate-700 dark:text-slate-200">{{1}}</b> Customer Name · <b class="text-slate-700 dark:text-slate-200">{{2}}</b> Amount · <b class="text-slate-700 dark:text-slate-200">{{3}}</b> Date · <b class="text-slate-700 dark:text-slate-200">{{4}}</b> Loan ID · <b class="text-slate-700 dark:text-slate-200">{{5}}</b> Remaining EMIs
+                    </div>
+                    ${isAdmin ? `
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <input id="set-aisensy-test-phone" type="tel" placeholder="Test Mobile (e.g. 7008422103)" class="flex-1 min-w-[180px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-mono text-xs font-semibold">
+                            <button type="button" id="set-aisensy-test-btn" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                                <span class="material-symbols-outlined text-sm">send</span>
+                                <span>Send Test WhatsApp</span>
+                            </button>
+                        </div>
+                    ` : ''}
+                </div>
                 ${isAdmin ? `<button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer">Save EMI Settings</button>` : ''}
             </form>
 
@@ -1399,6 +1445,11 @@ export function renderSettingsView(container, ctx) {
                 lockerPortalUrl: document.getElementById('set-locker-portal-url').value.trim(),
                 lockerMerchantKey: document.getElementById('set-locker-merchant-key').value.trim(),
                 lockerWarnBeforeDisburse: document.getElementById('set-locker-warn').checked,
+                aisensyEnabled: Boolean(document.getElementById('set-aisensy-enabled')?.checked),
+                ...(isAdmin ? {
+                    aisensyApiKey: (document.getElementById('set-aisensy-key')?.value || '').trim(),
+                    aisensyCampaignName: (document.getElementById('set-aisensy-campaign')?.value || '').trim()
+                } : {}),
                 financeLogoData: brandState.financeLogoData,
                 financeSealData: brandState.financeSealData,
                 financeSignatureData: brandState.financeSignatureData
@@ -1416,6 +1467,65 @@ export function renderSettingsView(container, ctx) {
             Swal.fire('Settings Error', err.message, 'error');
         }
     });
+
+    const keyToggleBtn = document.getElementById('set-aisensy-key-toggle');
+    if (keyToggleBtn) {
+        keyToggleBtn.addEventListener('click', () => {
+            const inp = document.getElementById('set-aisensy-key');
+            if (!inp) return;
+            const show = inp.type === 'password';
+            inp.type = show ? 'text' : 'password';
+            const icon = keyToggleBtn.querySelector('.material-symbols-outlined');
+            if (icon) icon.textContent = show ? 'visibility_off' : 'visibility';
+        });
+    }
+
+    const testWaBtn = document.getElementById('set-aisensy-test-btn');
+    if (testWaBtn) {
+        testWaBtn.addEventListener('click', async () => {
+            const phone = (document.getElementById('set-aisensy-test-phone')?.value || '').trim();
+            const apiKey = (document.getElementById('set-aisensy-key')?.value || '').trim();
+            const campaignName = (document.getElementById('set-aisensy-campaign')?.value || '').trim();
+            if (!apiKey || !campaignName) {
+                Swal.fire('Missing Details', 'Enter both AiSensy API Key and Live Campaign Name first.', 'warning');
+                return;
+            }
+            if (!phone) {
+                Swal.fire('Missing Mobile', 'Enter a test WhatsApp mobile number (e.g. 7008422103).', 'warning');
+                return;
+            }
+            const orig = testWaBtn.innerHTML;
+            testWaBtn.disabled = true;
+            testWaBtn.innerHTML = '<span class="material-symbols-outlined text-sm animate-spin">sync</span><span>Sending...</span>';
+            try {
+                const res = await triggerAisensyEmiPaidCampaign({
+                    customerName: 'Test Customer',
+                    customerMobile: phone,
+                    amount: 1500,
+                    paymentDate: formatDateISO(new Date()),
+                    accountCode: 'FIN-TEST-01',
+                    remainingEmisCount: 5
+                }, {
+                    isTest: true,
+                    aisensyEnabled: true,
+                    aisensyApiKey: apiKey,
+                    aisensyCampaignName: campaignName
+                });
+                if (res.sent) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Test Campaign Sent!',
+                        text: `Triggered "${campaignName}" to ${res.destination} with sample values.`
+                    });
+                } else {
+                    Swal.fire('Send Failed', res.error || 'AiSensy rejected the request. Check API Key and Live Campaign Name.', 'error');
+                }
+            } finally {
+                testWaBtn.disabled = false;
+                testWaBtn.innerHTML = orig;
+            }
+        });
+    }
 
     document.getElementById('emi-backup-btn')?.addEventListener('click', async () => {
         try {

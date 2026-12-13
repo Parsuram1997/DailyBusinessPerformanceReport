@@ -99,6 +99,9 @@ export const DEFAULT_EMI_SETTINGS = {
     financeLogoData: '',
     financeSealData: '',
     financeSignatureData: '',
+    aisensyEnabled: false,
+    aisensyApiKey: '',
+    aisensyCampaignName: '',
     backupScheduleHint: 'Manual + Local JSON Export'
 };
 
@@ -282,8 +285,135 @@ export async function saveEmiSettings(newSettings) {
         updatedAt: new Date().toISOString()
     };
     await setDoc(ref, merged, { merge: true });
-    await writeAuditLog('UPDATE_SETTINGS', 'emi_settings', 'config', 'Updated EMI module configuration', prev, merged);
+    const sanitizeForAudit = (obj) => {
+        if (!obj || typeof obj !== 'object') return obj;
+        const copy = { ...obj };
+        if (copy.aisensyApiKey) copy.aisensyApiKey = '[REDACTED]';
+        return copy;
+    };
+    await writeAuditLog('UPDATE_SETTINGS', 'emi_settings', 'config', 'Updated EMI module configuration', sanitizeForAudit(prev), sanitizeForAudit(merged));
     return merged;
+}
+
+// ==================== AISENSY WHATSAPP CAMPAIGN INTEGRATION ====================
+export function normalizeWhatsAppDestination(rawPhone) {
+    const clean = String(rawPhone || '').trim();
+    if (!clean) return '';
+    let digits = clean.replace(/[^\d]/g, '');
+    if (digits.length === 11 && digits.startsWith('0')) {
+        digits = digits.slice(1);
+    }
+    if (digits.length === 10) {
+        return `+91${digits}`;
+    }
+    if (digits.length >= 11) {
+        return `+${digits}`;
+    }
+    return '';
+}
+
+function formatAisensyDateDDMMYYYY(isoDate) {
+    const str = String(isoDate || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+        const [y, m, d] = str.split('-');
+        return `${d}-${m}-${y}`;
+    }
+    return str || todayISO();
+}
+
+function formatAisensyAmount(amt) {
+    const n = round2(amt || 0);
+    return n.toLocaleString('en-IN', {
+        minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+        maximumFractionDigits: 2
+    });
+}
+
+/**
+ * Triggers the AiSensy v2 WhatsApp API Campaign for an EMI payment receipt.
+ * Template parameters:
+ *  {{1}} Customer Name
+ *  {{2}} Amount Received (without ₹ sign since template includes ₹{{2}})
+ *  {{3}} Payment Date (DD-MM-YYYY)
+ *  {{4}} Loan ID (e.g. FIN-0001)
+ *  {{5}} Remaining EMIs count
+ */
+export async function triggerAisensyEmiPaidCampaign(receiptData, overrideConfig = null) {
+    try {
+        const settings = overrideConfig ? { ...DEFAULT_EMI_SETTINGS, ...overrideConfig } : await getEmiSettings();
+        const isTest = Boolean(overrideConfig && overrideConfig.isTest);
+
+        if (!isTest && !settings.aisensyEnabled) {
+            return { sent: false, skipped: true, reason: 'AiSensy auto-notification is disabled in EMI Settings.' };
+        }
+
+        const apiKey = String(settings.aisensyApiKey || '').trim();
+        const campaignName = String(settings.aisensyCampaignName || '').trim();
+        if (!apiKey || !campaignName) {
+            return { sent: false, skipped: !isTest, error: 'Missing AiSensy API Key or Campaign Name in EMI Settings.' };
+        }
+
+        const destination = normalizeWhatsAppDestination(receiptData?.customerMobile);
+        if (!destination) {
+            return { sent: false, skipped: false, error: 'Customer mobile number is missing or invalid.' };
+        }
+
+        const customerName = String(receiptData?.customerName || 'Customer').trim() || 'Customer';
+        const amountStr = formatAisensyAmount(receiptData?.amount || 0);
+        const dateStr = formatAisensyDateDDMMYYYY(receiptData?.paymentDate || todayISO());
+        const loanId = String(receiptData?.accountCode || receiptData?.accountId || '').trim() || '-';
+        const remainingEmisStr = String(Math.max(0, Number(receiptData?.remainingEmisCount ?? 0)));
+
+        const payload = {
+            apiKey,
+            campaignName,
+            destination,
+            userName: customerName,
+            source: 'D.N. Mobile Finance Portal',
+            templateParams: [
+                customerName,
+                amountStr,
+                dateStr,
+                loanId,
+                remainingEmisStr
+            ]
+        };
+
+        const useExpress = await checkExpressBackend();
+        const targetUrl = useExpress ? '/api/aisensy/send-campaign' : 'https://backend.aisensy.com/campaign/t1/api/v2';
+
+        const resp = await fetch(targetUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        let respBody = {};
+        try {
+            respBody = await resp.json();
+        } catch {
+            respBody = {};
+        }
+
+        if (!resp.ok || respBody?.success === false || respBody?.success === 'false') {
+            const errMsg = respBody?.message || respBody?.error || `AiSensy HTTP ${resp.status}`;
+            if (!isTest) {
+                try {
+                    await writeAuditLog('WHATSAPP_AISENSY_FAILED', 'emi_payments', receiptData?.paymentId || receiptData?.receiptNo || loanId, `AiSensy WhatsApp failed for ${destination}: ${errMsg}`);
+                } catch {}
+            }
+            return { sent: false, destination, error: errMsg, response: respBody };
+        }
+
+        if (!isTest) {
+            try {
+                await writeAuditLog('WHATSAPP_AISENSY_SENT', 'emi_payments', receiptData?.paymentId || receiptData?.receiptNo || loanId, `Sent AiSensy campaign "${campaignName}" to ${destination} (₹${amountStr}, Loan ${loanId})`);
+            } catch {}
+        }
+        return { sent: true, destination, campaignName, templateParams: payload.templateParams, response: respBody };
+    } catch (err) {
+        return { sent: false, error: err?.message || 'Network error calling AiSensy API' };
+    }
 }
 
 // ==================== AUDIT LOGS ====================
@@ -1870,6 +2000,10 @@ export async function recordEmiPayment(payload) {
             tsSeconds: tsSec
         });
 
+        const remainingEmisCount = isForeclosure
+            ? 0
+            : (allocResult.updatedInstallments || []).filter(u => round2(u.remainingAmount) > 0.01).length;
+
         receiptData = {
             id: receiptNo,
             receiptNo,
@@ -1892,6 +2026,7 @@ export async function recordEmiPayment(payload) {
             isForeclosure,
             allocations: allocResult.allocations,
             outstandingAfter: newOutTotal,
+            remainingEmisCount,
             businessName: settings.businessName,
             businessPhone: settings.businessPhone,
             businessAddress: settings.businessAddress,
@@ -1994,6 +2129,10 @@ export async function recordEmiPayment(payload) {
             tsSeconds: tsSec
         });
     });
+
+    if (receiptData) {
+        receiptData.whatsappStatus = await triggerAisensyEmiPaidCampaign(receiptData);
+    }
 
     return receiptData;
 }

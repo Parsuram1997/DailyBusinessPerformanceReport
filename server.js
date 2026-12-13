@@ -814,6 +814,37 @@ app.delete('/api/emi/agreements/:id', (req, res) => {
     });
 });
 
+// Proxy AiSensy WhatsApp Campaign v2 API cleanly from backend when Express is active
+app.post('/api/aisensy/send-campaign', async (req, res) => {
+    try {
+        const body = req.body || {};
+        const apiKey = String(body.apiKey || '').trim();
+        const campaignName = String(body.campaignName || '').trim();
+        const destination = String(body.destination || '').trim();
+        if (!apiKey || !campaignName || !destination) {
+            return res.status(400).json({ error: 'apiKey, campaignName, and destination are required.' });
+        }
+        const upstream = await fetch('https://backend.aisensy.com/campaign/t1/api/v2', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                apiKey,
+                campaignName,
+                destination,
+                userName: String(body.userName || 'Customer'),
+                source: String(body.source || 'D.N. Mobile Finance Portal'),
+                templateParams: Array.isArray(body.templateParams) ? body.templateParams.map(String) : []
+            })
+        });
+        const text = await upstream.text();
+        let data = {};
+        try { data = JSON.parse(text); } catch { data = { raw: text }; }
+        return res.status(upstream.status).json(data);
+    } catch (err) {
+        return res.status(502).json({ error: err.message || 'AiSensy proxy request failed.' });
+    }
+});
+
 // Root endpoint redirect to index.html
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));

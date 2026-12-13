@@ -10,7 +10,7 @@ import {
     listLedgerEntries,
     listAgreements,
     listAuditLogs
-} from './emi-db.js?v=196';
+} from './emi-db.js?v=261';
 import { getCurrentUserContext } from './emi-security.js';
 import { setAgreementBrandCache } from './emi-agreement.js?v=196';
 import {
@@ -134,7 +134,7 @@ async function renderActiveView() {
         case 'schedule': return renderScheduleView(container, ctx);
         default: {
             try {
-                const ops = await import('./emi-views-ops.js?v=196');
+                const ops = await import('./emi-views-ops.js?v=261');
                 if (ctx.activeView === 'agreements') return ops.renderAgreementsView(container, ctx);
                 if (ctx.activeView === 'collection') return ops.renderCollectionView(container, ctx);
                 if (ctx.activeView === 'overdue') return ops.renderOverdueView(container, ctx);
