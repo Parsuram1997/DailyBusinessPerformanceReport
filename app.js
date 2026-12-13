@@ -5887,26 +5887,37 @@ async function initCustomerDeposit() {
                         showCustomerDepositHistory(name);
                     };
 
+                    const initial = name.split(' ').map(n => n[0] || '').join('').toUpperCase().substring(0, 2);
+                    const phoneHtml = cust.phone ? `<span class="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">${safeEscape(cust.phone)}</span>` : `<span class="text-xs font-medium italic text-slate-400">Not Added</span>`;
+
                     tr.innerHTML = `
-                        <td class="px-4 py-3 text-xs font-bold font-mono text-slate-400">${index + 1}</td>
-                        <td class="px-4 py-3 text-sm font-semibold">${name}</td>
-                        <td class="px-4 py-3 text-xs font-bold font-mono text-slate-500">${cust.phone || '-'}</td>
-                        <td class="px-4 py-3 text-sm font-bold text-right text-emerald-600 dark:text-emerald-400">₹${custIn.toLocaleString('en-IN')}</td>
-                        <td class="px-4 py-3 text-sm font-bold text-right text-rose-500 dark:text-rose-400">₹${custOut.toLocaleString('en-IN')}</td>
-                        <td class="px-4 py-3 text-sm font-black text-right ${custNet >= 0 ? 'text-teal-600 dark:text-teal-400' : 'text-rose-600 dark:text-rose-400'}">₹${custNet.toLocaleString('en-IN')}</td>
-                        <td class="px-4 py-3 text-xs font-bold text-center">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${statusClass}">${statusText}</span>
+                        <td class="px-2.5 py-1.5 align-middle text-xs font-bold text-slate-500 w-10">${index + 1}</td>
+                        <td class="px-2.5 py-1.5 align-middle whitespace-nowrap">
+                            <div class="flex items-center gap-2">
+                                <div class="size-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-black text-[10px] shadow-inner shrink-0">${initial}</div>
+                                <span class="text-xs font-bold text-slate-800 dark:text-white group-hover:text-primary transition-colors">${safeEscape(name)}</span>
+                            </div>
                         </td>
-                        <td class="px-4 py-3 text-sm text-right whitespace-nowrap deposit-action-col ${actionColClass}">
-                            <div class="flex gap-1.5 justify-end items-center">
-                                <button onclick="event.stopPropagation(); showCustomerDepositHistory('${safeEscape(name)}')" class="p-1.5 text-primary hover:bg-primary/10 rounded-xl transition-all" title="View History">
-                                    <span class="material-symbols-outlined text-base">visibility</span>
+                        <td class="px-2.5 py-1.5 align-middle whitespace-nowrap">${phoneHtml}</td>
+                        <td class="px-2.5 py-1.5 align-middle text-xs font-bold text-right whitespace-nowrap text-emerald-600 dark:text-emerald-400">₹${custIn.toLocaleString('en-IN')}</td>
+                        <td class="px-2.5 py-1.5 align-middle text-xs font-bold text-right whitespace-nowrap text-rose-500 dark:text-rose-400">₹${custOut.toLocaleString('en-IN')}</td>
+                        <td class="px-2.5 py-1.5 align-middle text-xs font-black text-right whitespace-nowrap ${custNet >= 0 ? 'text-teal-600 dark:text-teal-400' : 'text-rose-600 dark:text-rose-400'}">₹${custNet.toLocaleString('en-IN')}</td>
+                        <td class="px-2.5 py-1.5 align-middle text-center whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider shadow-sm ${statusClass}">${statusText}</span>
+                        </td>
+                        <td class="px-2.5 py-1.5 align-middle text-right whitespace-nowrap deposit-action-col ${actionColClass}">
+                            <div class="flex gap-1 justify-end items-center whitespace-nowrap">
+                                <button onclick="event.stopPropagation(); showCustomerDepositHistory('${safeEscape(name)}')" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-primary bg-primary/10 hover:bg-primary hover:text-white border border-primary/20 rounded-md transition-all cursor-pointer" title="View History">
+                                    <span class="material-symbols-outlined text-[13px]">visibility</span>
+                                    <span>View</span>
                                 </button>
-                                <button onclick="event.stopPropagation(); openEditDepositCustomerModal('${cust.id || cust.firebaseId}', '${safeEscape(name)}', '${safeEscape(cust.phone || '')}')" class="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-xl transition-all" title="Edit Contact">
-                                    <span class="material-symbols-outlined text-base">edit</span>
+                                <button onclick="event.stopPropagation(); openEditDepositCustomerModal('${cust.id || cust.firebaseId}', '${safeEscape(name)}', '${safeEscape(cust.phone || '')}')" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500 hover:text-white border border-blue-500/20 rounded-md transition-all cursor-pointer" title="Edit Contact">
+                                    <span class="material-symbols-outlined text-[13px]">edit</span>
+                                    <span>Edit</span>
                                 </button>
-                                <button onclick="event.stopPropagation(); deleteDepositCustomer('${cust.id || cust.firebaseId}', ${custNet})" class="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-xl transition-all" title="Delete Customer">
-                                    <span class="material-symbols-outlined text-base">delete</span>
+                                <button onclick="event.stopPropagation(); deleteDepositCustomer('${cust.id || cust.firebaseId}', ${custNet})" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-rose-500 bg-rose-500/10 hover:bg-rose-500 hover:text-white border border-rose-500/20 rounded-md transition-all cursor-pointer" title="Delete Customer">
+                                    <span class="material-symbols-outlined text-[13px]">delete</span>
+                                    <span>Delete</span>
                                 </button>
                             </div>
                         </td>
@@ -5986,11 +5997,11 @@ async function initCustomerDeposit() {
                     const tr = document.createElement('tr');
                     tr.className = "hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors border-b border-primary/5";
                     tr.innerHTML = `
-                        <td class="px-4 py-3 text-xs font-bold font-mono text-slate-400">${index + 1}</td>
-                        <td class="px-4 py-3 text-sm font-semibold">${txn.date}</td>
-                        <td class="px-4 py-3 text-right">${typeLabel}</td>
-                        <td class="px-4 py-3 text-right">${outLabel}</td>
-                        <td class="px-4 py-3 text-sm font-semibold whitespace-nowrap">${modeDetails}</td>
+                        <td class="px-2.5 py-1.5 align-middle text-xs font-bold font-mono text-slate-400 w-10">${index + 1}</td>
+                        <td class="px-2.5 py-1.5 align-middle text-xs font-semibold">${txn.date}</td>
+                        <td class="px-2.5 py-1.5 align-middle text-xs text-right">${typeLabel}</td>
+                        <td class="px-2.5 py-1.5 align-middle text-xs text-right">${outLabel}</td>
+                        <td class="px-2.5 py-1.5 align-middle text-xs font-semibold whitespace-nowrap">${modeDetails}</td>
                     `;
                     tableBody.appendChild(tr);
                 });

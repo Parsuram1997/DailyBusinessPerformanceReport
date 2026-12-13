@@ -269,19 +269,19 @@
             <div id="ledger-view-container" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <!-- Table Card Container -->
                 <div id="table-card-container" class="lg:col-span-3 bg-white dark:bg-slate-900 rounded-xl border border-primary/10 shadow-sm overflow-hidden flex flex-col">
-                    <div class="p-4 border-b border-primary/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div class="flex items-center gap-3">
-                            <button onclick="showMainLedger()" id="back-to-ledger" class="hidden p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors">
+                    <div class="px-4 py-3 border-b border-primary/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <button onclick="showMainLedger()" id="back-to-ledger" class="hidden p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors">
                                 <span class="material-symbols-outlined">arrow_back</span>
                             </button>
-                            <h3 id="ledger-title" class="text-base font-bold">Deposit Ledger Details</h3>
+                            <h3 id="ledger-title" class="text-sm font-bold">Deposit Ledger Details</h3>
                         </div>
-                        <div class="flex flex-wrap items-center gap-3 md:ml-auto">
+                        <div class="flex flex-wrap items-center gap-2.5 md:ml-auto">
                             <div class="relative flex-1 md:flex-none">
                                 <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">search</span>
-                                <input id="customer-search" class="w-full md:w-56 pl-8 pr-3 py-2 bg-background-light dark:bg-slate-800 border-none rounded-xl text-xs font-semibold focus:ring-2 focus:ring-primary/30" placeholder="Search customer..."/>
+                                <input id="customer-search" class="w-full md:w-56 pl-8 pr-3 py-1.5 bg-background-light dark:bg-slate-800 border-none rounded-xl text-xs font-semibold focus:ring-2 focus:ring-primary/30" placeholder="Search customer..."/>
                             </div>
-                            <button id="add-customer-btn" onclick="openAddCustomerModal()" class="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all">
+                            <button id="add-customer-btn" onclick="openAddCustomerModal()" class="flex items-center gap-1.5 px-3.5 py-1.5 bg-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all">
                                 <span class="material-symbols-outlined text-sm">person_add</span>
                                 Add Customer
                             </button>
@@ -292,33 +292,33 @@
                         <table class="w-full text-left">
                             <thead id="ledger-header" class="bg-slate-100/80 dark:bg-slate-800/80 border-b border-primary/10">
                                 <tr>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider w-14">S.No</th>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap">Customer Name</th>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap">Contact No</th>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap text-emerald-600 dark:text-emerald-400">Total In</th>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap text-rose-500 dark:text-rose-400">Total Out</th>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap">Net Balance</th>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-center whitespace-nowrap">Status</th>
-                                    <th id="deposit-action-th" class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap deposit-action-col">Action</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider w-10">S.No</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap">Customer Name</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap">Contact No</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap text-emerald-600 dark:text-emerald-400">Total In</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap text-rose-500 dark:text-rose-400">Total Out</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap">Net Balance</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-center whitespace-nowrap">Status</th>
+                                    <th id="deposit-action-th" class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap deposit-action-col">Action</th>
                                 </tr>
                             </thead>
                             <thead id="history-header" class="hidden bg-slate-100/80 dark:bg-slate-800/80 border-b border-primary/10">
                                 <tr>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider w-14">S.No</th>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap">Date</th>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap text-emerald-600 dark:text-emerald-400">Money In (+)</th>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap text-rose-500 dark:text-rose-400">Money Out (-)</th>
-                                    <th class="px-4 py-3 text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap">Mode / Provider</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider w-10">S.No</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap">Date</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap text-emerald-600 dark:text-emerald-400">Money In (+)</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-right whitespace-nowrap text-rose-500 dark:text-rose-400">Money Out (-)</th>
+                                    <th class="px-2.5 py-2 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap">Mode / Provider</th>
                                 </tr>
                             </thead>
                             <tbody id="customer-deposit-table-body" class="divide-y divide-primary/5">
                                 <tr>
-                                    <td colspan="8" class="px-6 py-10 text-center text-slate-400 font-bold">Loading customer data...</td>
+                                    <td colspan="8" class="px-4 py-8 text-center text-slate-400 font-bold text-xs">Loading customer data...</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
-                    <div class="p-4 bg-background-light/30 dark:bg-slate-800/30 flex items-center justify-between text-xs text-slate-500 font-medium">
+                    <div class="px-4 py-2.5 bg-background-light/30 dark:bg-slate-800/30 flex items-center justify-between text-xs text-slate-500 font-medium">
                         <p id="pagination-info">Showing 0 entries</p>
                         <div id="pagination-controls" class="flex gap-1"></div>
                     </div>
