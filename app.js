@@ -11879,110 +11879,111 @@ if (submitBtn) {
                 }
 
                 const providerHtml = newTxn.provider ? `
-                    <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2">
-                        <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">Service Provider</span>
-                        <span class="text-xs font-black ${providerColor} px-2 py-0.5 rounded-lg border flex items-center gap-1">
-                            <span class="material-symbols-outlined text-[14px]">${providerIcon}</span>
-                            ${newTxn.provider.toUpperCase()}
-                        </span>
+                    <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-primary/15 px-2.5 py-1.5 min-w-0">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Service Provider</div>
+                        <div class="mt-0.5 flex">
+                            <span class="text-[11px] font-black ${providerColor} px-1.5 py-0.5 rounded-md border inline-flex items-center gap-1 truncate max-w-full">
+                                <span class="material-symbols-outlined text-[13px] shrink-0">${providerIcon}</span>
+                                <span class="truncate">${newTxn.provider.toUpperCase()}</span>
+                            </span>
+                        </div>
                     </div>
                 ` : '';
 
                 const remainingHtml = newTxn.remainingAmount ? `
-                    <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2">
-                        <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">Remaining Amount</span>
-                        <span class="text-xs font-black text-amber-700 dark:text-amber-500 bg-amber-50 dark:bg-amber-900/30 px-2 py-0.5 rounded-lg border border-amber-200 dark:border-amber-800/50">
+                    <div class="rounded-xl bg-amber-50/70 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 px-2.5 py-1.5 min-w-0">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-600/80 dark:text-amber-400/80">Remaining Amt</div>
+                        <div class="text-xs font-black text-amber-700 dark:text-amber-400 mt-0.5 truncate">
                             ₹ ${parseFloat(newTxn.remainingAmount).toLocaleString('en-IN')} Remaining
-                        </span>
+                        </div>
                     </div>
                 ` : '';
 
                 const result = await Swal.fire({
-                    width: '400px',
-                    padding: '1.5rem',
+                    width: '430px',
+                    padding: '1rem',
                     html: `
                         <style>
                             div.swal2-actions {
                                 flex-direction: row !important;
                                 flex-wrap: nowrap !important;
                                 width: 100% !important;
-                                padding: 0 0.5rem !important;
+                                padding: 0 !important;
                                 box-sizing: border-box !important;
-                                gap: 0.75rem !important;
-                                margin-top: 1.5rem !important;
+                                gap: 0.625rem !important;
+                                margin-top: 0.875rem !important;
                             }
                             div.swal2-actions button {
                                 flex: 1 1 0% !important;
                                 margin: 0 !important;
                                 width: 100% !important;
                                 white-space: nowrap !important;
-                                padding: 0.75rem 0.5rem !important;
-                                font-size: 0.95rem !important;
+                                padding: 0.6rem 0.5rem !important;
+                                font-size: 0.875rem !important;
                                 line-height: 1.2 !important;
-                                min-height: 44px !important;
+                                min-height: 40px !important;
                                 height: auto !important;
                                 border-radius: 0.75rem !important;
                             }
                             div.swal2-actions button span.material-symbols-outlined {
-                                font-size: 18px !important;
+                                font-size: 17px !important;
                             }
                             .swal2-popup.attractive-popup {
-                                border-radius: 24px !important;
-                                padding-top: 1.5rem !important;
-                                padding-bottom: 1.5rem !important;
+                                border-radius: 20px !important;
+                                padding: 1rem 1.1rem !important;
+                                max-width: 94vw !important;
                             }
                             .swal2-html-container {
                                 margin: 0 !important;
+                                overflow: visible !important;
                             }
                         </style>
-                        <div class="border-b border-slate-100 dark:border-slate-700/50 pb-4 mb-4 flex items-center justify-center gap-2 text-2xl font-black text-slate-800 dark:text-white tracking-tight">
-                            <span class="material-symbols-outlined text-indigo-500 dark:text-indigo-400 text-3xl">receipt_long</span> 
-                            Confirm Entry
-                        </div>
-                        <div class="flex flex-col gap-3.5 text-left">
-                            <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
-                                <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Transaction Type</span>
-                                <span class="text-sm font-black text-primary dark:text-indigo-400 bg-primary/10 dark:bg-primary/20 border border-primary/20 dark:border-primary/30 px-2.5 py-1 rounded-lg tracking-widest uppercase">${newTxn.type}</span>
+                        <div class="border-b border-slate-200/80 dark:border-slate-700/60 pb-2.5 mb-2.5 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 text-lg font-black text-slate-800 dark:text-white tracking-tight">
+                                <span class="material-symbols-outlined text-indigo-500 dark:text-indigo-400 text-2xl">receipt_long</span>
+                                <span>Confirm Entry</span>
                             </div>
-                            <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
-                                <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Customer Name</span>
-                                <span class="text-[15px] font-bold text-slate-800 dark:text-slate-200">${newTxn.note || 'N/A'}</span>
+                            <span class="text-[11px] font-black text-primary dark:text-indigo-300 bg-primary/10 dark:bg-primary/25 border border-primary/25 px-2.5 py-0.5 rounded-lg tracking-wider uppercase shrink-0">${newTxn.type}</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-left">
+                            <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-primary/15 px-2.5 py-1.5 min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Customer Name</div>
+                                <div class="text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate mt-0.5">${newTxn.note || 'N/A'}</div>
                             </div>
                             ${newTxn.type === 'LOAN_REPAYMENT' ? `
-                            <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
-                                <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Loan Company</span>
-                                <span class="text-[15px] font-bold text-slate-800 dark:text-slate-200">${newTxn.loanCompany || 'N/A'}</span>
+                            <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-primary/15 px-2.5 py-1.5 min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Loan Company</div>
+                                <div class="text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate mt-0.5">${newTxn.loanCompany || 'N/A'}</div>
                             </div>
-                            <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
-                                <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Address</span>
-                                <span class="text-[15px] font-bold text-slate-800 dark:text-slate-200">${newTxn.address || 'N/A'}</span>
+                            <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-primary/15 px-2.5 py-1.5 min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Address</div>
+                                <div class="text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate mt-0.5">${newTxn.address || 'N/A'}</div>
                             </div>` : `
-                            <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
-                                <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Aadhaar/Account</span>
-                                <span class="text-[15px] font-mono font-bold text-slate-700 dark:text-slate-300">${newTxn.extraDetails || 'N/A'}</span>
+                            <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-primary/15 px-2.5 py-1.5 min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Aadhaar / Account</div>
+                                <div class="text-[13px] font-mono font-bold text-slate-800 dark:text-slate-200 truncate mt-0.5">${newTxn.extraDetails || 'N/A'}</div>
                             </div>`}
-                            <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
-                                <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Bank/Provider</span>
-                                <span class="text-[15px] font-bold text-slate-800 dark:text-slate-200">${newTxn.bankName || newTxn.depositBy || newTxn.receivedIn || 'N/A'}</span>
+                            <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-primary/15 px-2.5 py-1.5 min-w-0 ${!newTxn.provider ? 'col-span-2' : ''}">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Bank / Provider</div>
+                                <div class="text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate mt-0.5">${newTxn.bankName || newTxn.depositBy || newTxn.receivedIn || 'N/A'}</div>
                             </div>
-                            ${providerHtml.replace(/text-sm/g, 'text-[15px]').replace(/pb-2/g, 'pb-2.5')}
-                            <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
-                                <div class="flex flex-col">
-                                    <span class="text-[15px] font-semibold text-slate-500 dark:text-slate-400">Charges</span>
-                                    ${newTxn.charges > 0 ? `<span class="text-xs font-bold text-slate-400 dark:text-slate-500 mt-0.5">${newTxn.chargesType === 'Online' ? `Online (${newTxn.chargesAccount || newTxn.depositBy || newTxn.receivedIn || 'N/A'})` : 'Cash'}</span>` : ''}
+                            ${providerHtml}
+                            <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-primary/15 px-2.5 py-1.5 min-w-0 ${!newTxn.remainingAmount && !(newTxn.type === 'AADHAAR_PAY' && newTxn.providerCharge > 0) ? 'col-span-2 flex items-center justify-between' : ''}">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    Charges ${newTxn.charges > 0 ? `<span class="text-slate-500">(${newTxn.chargesType === 'Online' ? `Online · ${newTxn.chargesAccount || newTxn.depositBy || newTxn.receivedIn || 'N/A'}` : 'Cash'})</span>` : ''}
                                 </div>
-                                <span class="text-[15px] font-black ${newTxn.charges > 0 ? 'text-rose-500 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'}">₹ ${parseFloat(newTxn.charges || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                                <div class="text-[13px] font-black ${newTxn.charges > 0 ? 'text-rose-500 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'} mt-0.5">₹ ${parseFloat(newTxn.charges || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
                             </div>
                             ${newTxn.type === 'AADHAAR_PAY' && newTxn.providerCharge > 0 ? `
-                            <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700/50 pb-2.5">
-                                <span class="text-[15px] font-semibold text-rose-500 dark:text-rose-400">Provider Charge</span>
-                                <span class="text-[15px] font-black text-rose-500 dark:text-rose-400">₹ ${parseFloat(newTxn.providerCharge || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                            <div class="rounded-xl bg-rose-50/70 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-700/40 px-2.5 py-1.5 min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-rose-500">Provider Charge</div>
+                                <div class="text-[13px] font-black text-rose-500 dark:text-rose-400 mt-0.5">₹ ${parseFloat(newTxn.providerCharge || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
                             </div>` : ''}
-                            ${remainingHtml.replace(/text-sm/g, 'text-[15px]').replace(/pb-2/g, 'pb-2.5')}
-                            <div class="flex justify-between items-center bg-gradient-to-r from-primary/10 to-primary/20 dark:from-indigo-600/40 dark:to-purple-600/20 py-3.5 px-4 rounded-2xl border border-primary/30 dark:border-indigo-500/50 shadow-md mt-2">
-                                <span class="text-[15px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap mr-2">Net Amount</span>
-                                <span class="text-2xl font-black text-primary dark:text-indigo-400 drop-shadow-sm whitespace-nowrap">${formattedAmount}</span>
-                            </div>
+                            ${remainingHtml}
+                        </div>
+                        <div class="flex justify-between items-center bg-gradient-to-r from-primary/10 to-primary/20 dark:from-indigo-600/35 dark:to-purple-600/20 py-2.5 px-3.5 rounded-xl border border-primary/30 dark:border-indigo-500/50 shadow-sm mt-2.5">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200 whitespace-nowrap">Net Amount</span>
+                            <span class="text-xl font-black text-primary dark:text-indigo-300 whitespace-nowrap">${formattedAmount}</span>
                         </div>
                     `,
                     showCancelButton: true,
