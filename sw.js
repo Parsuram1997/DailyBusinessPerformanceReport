@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v203'; // Remove redundant reports header card from Manage MAB
+const CACHE_NAME = 'biz-report-v204'; // Make all Manage MAB navigation tabs equal full width
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
