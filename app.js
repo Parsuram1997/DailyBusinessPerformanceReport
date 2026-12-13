@@ -6213,6 +6213,9 @@ async function initReports() {
             acc.totalAmount += parseFloat(t.amount || 0);
             if (type !== 'SETTLEMENT' && type !== 'DAILY_EXPENSE' && type !== 'GOLD_SIP') {
                 acc.totalCharges += parseFloat(t.charges || 0);
+                if (type === 'PROCESSING_FEE' || type === 'INTEREST_INCOME') {
+                    acc.totalCharges += parseFloat(t.amount || 0);
+                }
             }
             acc.totalCount++;
             return acc;
@@ -7204,13 +7207,17 @@ async function initReports() {
             const yEntry = allEntriesByDateMap.get(yDateStr);
             const details = yEntry ? (yEntry.details || {}) : {};
 
+            const yPendingFinance = (details.pending_finance !== undefined && details.pending_finance !== null && details.pending_finance !== '')
+                ? (parseFloat(details.pending_finance) || 0)
+                : Math.max(0, (parseFloat(details.pending) || 0) - getDailyOnlyPending(details));
             const balances = {
                 cash: parseFloat(details.cash || 0),
                 online: parseFloat(details.online || 0),
                 roinet: parseFloat(details.roinet || 0),
                 crgb: parseFloat(details.go2sms || 0),
                 jio: parseFloat(details.jio || 0),
-                pending: getDailyOnlyPending(details)
+                pending: getDailyOnlyPending(details),
+                pendingFinance: yPendingFinance
             };
 
             const dayTxns = dailyTxnsByDateMap.get(date) || [];
@@ -7220,7 +7227,10 @@ async function initReports() {
                 const provider = (t.provider || "").trim().toLowerCase();
 
                 if (t.type !== 'SETTLEMENT') {
-                    if (t.type !== 'SETTLEMENT') { totalSysIncome += chg; }
+                    totalSysIncome += chg;
+                    if (t.type === 'PROCESSING_FEE' || t.type === 'INTEREST_INCOME') {
+                        totalSysIncome += amt;
+                    }
                 }
 
                 // 1. Charges impact
@@ -7354,9 +7364,11 @@ async function initReports() {
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) balances.cash += amt;
                     else balances.online += amt;
                 } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME' || t.type === 'PROCESSING_FEE') {
+                    if (t.type === 'EMI_COLLECTION') balances.pendingFinance -= amt;
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) balances.cash += amt;
                     else balances.online += amt;
                 } else if (t.type === 'EMI_REVERSAL' || t.type === 'EMI_DISBURSEMENT') {
+                    balances.pendingFinance += amt;
                     if (provider === 'cash' || (t.depositBy && t.depositBy.toLowerCase() === 'cash')) balances.cash -= amt;
                     else balances.online -= amt;
                 }
@@ -7365,7 +7377,7 @@ async function initReports() {
             totalManualCash += manualCash;
             totalSysCash += balances.cash;
             totalManualOnline += manualOnline;
-            totalSysOnline += (balances.online + balances.roinet + balances.crgb + balances.jio + balances.pending);
+            totalSysOnline += (balances.online + balances.roinet + balances.crgb + balances.jio + balances.pending + balances.pendingFinance);
         });
 
         const finalCashDiff = totalManualCash - totalSysCash;
@@ -8762,6 +8774,7 @@ async function initDailyTxn() {
                 const byCustomer = new Map();
                 snapshot.forEach(docSnap => {
                     const data = docSnap.data();
+                    if (data && data.pendingArchived === true) return;
                     const rawName = (data.customerName || data.note || 'Unnamed').trim() || 'Unnamed';
                     const key = rawName.toLowerCase();
                     if (!byCustomer.has(key)) {

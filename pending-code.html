@@ -804,7 +804,9 @@
             onSnapshot(q, (snapshot) => {
                 const txns = [];
                 snapshot.forEach(docSnap => {
-                    txns.push({ id: docSnap.id, ...docSnap.data() });
+                    const data = docSnap.data();
+                    if (data && data.pendingArchived === true) return;
+                    txns.push({ id: docSnap.id, ...data });
                 });
 
                 txns.sort((a, b) => getTxnTimestamp(b) - getTxnTimestamp(a));
@@ -832,7 +834,9 @@
             const snap = await getDocs(q);
             const txns = [];
             snap.forEach(docSnap => {
-                txns.push({ id: docSnap.id, ...docSnap.data() });
+                const data = docSnap.data();
+                if (data && data.pendingArchived === true) return;
+                txns.push({ id: docSnap.id, ...data });
             });
             txns.sort((a, b) => getTxnTimestamp(b) - getTxnTimestamp(a));
             allPendingTxns = txns;
@@ -1833,19 +1837,24 @@
             Swal.fire({ icon: 'warning', title: 'Permission Denied', text: 'Only administrators can delete pending records.' });
             return;
         }
+        const target = allPendingTxns.find(t => t.id === id);
+        const custKey = target ? ((target.customerName || target.note || 'Unnamed').trim() || 'Unnamed').toLowerCase() : '';
+        const custGroup = custKey ? customerGroupsMap.get(custKey) : null;
+        const isClearedRow = Boolean(custGroup && custGroup.isCleared);
         const result = await Swal.fire({
-            title: 'Delete this record?',
-            text: 'This pending record will be permanently deleted from database.',
+            title: isClearedRow ? 'Delete single row from a Cleared account?' : 'Delete this record?',
+            text: isClearedRow
+                ? 'This customer account is already settled/cleared. Deleting only one row can reopen pending balance and affect past Cash/Online/Profit records. Use the Delete button on the main customer row to safely remove the settled account without affecting past reports.'
+                : 'This pending record will be permanently deleted from database.',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#e11d48',
             cancelButtonColor: '#64748b',
-            confirmButtonText: 'Yes, Delete'
+            confirmButtonText: isClearedRow ? 'Delete Only This Row' : 'Yes, Delete'
         });
 
         if (result.isConfirmed) {
             try {
-                const target = allPendingTxns.find(t => t.id === id);
                 await deleteDoc(doc(db, "daily_transactions", id));
                 if (target && target.type === 'PENDING_REMOVE') {
                     const origId = target.originalPendingId || target.pendingRefId;
@@ -1891,21 +1900,30 @@
         }
         const result = await Swal.fire({
             title: `Delete ${g.name}?`,
-            text: `Permanently deletes all ${g.txns.length} pending transaction(s) for ${g.name} (Added: ${formatINR(g.totalAdded)}, Removed: ${formatINR(g.totalRemoved)}).`,
+            text: `Removes ${g.name} (${g.txns.length} record(s), Added: ${formatINR(g.totalAdded)}, Removed: ${formatINR(g.totalRemoved)}) from the Pending page while safely preserving past Cash, Online & Profit history.`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#e11d48',
             cancelButtonColor: '#64748b',
-            confirmButtonText: `Yes, Delete All (${g.txns.length})`
+            confirmButtonText: `Yes, Delete (${g.txns.length})`
         });
         if (!result.isConfirmed) return;
         try {
-            await Promise.all(g.txns.map(t => deleteDoc(doc(db, "daily_transactions", t.id))));
+            const archivedBy = String((window.authGet && (window.authGet('username') || window.authGet('fullName'))) || localStorage.getItem('auth_username') || 'admin');
+            const archivedAt = new Date().toISOString();
+            // Archive instead of hard-deleting historical daily_transactions rows so
+            // computeLiveDailyPendingOpening, Daily Txn balances & past Profit/Income stay 100% intact.
+            await Promise.all(g.txns.map(t => updateDoc(doc(db, "daily_transactions", t.id), {
+                pendingArchived: true,
+                resolved: true,
+                pendingArchivedAt: archivedAt,
+                pendingArchivedBy: archivedBy
+            })));
             Swal.fire({
                 icon: 'success',
                 title: 'Deleted!',
-                text: `All ${g.txns.length} pending record(s) for ${g.name} deleted.`,
-                timer: 1400,
+                text: `${g.name} (${g.txns.length} record(s)) removed from Pending Transactions. Past reports remain safe.`,
+                timer: 1500,
                 showConfirmButton: false
             });
         } catch (err) {

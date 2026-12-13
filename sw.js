@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v199'; // Make Manage EMI top header buttons equal-width rectangles
+const CACHE_NAME = 'biz-report-v200'; // Archive cleared pending txns cleanly without corrupting past entries or profit reports
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
