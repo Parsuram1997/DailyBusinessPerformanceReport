@@ -94,6 +94,193 @@ async function loadMabData(showToast = false) {
     }
 }
 
+const _structuredAccountMenus = new Map();
+
+function closeAllStructuredAccountDropdowns(exceptId = null) {
+    _structuredAccountMenus.forEach((entry, id) => {
+        if (id !== exceptId && entry.menu && !entry.menu.classList.contains('hidden')) {
+            entry.menu.classList.add('hidden');
+            entry.arrow?.classList.remove('rotate-180');
+        }
+    });
+}
+
+function renderStructuredDropdownTrigger(selectId) {
+    const entry = _structuredAccountMenus.get(selectId);
+    if (!entry) return;
+    const { selectEl, triggerContent, includeAll } = entry;
+    const val = selectEl.value;
+
+    if (includeAll && (!val || val === 'ALL')) {
+        triggerContent.innerHTML = `
+            <div class="size-7 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-base">account_balance</span>
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="text-xs font-black text-slate-900 dark:text-white truncate">All Bank Accounts</div>
+                <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">${state.accounts.length} linked account${state.accounts.length === 1 ? '' : 's'}</div>
+            </div>
+        `;
+        return;
+    }
+
+    const acc = state.accounts.find(a => String(a.id) === String(val));
+    if (!acc) {
+        triggerContent.innerHTML = `
+            <div class="size-7 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-400 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-base">account_balance</span>
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-slate-400 truncate">${state.accounts.length === 0 ? 'No Bank Accounts Added' : 'Select Bank Account...'}</div>
+            </div>
+        `;
+        return;
+    }
+
+    const typePill = acc.accountType === 'Current'
+        ? '<span class="shrink-0 px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-500 border border-amber-500/25 text-[9px] font-bold">Current</span>'
+        : '<span class="shrink-0 px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-500 border border-emerald-500/25 text-[9px] font-bold">Savings</span>';
+
+    triggerContent.innerHTML = `
+        ${renderBankLogoHtml(acc.bankId || acc.bankName, 'size-7', 'rounded-lg')}
+        <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs font-black text-slate-900 dark:text-white truncate">${escapeHtml(acc.bankName)}</span>
+                ${typePill}
+            </div>
+            <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                ${escapeHtml(acc.accountHolder)} &bull; <span class="font-mono">${escapeHtml(acc.accountNumberMasked)}</span>
+            </div>
+        </div>
+    `;
+}
+
+function renderStructuredDropdownList(selectId, searchTerm = '') {
+    const entry = _structuredAccountMenus.get(selectId);
+    if (!entry) return;
+    const { selectEl, listEl, menu, arrow, includeAll } = entry;
+    const term = String(searchTerm || '').trim().toLowerCase();
+
+    const filtered = term
+        ? state.accounts.filter(a => `${a.bankName} ${a.bankShort} ${a.accountHolder} ${a.accountLast4} ${a.accountType}`.toLowerCase().includes(term))
+        : state.accounts;
+
+    let html = '';
+    if (includeAll && (!term || 'all bank accounts'.includes(term))) {
+        const isAllSelected = !selectEl.value || selectEl.value === 'ALL';
+        html += `
+            <button type="button" data-acc-opt="ALL" class="w-full px-3 py-2 text-left transition-colors flex items-center gap-2.5 ${isAllSelected ? 'bg-primary/15' : 'hover:bg-primary/10'}">
+                <div class="size-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-lg">account_balance</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="text-xs font-black text-slate-900 dark:text-white">All Bank Accounts</div>
+                    <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Show all ${state.accounts.length} bank accounts combined</div>
+                </div>
+                ${isAllSelected ? '<span class="material-symbols-outlined text-base text-primary shrink-0">check_circle</span>' : ''}
+            </button>
+        `;
+    }
+
+    if (filtered.length === 0) {
+        html += `<div class="px-3 py-4 text-center text-xs text-slate-400 font-semibold">No matching bank accounts</div>`;
+    } else {
+        html += filtered.map(acc => {
+            const isSelected = String(selectEl.value) === String(acc.id);
+            const typePill = acc.accountType === 'Current'
+                ? '<span class="shrink-0 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/25 text-[9px] font-bold">Current</span>'
+                : '<span class="shrink-0 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 border border-emerald-500/25 text-[9px] font-bold">Savings</span>';
+            return `
+                <button type="button" data-acc-opt="${escapeHtml(acc.id)}" class="w-full px-3 py-2 text-left transition-colors flex items-center gap-2.5 ${isSelected ? 'bg-primary/15' : 'hover:bg-primary/10'}">
+                    ${renderBankLogoHtml(acc.bankId || acc.bankName, 'size-8', 'rounded-lg')}
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="text-xs font-black text-slate-900 dark:text-white truncate">${escapeHtml(acc.bankName)}</span>
+                            ${typePill}
+                        </div>
+                        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            ${escapeHtml(acc.accountHolder)} &bull; <span class="font-mono">${escapeHtml(acc.accountNumberMasked)}</span>
+                        </div>
+                    </div>
+                    ${isSelected ? '<span class="material-symbols-outlined text-base text-primary shrink-0">check_circle</span>' : ''}
+                </button>
+            `;
+        }).join('');
+    }
+
+    listEl.innerHTML = html;
+    listEl.querySelectorAll('button[data-acc-opt]').forEach(btn => {
+        btn.onclick = () => {
+            const chosen = btn.dataset.accOpt;
+            selectEl.value = chosen;
+            renderStructuredDropdownTrigger(selectId);
+            menu.classList.add('hidden');
+            arrow.classList.remove('rotate-180');
+            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+    });
+}
+
+function mountStructuredAccountSelect(selectId, { includeAll = false, widthClass = 'w-full sm:w-80' } = {}) {
+    const selectEl = document.getElementById(selectId);
+    if (!selectEl) return;
+
+    let entry = _structuredAccountMenus.get(selectId);
+    if (!entry) {
+        const wrapper = document.createElement('div');
+        wrapper.className = `relative ${widthClass} min-w-0`;
+        wrapper.innerHTML = `
+            <button type="button" class="mab-struct-trigger w-full px-3 py-2 rounded-lg border border-primary/25 bg-white dark:bg-[#1f1330] hover:border-primary/50 text-left flex items-center justify-between gap-2 transition-all shadow-sm cursor-pointer">
+                <div class="mab-struct-content flex items-center gap-2.5 min-w-0 flex-1"></div>
+                <span class="mab-struct-arrow material-symbols-outlined text-lg text-slate-400 shrink-0 transition-transform duration-200">expand_more</span>
+            </button>
+            <div class="mab-struct-menu hidden absolute left-0 top-full mt-1.5 w-full min-w-[270px] bg-white dark:bg-[#160d24] rounded-lg border border-primary/25 shadow-2xl z-50 overflow-hidden">
+                <div class="mab-struct-search-wrap p-2 border-b border-primary/15 hidden">
+                    <input type="text" placeholder="Search bank, holder or last 4..." class="mab-struct-search w-full px-2.5 py-1.5 rounded-md border border-primary/20 bg-slate-50 dark:bg-[#0d0814] text-xs font-semibold text-slate-800 dark:text-white outline-none focus:border-primary" />
+                </div>
+                <div class="mab-struct-list max-h-64 overflow-y-auto divide-y divide-primary/10"></div>
+            </div>
+        `;
+        selectEl.parentNode.insertBefore(wrapper, selectEl.nextSibling);
+
+        const trigger = wrapper.querySelector('.mab-struct-trigger');
+        const triggerContent = wrapper.querySelector('.mab-struct-content');
+        const arrow = wrapper.querySelector('.mab-struct-arrow');
+        const menu = wrapper.querySelector('.mab-struct-menu');
+        const searchWrap = wrapper.querySelector('.mab-struct-search-wrap');
+        const searchInput = wrapper.querySelector('.mab-struct-search');
+        const listEl = wrapper.querySelector('.mab-struct-list');
+
+        entry = { selectEl, wrapper, trigger, triggerContent, arrow, menu, searchWrap, searchInput, listEl, includeAll };
+        _structuredAccountMenus.set(selectId, entry);
+
+        trigger.onclick = (e) => {
+            e.stopPropagation();
+            const isHidden = menu.classList.contains('hidden');
+            closeAllStructuredAccountDropdowns(selectId);
+            if (isHidden) {
+                if (searchWrap) searchWrap.classList.toggle('hidden', state.accounts.length < 4);
+                if (searchInput) searchInput.value = '';
+                renderStructuredDropdownList(selectId, '');
+                menu.classList.remove('hidden');
+                arrow.classList.add('rotate-180');
+                if (searchInput && state.accounts.length >= 4) setTimeout(() => searchInput.focus(), 40);
+            } else {
+                menu.classList.add('hidden');
+                arrow.classList.remove('rotate-180');
+            }
+        };
+
+        menu.onclick = (e) => e.stopPropagation();
+        if (searchInput) {
+            searchInput.oninput = () => renderStructuredDropdownList(selectId, searchInput.value);
+        }
+        selectEl.addEventListener('change', () => renderStructuredDropdownTrigger(selectId));
+    }
+
+    renderStructuredDropdownTrigger(selectId);
+}
+
 function populateAccountSelects() {
     const optsAll = ['<option value="ALL">All Bank Accounts</option>']
         .concat(state.accounts.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.bankName)} · ${escapeHtml(a.accountNumberMasked)} (${escapeHtml(a.accountHolder)})</option>`))
@@ -113,12 +300,14 @@ function populateAccountSelects() {
     if (histSel) {
         histSel.innerHTML = optsAll;
         histSel.value = state.historyAccountId;
+        mountStructuredAccountSelect('mab-history-account', { includeAll: true, widthClass: 'w-full sm:w-80' });
     }
 
     const calSel = document.getElementById('mab-cal-account');
     if (calSel) {
         calSel.innerHTML = optsSingle;
         if (state.calendarAccountId) calSel.value = state.calendarAccountId;
+        mountStructuredAccountSelect('mab-cal-account', { includeAll: false, widthClass: 'w-full lg:w-[26rem]' });
     }
 
     const modalSel = document.getElementById('mab-bal-account');
@@ -126,6 +315,7 @@ function populateAccountSelects() {
         const prev = modalSel.value;
         modalSel.innerHTML = optsSingle;
         if (prev && state.accounts.some(a => a.id === prev)) modalSel.value = prev;
+        mountStructuredAccountSelect('mab-bal-account', { includeAll: false, widthClass: 'w-full' });
     }
 }
 
@@ -1228,7 +1418,10 @@ window.openMabBalanceModal = (accountId = null, dateStr = toLocalISODate()) => {
 
     const accSel = document.getElementById('mab-bal-account');
     const dateEl = document.getElementById('mab-bal-date');
-    if (accSel) accSel.value = (accountId && state.accounts.some(a => a.id === accountId)) ? accountId : state.accounts[0].id;
+    if (accSel) {
+        accSel.value = (accountId && state.accounts.some(a => a.id === accountId)) ? accountId : state.accounts[0].id;
+        renderStructuredDropdownTrigger('mab-bal-account');
+    }
     if (dateEl) dateEl.value = dateStr || toLocalISODate();
 
     syncBalanceModalExistingState();
@@ -1291,6 +1484,11 @@ window.confirmDeleteMabBalance = async (docId, dateStr) => {
 
 window.jumpToAccountCalendar = (accountId) => {
     state.calendarAccountId = accountId;
+    const calSel = document.getElementById('mab-cal-account');
+    if (calSel) {
+        calSel.value = accountId;
+        renderStructuredDropdownTrigger('mab-cal-account');
+    }
     switchMabTab('calendar');
 };
 
@@ -1517,8 +1715,13 @@ function initEvents() {
         }
     });
 
+    document.addEventListener('click', () => {
+        closeAllStructuredAccountDropdowns();
+    });
+
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            closeAllStructuredAccountDropdowns();
             window.closeMabAccountModal();
             window.closeMabBalanceModal();
         }
