@@ -54,9 +54,20 @@ export async function fetchMabAccounts() {
     const list = [];
     snap.forEach(d => {
         const data = d.data() || {};
+        const matchedMeta = (data.bankId && data.bankId !== 'other')
+            ? findBankMeta(data.bankId)
+            : findBankMeta(data.bankName);
+        const normalizedBankId = matchedMeta ? matchedMeta.id : (data.bankId || 'other');
+        const normalizedBankName = matchedMeta && matchedMeta.id !== 'other'
+            ? matchedMeta.name
+            : (data.bankName || 'Custom Bank');
+        const normalizedShort = matchedMeta ? matchedMeta.short : (data.bankShort || 'BANK');
         list.push({
             id: d.id,
             ...data,
+            bankId: normalizedBankId,
+            bankName: normalizedBankName,
+            bankShort: normalizedShort,
             accountNumberMasked: data.accountNumberMasked || maskAccountNumber(data.accountLast4 || '')
         });
     });

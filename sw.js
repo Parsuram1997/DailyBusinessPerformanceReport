@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v220'; // Keep Manage MAB chart legends compact in a single horizontal line
+const CACHE_NAME = 'biz-report-v221'; // Add Slice Small Finance Bank (SLICE) and UCO Bank (UCO) to Manage MAB bank catalog
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

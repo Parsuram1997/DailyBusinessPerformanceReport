@@ -14,7 +14,7 @@ export const BANK_CATALOG = [
     { id: 'indian', name: 'Indian Bank', short: 'IB', domain: 'indianbank.in', bg: '#1e40af', accent: '#f59e0b', fg: '#ffffff', mark: 'text' },
     { id: 'central', name: 'Central Bank of India', short: 'CBI', domain: 'centralbankofindia.co.in', bg: '#0369a1', accent: '#ef4444', fg: '#ffffff', mark: 'text' },
     { id: 'iob', name: 'Indian Overseas Bank (IOB)', short: 'IOB', domain: 'iob.in', bg: '#1d4ed8', fg: '#ffffff', mark: 'text' },
-    { id: 'uco', name: 'UCO Bank', short: 'UCO', domain: 'ucobank.com', bg: '#0891b2', accent: '#facc15', fg: '#ffffff', mark: 'text' },
+    { id: 'uco', name: 'UCO Bank (UCO)', short: 'UCO', domain: 'ucobank.com', bg: '#0891b2', accent: '#facc15', fg: '#ffffff', mark: 'text' },
     { id: 'bom', name: 'Bank of Maharashtra', short: 'BoM', domain: 'bankofmaharashtra.in', bg: '#0284c7', fg: '#ffffff', mark: 'text' },
     { id: 'psb', name: 'Punjab & Sind Bank', short: 'PSB', domain: 'punjabandsindbank.co.in', bg: '#15803d', accent: '#facc15', fg: '#ffffff', mark: 'text' },
     { id: 'indusind', name: 'IndusInd Bank', short: 'INDUS', domain: 'indusind.com', bg: '#9b1c26', fg: '#ffffff', mark: 'text' },
@@ -33,6 +33,7 @@ export const BANK_CATALOG = [
     { id: 'equitas', name: 'Equitas Small Finance Bank', short: 'EQUITAS', domain: 'equitasbank.com', bg: '#1e40af', accent: '#10b981', fg: '#ffffff', mark: 'text' },
     { id: 'ujjivan', name: 'Ujjivan Small Finance Bank', short: 'UJJIVAN', domain: 'ujjivansfb.in', bg: '#0e7490', fg: '#ffffff', mark: 'text' },
     { id: 'jana', name: 'Jana Small Finance Bank', short: 'JANA', domain: 'janabank.com', bg: '#b45309', fg: '#ffffff', mark: 'text' },
+    { id: 'slice', name: 'Slice Small Finance Bank (SLICE)', short: 'SLICE', domain: 'sliceit.com', bg: '#7c3aed', accent: '#c084fc', fg: '#ffffff', mark: 'slice' },
     { id: 'airtel', name: 'Airtel Payments Bank', short: 'AIRTEL', domain: 'airtel.in', bg: '#dc2626', fg: '#ffffff', mark: 'text' },
     { id: 'ippb', name: 'India Post Payments Bank (IPPB)', short: 'IPPB', domain: 'ippbonline.com', bg: '#991b1b', accent: '#facc15', fg: '#ffffff', mark: 'text' },
     { id: 'jio', name: 'Jio Payments Bank', short: 'JIO', domain: 'jiopaymentsbank.com', bg: '#1d4ed8', accent: '#60a5fa', fg: '#ffffff', mark: 'text' },
@@ -90,6 +91,8 @@ export function buildBankSvgInner(bank) {
             return `<svg viewBox="0 0 40 40" class="w-full h-full"><rect width="40" height="40" rx="8" fill="#00529b"/><path d="M12 11v11a8 8 0 0 0 16 0V11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="14" r="3.5" fill="#e31e24"/></svg>`;
         case 'yes': // Yes Bank tick mark
             return `<svg viewBox="0 0 40 40" class="w-full h-full"><rect width="40" height="40" rx="8" fill="#0060aa"/><path d="M10 21l7 7 14-15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="13" r="3" fill="#ed1c24"/></svg>`;
+        case 'slice': // Slice bold S brand emblem
+            return `<svg viewBox="0 0 40 40" class="w-full h-full"><rect width="40" height="40" rx="8" fill="#7c3aed"/><text x="20" y="23.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="900" font-size="9.5" fill="#ffffff" letter-spacing="0.4">slice</text><rect x="9" y="27.5" width="22" height="2.6" rx="1.3" fill="#c084fc"/></svg>`;
         default: {
             const label = escapeHtml(bank.short.slice(0, 5));
             const fontSize = label.length >= 5 ? '8.5' : (label.length >= 4 ? '9.5' : '12');
