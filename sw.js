@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v247'; // Fix Tab navigation inside Add New Village modal on Daily Txn
+const CACHE_NAME = 'biz-report-v248'; // Fix Tab navigation inside Add New Village modal on Daily Txn
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

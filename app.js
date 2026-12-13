@@ -36,9 +36,11 @@ import {
 } from './mab-db.js?v=241';
 
 import {
+    BANK_CATALOG,
+    findBankMeta,
     renderBankLogoHtml,
     escapeHtml as escapeMabHtml
-} from './mab-banks.js?v=241';
+} from './mab-banks.js?v=248';
 
 // Global Dashboard State for Real-Time listeners and Charts
 window.db = db;
@@ -1010,14 +1012,18 @@ async function populateBankAccountsDropdown(selectedVal = '') {
 
             filtered.forEach(item => {
                 const div = document.createElement('div');
-                div.className = 'px-3.5 py-2.5 hover:bg-primary/10 cursor-pointer transition-colors flex flex-col gap-0.5 group/item';
+                div.className = 'px-3 py-2 hover:bg-primary/10 cursor-pointer transition-colors flex items-center gap-2.5 group/item';
+                const bankKey = (item.bank && item.bank !== 'BANK') ? item.bank : item.holder;
                 div.innerHTML = `
-                    <div class="text-xs font-black text-slate-800 dark:text-slate-100 tracking-tight group-hover/item:text-primary transition-colors">${item.holder}</div>
-                    <div class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 flex items-center gap-1.5 uppercase">
-                        <span class="text-blue-600 dark:text-blue-400 font-bold">${item.bank}</span>
-                        <span>•</span>
-                        <span class="text-slate-500 dark:text-slate-300 font-bold">${item.type}</span>
-                        ${item.last4 ? `<span>•</span><span class="font-mono font-bold text-slate-600 dark:text-slate-300 tracking-wider">${item.last4}</span>` : ''}
+                    ${renderBankLogoHtml(bankKey, 'size-8', 'rounded-lg')}
+                    <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+                        <div class="text-xs font-black text-slate-800 dark:text-slate-100 tracking-tight group-hover/item:text-primary transition-colors truncate">${item.holder}</div>
+                        <div class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 flex items-center gap-1.5 uppercase truncate">
+                            <span class="text-blue-600 dark:text-blue-400 font-bold">${item.bank}</span>
+                            <span>•</span>
+                            <span class="text-slate-500 dark:text-slate-300 font-bold">${item.type}</span>
+                            ${item.last4 ? `<span>•</span><span class="font-mono font-bold text-slate-600 dark:text-slate-300 tracking-wider">${item.last4}</span>` : ''}
+                        </div>
                     </div>
                 `;
 
@@ -9172,6 +9178,11 @@ async function initDailyTxn() {
     const addressFieldContainer = document.getElementById('address-field-container');
     const loanCompanyFieldContainer = document.getElementById('loan-company-field-container');
     const txnBank = document.getElementById('txn-bank');
+    const txnBankWrapper = document.getElementById('txn-bank-name-wrapper');
+    const txnBankBox = document.getElementById('txn-bank-box');
+    const txnBankInputLogo = document.getElementById('txn-bank-input-logo');
+    const txnBankArrow = document.getElementById('txn-bank-arrow');
+    const txnBankDropdown = document.getElementById('txn-bank-name-dropdown');
     const bankContainer = document.getElementById('bank-field-container');
     const txnMethod = document.getElementById('txn-method');
     const methodContainer = document.getElementById('method-field-container');
@@ -9188,6 +9199,166 @@ async function initDailyTxn() {
     const txnEditTime = document.getElementById('txn-edit-time');
     const editDateContainer = document.getElementById('edit-date-container');
     const editTimeContainer = document.getElementById('edit-time-container');
+
+    if (txnBank && txnBankDropdown) {
+        const PRIORITY_BANK_IDS = ['crgb', 'sbi', 'ippb', 'bob', 'uco', 'union', 'airtel', 'fino', 'indian', 'jsb'];
+        const PRIORITY_VALUE_OVERRIDE = {
+            crgb: 'CGB',
+            sbi: 'SBI',
+            ippb: 'IPPB',
+            bob: 'BOB',
+            uco: 'UCO',
+            union: 'UBI',
+            airtel: 'Airtel',
+            fino: 'Fino',
+            indian: 'Indian',
+            jsb: 'JSB'
+        };
+        const orderedCatalog = [
+            ...PRIORITY_BANK_IDS.map(id => BANK_CATALOG.find(b => b.id === id)).filter(Boolean),
+            ...BANK_CATALOG.filter(b => b.id !== 'other' && !PRIORITY_BANK_IDS.includes(b.id))
+        ];
+        const BANK_ITEMS = orderedCatalog.map(b => ({
+            id: b.id,
+            name: b.name,
+            short: b.short,
+            value: PRIORITY_VALUE_OVERRIDE[b.id] || b.short || b.name,
+            searchText: `${b.name} ${b.short} ${b.id} ${(b.aliases || []).join(' ')} ${PRIORITY_VALUE_OVERRIDE[b.id] || ''}`.toLowerCase()
+        }));
+
+        let _bankHighlightIdx = -1;
+
+        const updateBankInputLogo = () => {
+            if (!txnBankInputLogo) return;
+            const raw = (txnBank.value || '').trim();
+            const meta = findBankMeta(raw);
+            if (meta && meta.id !== 'other') {
+                txnBankInputLogo.innerHTML = renderBankLogoHtml(meta.id, 'size-5', 'rounded-md');
+            } else {
+                txnBankInputLogo.innerHTML = '<span class="material-symbols-outlined text-base text-slate-400">account_balance</span>';
+            }
+        };
+
+        const renderBankNameDropdown = (filterText = '') => {
+            const term = (filterText || '').trim().toLowerCase();
+            const isExactCurrent = BANK_ITEMS.some(item =>
+                item.value.toLowerCase() === term || item.name.toLowerCase() === term
+            );
+            const filtered = (!term || isExactCurrent)
+                ? BANK_ITEMS
+                : BANK_ITEMS.filter(item => item.searchText.includes(term));
+
+            txnBankDropdown.innerHTML = '';
+            if (!filtered.length) {
+                txnBankDropdown.innerHTML = `<div class="px-3 py-2.5 text-xs text-slate-400 text-center">Using custom bank: "<span class="font-bold text-slate-700 dark:text-slate-200">${escapeMabHtml(filterText.trim())}</span>"</div>`;
+                _bankHighlightIdx = -1;
+                return;
+            }
+
+            if (_bankHighlightIdx >= filtered.length) _bankHighlightIdx = 0;
+
+            filtered.forEach((item, idx) => {
+                const isSelected = txnBank.value.trim().toLowerCase() === item.value.toLowerCase() || txnBank.value.trim().toLowerCase() === item.name.toLowerCase();
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.bankVal = item.value;
+                btn.className = `w-full px-3 py-2 text-left transition-colors flex items-center gap-2.5 ${
+                    idx === _bankHighlightIdx
+                        ? 'bg-primary/15 text-primary dark:text-purple-200'
+                        : (isSelected ? 'bg-primary/10 text-primary dark:text-purple-300' : 'hover:bg-primary/10 text-slate-800 dark:text-slate-100')
+                }`;
+                btn.innerHTML = `
+                    ${renderBankLogoHtml(item.id, 'size-7', 'rounded-lg')}
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold truncate">${escapeMabHtml(item.value)} <span class="text-[10px] font-medium text-slate-400">&bull; ${escapeMabHtml(item.name)}</span></div>
+                    </div>
+                    ${isSelected ? '<span class="material-symbols-outlined text-sm text-primary shrink-0">check_circle</span>' : ''}
+                `;
+                btn.onmousedown = (e) => {
+                    e.preventDefault();
+                    txnBank.value = item.value;
+                    updateBankInputLogo();
+                    txnBankDropdown.classList.add('hidden');
+                    if (txnBankArrow) txnBankArrow.classList.remove('rotate-180');
+                    _bankHighlightIdx = -1;
+                };
+                txnBankDropdown.appendChild(btn);
+            });
+        };
+
+        const openBankNameDropdown = () => {
+            if (txnBank.disabled) return;
+            renderBankNameDropdown(txnBank.value);
+            txnBankDropdown.classList.remove('hidden');
+            if (txnBankArrow) txnBankArrow.classList.add('rotate-180');
+        };
+
+        const closeBankNameDropdown = () => {
+            txnBankDropdown.classList.add('hidden');
+            if (txnBankArrow) txnBankArrow.classList.remove('rotate-180');
+            _bankHighlightIdx = -1;
+        };
+
+        if (txnBankBox) {
+            txnBankBox.addEventListener('click', () => {
+                if (txnBankDropdown.classList.contains('hidden')) {
+                    openBankNameDropdown();
+                }
+                txnBank.focus();
+            });
+        }
+
+        txnBank.addEventListener('focus', () => {
+            openBankNameDropdown();
+        });
+
+        txnBank.addEventListener('input', () => {
+            updateBankInputLogo();
+            _bankHighlightIdx = 0;
+            renderBankNameDropdown(txnBank.value);
+            txnBankDropdown.classList.remove('hidden');
+            if (txnBankArrow) txnBankArrow.classList.add('rotate-180');
+        });
+
+        txnBank.addEventListener('keydown', (e) => {
+            const items = Array.from(txnBankDropdown.querySelectorAll('button[data-bank-val]'));
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (txnBankDropdown.classList.contains('hidden')) {
+                    openBankNameDropdown();
+                } else if (items.length) {
+                    _bankHighlightIdx = (_bankHighlightIdx + 1) % items.length;
+                    renderBankNameDropdown(txnBank.value);
+                    txnBankDropdown.querySelectorAll('button[data-bank-val]')[_bankHighlightIdx]?.scrollIntoView({ block: 'nearest' });
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (items.length) {
+                    _bankHighlightIdx = (_bankHighlightIdx <= 0 ? items.length - 1 : _bankHighlightIdx - 1);
+                    renderBankNameDropdown(txnBank.value);
+                    txnBankDropdown.querySelectorAll('button[data-bank-val]')[_bankHighlightIdx]?.scrollIntoView({ block: 'nearest' });
+                }
+            } else if (e.key === 'Enter' && !txnBankDropdown.classList.contains('hidden') && _bankHighlightIdx >= 0 && items[_bankHighlightIdx]) {
+                e.preventDefault();
+                txnBank.value = items[_bankHighlightIdx].dataset.bankVal;
+                updateBankInputLogo();
+                closeBankNameDropdown();
+            } else if (e.key === 'Escape' && !txnBankDropdown.classList.contains('hidden')) {
+                e.preventDefault();
+                e.stopPropagation();
+                closeBankNameDropdown();
+            }
+        });
+
+        txnBank.addEventListener('blur', () => {
+            setTimeout(() => {
+                closeBankNameDropdown();
+                updateBankInputLogo();
+            }, 150);
+        });
+
+        window.updateTxnBankInputLogo = updateBankInputLogo;
+    }
 
     // --- Searchable Village Master Dropdown for Transaction Entry ---
     let _activeMasterVillages = [];
@@ -9741,6 +9912,7 @@ async function initDailyTxn() {
                 if (txnNote) txnNote.value = item.customerName || item.note || '';
                 if (txnAmount) txnAmount.value = item.amount || '';
                 if (txnBank) txnBank.value = item.bankName || 'General Bank';
+                if (window.updateTxnBankInputLogo) window.updateTxnBankInputLogo();
                 if (txnDepositBy && item.depositBy) {
                     txnDepositBy.value = item.depositBy;
                 }
@@ -10019,6 +10191,7 @@ async function initDailyTxn() {
         if (txnRemark) txnRemark.value = '';
         txnRemaining.value = '';
         txnBank.value = '';
+        if (window.updateTxnBankInputLogo) window.updateTxnBankInputLogo();
         const txnBankSelect = document.getElementById('txn-bank-select');
         if (txnBankSelect) {
             txnBankSelect.value = '';
@@ -10699,6 +10872,7 @@ if (submitBtn) {
                     txnBank.classList.add('hidden');
                     txnBank.required = false;
                 }
+                if (txnBankWrapper) txnBankWrapper.classList.add('hidden');
                 if (customContainer) customContainer.classList.remove('hidden');
             } else {
                 if (customContainer) customContainer.classList.add('hidden');
@@ -10707,6 +10881,7 @@ if (submitBtn) {
                 }
                 const customSearch = document.getElementById('custom-bank-search');
                 if (customSearch) customSearch.value = '';
+                if (txnBankWrapper) txnBankWrapper.classList.remove('hidden');
                 if (txnBank) {
                     txnBank.classList.remove('hidden');
                     txnBank.placeholder = 'Enter or select bank...';
@@ -10727,9 +10902,12 @@ if (submitBtn) {
                     }
                 }
             }
+            if (window.updateTxnBankInputLogo) window.updateTxnBankInputLogo();
         } else {
             bankContainer.classList.add('hidden');
             if (txnBank) txnBank.value = '';
+            if (txnBankWrapper) txnBankWrapper.classList.add('hidden');
+            if (window.updateTxnBankInputLogo) window.updateTxnBankInputLogo();
             const txnBankSelect = document.getElementById('txn-bank-select');
             if (txnBankSelect) {
                 txnBankSelect.value = '';
@@ -13662,6 +13840,7 @@ if (submitBtn) {
                     }
                     if (txnRemaining) txnRemaining.value = txn.remainingAmount || '';
                     if (txnBank) txnBank.value = txn.bankName || '';
+                    if (window.updateTxnBankInputLogo) window.updateTxnBankInputLogo();
                     const txnBankSelect = document.getElementById('txn-bank-select');
                     if (txnBankSelect) txnBankSelect.value = txn.bankName || '';
                     if (typeof window.updateCustomBankSelectDisplay === 'function') {

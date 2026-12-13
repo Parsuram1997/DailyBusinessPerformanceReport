@@ -38,7 +38,9 @@ export const BANK_CATALOG = [
     { id: 'ippb', name: 'India Post Payments Bank (IPPB)', short: 'IPPB', domain: 'ippbonline.com', bg: '#991b1b', accent: '#facc15', fg: '#ffffff', mark: 'text' },
     { id: 'jio', name: 'Jio Payments Bank', short: 'JIO', domain: 'jiopaymentsbank.com', bg: '#1d4ed8', accent: '#60a5fa', fg: '#ffffff', mark: 'text' },
     { id: 'paytm', name: 'Paytm Payments Bank', short: 'PAYTM', domain: 'paytmbank.com', bg: '#0284c7', accent: '#1e293b', fg: '#ffffff', mark: 'text' },
-    { id: 'crgb', name: 'Chhattisgarh Rajya Gramin Bank (CRGB)', short: 'CRGB', domain: 'cgbank.in', bg: '#15803d', accent: '#f97316', fg: '#ffffff', mark: 'text' },
+    { id: 'crgb', name: 'Chhattisgarh Rajya Gramin Bank (CRGB)', short: 'CGB', domain: 'cgbank.in', bg: '#15803d', accent: '#f97316', fg: '#ffffff', mark: 'text', aliases: ['chhattisgarh grameen bank', 'crgb', 'cgb'] },
+    { id: 'fino', name: 'Fino Payments Bank', short: 'FINO', domain: 'finobank.com', bg: '#1d4ed8', accent: '#f97316', fg: '#ffffff', mark: 'text', aliases: ['fino bank'] },
+    { id: 'jsb', name: 'Jilla Sahakari Bank (JSB)', short: 'JSB', domain: '', bg: '#0f766e', accent: '#2dd4bf', fg: '#ffffff', mark: 'text', aliases: ['jilla sakahari bank', 'jilla sahakari'] },
     { id: 'hsbc', name: 'HSBC Bank', short: 'HSBC', domain: 'hsbc.co.in', bg: '#db0011', fg: '#ffffff', mark: 'text' },
     { id: 'scb', name: 'Standard Chartered Bank', short: 'SCB', domain: 'sc.com', bg: '#047857', accent: '#2563eb', fg: '#ffffff', mark: 'text' },
     { id: 'dbs', name: 'DBS Bank India', short: 'DBS', domain: 'dbs.com', bg: '#dc2626', fg: '#ffffff', mark: 'text' },
@@ -61,6 +63,7 @@ export function findBankMeta(bankIdOrName) {
         b.id === raw ||
         b.name.toLowerCase() === raw ||
         b.short.toLowerCase() === raw ||
+        (Array.isArray(b.aliases) && b.aliases.some(a => a === raw || raw.includes(a))) ||
         (b.id !== 'other' && raw.includes(b.short.toLowerCase()) && b.short.length >= 3)
     ) || null;
 }
