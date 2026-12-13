@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v262'; // Compact App Settings cards grid layout
+const CACHE_NAME = 'biz-report-v263'; // Compact Advanced Settings & Controls section
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

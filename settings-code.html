@@ -632,438 +632,447 @@
     <div class="col-span-1 md:col-span-2 xl:col-span-3">
         <!-- Advanced Settings Expandable Content (PIN Protected) -->
 <div id="advanced-settings-container" class="max-h-0 opacity-0 overflow-hidden transition-all duration-700 ease-in-out">
-    <div id="dtxn-settings-container" class="bg-white dark:bg-slate-900 rounded-2xl p-6 md:p-8 shadow-sm border border-primary/10 space-y-6">
-        <div class="flex items-center justify-between border-b border-primary/10 pb-4">
-            <div class="flex items-center gap-3">
-                <div class="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-                    <span class="material-symbols-outlined font-bold text-xl">settings_suggest</span>
+    <div id="dtxn-settings-container" class="bg-white dark:bg-slate-900 rounded-xl p-4 md:p-5 shadow-sm border border-primary/10 space-y-4">
+        <div class="flex items-center justify-between border-b border-primary/10 pb-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="size-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                    <span class="material-symbols-outlined font-bold text-lg">settings_suggest</span>
                 </div>
-                <div>
-                    <h4 class="text-lg font-bold">Advanced Settings & Controls</h4>
-                    <p class="text-xs text-slate-500">Manage security, page displays, and sensitive data actions.</p>
+                <div class="min-w-0">
+                    <h4 class="text-sm font-bold leading-tight truncate">Advanced Settings &amp; Controls</h4>
+                    <p class="text-[11px] text-slate-500 truncate">PIN security, page displays, validation limits &amp; sensitive actions</p>
                 </div>
             </div>
-            <button id="btn-lock-again" class="px-3 py-1.5 text-xs text-slate-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg transition-colors flex items-center gap-1 font-bold">
+            <button id="btn-lock-again" class="px-2.5 py-1 text-xs text-slate-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg transition-colors flex items-center gap-1 font-bold shrink-0">
                 <span class="material-symbols-outlined text-sm font-bold">lock</span> Lock Section
             </button>
         </div>
 
         <!-- Toggle: Page PIN Protection -->
-        <div class="space-y-1 p-4 rounded-xl border border-amber-100 bg-amber-50/50 dark:bg-amber-500/5 dark:border-amber-500/20">
-            <div class="flex items-center gap-2 mb-3 pb-2 border-b border-amber-100 dark:border-amber-500/10">
-                <span class="material-symbols-outlined text-amber-600 text-lg font-bold">security</span>
-                <span class="text-xs font-black uppercase text-amber-800 dark:text-amber-400 tracking-wider">PIN Lock Security Controls</span>
-            </div>
-
-            <!-- Header labels -->
-            <div class="flex items-center justify-end gap-3 mb-2 pr-1">
-                <span class="text-[10px] font-black uppercase tracking-widest text-purple-600 w-10 text-center">Admin</span>
-                <span class="text-[10px] font-black uppercase tracking-widest text-slate-500 w-10 text-center">User</span>
-            </div>
-
-            <!-- Add Entry Protection -->
-            <div class="flex items-center justify-between py-2 border-t border-amber-100/50 dark:border-white/5">
-                <div class="flex flex-col flex-1 min-w-0 mr-4">
-                    <span class="font-bold text-sm text-slate-900 dark:text-white">Add Entry Page Protection</span>
-                    <span class="text-[11px] text-slate-500">Lock the page where new daily logs are entered.</span>
+        <div class="p-3 rounded-xl border border-amber-100 bg-amber-50/50 dark:bg-amber-500/5 dark:border-amber-500/20 space-y-2">
+            <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-amber-100 dark:border-amber-500/10">
+                <div class="flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-amber-600 text-base font-bold">security</span>
+                    <span class="text-[11px] font-black uppercase text-amber-800 dark:text-amber-400 tracking-wider">PIN Lock Security Controls</span>
                 </div>
-                <div class="flex items-center gap-3">
-                    <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" id="toggle-pin-add-entry" class="sr-only peer">
-                        <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                    </label>
-                    <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" id="user-toggle-pin-add-entry" class="sr-only peer">
-                        <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                    </label>
+                <div class="flex items-center gap-2.5 text-[9px] font-black uppercase tracking-widest">
+                    <span class="text-purple-500 flex items-center gap-1"><span class="size-1.5 rounded-full bg-purple-500"></span>Admin</span>
+                    <span class="text-amber-500 flex items-center gap-1"><span class="size-1.5 rounded-full bg-amber-500"></span>User</span>
                 </div>
             </div>
 
-            <!-- Daily Txn Protection -->
-            <div class="flex items-center justify-between py-2 border-t border-amber-100/50 dark:border-white/5">
-                <div class="flex flex-col flex-1 min-w-0 mr-4">
-                    <span class="font-bold text-sm text-slate-900 dark:text-white">Daily Transactions Page Protection</span>
-                    <span class="text-[11px] text-slate-500">Lock the live transactions ledger and entry lists.</span>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                <!-- Add Entry Protection -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/70 dark:bg-slate-800/40 border border-amber-200/40 dark:border-white/5">
+                    <div class="min-w-0">
+                        <span class="font-bold text-xs text-slate-900 dark:text-white block truncate">Add Entry Page</span>
+                        <span class="text-[10px] text-slate-500 block truncate">Lock daily log entry page</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-pin-add-entry" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-pin-add-entry" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
                 </div>
-                <div class="flex items-center gap-3">
-                    <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" id="toggle-pin-daily-txn" class="sr-only peer">
-                        <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                    </label>
-                    <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" id="user-toggle-pin-daily-txn" class="sr-only peer">
-                        <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                    </label>
+
+                <!-- Daily Txn Protection -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/70 dark:bg-slate-800/40 border border-amber-200/40 dark:border-white/5">
+                    <div class="min-w-0">
+                        <span class="font-bold text-xs text-slate-900 dark:text-white block truncate">Daily Txns Page</span>
+                        <span class="text-[10px] text-slate-500 block truncate">Lock live txn ledger</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-pin-daily-txn" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-pin-daily-txn" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
                 </div>
-            </div>
 
-            <!-- Settings Page Protection -->
-            <div class="flex items-center justify-between py-2 border-t border-amber-100/50 dark:border-white/5">
-                <div class="flex flex-col flex-1 min-w-0 mr-4">
-                    <span class="font-bold text-sm text-slate-900 dark:text-white">Settings Page Protection</span>
-                    <span class="text-[11px] text-slate-500">Lock the configuration, displays and administrative controls.</span>
-                </div>
-                <div class="flex items-center gap-3">
-                    <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" id="toggle-pin-settings" class="sr-only peer">
-                        <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                    </label>
-                    <label class="relative inline-flex items-center cursor-pointer" title="User cannot access Settings (admin only)">
-                        <input type="checkbox" id="user-toggle-pin-settings" class="sr-only peer" disabled>
-                        <div class="w-10 h-5 bg-slate-100 dark:bg-slate-800 rounded-full opacity-40 cursor-not-allowed"></div>
-                    </label>
-                </div>
-            </div>
-        </div>
-
-        <div class="pt-4 border-t border-primary/5">
-            <p class="text-[10px] font-bold text-primary/40 uppercase tracking-widest mb-1">Display Controls</p>
-            <!-- Admin/User column header -->
-            <div class="flex items-center justify-end gap-3 mt-3 mb-2 pr-1">
-                <span class="text-[10px] font-black uppercase tracking-widest text-purple-600 w-10 text-center">Admin</span>
-                <span class="text-[10px] font-black uppercase tracking-widest text-slate-500 w-10 text-center">User</span>
-            </div>
-        </div>
-
-        <!-- Helper macro: each display toggle row now has admin + user toggle -->
-
-        <!-- Volume Badges Area -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-primary/10 bg-primary/5 dark:bg-primary/5">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-primary shrink-0">analytics</span>
-                <div>
-                    <p class="font-bold text-sm">Volume Badges Area</p>
-                    <p class="text-xs text-slate-500">Show/hide the Transaction Volume section (AEPS, MATM, Recharge counts).</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-summary-area" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-summary-area" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
-        </div>
-
-        <!-- Balance Summary Grid -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-violet-100 bg-violet-50 dark:bg-violet-500/5 dark:border-violet-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-violet-600 shrink-0">dashboard</span>
-                <div>
-                    <p class="font-bold text-sm">Balance Summary Grid</p>
-                    <p class="text-xs text-slate-500">Show/hide the Cash, Online, Roinet, Jio etc. balance grid cards.</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-balances-grid" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-balances-grid" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
-        </div>
-
-        <!-- Balance C/O Column -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-indigo-100 bg-indigo-50 dark:bg-indigo-500/5 dark:border-indigo-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-indigo-600 shrink-0">account_balance_wallet</span>
-                <div>
-                    <p class="font-bold text-sm">Balance (C/O) Column</p>
-                    <p class="text-xs text-slate-500">Show/hide the running balance carry-over column in the transactions table.</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-balance-col" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-balance-col" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
-        </div>
-
-        <!-- Balance +/- Diff -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-teal-100 bg-teal-50 dark:bg-teal-500/5 dark:border-teal-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-teal-600 shrink-0">difference</span>
-                <div>
-                    <p class="font-bold text-sm">Balance +/- Diff</p>
-                    <p class="text-xs text-slate-500">Show how much was added or subtracted (+/-) in the balance column for each transaction.</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-balance-diff" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-balance-diff" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
-        </div>
-
-        <!-- Table Delete Button -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-rose-100 bg-rose-50 dark:bg-rose-500/5 dark:border-rose-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-rose-600 shrink-0">delete</span>
-                <div>
-                    <p class="font-bold text-sm">Table Delete Button</p>
-                    <p class="text-xs text-slate-500">Show/hide the delete action button in the transactions table.</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-delete-btn" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-delete-btn" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
-        </div>
-
-        <!-- Charges Column -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-emerald-100 bg-emerald-50 dark:bg-emerald-500/5 dark:border-emerald-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-emerald-600 shrink-0">payments</span>
-                <div>
-                    <p class="font-bold text-sm">Charges Column</p>
-                    <p class="text-xs text-slate-500">Show/hide the charges column in the transactions table.</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-charges-col" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-charges-col" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
-        </div>
-
-        <!-- Credit Ledger Action Buttons -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-sky-100 bg-sky-50 dark:bg-sky-500/5 dark:border-sky-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-sky-600 shrink-0">toggle_on</span>
-                <div>
-                    <p class="font-bold text-sm">Credit Ledger Action Buttons</p>
-                    <p class="text-xs text-slate-500">Show/hide the View Details and Delete action buttons on the Credit Ledger page.</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-credit-actions" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-credit-actions" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
-        </div>
-
-        <!-- Deposit Action Buttons -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-sky-100 bg-sky-50 dark:bg-sky-500/5 dark:border-sky-500/20 mt-4 mb-4">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-sky-600 shrink-0">savings</span>
-                <div>
-                    <p class="font-bold text-sm">Customer Deposit Action Buttons</p>
-                    <p class="text-xs text-slate-500">Show/hide the View, Edit and Delete action buttons on the Customer Deposit page.</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-deposit-actions" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-deposit-actions" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
-        </div>
-
-        <!-- Open Daily Txn in New Tab -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-blue-100 bg-blue-50 dark:bg-blue-500/5 dark:border-blue-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-blue-600 shrink-0">open_in_new</span>
-                <div>
-                    <p class="font-bold text-sm">Open Daily Txn in New Tab</p>
-                    <p class="text-xs text-slate-500">When enabled, Daily Transactions page will open in a new window/tab.</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-dtxn-new-tab" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-dtxn-new-tab" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
-        </div>
-
-        <!-- Hide Daily Txn on Login -->
-        <div class="hidden items-center justify-between p-4 rounded-xl border border-indigo-100 bg-indigo-50 dark:bg-indigo-500/5 dark:border-indigo-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-indigo-600 shrink-0">visibility_off</span>
-                <div>
-                    <p class="font-bold text-sm">Hide Daily Txn on Login</p>
-                    <p class="text-xs text-slate-500">Hide the Daily Txn shortcut button from the public login page.</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-hide-public-dtxn" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer" title="This is a global setting">
-                    <input type="checkbox" id="user-toggle-hide-public-dtxn" class="sr-only peer" disabled>
-                    <div class="w-10 h-5 bg-slate-100 dark:bg-slate-800 rounded-full opacity-40 cursor-not-allowed"></div>
-                </label>
-            </div>
-        </div>
-
-
-
-
-                <!-- Validation Controls -->
-        <div class="pt-4 border-t border-primary/5">
-            <p class="text-[10px] font-bold text-rose-500 uppercase tracking-widest mb-1">Validation Controls</p>
-            <div class="flex items-center justify-end gap-3 mt-3 mb-2 pr-1">
-                <span class="text-[10px] font-black uppercase tracking-widest text-purple-600 w-10 text-center">Admin</span>
-                <span class="text-[10px] font-black uppercase tracking-widest text-slate-500 w-10 text-center">User</span>
-            </div>
-        </div>
-
-        <!-- Validate Cash Diff Limit -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-rose-100 bg-rose-50 dark:bg-rose-500/5 dark:border-rose-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-rose-600 shrink-0">rule</span>
-                <div class="flex-1 min-w-0">
-                    <p class="font-bold text-sm">Validate Cash Diff Limit</p>
-                    <p class="text-xs text-slate-500">Prevent saving if Cash difference exceeds limit.</p>
-                    <div class="flex items-center gap-2 mt-1.5">
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Limit ₹</span>
-                        <input type="number" id="input-cash-diff-limit" min="0" step="100"
-                            class="w-24 px-2 py-1 text-xs font-bold rounded-lg border border-rose-200 dark:border-rose-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-rose-400/30 focus:border-rose-400 outline-none transition-all"
-                            placeholder="e.g. 2000">
+                <!-- Settings Page Protection -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/70 dark:bg-slate-800/40 border border-amber-200/40 dark:border-white/5">
+                    <div class="min-w-0">
+                        <span class="font-bold text-xs text-slate-900 dark:text-white block truncate">Settings Page</span>
+                        <span class="text-[10px] text-slate-500 block truncate">Lock app config &amp; controls</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-pin-settings" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User cannot access Settings (admin only)">
+                            <input type="checkbox" id="user-toggle-pin-settings" class="sr-only peer" disabled>
+                            <div class="w-8 h-4 bg-slate-100 dark:bg-slate-800 rounded-full opacity-40 cursor-not-allowed"></div>
+                        </label>
                     </div>
                 </div>
             </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-validate-cash-diff" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-validate-cash-diff" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
         </div>
 
-        <!-- Validate Online Diff Limit -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-rose-100 bg-rose-50 dark:bg-rose-500/5 dark:border-rose-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-rose-600 shrink-0">rule</span>
-                <div class="flex-1 min-w-0">
-                    <p class="font-bold text-sm">Validate Online Diff Limit</p>
-                    <p class="text-xs text-slate-500">Prevent saving if Online difference exceeds limit.</p>
-                    <div class="flex items-center gap-2 mt-1.5">
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Limit ₹</span>
-                        <input type="number" id="input-online-diff-limit" min="0" step="100"
-                            class="w-24 px-2 py-1 text-xs font-bold rounded-lg border border-rose-200 dark:border-rose-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-rose-400/30 focus:border-rose-400 outline-none transition-all"
-                            placeholder="e.g. 2000">
+        <!-- Display Controls (Compact Multi-Column Grid) -->
+        <div class="space-y-2 pt-2 border-t border-primary/5">
+            <div class="flex items-center justify-between">
+                <p class="text-[10px] font-bold text-primary/60 uppercase tracking-widest">Display Controls</p>
+                <div class="flex items-center gap-2.5 text-[9px] font-black uppercase tracking-widest">
+                    <span class="text-purple-500 flex items-center gap-1"><span class="size-1.5 rounded-full bg-purple-500"></span>Admin</span>
+                    <span class="text-amber-500 flex items-center gap-1"><span class="size-1.5 rounded-full bg-amber-500"></span>User</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+                <!-- Volume Badges Area -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-primary/10 bg-primary/5 dark:bg-primary/5">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-primary text-base shrink-0">analytics</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-xs truncate">Volume Badges Area</p>
+                            <p class="text-[10px] text-slate-500 truncate">AEPS, MATM, Recharge counts</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-summary-area" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-summary-area" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Balance Summary Grid -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-violet-100 bg-violet-50 dark:bg-violet-500/5 dark:border-violet-500/20">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-violet-600 text-base shrink-0">dashboard</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-xs truncate">Balance Summary Grid</p>
+                            <p class="text-[10px] text-slate-500 truncate">Cash, Online, Roinet cards</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-balances-grid" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-balances-grid" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Balance C/O Column -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-indigo-100 bg-indigo-50 dark:bg-indigo-500/5 dark:border-indigo-500/20">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-indigo-600 text-base shrink-0">account_balance_wallet</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-xs truncate">Balance (C/O) Column</p>
+                            <p class="text-[10px] text-slate-500 truncate">Running balance in txn table</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-balance-col" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-balance-col" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Balance +/- Diff -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-teal-100 bg-teal-50 dark:bg-teal-500/5 dark:border-teal-500/20">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-teal-600 text-base shrink-0">difference</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-xs truncate">Balance +/- Diff</p>
+                            <p class="text-[10px] text-slate-500 truncate">Per-txn +/- delta badge</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-balance-diff" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-balance-diff" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Table Delete Button -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-rose-100 bg-rose-50 dark:bg-rose-500/5 dark:border-rose-500/20">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-rose-600 text-base shrink-0">delete</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-xs truncate">Table Delete Button</p>
+                            <p class="text-[10px] text-slate-500 truncate">Delete button in txn table</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-delete-btn" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-delete-btn" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Charges Column -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-emerald-100 bg-emerald-50 dark:bg-emerald-500/5 dark:border-emerald-500/20">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-emerald-600 text-base shrink-0">payments</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-xs truncate">Charges Column</p>
+                            <p class="text-[10px] text-slate-500 truncate">Charges column in txn table</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-charges-col" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-charges-col" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Credit Ledger Action Buttons -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-sky-100 bg-sky-50 dark:bg-sky-500/5 dark:border-sky-500/20">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-sky-600 text-base shrink-0">toggle_on</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-xs truncate">Credit Ledger Actions</p>
+                            <p class="text-[10px] text-slate-500 truncate">View &amp; Delete buttons on Credit</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-credit-actions" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-credit-actions" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Deposit Action Buttons -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-sky-100 bg-sky-50 dark:bg-sky-500/5 dark:border-sky-500/20">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-sky-600 text-base shrink-0">savings</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-xs truncate">Deposit Actions</p>
+                            <p class="text-[10px] text-slate-500 truncate">View, Edit &amp; Delete on Deposit</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-deposit-actions" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-deposit-actions" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Open Daily Txn in New Tab -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-blue-100 bg-blue-50 dark:bg-blue-500/5 dark:border-blue-500/20">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-blue-600 text-base shrink-0">open_in_new</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-xs truncate">Open Daily Txn in New Tab</p>
+                            <p class="text-[10px] text-slate-500 truncate">Opens in new browser tab</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-dtxn-new-tab" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-dtxn-new-tab" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Hide Daily Txn on Login (Hidden) -->
+                <div class="hidden items-center justify-between gap-2 px-3 py-2 rounded-lg border border-indigo-100 bg-indigo-50 dark:bg-indigo-500/5 dark:border-indigo-500/20">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-indigo-600 text-base shrink-0">visibility_off</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-xs truncate">Hide Daily Txn on Login</p>
+                            <p class="text-[10px] text-slate-500 truncate">Hide shortcut on login page</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="toggle-hide-public-dtxn" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="This is a global setting">
+                            <input type="checkbox" id="user-toggle-hide-public-dtxn" class="sr-only peer" disabled>
+                            <div class="w-8 h-4 bg-slate-100 dark:bg-slate-800 rounded-full opacity-40 cursor-not-allowed"></div>
+                        </label>
                     </div>
                 </div>
             </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-validate-online-diff" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-validate-online-diff" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
         </div>
 
-        <!-- Validate CSP Diff Limit -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-rose-100 bg-rose-50 dark:bg-rose-500/5 dark:border-rose-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-rose-600 shrink-0">rule</span>
-                <div class="flex-1 min-w-0">
-                    <p class="font-bold text-sm">Validate CSP Diff Limit</p>
-                    <p class="text-xs text-slate-500">Prevent saving if CSP Wallet difference exceeds limit.</p>
-                    <div class="flex items-center gap-2 mt-1.5">
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Limit ₹</span>
-                        <input type="number" id="input-csp-diff-limit" min="0" step="100"
-                            class="w-24 px-2 py-1 text-xs font-bold rounded-lg border border-rose-200 dark:border-rose-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-rose-400/30 focus:border-rose-400 outline-none transition-all"
-                            placeholder="e.g. 2000">
+        <!-- Validation Controls -->
+        <div class="space-y-2 pt-2 border-t border-primary/5">
+            <div class="flex items-center justify-between">
+                <p class="text-[10px] font-bold text-rose-500 uppercase tracking-widest">Validation Controls</p>
+                <div class="flex items-center gap-2.5 text-[9px] font-black uppercase tracking-widest">
+                    <span class="text-purple-500 flex items-center gap-1"><span class="size-1.5 rounded-full bg-purple-500"></span>Admin</span>
+                    <span class="text-amber-500 flex items-center gap-1"><span class="size-1.5 rounded-full bg-amber-500"></span>User</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <!-- Validate Cash Diff Limit -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-rose-100 bg-rose-50 dark:bg-rose-500/5 dark:border-rose-500/20">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <span class="material-symbols-outlined text-rose-600 text-base shrink-0">rule</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <p class="font-bold text-xs truncate">Validate Cash Diff</p>
+                                <div class="flex items-center gap-1">
+                                    <span class="text-[9px] font-bold text-slate-400 uppercase">₹</span>
+                                    <input type="number" id="input-cash-diff-limit" min="0" step="100"
+                                        class="w-20 px-1.5 py-0.5 text-[11px] font-bold rounded border border-rose-200 dark:border-rose-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-1 focus:ring-rose-400/40 outline-none font-mono"
+                                        placeholder="2000">
+                                </div>
+                            </div>
+                            <p class="text-[10px] text-slate-500 truncate">Block save if Cash diff &gt; limit</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-validate-cash-diff" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-validate-cash-diff" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
                     </div>
                 </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-validate-csp-diff" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-validate-csp-diff" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
-            </div>
-        </div>
 
-        <!-- Validate Checked Transactions -->
-        <div class="flex items-center justify-between p-4 rounded-xl border border-rose-100 bg-rose-50 dark:bg-rose-500/5 dark:border-rose-500/20">
-            <div class="flex items-center gap-3 flex-1 min-w-0 mr-4">
-                <span class="material-symbols-outlined text-rose-600 shrink-0">rule</span>
-                <div>
-                    <p class="font-bold text-sm">Validate Checked Transactions</p>
-                    <p class="text-xs text-slate-500">Prevent saving daily entry if AEPS, MATM, Deposit, or Withdrawal are unchecked.</p>
+                <!-- Validate Online Diff Limit -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-rose-100 bg-rose-50 dark:bg-rose-500/5 dark:border-rose-500/20">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <span class="material-symbols-outlined text-rose-600 text-base shrink-0">rule</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <p class="font-bold text-xs truncate">Validate Online Diff</p>
+                                <div class="flex items-center gap-1">
+                                    <span class="text-[9px] font-bold text-slate-400 uppercase">₹</span>
+                                    <input type="number" id="input-online-diff-limit" min="0" step="100"
+                                        class="w-20 px-1.5 py-0.5 text-[11px] font-bold rounded border border-rose-200 dark:border-rose-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-1 focus:ring-rose-400/40 outline-none font-mono"
+                                        placeholder="2000">
+                                </div>
+                            </div>
+                            <p class="text-[10px] text-slate-500 truncate">Block save if Online diff &gt; limit</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-validate-online-diff" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-validate-online-diff" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
                 </div>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="toggle-validate-txns-checked" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
-                </label>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="user-toggle-validate-txns-checked" class="sr-only peer">
-                    <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-                </label>
+
+                <!-- Validate CSP Diff Limit -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-rose-100 bg-rose-50 dark:bg-rose-500/5 dark:border-rose-500/20">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <span class="material-symbols-outlined text-rose-600 text-base shrink-0">rule</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <p class="font-bold text-xs truncate">Validate CSP Diff</p>
+                                <div class="flex items-center gap-1">
+                                    <span class="text-[9px] font-bold text-slate-400 uppercase">₹</span>
+                                    <input type="number" id="input-csp-diff-limit" min="0" step="100"
+                                        class="w-20 px-1.5 py-0.5 text-[11px] font-bold rounded border border-rose-200 dark:border-rose-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-1 focus:ring-rose-400/40 outline-none font-mono"
+                                        placeholder="2000">
+                                </div>
+                            </div>
+                            <p class="text-[10px] text-slate-500 truncate">Block save if CSP Wallet diff &gt; limit</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-validate-csp-diff" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-validate-csp-diff" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Validate Checked Transactions -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-rose-100 bg-rose-50 dark:bg-rose-500/5 dark:border-rose-500/20">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <span class="material-symbols-outlined text-rose-600 text-base shrink-0">rule</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-xs truncate">Validate Checked Txns</p>
+                            <p class="text-[10px] text-slate-500 truncate">Require AEPS/MATM/Dep/Wdrl checked</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="relative inline-flex items-center cursor-pointer" title="Admin">
+                            <input type="checkbox" id="toggle-validate-txns-checked" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer" title="User">
+                            <input type="checkbox" id="user-toggle-validate-txns-checked" class="sr-only peer">
+                            <div class="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                        </label>
+                    </div>
+                </div>
             </div>
         </div>
 
         <!-- Danger Zone -->
-        <div class="pt-6 mt-2 border-t border-rose-100 dark:border-rose-900/30">
-            <div class="flex items-center gap-2 mb-4">
-                <span class="material-symbols-outlined text-rose-600 text-lg">warning</span>
-                <h4 class="text-sm font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">Danger Zone</h4>
-            </div>
-            
-            <div class="flex flex-col md:flex-row gap-4 items-center justify-between border border-rose-200 dark:border-rose-900 bg-rose-50/50 dark:bg-rose-900/10 rounded-xl p-5">
-                <div>
-                    <h5 class="font-bold text-rose-700 dark:text-rose-300 text-sm">Wipe All Data</h5>
-                    <p class="text-xs text-rose-600/70 dark:text-rose-400/70 mt-1">Permanently delete all business records from the database.</p>
+        <div class="pt-3 mt-1 border-t border-rose-100 dark:border-rose-900/30">
+            <div class="flex flex-col sm:flex-row gap-3 items-center justify-between border border-rose-200 dark:border-rose-900 bg-rose-50/50 dark:bg-rose-900/10 rounded-lg px-3.5 py-2.5">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-rose-600 text-base shrink-0">warning</span>
+                    <div class="min-w-0">
+                        <h5 class="font-bold text-rose-700 dark:text-rose-300 text-xs">Danger Zone — Wipe All Data</h5>
+                        <p class="text-[10px] text-rose-600/70 dark:text-rose-400/70 truncate">Permanently delete all business records from the database.</p>
+                    </div>
                 </div>
-                <button id="btn-clear" class="whitespace-nowrap bg-rose-600 hover:bg-rose-700 text-white px-5 py-2 rounded-lg text-sm font-bold shadow-lg shadow-rose-600/20 transition-all focus:ring-4 focus:ring-rose-500/30">
+                <button id="btn-clear" class="whitespace-nowrap bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shadow-sm shadow-rose-600/20 transition-all focus:ring-2 focus:ring-rose-500/30 shrink-0">
                     Wipe Database Data
                 </button>
             </div>
