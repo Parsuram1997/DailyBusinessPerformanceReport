@@ -582,7 +582,7 @@ function renderCharts(calculated) {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { labels: { color: tickColor, font: { weight: 'bold', size: 11 } } } },
+                plugins: { legend: { labels: { color: tickColor, boxWidth: 12, boxHeight: 8, padding: 10, font: { weight: 'bold', size: 10 } } } },
                 scales: {
                     x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
                     y: { ticks: { color: tickColor, font: { size: 10 }, callback: v => '₹' + Number(v).toLocaleString('en-IN') }, grid: { color: gridColor } }
@@ -642,7 +642,7 @@ function renderCharts(calculated) {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { labels: { color: tickColor, font: { weight: 'bold', size: 11 } } } },
+                plugins: { legend: { labels: { color: tickColor, boxWidth: 12, boxHeight: 8, padding: 10, font: { weight: 'bold', size: 10 } } } },
                 scales: {
                     x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
                     y: { ticks: { color: tickColor, font: { size: 10 }, callback: v => '₹' + Number(v).toLocaleString('en-IN') }, grid: { color: gridColor } }

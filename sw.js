@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v219'; // Keep all Manage MAB tables crisp single-line rows with horizontal scroll
+const CACHE_NAME = 'biz-report-v220'; // Keep Manage MAB chart legends compact in a single horizontal line
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
