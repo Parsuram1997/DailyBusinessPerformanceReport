@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v226'; // Add centralized Village Master Management, searchable Village dropdown, and Village ID analytics grouping
+const CACHE_NAME = 'biz-report-v227'; // Fix Village dropdown initialization order (TDZ ReferenceError) in Daily Txn
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
