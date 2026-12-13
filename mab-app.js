@@ -893,72 +893,62 @@ function renderHistoryTab(calculated) {
     visibleRows.sort((a, b) => b.cell.date.localeCompare(a.cell.date) || a.account.bankName.localeCompare(b.account.bankName));
 
     statsBar.innerHTML = `
-        <div class="glass-card rounded-2xl p-3">
+        <div class="glass-card rounded-xl px-3 py-2 flex items-center justify-between gap-2">
             <span class="text-[10px] font-black uppercase text-slate-400">Recorded Days</span>
-            <p class="text-lg font-black text-emerald-500">${totalRecordedDays}</p>
+            <p class="text-sm font-black text-emerald-500">${totalRecordedDays}</p>
         </div>
-        <div class="glass-card rounded-2xl p-3">
+        <div class="glass-card rounded-xl px-3 py-2 flex items-center justify-between gap-2">
             <span class="text-[10px] font-black uppercase text-slate-400">Missing Days (₹0)</span>
-            <p class="text-lg font-black text-rose-500">${totalMissingDays}</p>
+            <p class="text-sm font-black text-rose-500">${totalMissingDays}</p>
         </div>
-        <div class="glass-card rounded-2xl p-3">
+        <div class="glass-card rounded-xl px-3 py-2 flex items-center justify-between gap-2">
             <span class="text-[10px] font-black uppercase text-slate-400">Accumulated Total</span>
-            <p class="text-lg font-black text-slate-900 dark:text-white">${formatINR(totalAccumulated)}</p>
+            <p class="text-sm font-black text-slate-900 dark:text-white">${formatINR(totalAccumulated)}</p>
         </div>
-        <div class="glass-card rounded-2xl p-3">
+        <div class="glass-card rounded-xl px-3 py-2 flex items-center justify-between gap-2">
             <span class="text-[10px] font-black uppercase text-slate-400">Combined Target MAB</span>
-            <p class="text-lg font-black text-primary">${formatINR(totalReqSum)}</p>
+            <p class="text-sm font-black text-primary">${formatINR(totalReqSum)}</p>
         </div>
     `;
 
     if (visibleRows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-10 text-center text-slate-400 font-bold">No daily balance records match this view.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 font-bold">No daily balance records match this view.</td></tr>`;
         return;
     }
 
     tbody.innerHTML = visibleRows.map(({ account, metrics, cell, runningSum, paceAvg }) => {
         const balBadge = cell.hasEntry
             ? (cell.closingBalance >= metrics.requiredMab
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-500">≥ Target</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/15 text-amber-500">&lt; Target</span>')
-            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/15 text-rose-500">Missing (₹0)</span>';
+                ? '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-black bg-emerald-500/15 text-emerald-500">≥ Target</span>'
+                : '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-black bg-amber-500/15 text-amber-500">&lt; Target</span>')
+            : '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-black bg-rose-500/15 text-rose-500">Missing (₹0)</span>';
+
+        const rawRemark = String(cell.entry?.remarks || '').trim();
+        const shortStatus = !cell.hasEntry
+            ? 'Missing'
+            : (rawRemark.toLowerCase().includes('add entry') ? 'Add Entry Sync' : (rawRemark || 'Recorded'));
 
         return `
-            <tr class="hover:bg-primary/5 transition-colors">
-                <td class="px-4 py-3 font-mono font-bold whitespace-nowrap text-slate-800 dark:text-slate-200">
-                    ${escapeHtml(cell.date)}
-                    ${cell.isToday ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[9px] font-black">TODAY</span>' : ''}
+            <tr class="hover:bg-primary/5 transition-colors whitespace-nowrap">
+                <td class="px-2.5 py-1.5 font-mono font-bold text-slate-800 dark:text-slate-200">
+                    ${escapeHtml(cell.date)}${cell.isToday ? '<span class="ml-1.5 px-1.5 py-0.2 rounded bg-primary/20 text-primary text-[9px] font-black">TODAY</span>' : ''}
                 </td>
-                <td class="px-4 py-3">
-                    <div class="flex items-center gap-2">
-                        ${renderBankLogoHtml(account.bankId || account.bankName, 'size-7', 'rounded-lg')}
-                        <div>
-                            <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(account.bankName)}</div>
-                            <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(account.accountNumberMasked)} · ${escapeHtml(account.accountHolder)}</div>
-                        </div>
+                <td class="px-2.5 py-1.5">
+                    <div class="flex items-center gap-2 whitespace-nowrap">
+                        ${renderBankLogoHtml(account.bankId || account.bankName, 'size-5', 'rounded-md')}
+                        <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(account.bankName)}</span>
+                        <span class="text-[10.5px] text-slate-400 font-mono">${escapeHtml(account.accountNumberMasked)} · ${escapeHtml(account.accountHolder)}</span>
                     </div>
                 </td>
-                <td class="px-4 py-3 text-right font-mono font-black ${cell.hasEntry ? 'text-slate-900 dark:text-white' : 'text-rose-500'}">
+                <td class="px-2.5 py-1.5 text-right font-mono font-black ${cell.hasEntry ? 'text-slate-900 dark:text-white' : 'text-rose-500'}">
                     ${formatINR(cell.closingBalance)}
                 </td>
-                <td class="px-4 py-3 text-right font-mono font-bold text-slate-600 dark:text-slate-300">${formatINR(runningSum)}</td>
-                <td class="px-4 py-3 text-right font-mono font-bold text-primary">${formatINR(paceAvg)}</td>
-                <td class="px-4 py-3">
-                    <div class="flex flex-wrap items-center gap-1.5">
+                <td class="px-2.5 py-1.5 text-right font-mono font-bold text-slate-600 dark:text-slate-300">${formatINR(runningSum)}</td>
+                <td class="px-2.5 py-1.5 text-right font-mono font-bold text-primary">${formatINR(paceAvg)}</td>
+                <td class="px-2.5 py-1.5">
+                    <div class="flex items-center gap-1.5 whitespace-nowrap">
                         ${balBadge}
-                        <span class="text-slate-500 dark:text-slate-400">${escapeHtml(cell.entry?.remarks || (cell.hasEntry ? 'Recorded' : 'Counted as ₹0 in Actual MAB'))}</span>
-                    </div>
-                </td>
-                <td class="px-4 py-3 text-center whitespace-nowrap">
-                    <div class="inline-flex items-center gap-1">
-                        <button onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${escapeHtml(cell.date)}')" class="p-1.5 rounded-lg hover:bg-primary/15 text-primary transition-colors" title="${cell.hasEntry ? 'Edit Balance' : 'Add Balance'}">
-                            <span class="material-symbols-outlined text-base">${cell.hasEntry ? 'edit' : 'add_circle'}</span>
-                        </button>
-                        ${cell.hasEntry ? `
-                            <button onclick="window.confirmDeleteMabBalance('${escapeHtml(cell.entry.id)}', '${escapeHtml(cell.date)}')" class="p-1.5 rounded-lg hover:bg-rose-500/15 text-rose-500 transition-colors" title="Delete Entry">
-                                <span class="material-symbols-outlined text-base">delete</span>
-                            </button>
-                        ` : ''}
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(shortStatus)}</span>
                     </div>
                 </td>
             </tr>
