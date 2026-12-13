@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v211'; // Structure Manage MAB account card header into clean aligned rows
+const CACHE_NAME = 'biz-report-v212'; // Structure Smart Calculator layout cleanly inside Manage MAB cards
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

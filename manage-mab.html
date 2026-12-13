@@ -101,8 +101,9 @@
 
         * { touch-action: manipulation; }
         @media screen and (max-width: 767px) {
-            input:not(#mab-month-picker), select, textarea { font-size: 16px !important; }
+            input:not(#mab-month-picker):not(.mab-whatif-input), select, textarea { font-size: 16px !important; }
             #mab-month-picker { font-size: 10.5px !important; padding: 0 !important; width: 100%; min-width: 0; }
+            .mab-whatif-input { font-size: 12px !important; }
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

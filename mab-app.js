@@ -357,16 +357,17 @@ function renderAccountCards(calculated) {
             `;
         } else {
             const highWarn = metrics.isUnusuallyHighDailyReq
-                ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 text-[9.5px] font-bold">High</span>`
+                ? `<span class="ml-1.5 px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-400 text-[9.5px] font-bold">High</span>`
                 : '';
             calcHeadlineHtml = `
-                <div class="rounded-xl bg-primary/10 border border-primary/25 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                        <p class="text-[11px] font-bold text-primary flex items-center flex-wrap">Required daily closing balance (${metrics.remainingDays} days left) ${highWarn}</p>
-                        <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Maintain at least this closing balance daily from today to hit ${formatINR(metrics.requiredMab)} MAB.</p>
+                <div class="rounded-xl bg-primary/10 border border-primary/25 p-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[11px] font-bold text-primary flex items-center flex-wrap leading-tight">Required daily closing balance (${metrics.remainingDays}d left) ${highWarn}</p>
+                        <p class="text-[10.5px] text-slate-600 dark:text-slate-300 mt-1 leading-snug">Maintain daily from today to hit ${formatINR(metrics.requiredMab)} MAB.</p>
                     </div>
-                    <div class="text-left sm:text-right shrink-0">
-                        <p class="text-lg sm:text-xl font-black text-slate-900 dark:text-white">${formatINR(metrics.requiredRemainingDailyAvg)}<span class="text-[11px] font-bold text-slate-400">/day</span></p>
+                    <div class="text-right shrink-0 pl-2 border-l border-primary/20">
+                        <p class="text-base sm:text-xl font-black text-slate-900 dark:text-white leading-none">${formatINR(metrics.requiredRemainingDailyAvg)}</p>
+                        <p class="text-[10px] font-bold text-slate-400 mt-0.5">per day</p>
                     </div>
                 </div>
             `;
@@ -451,43 +452,43 @@ function renderAccountCards(calculated) {
                 </div>
 
                 <!-- Smart "How Much Should I Maintain?" Calculator -->
-                <div class="rounded-2xl bg-slate-100/80 dark:bg-[#12091e] border border-primary/20 p-3.5 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="rounded-2xl bg-slate-100/80 dark:bg-[#12091e] border border-primary/20 p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 pb-1 border-b border-primary/10">
                         <h4 class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
                             <span class="material-symbols-outlined text-base text-primary">calculate</span>
                             <span>How much should I maintain?</span>
                         </h4>
-                        <span class="text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
-                            ${metrics.daysInMonth}-day month target total: ${formatINR(metrics.totalRequiredMonthlyBalance)}
+                        <span class="px-2 py-0.5 rounded-lg bg-primary/10 text-primary text-[10px] font-bold whitespace-nowrap">
+                            ${metrics.daysInMonth}d target: ${formatINR(metrics.totalRequiredMonthlyBalance)}
                         </span>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 text-[11px]">
-                        <div class="rounded-xl bg-white dark:bg-white/[0.04] p-2 border border-primary/10">
-                            <span class="block text-[10px] text-slate-400 font-semibold">Accumulated total</span>
-                            <span class="font-black text-slate-900 dark:text-white">${formatINR(metrics.accumulatedBalanceTotal)}</span>
+                        <div class="rounded-xl bg-white dark:bg-white/[0.04] px-2.5 py-2 border border-primary/10 flex flex-col justify-between">
+                            <span class="text-[10px] text-slate-400 font-semibold whitespace-nowrap truncate">Accumulated</span>
+                            <span class="font-black text-slate-900 dark:text-white text-xs sm:text-[13px] mt-0.5">${formatINR(metrics.accumulatedBalanceTotal)}</span>
                         </div>
-                        <div class="rounded-xl bg-white dark:bg-white/[0.04] p-2 border border-primary/10">
-                            <span class="block text-[10px] text-slate-400 font-semibold">Remaining total req.</span>
-                            <span class="font-black text-amber-500">${formatINR(metrics.remainingRequiredTotal)}</span>
+                        <div class="rounded-xl bg-white dark:bg-white/[0.04] px-2.5 py-2 border border-primary/10 flex flex-col justify-between">
+                            <span class="text-[10px] text-slate-400 font-semibold whitespace-nowrap truncate">Remaining req.</span>
+                            <span class="font-black text-amber-500 text-xs sm:text-[13px] mt-0.5">${formatINR(metrics.remainingRequiredTotal)}</span>
                         </div>
-                        <div class="rounded-xl bg-white dark:bg-white/[0.04] p-2 border border-primary/10">
-                            <span class="block text-[10px] text-slate-400 font-semibold">Remaining days</span>
-                            <span class="font-black text-slate-900 dark:text-white">${metrics.remainingDays} days</span>
+                        <div class="rounded-xl bg-white dark:bg-white/[0.04] px-2.5 py-2 border border-primary/10 flex flex-col justify-between">
+                            <span class="text-[10px] text-slate-400 font-semibold whitespace-nowrap truncate">Days left</span>
+                            <span class="font-black text-slate-900 dark:text-white text-xs sm:text-[13px] mt-0.5">${metrics.remainingDays} days</span>
                         </div>
                     </div>
 
                     ${calcHeadlineHtml}
 
                     <!-- Interactive What-If Check -->
-                    <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
-                        <div class="flex items-center gap-2 flex-1">
+                    <div class="rounded-xl bg-white dark:bg-white/[0.04] border border-primary/15 px-3 py-2 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 shrink-0">
                             <label class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">If I keep ₹</label>
-                            <input type="number" min="0" value="${defaultSimAmt}" data-sim-account="${escapeHtml(account.id)}" class="mab-whatif-input w-28 px-2.5 py-1.5 rounded-lg border border-primary/25 bg-white dark:bg-[#1f1330] text-xs font-black text-slate-900 dark:text-white focus:ring-primary" />
+                            <input type="number" min="0" value="${defaultSimAmt}" data-sim-account="${escapeHtml(account.id)}" class="mab-whatif-input w-20 sm:w-24 h-7 px-2 rounded-lg border border-primary/30 bg-slate-50 dark:bg-[#1f1330] text-xs font-black text-slate-900 dark:text-white focus:ring-primary text-right" />
                             <span class="text-[10.5px] text-slate-400 font-semibold">/day</span>
                         </div>
-                        <div id="mab-whatif-result-${escapeHtml(account.id)}" class="text-[11px] font-bold ${initialSim.willAchieve ? 'text-emerald-500' : 'text-rose-500'}">
-                            Projected MAB: ${formatINR(initialSim.projectedMab)} (${initialSim.willAchieve ? 'Achievable ✓' : 'Below target ✗'})
+                        <div id="mab-whatif-result-${escapeHtml(account.id)}" class="text-[10.5px] sm:text-[11px] font-bold text-right truncate ${initialSim.willAchieve ? 'text-emerald-500' : 'text-rose-500'}">
+                            Proj: ${formatINR(initialSim.projectedMab)} (${initialSim.willAchieve ? 'Achievable ✓' : 'Below target ✗'})
                         </div>
                     </div>
                 </div>
@@ -528,8 +529,8 @@ function renderAccountCards(calculated) {
             const resEl = document.getElementById(`mab-whatif-result-${accId}`);
             if (!item || !resEl) return;
             const sim = simulateWhatIfMab(item.metrics, inp.value);
-            resEl.className = `text-[11px] font-bold ${sim.willAchieve ? 'text-emerald-500' : 'text-rose-500'}`;
-            resEl.textContent = `EOM Est. MAB: ${formatINR(sim.projectedMab)} (${sim.willAchieve ? 'Achievable ✓' : 'Below Target ✗'})`;
+            resEl.className = `text-[10.5px] sm:text-[11px] font-bold text-right truncate ${sim.willAchieve ? 'text-emerald-500' : 'text-rose-500'}`;
+            resEl.textContent = `Proj: ${formatINR(sim.projectedMab)} (${sim.willAchieve ? 'Achievable ✓' : 'Below target ✗'})`;
         });
     });
 }
