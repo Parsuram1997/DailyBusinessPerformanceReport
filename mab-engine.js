@@ -54,8 +54,10 @@ export function getMonthDateString(monthStr, dayNum) {
  */
 export function calculateAccountMAB(account, monthEntries = [], monthStr = getCurrentMonthStr(), todayStr = toLocalISODate()) {
     const daysInMonth = getDaysInMonth(monthStr);
-    const requiredMab = Math.max(0, Number(account?.requiredMabAmount ?? account?.minMabRequirement ?? 0) || 0);
-    const minMabRequirement = Math.max(0, Number(account?.minMabRequirement ?? requiredMab) || 0);
+    const minRaw = Number(account?.minMabRequirement);
+    const reqRaw = Number(account?.requiredMabAmount);
+    const minMabRequirement = Math.max(0, Number.isFinite(minRaw) ? minRaw : 0);
+    const requiredMab = Math.max(0, (Number.isFinite(reqRaw) && reqRaw > 0) ? reqRaw : minMabRequirement);
     const alertThresholdPct = Math.min(100, Math.max(10, Number(account?.alertThreshold ?? 85) || 85));
 
     // Map unique entry per calendar day (latest timestamp wins if somehow duplicated externally)

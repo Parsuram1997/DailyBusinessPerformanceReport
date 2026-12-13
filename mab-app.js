@@ -1140,12 +1140,15 @@ window.openMabAccountModal = (accountId = null) => {
             document.getElementById('mab-acc-number').value = revealAccountNumberForEdit(acc);
             document.getElementById('mab-acc-type').value = acc.accountType === 'Current' ? 'Current' : 'Savings';
             document.getElementById('mab-opening-date').value = acc.openingDate || '';
-            document.getElementById('mab-min-mab').value = acc.minMabRequirement ?? 0;
-            document.getElementById('mab-req-mab').value = acc.requiredMabAmount ?? acc.minMabRequirement ?? 0;
+            const minVal = Number(acc.minMabRequirement ?? 0);
+            const reqVal = Number(acc.requiredMabAmount ?? acc.minMabRequirement ?? 0);
+            document.getElementById('mab-min-mab').value = minVal;
+            document.getElementById('mab-req-mab').value = reqVal > 0 ? reqVal : minVal;
             document.getElementById('mab-calc-cycle').value = acc.calculationCycle || 'Calendar Month (1st to End of Month)';
             document.getElementById('mab-alert-threshold').value = acc.alertThreshold ?? 85;
             document.getElementById('mab-acc-notes').value = acc.notes || '';
-            reqMabManuallyEdited = true;
+            // Keep Required MAB synced when user edits Minimum MAB unless they override Required MAB during this edit
+            reqMabManuallyEdited = false;
         }
     } else {
         selectBankOption('sbi');
@@ -1395,6 +1398,9 @@ function initEvents() {
             if (meta) {
                 document.getElementById('mab-bank-id').value = meta.id;
                 document.getElementById('mab-modal-logo-preview').innerHTML = renderBankLogoHtml(meta.id, 'size-10', 'rounded-2xl');
+            } else {
+                document.getElementById('mab-bank-id').value = 'other';
+                document.getElementById('mab-modal-logo-preview').innerHTML = renderBankLogoHtml('other', 'size-10', 'rounded-2xl');
             }
         });
         bankToggle?.addEventListener('click', () => {
@@ -1426,17 +1432,28 @@ function initEvents() {
             const bankId = document.getElementById('mab-bank-id').value || 'other';
             const customName = document.getElementById('mab-custom-bank-name').value.trim();
             const searchName = document.getElementById('mab-bank-search').value.trim();
-            const bankName = bankId === 'other' ? (customName || searchName || 'Custom Bank') : (findBankMeta(bankId)?.name || searchName);
+            const bankName = bankId === 'other' ? (customName || searchName) : (findBankMeta(bankId)?.name || searchName);
+            const accountHolder = document.getElementById('mab-acc-holder').value.trim();
+            const accountNumber = document.getElementById('mab-acc-number').value.trim();
+            const minMabRaw = document.getElementById('mab-min-mab').value;
+            const reqMabRaw = document.getElementById('mab-req-mab').value;
+
+            if (!bankName) throw new Error('Please select or enter a Bank Name.');
+            if (!accountHolder) throw new Error('Please enter Account Holder Name.');
+            if (!accountNumber && !editId) throw new Error('Please enter Account Number.');
+            if (minMabRaw === '' || Number(minMabRaw) < 0) throw new Error('Please enter a valid Minimum MAB Requirement.');
+
+            const finalReqMab = (reqMabRaw !== '' && Number(reqMabRaw) >= 0) ? reqMabRaw : minMabRaw;
 
             await saveMabAccount({
                 bankId,
                 bankName,
-                accountHolder: document.getElementById('mab-acc-holder').value,
-                accountNumber: document.getElementById('mab-acc-number').value,
+                accountHolder,
+                accountNumber,
                 accountType: document.getElementById('mab-acc-type').value,
                 openingDate: document.getElementById('mab-opening-date').value,
-                minMabRequirement: document.getElementById('mab-min-mab').value,
-                requiredMabAmount: document.getElementById('mab-req-mab').value,
+                minMabRequirement: minMabRaw,
+                requiredMabAmount: finalReqMab,
                 calculationCycle: document.getElementById('mab-calc-cycle').value,
                 alertThreshold: document.getElementById('mab-alert-threshold').value,
                 notes: document.getElementById('mab-acc-notes').value
@@ -1446,7 +1463,8 @@ function initEvents() {
             await loadMabData();
             Swal.fire({ icon: 'success', title: editId ? 'Account Updated!' : 'Bank Account Added!', timer: 1400, showConfirmButton: false });
         } catch (err) {
-            Swal.fire('Validation Error', err.message, 'error');
+            console.error('[MAB Account Save Error]', err);
+            Swal.fire('Validation Error', err.message || 'Could not save account details.', 'error');
         } finally {
             if (btn) btn.disabled = false;
         }
