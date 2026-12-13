@@ -194,7 +194,7 @@ window.handleGoogleLoginSuccess = function(user) {
     }
 
     setTimeout(() => {
-        window.location.href = 'dashboard-code.html';
+        window.location.href = 'daily-txn.html';
     }, 400);
 };
 
@@ -237,7 +237,7 @@ window.authRemove = function(key) {
 
     // Already logged in → skip login page
     if (isLoggedIn && isIndexPage) {
-        window.location.replace('dashboard-code.html');
+        window.location.replace('daily-txn.html');
         return;
     }
 
@@ -251,7 +251,7 @@ window.authRemove = function(key) {
 
     // Settings page → only admin allowed
     if (isLoggedIn && isSettingsPage && role !== 'admin') {
-        window.location.replace('dashboard-code.html');
+        window.location.replace('daily-txn.html');
         return;
     }
 
@@ -308,7 +308,7 @@ function handleLogin(event) {
         }
 
         setTimeout(() => {
-            window.location.href = 'dashboard-code.html';
+            window.location.href = 'daily-txn.html';
         }, 800);
     } else {
         setTimeout(() => {
@@ -401,7 +401,7 @@ function initUnifiedMobileNav() {
     const ctx = window.__bizAuthNavCtx;
     if (!ctx || !ctx.isLoggedIn || ctx.isIndexPage || ctx.isPublicTool) return;
 
-    const currentFile = (window.location.pathname.split('/').pop() || 'dashboard-code.html').split('?')[0];
+    const currentFile = (window.location.pathname.split('/').pop() || 'daily-txn.html').split('?')[0];
     const isAdmin = ctx.role === 'admin';
 
     const NAV_ITEMS = [
@@ -725,7 +725,7 @@ window.bizResolveBackTarget = function() {
             if (lastPage && safeHtmlRe.test(lastPage) && lastPage !== 'index.html' && lastPage !== currentFile) {
                 return lastPage;
             }
-            return 'dashboard-code.html';
+            return 'daily-txn.html';
         }
     } catch (e) {}
     return 'index.html';
