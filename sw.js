@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v206'; // Remove Excel, PDF & Refresh buttons from Manage MAB top header
+const CACHE_NAME = 'biz-report-v207'; // Align Manage MAB month selector and action buttons on one row on mobile
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
