@@ -12,6 +12,9 @@ import {
     updateDoc,
     query,
     where,
+    orderBy,
+    limit,
+    startAfter,
     onSnapshot,
     writeBatch,
     getCountFromServer
@@ -746,26 +749,35 @@ export async function initVillageMasterSettings() {
     }
 
     let allTxns = null;
+    let historyLastDoc = null;
+    let historyHasMore = true;
+    let historySeenIds = new Set();
+    let historyScanToken = 0;
     let txnCountByVillageId = new Map();
     let unlinkedNameCountByNorm = new Map();
 
     const recomputeTxnStats = () => {
         if (!allTxns) return;
-        txnCountByVillageId = new Map();
         unlinkedNameCountByNorm = new Map();
-        let linkedTotal = 0;
+        const partialLinkedCounts = new Map();
+        let partialLinkedTotal = 0;
 
         allTxns.forEach(t => {
             if (t.villageId && String(t.villageId).trim() !== '') {
                 const vid = String(t.villageId).trim();
-                txnCountByVillageId.set(vid, (txnCountByVillageId.get(vid) || 0) + 1);
-                linkedTotal++;
+                partialLinkedCounts.set(vid, (partialLinkedCounts.get(vid) || 0) + 1);
+                partialLinkedTotal++;
             } else if (t.address && String(t.address).trim() !== '') {
                 const norm = normalizeVillageName(t.address);
                 unlinkedNameCountByNorm.set(norm, (unlinkedNameCountByNorm.get(norm) || 0) + 1);
             }
         });
-        if (statTxns) statTxns.textContent = linkedTotal.toLocaleString('en-IN');
+
+        // Only replace server-side counts when full collection scan has completed
+        if (!historyHasMore) {
+            txnCountByVillageId = partialLinkedCounts;
+            if (statTxns) statTxns.textContent = partialLinkedTotal.toLocaleString('en-IN');
+        }
     };
 
     // Fast server-side per-village transaction count using getCountFromServer (downloads 0 txn docs)
@@ -798,17 +810,30 @@ export async function initVillageMasterSettings() {
         }
     };
 
-    // Heavy scan — ONLY triggered on-demand when Admin opens "Fix Old Spellings"
-    const loadAllTxnsForHistoryScan = async () => {
-        if (!db) return;
-        try {
-            const snap = await getDocs(collection(db, TXNS_COLLECTION));
-            allTxns = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-            recomputeTxnStats();
-        } catch (err) {
-            console.error('[VillageMaster] Failed to scan historical txns:', err);
-            throw err;
+    // Paginated chunked scan — avoids blocking browser on 24k+ doc full collection download
+    const fetchNextHistoryChunk = async (pageSize = 1000) => {
+        if (!db || !historyHasMore) return { added: 0, done: true };
+        const q = historyLastDoc
+            ? query(collection(db, TXNS_COLLECTION), orderBy('date', 'desc'), startAfter(historyLastDoc), limit(pageSize))
+            : query(collection(db, TXNS_COLLECTION), orderBy('date', 'desc'), limit(pageSize));
+        const snap = await getDocs(q);
+        if (!allTxns) allTxns = [];
+        let added = 0;
+        snap.docs.forEach(d => {
+            if (!historySeenIds.has(d.id)) {
+                historySeenIds.add(d.id);
+                allTxns.push({ id: d.id, ...d.data() });
+                added++;
+            }
+        });
+        if (snap.docs.length > 0) {
+            historyLastDoc = snap.docs[snap.docs.length - 1];
         }
+        if (snap.docs.length < pageSize) {
+            historyHasMore = false;
+        }
+        recomputeTxnStats();
+        return { added, done: !historyHasMore };
     };
 
     const formatCreatedDate = (iso) => {
@@ -1045,22 +1070,41 @@ export async function initVillageMasterSettings() {
         const listEl = document.getElementById('vm-history-list');
         const countEl = document.getElementById('vm-history-count');
         const searchEl = document.getElementById('vm-history-search');
+        const statusEl = document.getElementById('vm-history-scan-status');
+        const loadMoreBtn = document.getElementById('vm-history-load-more');
+        const scanAllBtn = document.getElementById('vm-history-scan-all');
+        const stopBtn = document.getElementById('vm-history-stop');
         if (!modal || !listEl) return;
 
-        const closeHist = () => modal.classList.add('hidden');
+        let isScanning = false;
+        const closeHist = () => {
+            historyScanToken++;
+            isScanning = false;
+            modal.classList.add('hidden');
+        };
         document.getElementById('vm-history-close').onclick = closeHist;
         document.getElementById('vm-history-done').onclick = closeHist;
         document.getElementById('vm-history-backdrop').onclick = closeHist;
 
-        listEl.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">Scanning historical transactions (on-demand)...</div>';
-        modal.classList.remove('hidden');
-
-        try {
-            await loadAllTxnsForHistoryScan();
-        } catch (err) {
-            listEl.innerHTML = `<div class="py-8 text-center text-xs text-rose-500 font-semibold">Failed to scan historical transactions: ${escapeHtml(err?.message || 'Error')}</div>`;
-            return;
-        }
+        const updateScanControls = () => {
+            if (statusEl) {
+                const count = (allTxns || []).length;
+                if (isScanning) {
+                    statusEl.textContent = `Scanning older txns... (${count.toLocaleString('en-IN')} loaded)`;
+                } else if (!allTxns) {
+                    statusEl.textContent = 'Loading recent transactions...';
+                } else if (historyHasMore) {
+                    const dates = allTxns.map(t => t.date).filter(Boolean).sort();
+                    const oldest = dates[0] || '';
+                    statusEl.textContent = `Scanned ${count.toLocaleString('en-IN')} recent txns${oldest ? ` (back to ${oldest})` : ''}`;
+                } else {
+                    statusEl.textContent = `Full scan complete (${count.toLocaleString('en-IN')} txns)`;
+                }
+            }
+            if (loadMoreBtn) loadMoreBtn.classList.toggle('hidden', isScanning || !historyHasMore);
+            if (scanAllBtn) scanAllBtn.classList.toggle('hidden', isScanning || !historyHasMore);
+            if (stopBtn) stopBtn.classList.toggle('hidden', !isScanning);
+        };
 
         const renderHistoryList = () => {
             const groups = groupHistoricalUnlinkedSpellings(allTxns || []);
@@ -1071,7 +1115,11 @@ export async function initVillageMasterSettings() {
             const masterOptions = getCachedVillages({ includeInactive: false });
 
             if (filtered.length === 0) {
-                listEl.innerHTML = `<div class="py-8 text-center text-xs text-emerald-500 font-semibold">${groups.length === 0 ? 'All historical transactions with addresses are already linked to Village Master!' : 'No matching historical village spellings found.'}</div>`;
+                listEl.innerHTML = `<div class="py-8 text-center text-xs ${groups.length === 0 ? 'text-emerald-500' : 'text-slate-400'} font-semibold">${
+                    groups.length === 0
+                        ? (historyHasMore ? 'No unlinked spellings in scanned txns yet. Click "+ Load 2,000 Older" or "Scan Full History".' : 'All historical transactions with addresses are already linked to Village Master!')
+                        : 'No matching historical village spellings found in scanned txns.'
+                }</div>`;
                 return;
             }
 
@@ -1110,13 +1158,14 @@ export async function initVillageMasterSettings() {
                         return;
                     }
                     const normKey = btn.dataset.norm;
-                    const matchingTxns = allTxns.filter(t => (!t.villageId || String(t.villageId).trim() === '') && normalizeVillageName(t.address) === normKey);
+                    const matchingTxns = (allTxns || []).filter(t => (!t.villageId || String(t.villageId).trim() === '') && normalizeVillageName(t.address) === normKey);
                     btn.disabled = true;
                     btn.textContent = 'Linking...';
                     try {
                         const res = await mapHistoricalTxnsToVillage(matchingTxns, targetVid);
                         matchingTxns.forEach(t => { t.villageId = res.target.id; t.address = res.target.name; });
                         recomputeTxnStats();
+                        await loadLinkedVillageCounts();
                         renderTable();
                         renderHistoryList();
                     } catch (err) {
@@ -1136,12 +1185,13 @@ export async function initVillageMasterSettings() {
                         initialName: sample,
                         onSuccess: async (created) => {
                             if (!created) return;
-                            const matchingTxns = allTxns.filter(t => (!t.villageId || String(t.villageId).trim() === '') && normalizeVillageName(t.address) === normKey);
+                            const matchingTxns = (allTxns || []).filter(t => (!t.villageId || String(t.villageId).trim() === '') && normalizeVillageName(t.address) === normKey);
                             if (matchingTxns.length > 0) {
                                 await mapHistoricalTxnsToVillage(matchingTxns, created.id);
                                 matchingTxns.forEach(t => { t.villageId = created.id; t.address = created.name; });
                             }
                             recomputeTxnStats();
+                            await loadLinkedVillageCounts();
                             renderTable();
                             renderHistoryList();
                         }
@@ -1150,8 +1200,49 @@ export async function initVillageMasterSettings() {
             });
         };
 
+        const runBatchChunks = async (chunkSize, maxBatches) => {
+            const myToken = ++historyScanToken;
+            isScanning = true;
+            updateScanControls();
+            try {
+                for (let b = 0; b < maxBatches && historyHasMore; b++) {
+                    if (myToken !== historyScanToken) return;
+                    await fetchNextHistoryChunk(chunkSize);
+                    if (myToken !== historyScanToken) return;
+                    renderHistoryList();
+                    updateScanControls();
+                    // Yield to browser UI thread so modal stays responsive
+                    await new Promise(r => setTimeout(r, 20));
+                }
+            } catch (err) {
+                console.error('[VillageMaster] History chunk scan error:', err);
+                if (statusEl) statusEl.textContent = `Scan paused: ${err?.message || 'Network error'}`;
+            } finally {
+                if (myToken === historyScanToken) {
+                    isScanning = false;
+                    updateScanControls();
+                }
+            }
+        };
+
         if (searchEl) searchEl.oninput = renderHistoryList;
-        renderHistoryList();
+        if (loadMoreBtn) loadMoreBtn.onclick = () => runBatchChunks(1000, 2);
+        if (scanAllBtn) scanAllBtn.onclick = () => runBatchChunks(1500, 100);
+        if (stopBtn) stopBtn.onclick = () => {
+            historyScanToken++;
+            isScanning = false;
+            updateScanControls();
+        };
+
+        modal.classList.remove('hidden');
+        if (!allTxns) {
+            listEl.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">Scanning latest 1,000 transactions...</div>';
+            updateScanControls();
+            await runBatchChunks(1000, 1);
+        } else {
+            renderHistoryList();
+            updateScanControls();
+        }
     };
 
     if (btnAdd) {

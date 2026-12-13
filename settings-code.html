@@ -1308,8 +1308,16 @@
                 <span class="material-symbols-outlined text-lg">close</span>
             </button>
         </div>
-        <div class="p-4 border-b border-primary/10 shrink-0">
+        <div class="p-4 border-b border-primary/10 space-y-2.5 shrink-0">
             <input type="text" id="vm-history-search" placeholder="Search old village spelling..." class="w-full px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium border border-primary/20 bg-slate-50 dark:bg-background-dark/40 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-primary/20">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span id="vm-history-scan-status" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Ready</span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="vm-history-load-more" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-bold bg-primary/15 text-primary hover:bg-primary hover:text-white transition-colors cursor-pointer">+ Load 2,000 Older</button>
+                    <button type="button" id="vm-history-scan-all" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-white transition-colors cursor-pointer">Scan Full History</button>
+                    <button type="button" id="vm-history-stop" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-500/15 text-rose-500 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer">Stop Scan</button>
+                </div>
+            </div>
         </div>
         <div id="vm-history-list" class="p-4 space-y-2.5 overflow-y-auto flex-1">
             <!-- Populated via JS -->
