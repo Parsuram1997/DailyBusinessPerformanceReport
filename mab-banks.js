@@ -14,7 +14,7 @@ export const BANK_CATALOG = [
     { id: 'indian', name: 'Indian Bank', short: 'IB', domain: 'indianbank.in', bg: '#1e40af', accent: '#f59e0b', fg: '#ffffff', mark: 'text' },
     { id: 'central', name: 'Central Bank of India', short: 'CBI', domain: 'centralbankofindia.co.in', bg: '#0369a1', accent: '#ef4444', fg: '#ffffff', mark: 'text' },
     { id: 'iob', name: 'Indian Overseas Bank (IOB)', short: 'IOB', domain: 'iob.in', bg: '#1d4ed8', fg: '#ffffff', mark: 'text' },
-    { id: 'uco', name: 'UCO Bank', short: 'UCO', domain: 'ucobank.com', bg: '#0284c7', accent: '#facc15', fg: '#ffffff', mark: 'text' },
+    { id: 'uco', name: 'UCO Bank', short: 'UCO', domain: 'ucobank.com', bg: '#0891b2', accent: '#facc15', fg: '#ffffff', mark: 'text' },
     { id: 'bom', name: 'Bank of Maharashtra', short: 'BoM', domain: 'bankofmaharashtra.in', bg: '#0284c7', fg: '#ffffff', mark: 'text' },
     { id: 'psb', name: 'Punjab & Sind Bank', short: 'PSB', domain: 'punjabandsindbank.co.in', bg: '#15803d', accent: '#facc15', fg: '#ffffff', mark: 'text' },
     { id: 'indusind', name: 'IndusInd Bank', short: 'INDUS', domain: 'indusind.com', bg: '#9b1c26', fg: '#ffffff', mark: 'text' },
@@ -123,6 +123,25 @@ export function renderBankLogoHtml(bankIdOrName, sizeClass = 'size-11', roundedC
             ${domainUrl ? `<img src="${domainUrl}" alt="${escapeHtml(displayBank.name)}" class="hidden absolute inset-0 w-full h-full object-contain bg-white p-1" onload="this.classList.remove('hidden'); this.previousElementSibling?.classList.add('hidden');" onerror="this.remove();" loading="lazy" />` : ''}
         </div>
     `;
+}
+
+function hexToRgbTuple(hex, fallback = '127, 19, 236') {
+    const clean = String(hex || '').replace('#', '').trim();
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return fallback;
+    const n = parseInt(clean, 16);
+    return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+}
+
+export function getBankTheme(bankIdOrName) {
+    const meta = findBankMeta(bankIdOrName);
+    const color = meta?.bg || '#7f13ec';
+    const accent = meta?.accent || color;
+    return {
+        color,
+        accent,
+        rgb: hexToRgbTuple(color),
+        accentRgb: hexToRgbTuple(accent)
+    };
 }
 
 export function maskAccountNumber(raw) {

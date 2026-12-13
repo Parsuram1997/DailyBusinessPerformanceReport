@@ -1,7 +1,7 @@
 // mab-app.js — Controller for Manage MAB (Monthly Average Balance Management)
 
 import {
-    BANK_CATALOG, escapeHtml, findBankMeta, renderBankLogoHtml, maskAccountNumber
+    BANK_CATALOG, escapeHtml, findBankMeta, renderBankLogoHtml, maskAccountNumber, getBankTheme
 } from './mab-banks.js';
 import {
     round2, formatINR, toLocalISODate, getCurrentMonthStr, formatMonthLabel,
@@ -319,6 +319,7 @@ function renderAccountCards(calculated) {
     }
 
     grid.innerHTML = filtered.map(({ account, metrics }) => {
+        const bankTheme = getBankTheme(account.bankId || account.bankName);
         const badgeStyles = metrics.status === 'ACHIEVED'
             ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
             : (metrics.status === 'AT_RISK'
@@ -360,12 +361,12 @@ function renderAccountCards(calculated) {
                 ? `<span class="ml-1.5 px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-400 text-[9.5px] font-bold">High</span>`
                 : '';
             calcHeadlineHtml = `
-                <div class="rounded-xl bg-primary/10 border border-primary/25 p-3 flex items-center justify-between gap-3">
+                <div class="mab-bank-headline rounded-xl p-3 flex items-center justify-between gap-3">
                     <div class="min-w-0 flex-1">
-                        <p class="text-[11px] font-bold text-primary flex items-center flex-wrap leading-tight">Required daily closing balance (${metrics.remainingDays}d left) ${highWarn}</p>
+                        <p class="mab-bank-text text-[11px] font-bold flex items-center flex-wrap leading-tight">Required daily closing balance (${metrics.remainingDays}d left) ${highWarn}</p>
                         <p class="text-[10.5px] text-slate-600 dark:text-slate-300 mt-1 leading-snug">Maintain daily from today to hit ${formatINR(metrics.requiredMab)} MAB.</p>
                     </div>
-                    <div class="text-right shrink-0 pl-2 border-l border-primary/20">
+                    <div class="text-right shrink-0 pl-2 border-l" style="border-color: rgba(${bankTheme.rgb}, 0.25);">
                         <p class="text-base sm:text-xl font-black text-slate-900 dark:text-white leading-none">${formatINR(metrics.requiredRemainingDailyAvg)}</p>
                         <p class="text-[10px] font-bold text-slate-400 mt-0.5">per day</p>
                     </div>
@@ -377,7 +378,7 @@ function renderAccountCards(calculated) {
         const initialSim = simulateWhatIfMab(metrics, defaultSimAmt);
 
         return `
-            <article class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col gap-4 border border-primary/20 hover:border-primary/40 transition-all shadow-lg">
+            <article class="mab-themed-card rounded-3xl p-4 sm:p-5 flex flex-col gap-4" style="--bank-rgb: ${bankTheme.rgb}; --bank-color: ${bankTheme.color};">
                 <!-- Card Header -->
                 <div class="flex flex-col gap-2.5">
                     <div class="flex items-center justify-between gap-2.5">
@@ -393,11 +394,11 @@ function renderAccountCards(calculated) {
                         </span>
                     </div>
 
-                    <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-primary/10 px-3 py-1.5 text-[11px]">
+                    <div class="mab-bank-meta-strip flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-[11px]">
                         <div class="flex items-center gap-2 min-w-0">
-                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary/10 text-primary shrink-0">${escapeHtml(account.accountType)}</span>
-                            <span class="font-mono font-bold text-slate-500 dark:text-slate-300 flex items-center gap-1 truncate">
-                                <span class="material-symbols-outlined text-[13px] text-primary shrink-0">lock</span>
+                            <span class="mab-bank-pill px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0">${escapeHtml(account.accountType)}</span>
+                            <span class="font-mono font-bold text-slate-600 dark:text-slate-200 flex items-center gap-1 truncate">
+                                <span class="mab-bank-text material-symbols-outlined text-[13px] shrink-0">lock</span>
                                 <span>${escapeHtml(account.accountNumberMasked)}</span>
                             </span>
                         </div>
@@ -407,15 +408,15 @@ function renderAccountCards(calculated) {
 
                 <!-- Primary Metrics Grid -->
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    <div class="rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-primary/10 p-2.5">
+                    <div class="rounded-2xl bg-slate-50/90 dark:bg-white/[0.04] border p-2.5" style="border-color: rgba(${bankTheme.rgb}, 0.18);">
                         <p class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">Required MAB</p>
                         <p class="text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">${formatINR(metrics.requiredMab)}</p>
                         <p class="text-[9.5px] text-slate-400">Min: ${formatINR(metrics.minMabRequirement)}</p>
                     </div>
 
-                    <div class="rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-primary/10 p-2.5">
+                    <div class="rounded-2xl bg-slate-50/90 dark:bg-white/[0.04] border p-2.5" style="border-color: rgba(${bankTheme.rgb}, 0.25);">
                         <p class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">Current actual MAB</p>
-                        <p class="text-sm sm:text-base font-black text-primary mt-0.5">${formatINR(metrics.currentActualMab)}</p>
+                        <p class="mab-bank-text text-sm sm:text-base font-black mt-0.5">${formatINR(metrics.currentActualMab)}</p>
                         <p class="text-[9.5px] text-slate-400">${metrics.recordedDaysCount}/${metrics.daysInMonth} days (missing = ₹0)</p>
                     </div>
 

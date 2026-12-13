@@ -58,6 +58,58 @@
             border: 1px solid rgba(127, 19, 236, 0.26);
         }
 
+        /* Bank-branded Account Cards */
+        .mab-themed-card {
+            --bank-rgb: 127, 19, 236;
+            --bank-color: #7f13ec;
+            background: linear-gradient(155deg, rgba(var(--bank-rgb), 0.11) 0%, rgba(255, 255, 255, 0.94) 58%);
+            border: 1px solid rgba(var(--bank-rgb), 0.28);
+            border-top: 4px solid var(--bank-color);
+            box-shadow: 0 10px 28px -12px rgba(var(--bank-rgb), 0.22);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .dark .mab-themed-card {
+            background: linear-gradient(155deg, rgba(var(--bank-rgb), 0.20) 0%, rgba(var(--bank-rgb), 0.06) 42%, rgba(18, 10, 30, 0.90) 100%);
+            border: 1px solid rgba(var(--bank-rgb), 0.36);
+            border-top: 4px solid var(--bank-color);
+            box-shadow: 0 12px 30px -12px rgba(var(--bank-rgb), 0.32);
+        }
+        .mab-themed-card:hover {
+            border-color: rgba(var(--bank-rgb), 0.65);
+            box-shadow: 0 16px 34px -10px rgba(var(--bank-rgb), 0.42);
+        }
+        .mab-bank-meta-strip {
+            background: rgba(var(--bank-rgb), 0.07);
+            border: 1px solid rgba(var(--bank-rgb), 0.22);
+        }
+        .dark .mab-bank-meta-strip {
+            background: rgba(var(--bank-rgb), 0.12);
+            border: 1px solid rgba(var(--bank-rgb), 0.28);
+        }
+        .mab-bank-pill {
+            background: rgba(var(--bank-rgb), 0.16);
+            color: var(--bank-color);
+        }
+        .dark .mab-bank-pill {
+            background: rgba(var(--bank-rgb), 0.25);
+            color: #ffffff;
+            border: 1px solid rgba(var(--bank-rgb), 0.45);
+        }
+        .mab-bank-headline {
+            background: rgba(var(--bank-rgb), 0.10);
+            border: 1px solid rgba(var(--bank-rgb), 0.30);
+        }
+        .dark .mab-bank-headline {
+            background: rgba(var(--bank-rgb), 0.16);
+            border: 1px solid rgba(var(--bank-rgb), 0.38);
+        }
+        .mab-bank-text {
+            color: var(--bank-color);
+        }
+        .dark .mab-bank-text {
+            color: color-mix(in srgb, var(--bank-color) 48%, #ffffff 52%);
+        }
+
         /* Sidebar Hover Expansion Styles (Matching BizPerform Portal) */
         #sidebar {
             width: 5.5rem !important;

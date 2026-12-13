@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v212'; // Structure Smart Calculator layout cleanly inside Manage MAB cards
+const CACHE_NAME = 'biz-report-v213'; // Apply per-bank brand theme colors to Manage MAB account cards
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
