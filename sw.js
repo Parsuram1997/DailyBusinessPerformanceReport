@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v204'; // Make all Manage MAB navigation tabs equal full width
+const CACHE_NAME = 'biz-report-v205'; // Remove filter/info bar from Manage MAB Account Cards tab
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

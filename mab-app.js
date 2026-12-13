@@ -1279,10 +1279,9 @@ window.selectMabMonth = (monthStr) => {
     renderAll();
 };
 
-window.openAccountCardTab = (accountId = 'ALL') => {
-    state.overviewAccountFilter = accountId || 'ALL';
-    const sel = document.getElementById('mab-overview-account-filter');
-    if (sel) sel.value = state.overviewAccountFilter;
+window.openAccountCardTab = () => {
+    state.overviewAccountFilter = 'ALL';
+    state.overviewStatusFilter = 'ALL';
     switchMabTab('accounts');
 };
 
@@ -1339,15 +1338,6 @@ function initEvents() {
 
     document.querySelectorAll('.mab-tab-btn').forEach(btn => {
         btn.addEventListener('click', () => switchMabTab(btn.dataset.mabTab));
-    });
-
-    document.getElementById('mab-overview-account-filter')?.addEventListener('change', e => {
-        state.overviewAccountFilter = e.target.value;
-        renderAll();
-    });
-    document.getElementById('mab-overview-status-filter')?.addEventListener('change', e => {
-        state.overviewStatusFilter = e.target.value;
-        renderAll();
     });
 
     document.getElementById('mab-history-account')?.addEventListener('change', e => {

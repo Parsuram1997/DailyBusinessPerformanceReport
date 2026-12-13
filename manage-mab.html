@@ -464,25 +464,6 @@
 
             <!-- TAB 2: INDIVIDUAL BANK ACCOUNT CARDS & SMART CALCULATOR -->
             <section id="mab-panel-accounts" class="hidden space-y-5">
-                <!-- Filter Bar -->
-                <div class="glass-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <select id="mab-overview-account-filter" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white focus:ring-primary">
-                            <option value="ALL">All Bank Accounts</option>
-                        </select>
-                        <select id="mab-overview-status-filter" class="rounded-xl border border-primary/20 bg-white dark:bg-[#1f1330] text-xs font-bold px-3 py-2 text-slate-800 dark:text-white focus:ring-primary">
-                            <option value="ALL">All Statuses</option>
-                            <option value="ACHIEVED">MAB Achieved</option>
-                            <option value="AT_RISK">MAB at Risk</option>
-                            <option value="NOT_ACHIEVED">MAB Not Achieved</option>
-                        </select>
-                    </div>
-                    <div id="mab-month-summary-pill" class="text-[11px] font-bold text-slate-500 dark:text-slate-300 flex items-center gap-2">
-                        <span class="material-symbols-outlined text-sm text-primary">info</span>
-                        <span>Actual MAB = Sum of Daily Closing Balances ÷ Full Calendar Days (missing days = ₹0)</span>
-                    </div>
-                </div>
-
                 <!-- Individual Bank Account Cards Grid -->
                 <div id="mab-account-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
             </section>
