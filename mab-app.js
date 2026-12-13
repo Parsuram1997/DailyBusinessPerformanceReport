@@ -806,16 +806,18 @@ function renderCalendarTab(calculated) {
 
     const cellsHtml = [];
     for (let i = 0; i < firstWeekday; i++) {
-        cellsHtml.push(`<div class="rounded-xl bg-slate-100/40 dark:bg-white/[0.02] min-h-[76px] sm:min-h-[86px]"></div>`);
+        cellsHtml.push(`<div class="rounded-[4px] aspect-square bg-slate-100/40 dark:bg-white/[0.02]"></div>`);
     }
 
     metrics.dailyGrid.forEach(cell => {
         let cellTone = 'bg-slate-50 dark:bg-white/[0.03] border-primary/10 text-slate-500';
         let dotTone = 'bg-slate-400';
-        let balLabel = cell.isFuture ? 'Upcoming' : 'Missing ₹0';
+        let balDesktop = cell.isFuture ? 'Upcoming' : 'Missing ₹0';
+        let balMobile = cell.isFuture ? '—' : '₹0';
 
         if (cell.hasEntry) {
-            balLabel = formatINR(cell.closingBalance);
+            balDesktop = formatINR(cell.closingBalance);
+            balMobile = balDesktop;
             if (cell.closingBalance >= metrics.requiredMab) {
                 cellTone = 'bg-emerald-500/12 border-emerald-500/35 text-emerald-700 dark:text-emerald-300';
                 dotTone = 'bg-emerald-500';
@@ -830,14 +832,15 @@ function renderCalendarTab(calculated) {
 
         const todayRing = cell.isToday ? 'ring-2 ring-primary ring-offset-1 dark:ring-offset-[#140c20]' : '';
         cellsHtml.push(`
-            <button type="button" onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${escapeHtml(cell.date)}')" class="rounded-xl border p-1.5 sm:p-2 min-h-[76px] sm:min-h-[86px] flex flex-col justify-between text-left hover:scale-[1.02] hover:border-primary transition-all ${cellTone} ${todayRing}">
+            <button type="button" onclick="window.openMabBalanceModal('${escapeHtml(account.id)}', '${escapeHtml(cell.date)}')" class="rounded-[4px] aspect-square border p-1 sm:p-2 flex flex-col justify-between text-left hover:scale-[1.02] hover:border-primary transition-all overflow-hidden ${cellTone} ${todayRing}">
                 <div class="flex items-center justify-between w-full">
-                    <span class="text-xs font-black">${cell.day}</span>
-                    <span class="size-2 rounded-full ${dotTone}"></span>
+                    <span class="text-[11px] sm:text-xs font-black leading-none">${cell.day}</span>
+                    <span class="size-1.5 sm:size-2 rounded-full shrink-0 ${dotTone}"></span>
                 </div>
-                <div class="w-full">
-                    <p class="text-[10px] sm:text-xs font-black font-mono truncate">${escapeHtml(balLabel)}</p>
-                    ${cell.entry?.remarks ? `<p class="text-[9px] opacity-75 truncate">${escapeHtml(cell.entry.remarks)}</p>` : ''}
+                <div class="w-full min-w-0">
+                    <p class="sm:hidden text-[9px] font-black font-mono truncate leading-tight">${escapeHtml(balMobile)}</p>
+                    <p class="hidden sm:block text-xs font-black font-mono truncate leading-tight">${escapeHtml(balDesktop)}</p>
+                    ${cell.entry?.remarks ? `<p class="hidden sm:block text-[9px] opacity-75 truncate">${escapeHtml(cell.entry.remarks)}</p>` : ''}
                 </div>
             </button>
         `);

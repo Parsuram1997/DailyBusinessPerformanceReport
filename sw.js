@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v213'; // Apply per-bank brand theme colors to Manage MAB account cards
+const CACHE_NAME = 'biz-report-v214'; // Make MAB Calendar cells true squares across all orientations
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
