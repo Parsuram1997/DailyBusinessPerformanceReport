@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v266'; // Add User/Role column and attribution to Daily Transactions table
+const CACHE_NAME = 'biz-report-v267'; // Show Auto System badge below Gold Sip in Daily Txn table
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
