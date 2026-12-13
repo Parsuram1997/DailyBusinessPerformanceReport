@@ -2551,15 +2551,15 @@ async function initAddEntry() {
                     const hasSaved = existing && existing.closingBalance !== undefined && existing.closingBalance !== null;
                     const valStr = hasSaved ? String(existing.closingBalance) : '';
                     const badgeHtml = hasSaved
-                        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 border border-emerald-500/20">Saved</span>`
-                        : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/20">Pending</span>`;
+                        ? `<span class="shrink-0 whitespace-nowrap text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 border border-emerald-500/20">Saved</span>`
+                        : `<span class="shrink-0 whitespace-nowrap text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/20">Pending</span>`;
 
                     return `
-                        <div class="p-3 rounded-2xl border border-primary/15 bg-slate-50/80 dark:bg-slate-800/50 hover:border-primary/35 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="p-2.5 sm:p-3 rounded-2xl border border-primary/15 bg-slate-50/80 dark:bg-slate-800/50 hover:border-primary/35 transition-all flex items-center justify-between gap-2.5">
                             <div class="flex items-center gap-2.5 min-w-0 flex-1">
                                 ${renderBankLogoHtml(acc.bankId || acc.bankName, 'size-9', 'rounded-xl')}
                                 <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                    <div class="flex items-center gap-1.5 flex-nowrap min-w-0">
                                         <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">${escapeMabHtml(acc.bankName || 'Bank')}</span>
                                         ${badgeHtml}
                                     </div>
@@ -2568,8 +2568,8 @@ async function initAddEntry() {
                                     </p>
                                 </div>
                             </div>
-                            <div class="relative w-full sm:w-40 shrink-0">
-                                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold pointer-events-none select-none">₹</span>
+                            <div class="relative w-28 sm:w-32 shrink-0">
+                                <span class="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold pointer-events-none select-none">₹</span>
                                 <input
                                     type="number"
                                     step="any"
@@ -2578,7 +2578,7 @@ async function initAddEntry() {
                                     data-mab-idx="${idx}"
                                     value="${escapeMabHtml(valStr)}"
                                     placeholder="0.00"
-                                    class="mab-closing-acc-input w-full pl-6 pr-3 py-2 rounded-xl text-sm font-bold text-right border border-primary/25 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/25 focus:border-primary outline-none transition-all"
+                                    class="mab-closing-acc-input w-full pl-5 pr-2.5 py-1.5 rounded-xl text-sm font-bold text-right border border-primary/25 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-primary/25 focus:border-primary outline-none transition-all"
                                 />
                             </div>
                         </div>
@@ -2598,23 +2598,23 @@ async function initAddEntry() {
 
             const otherRowHtml = `
                 <div class="pt-1.5 mt-1.5 border-t border-primary/15">
-                    <div class="p-3 rounded-2xl border border-indigo-400/25 bg-indigo-500/5 hover:border-indigo-400/45 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="p-2.5 sm:p-3 rounded-2xl border border-indigo-400/25 bg-indigo-500/5 hover:border-indigo-400/45 transition-all flex items-center justify-between gap-2.5">
                         <div class="flex items-center gap-2.5 min-w-0 flex-1">
                             <div class="size-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center shrink-0 shadow-sm">
                                 <span class="material-symbols-outlined text-lg">account_balance_wallet</span>
                             </div>
                             <div class="min-w-0 flex-1">
-                                <div class="flex items-center gap-1.5 flex-wrap">
+                                <div class="flex items-center gap-1.5 flex-nowrap min-w-0">
                                     <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate">Other Account</span>
-                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-400 border border-indigo-400/25">Sum Only</span>
+                                    <span class="shrink-0 whitespace-nowrap text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-400 border border-indigo-400/25">Sum Only</span>
                                 </div>
                                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                    Other balance for online(parsu) sum (not saved in Manage MAB)
+                                    Extra balance for online(parsu) sum
                                 </p>
                             </div>
                         </div>
-                        <div class="relative w-full sm:w-40 shrink-0">
-                            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold pointer-events-none select-none">₹</span>
+                        <div class="relative w-28 sm:w-32 shrink-0">
+                            <span class="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold pointer-events-none select-none">₹</span>
                             <input
                                 type="number"
                                 step="any"
@@ -2622,7 +2622,7 @@ async function initAddEntry() {
                                 id="mab-closing-other-account-input"
                                 value="${escapeMabHtml(otherSavedVal)}"
                                 placeholder="0.00"
-                                class="w-full pl-6 pr-3 py-2 rounded-xl text-sm font-bold text-right border border-indigo-400/30 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-indigo-400/25 focus:border-indigo-400 outline-none transition-all"
+                                class="w-full pl-5 pr-2.5 py-1.5 rounded-xl text-sm font-bold text-right border border-indigo-400/30 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-indigo-400/25 focus:border-indigo-400 outline-none transition-all"
                             />
                         </div>
                     </div>
