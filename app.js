@@ -27,7 +27,7 @@ import {
     openVillageModal,
     initVillageMasterSettings,
     escapeHtml as escapeVillageHtml
-} from './village-master.js';
+} from './village-master.js?v=229';
 
 // Global Dashboard State for Real-Time listeners and Charts
 window.db = db;
@@ -9645,12 +9645,6 @@ if (submitBtn) {
             txnPendingCustomerSelect.classList.add('hidden');
             if (txnNote && txnType.value !== 'CREDIT_GIVEN') txnNote.classList.remove('hidden');
         }
-        if (txnCreditCustomerSelect && txnType.value !== 'CREDIT_GIVEN') {
-            txnCreditCustomerSelect.value = '';
-            txnCreditCustomerSelect.classList.add('hidden');
-            if (txnNote && txnType.value !== 'PENDING_ADD') txnNote.classList.remove('hidden');
-        }
-
         if (isChargesOnly || isSimplified || isAmountOnly || isNoteAndAmount || isCredit || isDamagedRecovery || isCapital || isPending || isCashMovement || isEmiLinked) {
             conditionalContainer.classList.add('hidden');
             if (amountFieldContainer) {

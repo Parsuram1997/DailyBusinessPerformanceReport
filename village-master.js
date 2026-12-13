@@ -704,6 +704,8 @@ if (typeof window !== 'undefined') {
     };
 }
 
+let _vmSettingsInitialized = false;
+
 /**
  * Initializes the "Village Master Management" section inside App Settings (`settings-code.html`).
  * Admin can add, edit, deactivate/activate, merge duplicates, and fix historical spellings.
@@ -711,6 +713,8 @@ if (typeof window !== 'undefined') {
 export async function initVillageMasterSettings() {
     const root = document.getElementById('village-master-settings-section');
     if (!root) return;
+    if (_vmSettingsInitialized) return;
+    _vmSettingsInitialized = true;
 
     const isAdmin = isCurrentUserAdmin();
     const tableBody = document.getElementById('vm-settings-table-body');
@@ -720,6 +724,16 @@ export async function initVillageMasterSettings() {
     const statActive = document.getElementById('vm-stat-active');
     const statInactive = document.getElementById('vm-stat-inactive');
     const statTxns = document.getElementById('vm-stat-txns');
+
+    // Guard against browser password-manager autofill injecting login username into search box
+    const clearAutofilledSearch = () => {
+        if (searchInput && document.activeElement !== searchInput && searchInput.value) {
+            searchInput.value = '';
+            return true;
+        }
+        return false;
+    };
+    clearAutofilledSearch();
 
     const btnAdd = document.getElementById('vm-btn-add');
     const btnMerge = document.getElementById('vm-btn-merge');
@@ -1119,7 +1133,23 @@ export async function initVillageMasterSettings() {
     if (statusFilter) statusFilter.onchange = renderTable;
 
     subscribeVillages(() => renderTable());
-    await Promise.all([loadVillages(true), loadAllTxnsForStats()]);
-    renderTable();
+
+    try {
+        await loadVillages(true);
+        if (clearAutofilledSearch()) renderTable();
+        else renderTable();
+    } catch (err) {
+        if (tableBody) {
+            tableBody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-xs text-rose-500 font-semibold">Failed to load villages: ${escapeHtml(err?.message || 'Unknown error')}</td></tr>`;
+        }
+    }
+
+    // Load transaction counts in background so villages list renders immediately
+    loadAllTxnsForStats().then(() => renderTable()).catch(() => {});
+
+    // Re-check for late Chrome autofill injection right after page load
+    setTimeout(() => {
+        if (clearAutofilledSearch()) renderTable();
+    }, 300);
 }
 
