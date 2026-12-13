@@ -467,16 +467,16 @@
                 </div>
             </div>
         </header>
-        <div class="flex-1 overflow-y-auto p-3 md:p-8 space-y-4 md:space-y-6 pb-20 md:pb-6">
+        <div class="flex-1 overflow-y-auto p-3 md:p-5 space-y-3 md:space-y-3.5 pb-20 md:pb-6">
 
             <!-- ═════════════════ FINANCIAL ANALYTICS DASHBOARD ═════════════════ -->
 
             <!-- Section 1: Core Financial Performance (Hero KPIs) -->
-            <div class="space-y-3">
+            <div class="space-y-1.5">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2">
-                        <span class="size-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <h3 class="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                        <span class="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <h3 class="text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
                             Key Financial Performance
                         </h3>
                     </div>
@@ -485,21 +485,21 @@
                     </span>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-2.5">
                     <!-- Total Net Profit Card -->
-                    <div class="fintech-card accent-emerald p-4 md:p-5 group">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-1.5">
-                                <span class="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                <h4 class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Net Profit</h4>
+                    <div class="fintech-card accent-emerald p-2.5 md:p-3 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="size-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                                <h4 class="text-[9px] md:text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Total Net Profit</h4>
                             </div>
-                            <div class="fintech-icon-chip bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/20">
-                                <span class="material-symbols-outlined text-xl">trending_up</span>
+                            <div class="fintech-icon-chip !w-7 !h-7 !rounded-lg bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                                <span class="material-symbols-outlined text-base">trending_up</span>
                             </div>
                         </div>
-                        <p id="summary-total-profit" class="fintech-val text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-2 mb-1">₹0</p>
+                        <p id="summary-total-profit" class="fintech-val text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1 mb-0.5">₹0</p>
                         <span id="summary-net-profit" class="hidden">₹0</span>
-                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        <div class="flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">
                             <span class="material-symbols-outlined text-xs">savings</span>
                             <span>Net Business Profit</span>
                         </div>
@@ -507,18 +507,18 @@
                     </div>
 
                     <!-- Total Income Card -->
-                    <div class="fintech-card accent-indigo p-4 md:p-5 group">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-1.5">
-                                <span class="size-1.5 rounded-full bg-indigo-500"></span>
-                                <h4 class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Income</h4>
+                    <div class="fintech-card accent-indigo p-2.5 md:p-3 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="size-1.5 rounded-full bg-indigo-500 shrink-0"></span>
+                                <h4 class="text-[9px] md:text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Total Income</h4>
                             </div>
-                            <div class="fintech-icon-chip bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400 border border-indigo-500/20">
-                                <span class="material-symbols-outlined text-xl">payments</span>
+                            <div class="fintech-icon-chip !w-7 !h-7 !rounded-lg bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400 border border-indigo-500/20 shrink-0">
+                                <span class="material-symbols-outlined text-base">payments</span>
                             </div>
                         </div>
-                        <p id="summary-total-income" class="fintech-val text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-2 mb-1">₹0</p>
-                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                        <p id="summary-total-income" class="fintech-val text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1 mb-0.5">₹0</p>
+                        <div class="flex items-center gap-1 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 truncate">
                             <span class="material-symbols-outlined text-xs">account_balance_wallet</span>
                             <span>Total Gross Inflow</span>
                         </div>
@@ -526,37 +526,37 @@
                     </div>
 
                     <!-- Total Expense Card -->
-                    <div class="fintech-card accent-rose p-4 md:p-5 group">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-1.5">
-                                <span class="size-1.5 rounded-full bg-rose-500"></span>
-                                <h4 class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Expense</h4>
+                    <div class="fintech-card accent-rose p-2.5 md:p-3 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="size-1.5 rounded-full bg-rose-500 shrink-0"></span>
+                                <h4 class="text-[9px] md:text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Total Expense</h4>
                             </div>
-                            <div class="fintech-icon-chip bg-rose-500/10 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400 border border-rose-500/20">
-                                <span class="material-symbols-outlined text-xl">receipt_long</span>
+                            <div class="fintech-icon-chip !w-7 !h-7 !rounded-lg bg-rose-500/10 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400 border border-rose-500/20 shrink-0">
+                                <span class="material-symbols-outlined text-base">receipt_long</span>
                             </div>
                         </div>
-                        <p id="summary-total-expense" class="fintech-val text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-2 mb-1">₹0</p>
-                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                        <p id="summary-total-expense" class="fintech-val text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1 mb-0.5">₹0</p>
+                        <div class="flex items-center gap-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400 truncate">
                             <span class="material-symbols-outlined text-xs">shopping_cart</span>
-                            <span>Total Outflow & Costs</span>
+                            <span>Total Outflow &amp; Costs</span>
                         </div>
                         <div class="fintech-ambient bg-rose-500"></div>
                     </div>
 
                     <!-- Return on Investment (ROI) Card -->
-                    <div class="fintech-card accent-purple p-4 md:p-5 group">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-1.5">
-                                <span class="size-1.5 rounded-full bg-purple-500"></span>
-                                <h4 class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Return on Invest (ROI)</h4>
+                    <div class="fintech-card accent-purple p-2.5 md:p-3 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="size-1.5 rounded-full bg-purple-500 shrink-0"></span>
+                                <h4 class="text-[9px] md:text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Return on Invest (ROI)</h4>
                             </div>
-                            <div class="fintech-icon-chip bg-purple-500/10 text-purple-600 dark:bg-purple-500/20 dark:text-purple-400 border border-purple-500/20">
-                                <span class="material-symbols-outlined text-xl">percent</span>
+                            <div class="fintech-icon-chip !w-7 !h-7 !rounded-lg bg-purple-500/10 text-purple-600 dark:bg-purple-500/20 dark:text-purple-400 border border-purple-500/20 shrink-0">
+                                <span class="material-symbols-outlined text-base">percent</span>
                             </div>
                         </div>
-                        <p id="summary-roi" class="fintech-val text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-2 mb-1">0%</p>
-                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
+                        <p id="summary-roi" class="fintech-val text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1 mb-0.5">0%</p>
+                        <div class="flex items-center gap-1 text-[10px] font-semibold text-purple-600 dark:text-purple-400 truncate">
                             <span class="material-symbols-outlined text-xs">account_balance</span>
                             <span>Profitability Efficiency</span>
                         </div>
@@ -566,30 +566,30 @@
             </div>
 
             <!-- Section 2: Daily Operations & Velocity -->
-            <div class="space-y-3 pt-2">
+            <div class="space-y-1.5">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2">
-                        <span class="size-2 rounded-full bg-cyan-500"></span>
-                        <h3 class="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                            Daily Operations & Velocity
+                        <span class="size-1.5 rounded-full bg-cyan-500"></span>
+                        <h3 class="text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            Daily Operations &amp; Velocity
                         </h3>
                     </div>
                     <span class="text-[10px] font-bold text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded-full">
-                        Run-rates & Pace
+                        Run-rates &amp; Pace
                     </span>
                 </div>
 
-                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-2.5">
                     <!-- Avg Daily Profit -->
-                    <div class="fintech-card accent-cyan p-3.5 md:p-4 group">
-                        <div class="flex items-center justify-between">
-                            <h4 class="text-[9px] md:text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">Avg Daily Profit</h4>
-                            <div class="fintech-icon-chip bg-cyan-500/10 text-cyan-600 dark:bg-cyan-500/20 dark:text-cyan-400 border border-cyan-500/20 w-8 h-8 rounded-lg">
-                                <span class="material-symbols-outlined text-lg">query_stats</span>
+                    <div class="fintech-card accent-cyan p-2.5 md:p-3 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1">
+                            <h4 class="text-[9px] md:text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Avg Daily Profit</h4>
+                            <div class="fintech-icon-chip bg-cyan-500/10 text-cyan-600 dark:bg-cyan-500/20 dark:text-cyan-400 border border-cyan-500/20 !w-6 !h-6 !rounded-md shrink-0">
+                                <span class="material-symbols-outlined text-sm">query_stats</span>
                             </div>
                         </div>
-                        <p id="summary-avg-profit" class="fintech-val text-lg sm:text-2xl font-black text-slate-900 dark:text-white mt-1.5 mb-0.5">₹0</p>
-                        <div class="text-[10px] font-semibold text-cyan-600 dark:text-cyan-400 flex items-center gap-1">
+                        <p id="summary-avg-profit" class="fintech-val text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1 mb-0">₹0</p>
+                        <div class="text-[10px] font-semibold text-cyan-600 dark:text-cyan-400 flex items-center gap-1 truncate">
                             <span class="material-symbols-outlined text-xs">trending_up</span>
                             <span>Net Run-Rate / Day</span>
                         </div>
@@ -597,15 +597,15 @@
                     </div>
 
                     <!-- Avg Daily Income -->
-                    <div class="fintech-card accent-teal p-3.5 md:p-4 group">
-                        <div class="flex items-center justify-between">
-                            <h4 class="text-[9px] md:text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">Avg Daily Income</h4>
-                            <div class="fintech-icon-chip bg-teal-500/10 text-teal-600 dark:bg-teal-500/20 dark:text-teal-400 border border-teal-500/20 w-8 h-8 rounded-lg">
-                                <span class="material-symbols-outlined text-lg">payments</span>
+                    <div class="fintech-card accent-teal p-2.5 md:p-3 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1">
+                            <h4 class="text-[9px] md:text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Avg Daily Income</h4>
+                            <div class="fintech-icon-chip bg-teal-500/10 text-teal-600 dark:bg-teal-500/20 dark:text-teal-400 border border-teal-500/20 !w-6 !h-6 !rounded-md shrink-0">
+                                <span class="material-symbols-outlined text-sm">payments</span>
                             </div>
                         </div>
-                        <p id="summary-avg-income" class="fintech-val text-lg sm:text-2xl font-black text-slate-900 dark:text-white mt-1.5 mb-0.5">₹0</p>
-                        <div class="text-[10px] font-semibold text-teal-600 dark:text-teal-400 flex items-center gap-1">
+                        <p id="summary-avg-income" class="fintech-val text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1 mb-0">₹0</p>
+                        <div class="text-[10px] font-semibold text-teal-600 dark:text-teal-400 flex items-center gap-1 truncate">
                             <span class="material-symbols-outlined text-xs">arrow_upward</span>
                             <span>Avg Inflow / Day</span>
                         </div>
@@ -613,15 +613,15 @@
                     </div>
 
                     <!-- Avg Daily Expense -->
-                    <div class="fintech-card accent-amber p-3.5 md:p-4 group">
-                        <div class="flex items-center justify-between">
-                            <h4 class="text-[9px] md:text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">Avg Daily Expense</h4>
-                            <div class="fintech-icon-chip bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 border border-amber-500/20 w-8 h-8 rounded-lg">
-                                <span class="material-symbols-outlined text-lg">shopping_cart</span>
+                    <div class="fintech-card accent-amber p-2.5 md:p-3 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1">
+                            <h4 class="text-[9px] md:text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Avg Daily Expense</h4>
+                            <div class="fintech-icon-chip bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 border border-amber-500/20 !w-6 !h-6 !rounded-md shrink-0">
+                                <span class="material-symbols-outlined text-sm">shopping_cart</span>
                             </div>
                         </div>
-                        <p id="summary-avg-expense" class="fintech-val text-lg sm:text-2xl font-black text-slate-900 dark:text-white mt-1.5 mb-0.5">₹0</p>
-                        <div class="text-[10px] font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                        <p id="summary-avg-expense" class="fintech-val text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1 mb-0">₹0</p>
+                        <div class="text-[10px] font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1 truncate">
                             <span class="material-symbols-outlined text-xs">arrow_downward</span>
                             <span>Avg Spend / Day</span>
                         </div>
@@ -629,15 +629,15 @@
                     </div>
 
                     <!-- Growth Rate (MoM) -->
-                    <div class="fintech-card accent-blue p-3.5 md:p-4 group">
-                        <div class="flex items-center justify-between">
-                            <h4 class="text-[9px] md:text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">Growth Rate (MoM)</h4>
-                            <div class="fintech-icon-chip bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 border border-blue-500/20 w-8 h-8 rounded-lg">
-                                <span class="material-symbols-outlined text-lg">show_chart</span>
+                    <div class="fintech-card accent-blue p-2.5 md:p-3 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1">
+                            <h4 class="text-[9px] md:text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Growth Rate (MoM)</h4>
+                            <div class="fintech-icon-chip bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 border border-blue-500/20 !w-6 !h-6 !rounded-md shrink-0">
+                                <span class="material-symbols-outlined text-sm">show_chart</span>
                             </div>
                         </div>
-                        <p id="summary-growth-rate" class="fintech-val text-lg sm:text-2xl font-black text-slate-900 dark:text-white mt-1.5 mb-0.5">0%</p>
-                        <div class="text-[10px] font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                        <p id="summary-growth-rate" class="fintech-val text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1 mb-0">0%</p>
+                        <div class="text-[10px] font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 truncate">
                             <span class="material-symbols-outlined text-xs">monitoring</span>
                             <span>Month-over-Month Pace</span>
                         </div>
@@ -647,95 +647,95 @@
             </div>
 
             <!-- Section 3: Capital Management & Milestones -->
-            <div class="space-y-3 pt-2">
+            <div class="space-y-1.5">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2">
-                        <span class="size-2 rounded-full bg-violet-500"></span>
-                        <h3 class="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                            Capital & Peak Records
+                        <span class="size-1.5 rounded-full bg-violet-500"></span>
+                        <h3 class="text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            Capital &amp; Peak Records
                         </h3>
                     </div>
                     <span class="text-[10px] font-bold text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded-full">
-                        Liquidity & Milestones
+                        Liquidity &amp; Milestones
                     </span>
                 </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 md:gap-2.5">
                     <!-- Total Capital -->
-                    <div class="fintech-card accent-violet p-3 md:p-3.5 group">
-                        <div class="flex items-center justify-between">
+                    <div class="fintech-card accent-violet p-2.5 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1">
                             <h4 class="text-[9px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Total Capital</h4>
-                            <div class="fintech-icon-chip bg-violet-500/10 text-violet-600 dark:bg-violet-500/20 dark:text-violet-400 border border-violet-500/20 w-7 h-7 rounded-lg">
-                                <span class="material-symbols-outlined text-sm">account_balance</span>
+                            <div class="fintech-icon-chip bg-violet-500/10 text-violet-600 dark:bg-violet-500/20 dark:text-violet-400 border border-violet-500/20 !w-6 !h-6 !rounded-md shrink-0">
+                                <span class="material-symbols-outlined text-xs">account_balance</span>
                             </div>
                         </div>
-                        <p id="summary-total-capital" class="fintech-val text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1">₹0</p>
-                        <span class="text-[9px] font-semibold text-violet-600 dark:text-violet-400 block mt-0.5">Capital Base</span>
+                        <p id="summary-total-capital" class="fintech-val text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">₹0</p>
+                        <span class="text-[9px] font-semibold text-violet-600 dark:text-violet-400 block">Capital Base</span>
                         <div class="fintech-ambient bg-violet-500"></div>
                     </div>
 
                     <!-- Period Capital Add -->
-                    <div class="fintech-card accent-indigo p-3 md:p-3.5 group">
-                        <div class="flex items-center justify-between">
+                    <div class="fintech-card accent-indigo p-2.5 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1">
                             <h4 class="text-[9px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Capital Added</h4>
-                            <div class="fintech-icon-chip bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400 border border-indigo-500/20 w-7 h-7 rounded-lg">
-                                <span class="material-symbols-outlined text-sm">add_card</span>
+                            <div class="fintech-icon-chip bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400 border border-indigo-500/20 !w-6 !h-6 !rounded-md shrink-0">
+                                <span class="material-symbols-outlined text-xs">add_card</span>
                             </div>
                         </div>
-                        <p id="summary-period-capital" class="fintech-val text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1">₹0</p>
-                        <span class="text-[9px] font-semibold text-indigo-600 dark:text-indigo-400 block mt-0.5">Period Added</span>
+                        <p id="summary-period-capital" class="fintech-val text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">₹0</p>
+                        <span class="text-[9px] font-semibold text-indigo-600 dark:text-indigo-400 block">Period Added</span>
                         <div class="fintech-ambient bg-indigo-500"></div>
                     </div>
 
                     <!-- Total Withdrawals -->
-                    <div class="fintech-card accent-orange p-3 md:p-3.5 group">
-                        <div class="flex items-center justify-between">
+                    <div class="fintech-card accent-orange p-2.5 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1">
                             <h4 class="text-[9px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Total Withdrawn</h4>
-                            <div class="fintech-icon-chip bg-orange-500/10 text-orange-600 dark:bg-orange-500/20 dark:text-orange-400 border border-orange-500/20 w-7 h-7 rounded-lg">
-                                <span class="material-symbols-outlined text-sm">wallet</span>
+                            <div class="fintech-icon-chip bg-orange-500/10 text-orange-600 dark:bg-orange-500/20 dark:text-orange-400 border border-orange-500/20 !w-6 !h-6 !rounded-md shrink-0">
+                                <span class="material-symbols-outlined text-xs">wallet</span>
                             </div>
                         </div>
-                        <p id="summary-total-withdrawal" class="fintech-val text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1">₹0</p>
-                        <span class="text-[9px] font-semibold text-orange-600 dark:text-orange-400 block mt-0.5">Drawings</span>
+                        <p id="summary-total-withdrawal" class="fintech-val text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">₹0</p>
+                        <span class="text-[9px] font-semibold text-orange-600 dark:text-orange-400 block">Drawings</span>
                         <div class="fintech-ambient bg-orange-500"></div>
                     </div>
 
                     <!-- Entries Analyzed -->
-                    <div class="fintech-card accent-slate p-3 md:p-3.5 group">
-                        <div class="flex items-center justify-between">
+                    <div class="fintech-card accent-slate p-2.5 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1">
                             <h4 class="text-[9px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Entries</h4>
-                            <div class="fintech-icon-chip bg-slate-500/10 text-slate-600 dark:bg-slate-500/20 dark:text-slate-400 border border-slate-500/20 w-7 h-7 rounded-lg">
-                                <span class="material-symbols-outlined text-sm">list_alt</span>
+                            <div class="fintech-icon-chip bg-slate-500/10 text-slate-600 dark:bg-slate-500/20 dark:text-slate-400 border border-slate-500/20 !w-6 !h-6 !rounded-md shrink-0">
+                                <span class="material-symbols-outlined text-xs">list_alt</span>
                             </div>
                         </div>
-                        <p id="summary-entries-count" class="fintech-val text-base sm:text-lg font-black text-slate-900 dark:text-white mt-1">0</p>
-                        <span class="text-[9px] font-semibold text-slate-500 dark:text-slate-400 block mt-0.5">Days Logged</span>
+                        <p id="summary-entries-count" class="fintech-val text-sm sm:text-base font-black text-slate-900 dark:text-white mt-0.5">0</p>
+                        <span class="text-[9px] font-semibold text-slate-500 dark:text-slate-400 block">Days Logged</span>
                         <div class="fintech-ambient bg-slate-500"></div>
                     </div>
 
                     <!-- Peak Income Day -->
-                    <div class="fintech-card accent-pink p-3 md:p-3.5 group">
-                        <div class="flex items-center justify-between">
+                    <div class="fintech-card accent-pink p-2.5 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1">
                             <h4 class="text-[9px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Peak Day</h4>
-                            <div class="fintech-icon-chip bg-pink-500/10 text-pink-600 dark:bg-pink-500/20 dark:text-pink-400 border border-pink-500/20 w-7 h-7 rounded-lg">
-                                <span class="material-symbols-outlined text-sm">event_available</span>
+                            <div class="fintech-icon-chip bg-pink-500/10 text-pink-600 dark:bg-pink-500/20 dark:text-pink-400 border border-pink-500/20 !w-6 !h-6 !rounded-md shrink-0">
+                                <span class="material-symbols-outlined text-xs">event_available</span>
                             </div>
                         </div>
-                        <p id="summary-peak-day" class="fintech-val text-sm sm:text-base font-black text-slate-900 dark:text-white mt-1 truncate">N/A</p>
-                        <span class="text-[9px] font-semibold text-pink-600 dark:text-pink-400 block mt-0.5">Best Single Day</span>
+                        <p id="summary-peak-day" class="fintech-val text-xs sm:text-sm font-black text-slate-900 dark:text-white mt-0.5 truncate">N/A</p>
+                        <span class="text-[9px] font-semibold text-pink-600 dark:text-pink-400 block">Best Single Day</span>
                         <div class="fintech-ambient bg-pink-500"></div>
                     </div>
 
                     <!-- Peak Income Month & Year -->
-                    <div class="fintech-card accent-fuchsia p-3 md:p-3.5 group">
-                        <div class="flex items-center justify-between">
+                    <div class="fintech-card accent-fuchsia p-2.5 group !rounded-2xl">
+                        <div class="flex items-center justify-between gap-1">
                             <h4 class="text-[9px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Peak Period</h4>
-                            <div class="fintech-icon-chip bg-fuchsia-500/10 text-fuchsia-600 dark:bg-fuchsia-500/20 dark:text-fuchsia-400 border border-fuchsia-500/20 w-7 h-7 rounded-lg">
-                                <span class="material-symbols-outlined text-sm">calendar_month</span>
+                            <div class="fintech-icon-chip bg-fuchsia-500/10 text-fuchsia-600 dark:bg-fuchsia-500/20 dark:text-fuchsia-400 border border-fuchsia-500/20 !w-6 !h-6 !rounded-md shrink-0">
+                                <span class="material-symbols-outlined text-xs">calendar_month</span>
                             </div>
                         </div>
-                        <p id="summary-peak-month" class="fintech-val text-sm sm:text-base font-black text-slate-900 dark:text-white mt-1 truncate">N/A</p>
-                        <span class="text-[9px] font-semibold text-fuchsia-600 dark:text-fuchsia-400 block mt-0.5">Year: <span id="summary-peak-year">N/A</span></span>
+                        <p id="summary-peak-month" class="fintech-val text-xs sm:text-sm font-black text-slate-900 dark:text-white mt-0.5 truncate">N/A</p>
+                        <span class="text-[9px] font-semibold text-fuchsia-600 dark:text-fuchsia-400 block">Year: <span id="summary-peak-year">N/A</span></span>
                         <div class="fintech-ambient bg-fuchsia-500"></div>
                     </div>
                 </div>
