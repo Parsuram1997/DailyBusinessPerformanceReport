@@ -5154,7 +5154,7 @@ async function initCreditLedger() {
 
                         const custNameStr = cust.name || 'Unknown';
                         const initial = custNameStr.split(' ').map(n => n[0] || '').join('').toUpperCase().substring(0, 2);
-                        const phoneDisplay = cust.phone ? `<span class="font-mono text-sm font-bold text-slate-800 dark:text-slate-200">${safeEscape(cust.phone)}</span>` : `<span class="text-sm font-medium italic text-slate-400">Not Added</span>`;
+                        const phoneDisplay = cust.phone ? `<span class="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">${safeEscape(cust.phone)}</span>` : `<span class="text-xs font-medium italic text-slate-400">Not Added</span>`;
 
                         const tr = document.createElement('tr');
                         tr.className = "hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors cursor-pointer group border-b border-slate-100 dark:border-slate-800/50";
@@ -5164,30 +5164,33 @@ async function initCreditLedger() {
                         };
 
                         tr.innerHTML = `
-                            <td class="px-4 py-2.5 align-middle text-sm font-bold text-slate-500 w-14">${index + 1}</td>
-                            <td class="px-4 py-2.5 align-middle whitespace-nowrap">
-                                <div class="flex items-center gap-3">
-                                    <div class="size-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-black text-xs shadow-inner shrink-0">${initial}</div>
-                                    <span class="text-sm font-bold text-slate-800 dark:text-white group-hover:text-primary transition-colors">${safeEscape(custNameStr)}</span>
+                            <td class="px-2.5 py-1.5 align-middle text-xs font-bold text-slate-500 w-10">${index + 1}</td>
+                            <td class="px-2.5 py-1.5 align-middle whitespace-nowrap">
+                                <div class="flex items-center gap-2">
+                                    <div class="size-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-black text-[10px] shadow-inner shrink-0">${initial}</div>
+                                    <span class="text-xs font-bold text-slate-800 dark:text-white group-hover:text-primary transition-colors">${safeEscape(custNameStr)}</span>
                                 </div>
                             </td>
-                            <td class="px-4 py-2.5 align-middle whitespace-nowrap">${phoneDisplay}</td>
-                            <td class="px-4 py-2.5 align-middle text-sm font-bold text-right whitespace-nowrap ${custBal > 0 ? 'text-orange-600 dark:text-orange-400 font-black' : 'text-emerald-600 dark:text-emerald-400'}">${formatCurrency(custBal)}</td>
-                            <td class="px-4 py-2.5 align-middle text-sm font-semibold text-slate-700 dark:text-slate-300 text-right whitespace-nowrap">${formatCurrency(custPaid)}</td>
-                            <td class="px-4 py-2.5 align-middle text-sm font-black text-slate-800 dark:text-white text-right whitespace-nowrap">${formatCurrency(custTotal)}</td>
-                            <td class="px-4 py-2.5 align-middle text-center whitespace-nowrap">
-                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm ${statusClass}">${status}</span>
+                            <td class="px-2.5 py-1.5 align-middle whitespace-nowrap">${phoneDisplay}</td>
+                            <td class="px-2.5 py-1.5 align-middle text-xs font-bold text-right whitespace-nowrap ${custBal > 0 ? 'text-orange-600 dark:text-orange-400 font-black' : 'text-emerald-600 dark:text-emerald-400'}">${formatCurrency(custBal)}</td>
+                            <td class="px-2.5 py-1.5 align-middle text-xs font-semibold text-slate-700 dark:text-slate-300 text-right whitespace-nowrap">${formatCurrency(custPaid)}</td>
+                            <td class="px-2.5 py-1.5 align-middle text-xs font-black text-slate-800 dark:text-white text-right whitespace-nowrap">${formatCurrency(custTotal)}</td>
+                            <td class="px-2.5 py-1.5 align-middle text-center whitespace-nowrap">
+                                <span class="px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider shadow-sm ${statusClass}">${status}</span>
                             </td>
-                            <td class="px-4 py-2.5 align-middle text-right action-col ${actionColClass}">
+                            <td class="px-2.5 py-1.5 align-middle text-right action-col ${actionColClass}">
                                 <div class="flex gap-1 justify-end whitespace-nowrap items-center">
-                                    <button onclick="event.stopPropagation(); showCustomerDetails('${cust.id || cust.firebaseId}')" class="p-1.5 text-primary hover:bg-primary/10 rounded-xl transition-all" title="View Details">
-                                        <span class="material-symbols-outlined text-base">visibility</span>
+                                    <button onclick="event.stopPropagation(); showCustomerDetails('${cust.id || cust.firebaseId}')" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-primary bg-primary/10 hover:bg-primary hover:text-white border border-primary/20 rounded-md transition-all cursor-pointer" title="View Details">
+                                        <span class="material-symbols-outlined text-[13px]">visibility</span>
+                                        <span>View</span>
                                     </button>
-                                    <button onclick="event.stopPropagation(); openEditCustomerModal('${cust.id || cust.firebaseId}', '${safeEscape(custNameStr)}', '${safeEscape(cust.phone || '')}')" class="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-xl transition-all" title="Edit Contact">
-                                        <span class="material-symbols-outlined text-base">edit</span>
+                                    <button onclick="event.stopPropagation(); openEditCustomerModal('${cust.id || cust.firebaseId}', '${safeEscape(custNameStr)}', '${safeEscape(cust.phone || '')}')" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500 hover:text-white border border-blue-500/20 rounded-md transition-all cursor-pointer" title="Edit Contact">
+                                        <span class="material-symbols-outlined text-[13px]">edit</span>
+                                        <span>Edit</span>
                                     </button>
-                                    <button onclick="event.stopPropagation(); deleteLedgerCustomer('${cust.id || cust.firebaseId}', ${custBal})" class="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-xl transition-all" title="Delete Customer">
-                                        <span class="material-symbols-outlined text-base">delete</span>
+                                    <button onclick="event.stopPropagation(); deleteLedgerCustomer('${cust.id || cust.firebaseId}', ${custBal})" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-rose-500 bg-rose-500/10 hover:bg-rose-500 hover:text-white border border-rose-500/20 rounded-md transition-all cursor-pointer" title="Delete Customer">
+                                        <span class="material-symbols-outlined text-[13px]">delete</span>
+                                        <span>Delete</span>
                                     </button>
                                 </div>
                             </td>
@@ -5277,11 +5280,11 @@ async function initCreditLedger() {
                         const tr = document.createElement('tr');
                         tr.className = "hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors py-1.5 border-b border-slate-100 dark:border-slate-800/50";
                         tr.innerHTML = `
-                            <td class="px-4 py-2.5 align-middle text-sm font-bold text-slate-500 w-14">${index + 1}</td>
-                            <td class="px-4 py-2.5 align-middle text-sm font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">${formatStandardDate(cr.date)}</td>
-                            <td class="px-4 py-2.5 align-middle text-sm font-bold text-right text-orange-600 dark:text-orange-400 whitespace-nowrap">${creditAmt > 0 ? formatCurrency(creditAmt) : '-'}</td>
-                            <td class="px-4 py-2.5 align-middle text-sm font-bold text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">${paidAmt > 0 ? formatCurrency(paidAmt) : '-'}</td>
-                            <td class="px-4 py-2.5 align-middle text-sm text-slate-600 dark:text-slate-300 font-medium italic whitespace-nowrap">${safeEscape(cr.note || '')}</td>
+                            <td class="px-2.5 py-1.5 align-middle text-xs font-bold text-slate-500 w-10">${index + 1}</td>
+                            <td class="px-2.5 py-1.5 align-middle text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">${formatStandardDate(cr.date)}</td>
+                            <td class="px-2.5 py-1.5 align-middle text-xs font-bold text-right text-orange-600 dark:text-orange-400 whitespace-nowrap">${creditAmt > 0 ? formatCurrency(creditAmt) : '-'}</td>
+                            <td class="px-2.5 py-1.5 align-middle text-xs font-bold text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">${paidAmt > 0 ? formatCurrency(paidAmt) : '-'}</td>
+                            <td class="px-2.5 py-1.5 align-middle text-xs text-slate-600 dark:text-slate-300 font-medium italic whitespace-nowrap">${safeEscape(cr.note || '')}</td>
                         `;
                         tableBody.appendChild(tr);
                     });
