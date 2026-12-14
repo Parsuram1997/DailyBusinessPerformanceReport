@@ -812,6 +812,124 @@ export async function listAllInstallments() {
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
+/**
+ * Collects Upfront Processing & Setup Fees immediately into Daily Transactions (+ Daily Cash/Online balance)
+ * BEFORE Phase 1 Finance Account creation so the user can proceed once recorded.
+ */
+export async function collectUpfrontProcessingFeeNow(params = {}) {
+    const actor = getCurrentUserContext();
+    const settings = await getEmiSettings();
+    const rawFees = params.fees || {};
+    const documentationFee = round2(Math.max(0, Number(rawFees.documentationFee || 0)));
+    const deviceLockFee = round2(Math.max(0, Number(rawFees.deviceLockFee || 0)));
+    const autoCollectionFee = round2(Math.max(0, Number(rawFees.autoCollectionFee || 0)));
+    const financeProcessingFee = round2(Math.max(0, Number(rawFees.financeProcessingFee || 0)));
+    const totalFees = round2(documentationFee + deviceLockFee + autoCollectionFee + financeProcessingFee);
+    if (totalFees <= 0) {
+        throw new Error('Total Upfront Processing & Setup Fees must be greater than ₹0.');
+    }
+
+    const rawMode = String(rawFees.feePaymentMode || 'CASH').toUpperCase();
+    const feePaymentMode = ['CASH', 'ONLINE', 'UPI', 'BANK'].includes(rawMode) ? rawMode : 'CASH';
+    const feeOnlineAccount = feePaymentMode === 'ONLINE' ? String(rawFees.feeOnlineAccount || '').trim() : '';
+    const feeReferenceNo = String(rawFees.feeReferenceNo || '').trim();
+    if (feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(feeOnlineAccount)) {
+        throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for upfront fees.');
+    }
+    if ((feePaymentMode === 'UPI' || feePaymentMode === 'BANK') && !feeReferenceNo) {
+        throw new Error(`Reference / UTR Number is required when collecting upfront fees via ${feePaymentMode}.`);
+    }
+
+    const collectDate = String(params.date || todayISO()).trim() || todayISO();
+    const custLabel = String(params.customerName || 'EMI Customer').trim() || 'EMI Customer';
+    const prodLabel = String(params.productName || '').trim();
+    const nowIso = new Date().toISOString();
+    const tsSec = Math.floor(Date.now() / 1000);
+    const feeTxnId = feePaymentMode === 'ONLINE'
+        ? `emi_fee_online_upfront_${makeShortUid('UF')}`
+        : `emi_fee_upfront_${makeShortUid('UF')}`;
+    const linkId = `link_fee_upfront_${makeShortUid('LNK')}`;
+
+    const shouldLinkDaily = ['CASH', 'ONLINE'].includes(feePaymentMode) && settings.autoLinkDailyCash !== false;
+    const existingEntryDocId = shouldLinkDaily ? await findDailyEntryDocIdForDate(collectDate) : null;
+
+    await runTransaction(db, async (tx) => {
+        let entryRef = null;
+        let entrySnap = null;
+        if (existingEntryDocId) {
+            entryRef = doc(db, 'entries', existingEntryDocId);
+            entrySnap = await tx.get(entryRef);
+        }
+
+        tx.set(doc(db, 'daily_transactions', feeTxnId), buildDailyTxnRecord({
+            type: 'PROCESSING_FEE',
+            amount: totalFees,
+            mode: feePaymentMode,
+            onlineAccount: feeOnlineAccount,
+            referenceNo: feeReferenceNo,
+            note: custLabel,
+            remark: `Upfront EMI Fees${prodLabel ? ` | ${prodLabel}` : ''} (Doc ₹${documentationFee}, Lock ₹${deviceLockFee}, AutoPay ₹${autoCollectionFee}, Proc ₹${financeProcessingFee})`,
+            extraFields: {
+                emiComponent: 'PROCESSING_FEE',
+                upfrontPreCollected: true,
+                customerName: custLabel
+            },
+            date: collectDate,
+            tsSec,
+            nowIso
+        }));
+
+        if (shouldLinkDaily) {
+            if (entrySnap && entrySnap.exists()) {
+                applyMultiDailyEntryDeltas(tx, entrySnap, entryRef, [
+                    { delta: totalFees, mode: feePaymentMode, onlineAccount: feeOnlineAccount, affectIncome: true }
+                ]);
+            }
+            tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, linkId), {
+                id: linkId,
+                paymentId: feeTxnId,
+                accountId: '',
+                direction: 'IN',
+                mode: feePaymentMode,
+                onlineAccount: feeOnlineAccount,
+                amount: totalFees,
+                date: collectDate,
+                dailyTxnDocId: feeTxnId,
+                linkedEntryDocId: existingEntryDocId || null,
+                entryUpdated: Boolean(entrySnap && entrySnap.exists()),
+                createdBy: actor.username,
+                createdAt: nowIso
+            });
+        }
+
+        const auditId = makeShortUid('AUD');
+        tx.set(doc(db, EMI_COLLECTIONS.auditLogs, auditId), {
+            id: auditId,
+            action: 'COLLECT_UPFRONT_PROCESSING_FEE',
+            entityType: 'daily_transactions',
+            entityId: feeTxnId,
+            summary: `Collected ₹${totalFees} Upfront Fees (${feePaymentMode}${feeOnlineAccount ? ` - ${feeOnlineAccount}` : ''}) for ${custLabel}`,
+            actor: actor.username,
+            actorRole: actor.role,
+            after: { feeTxnId, linkId, totalFees, feePaymentMode, feeOnlineAccount, date: collectDate },
+            timestamp: nowIso,
+            tsSeconds: tsSec
+        });
+    });
+
+    return {
+        upfrontFeeCollected: true,
+        upfrontFeeTxnId: feeTxnId,
+        upfrontFeeLinkId: shouldLinkDaily ? linkId : '',
+        upfrontFeeCollectedAt: nowIso,
+        totalFees,
+        feePaymentMode,
+        feeOnlineAccount,
+        feeReferenceNo,
+        date: collectDate
+    };
+}
+
 export async function createFinanceAccount(params) {
     const actor = getCurrentUserContext();
     const settings = await getEmiSettings();
@@ -827,6 +945,10 @@ export async function createFinanceAccount(params) {
     const feePaymentMode = ['CASH', 'ONLINE', 'UPI', 'BANK'].includes(rawFeeMode) ? rawFeeMode : 'CASH';
     const feeOnlineAccount = feePaymentMode === 'ONLINE' ? String(rawFees.feeOnlineAccount || '').trim() : '';
     const feeReferenceNo = String(rawFees.feeReferenceNo || '').trim();
+    const upfrontFeeCollected = Boolean(rawFees.upfrontFeeCollected && rawFees.upfrontFeeTxnId);
+    const upfrontFeeTxnId = upfrontFeeCollected ? String(rawFees.upfrontFeeTxnId).trim() : '';
+    const upfrontFeeLinkId = upfrontFeeCollected ? String(rawFees.upfrontFeeLinkId || '').trim() : '';
+    const upfrontFeeCollectedAt = upfrontFeeCollected ? String(rawFees.upfrontFeeCollectedAt || '').trim() : '';
 
     if (feeTreatment === 'UPFRONT' && totalFees > 0) {
         if (feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(feeOnlineAccount)) {
@@ -919,6 +1041,8 @@ export async function createFinanceAccount(params) {
         const prodRef = doc(db, EMI_COLLECTIONS.products, params.productId);
         const custSnap = await tx.get(custRef);
         const prodSnap = await tx.get(prodRef);
+        const preFeeSnap = upfrontFeeTxnId ? await tx.get(doc(db, 'daily_transactions', upfrontFeeTxnId)) : null;
+        const preLinkSnap = upfrontFeeLinkId ? await tx.get(doc(db, EMI_COLLECTIONS.dailyCashLinks, upfrontFeeLinkId)) : null;
 
         if (!custSnap.exists()) throw new Error('Selected customer record was not found.');
         if (!prodSnap.exists()) throw new Error('Selected product record was not found.');
@@ -938,7 +1062,11 @@ export async function createFinanceAccount(params) {
             feeTreatment,
             feePaymentMode: feeTreatment === 'UPFRONT' && totalFees > 0 ? feePaymentMode : '',
             feeOnlineAccount: feeTreatment === 'UPFRONT' && totalFees > 0 && feePaymentMode === 'ONLINE' ? feeOnlineAccount : '',
-            feeReferenceNo: feeTreatment === 'UPFRONT' && totalFees > 0 ? feeReferenceNo : ''
+            feeReferenceNo: feeTreatment === 'UPFRONT' && totalFees > 0 ? feeReferenceNo : '',
+            upfrontFeeCollected,
+            upfrontFeeTxnId,
+            upfrontFeeLinkId,
+            upfrontFeeCollectedAt
         };
 
         const autoPayObj = {
@@ -1062,6 +1190,47 @@ export async function createFinanceAccount(params) {
             tsSeconds: Math.floor(Date.now() / 1000)
         });
 
+        // If upfront fees were collected prior to Phase 1 save, link them cleanly to this new Loan Account
+        if (upfrontFeeTxnId) {
+            const feeChannelLabel = feePaymentMode === 'ONLINE' ? `ONLINE - ${feeOnlineAccount}` : feePaymentMode;
+            const feeLdgId = makeShortUid('LDG');
+            tx.set(doc(db, EMI_COLLECTIONS.ledger, feeLdgId), {
+                id: feeLdgId,
+                accountId: accountDocId,
+                accountCode,
+                customerId: cust.id,
+                customerName: cust.name,
+                date: startDate,
+                type: 'FEE_COLLECTION',
+                debit: 0,
+                credit: totalFees,
+                principalDelta: 0,
+                interestDelta: 0,
+                runningBalance: 0,
+                refId: upfrontFeeTxnId,
+                mode: feePaymentMode,
+                onlineAccount: feeOnlineAccount,
+                description: `Upfront Fees Collected (${feeChannelLabel}): Doc ₹${documentationFee}, Lock ₹${deviceLockFee}, AutoPay ₹${autoCollectionFee}, Proc ₹${financeProcessingFee}`,
+                createdBy: actor.username,
+                createdAt: nowIso,
+                tsSeconds: Math.floor(Date.now() / 1000) + 1
+            });
+            if (preFeeSnap && preFeeSnap.exists()) {
+                tx.update(doc(db, 'daily_transactions', upfrontFeeTxnId), {
+                    emiAccountId: accountDocId,
+                    emiAccountCode: accountCode,
+                    customerId: cust.id,
+                    customerName: cust.name,
+                    note: `${cust.name} (${accountCode})`
+                });
+            }
+            if (preLinkSnap && preLinkSnap.exists()) {
+                tx.update(doc(db, EMI_COLLECTIONS.dailyCashLinks, upfrontFeeLinkId), {
+                    accountId: accountDocId
+                });
+            }
+        }
+
         const auditId = makeShortUid('AUD');
         tx.set(doc(db, EMI_COLLECTIONS.auditLogs, auditId), {
             id: auditId,
@@ -1115,6 +1284,10 @@ export async function updateFinanceAccount(accountDocId, params) {
     const feePaymentMode = ['CASH', 'ONLINE', 'UPI', 'BANK'].includes(rawFeeMode) ? rawFeeMode : 'CASH';
     const feeOnlineAccount = feePaymentMode === 'ONLINE' ? String(rawFees.feeOnlineAccount || '').trim() : '';
     const feeReferenceNo = String(rawFees.feeReferenceNo || '').trim();
+    const upfrontFeeCollected = Boolean(rawFees.upfrontFeeCollected && rawFees.upfrontFeeTxnId);
+    const upfrontFeeTxnId = upfrontFeeCollected ? String(rawFees.upfrontFeeTxnId).trim() : '';
+    const upfrontFeeLinkId = upfrontFeeCollected ? String(rawFees.upfrontFeeLinkId || '').trim() : '';
+    const upfrontFeeCollectedAt = upfrontFeeCollected ? String(rawFees.upfrontFeeCollectedAt || '').trim() : '';
 
     if (feeTreatment === 'UPFRONT' && totalFees > 0) {
         if (feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(feeOnlineAccount)) {
@@ -1333,6 +1506,8 @@ export async function updateFinanceAccount(accountDocId, params) {
         const prodRef = doc(db, EMI_COLLECTIONS.products, prodIdToUse);
         const custSnap = await tx.get(custRef);
         const prodSnap = await tx.get(prodRef);
+        const preFeeSnap = upfrontFeeTxnId ? await tx.get(doc(db, 'daily_transactions', upfrontFeeTxnId)) : null;
+        const preLinkSnap = upfrontFeeLinkId ? await tx.get(doc(db, EMI_COLLECTIONS.dailyCashLinks, upfrontFeeLinkId)) : null;
         const accSnap = await tx.get(accRefPre);
 
         if (!custSnap.exists()) throw new Error('Selected customer record was not found.');
@@ -2861,7 +3036,7 @@ export async function updateAgreementStatusAndSignedDoc(agreementId, payload = {
                 });
 
                 const entryMovements = [];
-                if (feeTreatment === 'UPFRONT' && totalFees > 0) {
+                if (feeTreatment === 'UPFRONT' && totalFees > 0 && !feesObj.upfrontFeeCollected && !feesObj.upfrontFeeTxnId) {
                     const feeLedgerId = makeShortUid('LDG');
                     const feeChannelLabel = feePaymentMode === 'ONLINE' ? `ONLINE - ${feeOnlineAccount}` : feePaymentMode;
                     tx.set(doc(db, EMI_COLLECTIONS.ledger, feeLedgerId), {

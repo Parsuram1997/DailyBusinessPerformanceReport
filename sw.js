@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v292'; // Structured compact Confirm Finance Creation modal with customer photo and metrics grid
+const CACHE_NAME = 'biz-report-v293'; // Add Collect Fees upfront button & gate in New Customer Finance form
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

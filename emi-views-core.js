@@ -25,6 +25,7 @@ import {
     saveCustomerWithKyc,
     getCustomerKycDecrypted,
     saveProduct,
+    collectUpfrontProcessingFeeNow,
     createFinanceAccount,
     updateFinanceAccount,
     adjustInstallmentScheduleRow,
@@ -32,7 +33,7 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=283';
+} from './emi-db.js?v=293';
 import {
     triggerDataUriDownload,
     printPdfDataUri
@@ -349,6 +350,9 @@ export function renderAddCustomerView(container, ctx) {
     let sessionCreatedAccount = null;
     let sessionGeneratedAgreement = null;
     let isUnifiedSubmitting = false;
+    let collectedUpfrontFeeInfo = (editingAcc?.fees?.upfrontFeeCollected && editingAcc?.fees?.upfrontFeeTxnId)
+        ? { ...editingAcc.fees }
+        : null;
 
     // Calculator state
     let customDueDates = [];
@@ -803,6 +807,17 @@ export function renderAddCustomerView(container, ctx) {
                                     <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Fee Ref / UTR</label>
                                     <input id="fee-pay-ref" type="text" placeholder="Optional UTR / Ref" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono">
                                 </div>
+                            </div>
+                            <!-- Collect Upfront Fees Action Bar -->
+                            <div id="upfront-fee-collect-bar" class="pt-2 border-t border-slate-200/80 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div id="upfront-fee-collect-status" class="text-[11px] font-bold text-amber-500 flex items-center gap-1.5">
+                                    <span class="material-symbols-outlined text-sm shrink-0">pending_actions</span>
+                                    <span>Collect Upfront Fees in Daily Txn before creating Finance Account.</span>
+                                </div>
+                                <button type="button" id="btn-collect-upfront-fees" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black shadow-sm shadow-amber-500/20 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all shrink-0 whitespace-nowrap">
+                                    <span class="material-symbols-outlined text-sm">payments</span>
+                                    <span id="btn-collect-upfront-fees-lbl">Collect Fees (₹0.00)</span>
+                                </button>
                             </div>
                         </div>
 
@@ -1328,6 +1343,9 @@ export function renderAddCustomerView(container, ctx) {
     const feeOnlineSel = document.getElementById('fee-online-account');
     const feeRefWrap = document.getElementById('fee-ref-wrap');
     const feeRefInp = document.getElementById('fee-pay-ref');
+    const upfrontFeeBar = document.getElementById('upfront-fee-collect-bar');
+    const upfrontFeeStatusEl = document.getElementById('upfront-fee-collect-status');
+    const btnCollectUpfrontFees = document.getElementById('btn-collect-upfront-fees');
 
     const getFeeValues = () => {
         const documentationFee = feeItems[0].chk?.checked ? round2(feeItems[0].amt?.value || 0) : 0;
@@ -1345,9 +1363,140 @@ export function renderAddCustomerView(container, ctx) {
             feeTreatment: feeTreatSel?.value || 'UPFRONT',
             feePaymentMode: modeVal,
             feeOnlineAccount: modeVal === 'ONLINE' ? (feeOnlineSel?.value || '') : '',
-            feeReferenceNo: feeRefInp?.value || ''
+            feeReferenceNo: feeRefInp?.value || '',
+            ...(collectedUpfrontFeeInfo ? {
+                upfrontFeeCollected: true,
+                upfrontFeeTxnId: collectedUpfrontFeeInfo.upfrontFeeTxnId || '',
+                upfrontFeeLinkId: collectedUpfrontFeeInfo.upfrontFeeLinkId || '',
+                upfrontFeeCollectedAt: collectedUpfrontFeeInfo.upfrontFeeCollectedAt || ''
+            } : {})
         };
     };
+
+    const syncUpfrontCollectBarAndGate = (feesObj) => {
+        const fees = feesObj || getFeeValues();
+        const isUpfront = fees.feeTreatment === 'UPFRONT';
+        const hasAmount = fees.totalFees > 0;
+        const isCollected = Boolean(collectedUpfrontFeeInfo && collectedUpfrontFeeInfo.upfrontFeeTxnId);
+        const needsUpfrontCollect = Boolean(!editingAcc && createFinanceEnabled && isUpfront && hasAmount && !isCollected);
+
+        if (upfrontFeeBar) {
+            upfrontFeeBar.classList.toggle('hidden', !isUpfront || (!hasAmount && !isCollected));
+        }
+
+        feeItems.forEach(item => {
+            if (item.chk) item.chk.disabled = isCollected;
+            if (item.amt) item.amt.readOnly = isCollected;
+        });
+        if (feeTreatSel) feeTreatSel.disabled = isCollected;
+        if (feeModeSel) feeModeSel.disabled = isCollected;
+        if (feeOnlineSel) feeOnlineSel.disabled = isCollected;
+        if (feeRefInp) feeRefInp.readOnly = isCollected;
+
+        if (upfrontFeeStatusEl && btnCollectUpfrontFees) {
+            if (isCollected) {
+                const modeLbl = collectedUpfrontFeeInfo.feePaymentMode === 'ONLINE'
+                    ? collectedUpfrontFeeInfo.feeOnlineAccount
+                    : (collectedUpfrontFeeInfo.feePaymentMode || 'Daily Cash');
+                upfrontFeeStatusEl.className = 'text-[11px] font-bold text-emerald-500 flex items-center gap-1.5';
+                upfrontFeeStatusEl.innerHTML = `<span class="material-symbols-outlined text-sm shrink-0">check_circle</span><span>Fees Collected (${formatINR(collectedUpfrontFeeInfo.totalFees || fees.totalFees)} via ${esc(modeLbl)}) · Daily Txn Added ✓</span>`;
+                btnCollectUpfrontFees.disabled = true;
+                btnCollectUpfrontFees.className = 'px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-[11px] font-black inline-flex items-center justify-center gap-1.5 opacity-90 cursor-default shrink-0 whitespace-nowrap';
+                btnCollectUpfrontFees.innerHTML = '<span class="material-symbols-outlined text-sm">task_alt</span><span id="btn-collect-upfront-fees-lbl">Fees Collected ✓</span>';
+            } else {
+                upfrontFeeStatusEl.className = 'text-[11px] font-bold text-amber-500 flex items-center gap-1.5';
+                upfrontFeeStatusEl.innerHTML = '<span class="material-symbols-outlined text-sm shrink-0">pending_actions</span><span>Collect Upfront Fees into Daily Txn before creating Finance Account.</span>';
+                btnCollectUpfrontFees.disabled = !hasAmount;
+                btnCollectUpfrontFees.className = hasAmount
+                    ? 'px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black shadow-sm shadow-amber-500/20 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all shrink-0 whitespace-nowrap'
+                    : 'px-3.5 py-2 rounded-xl bg-slate-300 dark:bg-slate-800 text-slate-400 text-[11px] font-black inline-flex items-center justify-center gap-1.5 cursor-not-allowed shrink-0 whitespace-nowrap';
+                btnCollectUpfrontFees.innerHTML = `<span class="material-symbols-outlined text-sm">payments</span><span id="btn-collect-upfront-fees-lbl">Collect Fees (${formatINR(fees.totalFees)})</span>`;
+            }
+        }
+
+        const submitBtn = document.getElementById('unified-submit-btn');
+        const hintEl = document.getElementById('unified-flow-hint');
+        if (submitBtn && !isUnifiedSubmitting) {
+            if (needsUpfrontCollect) {
+                submitBtn.disabled = true;
+                submitBtn.className = 'relative overflow-hidden px-6 py-2.5 rounded-xl bg-slate-300 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-white/10 text-xs font-black flex items-center gap-2 cursor-not-allowed transition-all';
+                submitBtn.title = `Please collect ${formatINR(fees.totalFees)} Upfront Fees first`;
+                if (hintEl) hintEl.textContent = `Step Required: Click "Collect Fees (${formatINR(fees.totalFees)})" in Processing & Setup Fees above before saving.`;
+            } else {
+                submitBtn.disabled = false;
+                submitBtn.className = 'relative overflow-hidden px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-90 disabled:cursor-wait text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer transition-all';
+                submitBtn.title = '';
+            }
+        }
+    };
+
+    btnCollectUpfrontFees?.addEventListener('click', async () => {
+        if (collectedUpfrontFeeInfo && collectedUpfrontFeeInfo.upfrontFeeTxnId) return;
+        const fees = getFeeValues();
+        if (fees.feeTreatment !== 'UPFRONT' || fees.totalFees <= 0) {
+            Swal.fire('No Upfront Fees', 'Select Collect Upfront and enter a fee amount greater than ₹0.', 'warning');
+            return;
+        }
+        if (fees.feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(fees.feeOnlineAccount)) {
+            Swal.fire('Select Online Account', 'Please choose an Online account (online(parsu), online(dalai), online(shop)) under Fee Paid Via.', 'warning');
+            return;
+        }
+        const rawCustName = custMode === 'EXISTING'
+            ? (state.customers.find(x => x.id === custExistSel?.value)?.name || '')
+            : (document.getElementById('cust-name')?.value?.trim() || '');
+        if (!rawCustName || rawCustName.length < 2) {
+            Swal.fire('Customer Name Required', 'Please enter or select the Customer Name in Section 1 before collecting upfront fees.', 'warning');
+            return;
+        }
+        const rawPrdName = prdMode === 'EXISTING'
+            ? (prdExistSel?.options[prdExistSel.selectedIndex]?.text || '')
+            : `${document.getElementById('prd-brand')?.value?.trim() || ''} ${document.getElementById('prd-model')?.value?.trim() || ''}`.trim();
+        const feeDate = startInp?.value || today;
+        const modeTxt = fees.feePaymentMode === 'ONLINE' ? fees.feeOnlineAccount : 'Daily Cash';
+
+        const isDarkFee = document.documentElement.classList.contains('dark');
+        const ask = await Swal.fire({
+            icon: 'question',
+            width: 440,
+            background: isDarkFee ? '#0f172a' : '#ffffff',
+            color: isDarkFee ? '#f8fafc' : '#0f172a',
+            title: `Collect Upfront Fees — ${formatINR(fees.totalFees)}`,
+            html: `
+                <div class="text-left text-xs space-y-2">
+                    <p><b>Customer:</b> ${esc(rawCustName)}</p>
+                    <p><b>Payment Mode:</b> ${esc(modeTxt)} · <b>Date:</b> ${esc(feeDate)}</p>
+                    <p class="text-[11px] text-emerald-500 font-semibold">Posts a <b>PROCESSING_FEE</b> entry in Daily Transactions and updates Daily Cash/Online balance immediately.</p>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonColor: '#059669',
+            confirmButtonText: `Collect ${formatINR(fees.totalFees)} & Post Txn`
+        });
+        if (!ask.isConfirmed) return;
+
+        btnCollectUpfrontFees.disabled = true;
+        btnCollectUpfrontFees.innerHTML = '<span class="material-symbols-outlined text-sm animate-spin">sync</span><span>Collecting...</span>';
+        try {
+            const res = await collectUpfrontProcessingFeeNow({
+                customerName: rawCustName,
+                productName: rawPrdName,
+                date: feeDate,
+                fees
+            });
+            collectedUpfrontFeeInfo = res;
+            syncSectionVisibility();
+            Swal.fire({
+                icon: 'success',
+                title: 'Upfront Fees Collected!',
+                text: `${formatINR(res.totalFees)} recorded in Daily Transactions (${modeTxt}). You can now proceed and save the Finance Account.`,
+                timer: 2000,
+                showConfirmButton: false
+            });
+        } catch (err) {
+            syncUpfrontCollectBarAndGate(getFeeValues());
+            Swal.fire('Collect Fees Failed', err.message, 'error');
+        }
+    });
 
     const syncPriceFromProduct = () => {
         if (!includeProductEnabled || prdMode !== 'EXISTING') return;
@@ -1393,6 +1542,7 @@ export function renderAddCustomerView(container, ctx) {
             feeRefWrap.classList.toggle('hidden', !isOnlineFee);
             if (feeRefInp) feeRefInp.required = false;
         }
+        syncUpfrontCollectBarAndGate(fees);
 
         const price = round2(priceInp.value || 0);
         if (!dpTouched && dpInp) {
@@ -1618,6 +1768,7 @@ export function renderAddCustomerView(container, ctx) {
         }
 
         if (createFinanceEnabled) refreshPreview(false);
+        else syncUpfrontCollectBarAndGate();
     }
 
     custModeNewBtn?.addEventListener('click', () => { custMode = 'NEW'; syncSectionVisibility(); });
@@ -1988,6 +2139,9 @@ export function renderAddCustomerView(container, ctx) {
                 if (financeFees.feeTreatment === 'UPFRONT' && financeFees.totalFees > 0 && financeFees.feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(financeFees.feeOnlineAccount)) {
                     throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for upfront fees.');
                 }
+                if (!editingAcc && financeFees.feeTreatment === 'UPFRONT' && financeFees.totalFees > 0 && !collectedUpfrontFeeInfo?.upfrontFeeTxnId) {
+                    throw new Error(`Please collect ${formatINR(financeFees.totalFees)} Upfront Fees using the "Collect Fees" button in Section 3 before proceeding.`);
+                }
                 if (autoPayPayload.enabled) {
                     const hasExistingApAcct = Boolean(editingAcc?.autoPay?.accountNumberEncrypted || editingAcc?.autoPay?.maskedAccountNumber);
                     if (!autoPayPayload.accountHolderName.trim()) throw new Error('Account Holder Name is required when AutoPay is enabled.');
@@ -2110,7 +2264,7 @@ export function renderAddCustomerView(container, ctx) {
                                 </div>
                                 ${financeFees?.feeTreatment === 'UPFRONT' && financeFees?.totalFees > 0 ? `
                                     <div class="px-3 py-1.5 flex items-center justify-between gap-2">
-                                        <span class="font-semibold text-cyan-500">Upfront Processing Fee (${esc(financeFees.feePaymentMode === 'ONLINE' ? financeFees.feeOnlineAccount : 'Daily Cash')})</span>
+                                        <span class="font-semibold text-cyan-500">Upfront Processing Fee (${esc(financeFees.feePaymentMode === 'ONLINE' ? financeFees.feeOnlineAccount : 'Daily Cash')}) · ${financeFees.upfrontFeeCollected ? 'Collected in Daily Txn ✓' : 'Pending'}</span>
                                         <span class="font-mono font-black text-cyan-400">+${formatINR(financeFees.totalFees)}</span>
                                     </div>
                                 ` : ''}

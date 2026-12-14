@@ -27,7 +27,7 @@ import {
     triggerAisensyEmiPaidCampaign,
     triggerAisensyLoanApprovedCampaign,
     triggerAisensyLoanDisbursedCampaign
-} from './emi-db.js?v=283';
+} from './emi-db.js?v=293';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
