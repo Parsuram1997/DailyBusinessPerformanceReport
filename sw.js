@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v277'; // Structured single-row filter pills & single-line Pending/Overdue table
+const CACHE_NAME = 'biz-report-v278'; // Attractive Delete Customer confirmation modal with customer photo
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

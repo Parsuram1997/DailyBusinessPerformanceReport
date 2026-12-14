@@ -2584,21 +2584,78 @@ export function renderAllCustomersView(container, ctx) {
                 const cust = state.customers.find(x => x.id === b.dataset.custDel);
                 if (!cust) return;
                 const custAccs = accByCustomer.get(cust.id) || [];
+                const isDarkDel = document.documentElement.classList.contains('dark');
+                const delInitials = (cust.name || 'C').trim()[0].toUpperCase();
                 const { value: formVals } = await Swal.fire({
-                    icon: 'warning',
-                    title: `Delete Customer ${cust.name}?`,
+                    width: 480,
+                    background: isDarkDel ? '#0f172a' : '#ffffff',
+                    color: isDarkDel ? '#f8fafc' : '#0f172a',
+                    buttonsStyling: false,
+                    customClass: {
+                        popup: '!p-4 sm:!p-5 rounded-2xl border border-rose-500/35 shadow-2xl',
+                        htmlContainer: '!m-0 !p-0 !text-left',
+                        actions: 'grid grid-cols-2 sm:flex sm:justify-end gap-2 w-full !mt-3 !pt-0',
+                        cancelButton: 'w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none order-1',
+                        confirmButton: 'w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white text-xs font-black tracking-wide shadow-lg shadow-rose-600/25 transition-all cursor-pointer focus:outline-none order-2'
+                    },
                     html: `
-                        <div class="text-left text-xs space-y-2.5">
-                            <p>Permanently deletes <b>${esc(cust.name)} (${esc(cust.customerId)})</b>, KYC vault, <b>${custAccs.length}</b> finance account(s), schedules, payments, receipts, agreements, and <b>reverts all linked Daily Txn + Cash/Online entries</b>.</p>
-                            <label class="flex items-center gap-2 font-bold pt-1">
-                                <input id="del-cust-prods" type="checkbox" checked class="rounded text-rose-600">
-                                Also delete linked Product(s) created for this customer
+                        <div class="text-left space-y-2.5">
+                            <!-- Top Danger Header -->
+                            <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-white/10">
+                                <div class="flex items-center gap-2">
+                                    <span class="size-8 rounded-xl bg-rose-500/15 text-rose-500 border border-rose-500/30 flex items-center justify-center shrink-0">
+                                        <span class="material-symbols-outlined text-lg">delete_forever</span>
+                                    </span>
+                                    <h3 class="text-sm sm:text-base font-black tracking-tight text-slate-900 dark:text-white">Delete Customer?</h3>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-500/15 text-rose-500 border border-rose-500/30 shrink-0">Irreversible</span>
+                            </div>
+
+                            <!-- Customer Profile Card with Photo -->
+                            <div class="p-3 rounded-xl bg-gradient-to-r from-rose-500/10 via-slate-100/80 to-indigo-500/10 dark:from-rose-500/15 dark:via-slate-800/80 dark:to-indigo-500/10 border border-rose-500/25 flex items-center gap-3">
+                                <div class="relative shrink-0">
+                                    ${cust.photoData
+                                        ? `<img src="${esc(cust.photoData)}" class="size-14 rounded-2xl object-cover border-2 border-rose-500/50 shadow-md">`
+                                        : `<div class="size-14 rounded-2xl bg-rose-500/20 text-rose-500 border-2 border-rose-500/40 flex items-center justify-center font-black text-xl shadow-inner">${esc(delInitials)}</div>`}
+                                    <span class="absolute -bottom-1 -right-1 size-5 rounded-full bg-rose-600 text-white flex items-center justify-center border-2 border-white dark:border-slate-900">
+                                        <span class="material-symbols-outlined text-[11px]">warning</span>
+                                    </span>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">${esc(cust.name)}</div>
+                                    <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                        <span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 text-[10px] font-mono font-black">${esc(cust.customerId)}</span>
+                                        ${cust.mobile ? `<span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Ph: ${esc(cust.mobile)}</span>` : ''}
+                                    </div>
+                                    ${(cust.city || cust.address) ? `<div class="text-[10px] text-slate-400 truncate mt-0.5">${esc(cust.city || cust.address)}</div>` : ''}
+                                </div>
+                            </div>
+
+                            <!-- Impact Summary Grid -->
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/75 border border-slate-200 dark:border-white/10">
+                                    <span class="block text-[9px] font-black uppercase tracking-wider text-slate-500">Finance Accounts</span>
+                                    <span class="block text-sm font-mono font-black text-rose-500 mt-0.5">${custAccs.length} Account(s)</span>
+                                    <span class="block text-[10px] text-slate-400 truncate">Schedules &amp; Receipts</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/75 border border-slate-200 dark:border-white/10">
+                                    <span class="block text-[9px] font-black uppercase tracking-wider text-slate-500">Ledger &amp; Vault</span>
+                                    <span class="block text-sm font-mono font-black text-amber-500 mt-0.5">KYC + Daily Txns</span>
+                                    <span class="block text-[10px] text-slate-400 truncate">Reverts Cash / Online</span>
+                                </div>
+                            </div>
+
+                            <!-- Linked Product Checkbox -->
+                            <label class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center gap-2.5 cursor-pointer select-none">
+                                <input id="del-cust-prods" type="checkbox" checked class="size-4 rounded accent-rose-600 shrink-0">
+                                <span class="text-[11px] font-bold text-slate-700 dark:text-slate-200 leading-snug">Also delete linked Product(s) created for this customer</span>
                             </label>
                         </div>
                     `,
                     showCancelButton: true,
-                    confirmButtonColor: '#e11d48',
-                    confirmButtonText: 'Delete Customer & All Linked Txns',
+                    reverseButtons: true,
+                    confirmButtonText: 'Delete Customer',
+                    cancelButtonText: 'Cancel',
                     preConfirm: () => ({ deleteProducts: Boolean(document.getElementById('del-cust-prods')?.checked) })
                 });
                 if (!formVals) return;
