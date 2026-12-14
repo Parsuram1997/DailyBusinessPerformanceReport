@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v286'; // Hide top banner when unlocked/before 10 PM and localize all lock messages to English
+const CACHE_NAME = 'biz-report-v287'; // Add Verify Entry + Channel Reconciliation & Audit step before Save/Update Entry
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

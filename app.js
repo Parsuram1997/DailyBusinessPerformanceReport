@@ -2020,8 +2020,20 @@ async function initAddEntry() {
     const submitBtn = document.getElementById('submit-btn');
     const submitIcon = document.getElementById('submit-icon');
     const submitText = document.getElementById('submit-text');
+    const verifyBtn = document.getElementById('verify-entry-btn');
 
     let syncListenerUnsubscribe = null;
+    let isEntryVerified = false;
+    let isVerifyingNow = false;
+    let _suppressVerifyReset = false;
+
+    const invalidateVerification = () => {
+        if (_suppressVerifyReset) return;
+        isEntryVerified = false;
+        const reconSec = document.getElementById('add-entry-recon-section');
+        if (reconSec) reconSec.classList.add('hidden');
+        applyDailyRecordLockState();
+    };
 
     const applyDailyRecordLockState = () => {
         const activeDate = datePicker?.value || '';
@@ -2138,17 +2150,43 @@ async function initAddEntry() {
             b.classList.toggle('cursor-not-allowed', lockState.locked);
         });
 
-        // 4. Submit Button State
+        // 4. Verify & Submit Button States
+        const vBtn = document.getElementById('verify-entry-btn');
+        if (vBtn) {
+            if (lockState.locked) {
+                vBtn.disabled = true;
+                vBtn.className = 'flex-1 sm:flex-none bg-slate-200 dark:bg-slate-800/70 text-slate-400 font-bold py-2.5 px-6 rounded-xl border border-slate-300 dark:border-white/10 cursor-not-allowed transition-all flex items-center justify-center gap-2 text-sm min-w-[150px]';
+                vBtn.innerHTML = '<span id="verify-icon" class="material-symbols-outlined text-lg">fact_check</span><span id="verify-text">Verify Entry</span>';
+            } else if (isVerifyingNow) {
+                vBtn.disabled = true;
+                vBtn.className = 'flex-1 sm:flex-none bg-amber-500/80 text-white font-bold py-2.5 px-6 rounded-xl cursor-wait transition-all flex items-center justify-center gap-2 text-sm min-w-[150px]';
+                vBtn.innerHTML = '<span id="verify-icon" class="material-symbols-outlined text-lg animate-spin">sync</span><span id="verify-text">Verifying...</span>';
+            } else if (isEntryVerified) {
+                vBtn.disabled = false;
+                vBtn.className = 'flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-6 rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 text-sm min-w-[150px] cursor-pointer';
+                vBtn.innerHTML = '<span id="verify-icon" class="material-symbols-outlined text-lg">check_circle</span><span id="verify-text">Verified</span>';
+            } else {
+                vBtn.disabled = false;
+                vBtn.className = 'flex-1 sm:flex-none bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 px-6 rounded-xl shadow-md shadow-amber-500/20 transition-all flex items-center justify-center gap-2 text-sm min-w-[150px] cursor-pointer';
+                vBtn.innerHTML = '<span id="verify-icon" class="material-symbols-outlined text-lg">fact_check</span><span id="verify-text">Verify Entry</span>';
+            }
+        }
         if (submitBtn) {
+            const btnIcon = existingEntryId ? 'edit_note' : 'save';
+            const btnText = existingEntryId ? 'Update Entry' : 'Save Entry';
             if (lockState.locked) {
                 submitBtn.disabled = true;
-                submitBtn.className = 'w-full sm:w-auto bg-slate-300 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-bold py-2.5 px-7 rounded-xl border border-slate-300 dark:border-white/10 cursor-not-allowed transition-all flex items-center justify-center gap-2 text-sm min-w-[170px]';
+                submitBtn.className = 'flex-1 sm:flex-none bg-slate-300 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-bold py-2.5 px-6 rounded-xl border border-slate-300 dark:border-white/10 cursor-not-allowed transition-all flex items-center justify-center gap-2 text-sm min-w-[160px]';
                 submitBtn.innerHTML = '<span id="submit-icon" class="material-symbols-outlined text-lg">lock</span><span id="submit-text">Locked (10:00 PM)</span>';
+            } else if (!isEntryVerified) {
+                submitBtn.disabled = true;
+                submitBtn.className = 'flex-1 sm:flex-none bg-slate-300 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-bold py-2.5 px-6 rounded-xl border border-slate-300 dark:border-white/10 cursor-not-allowed transition-all flex items-center justify-center gap-2 text-sm min-w-[150px]';
+                submitBtn.title = 'Click Verify Entry first to review Channel Reconciliation';
+                submitBtn.innerHTML = `<span id="submit-icon" class="material-symbols-outlined text-lg">${btnIcon}</span><span id="submit-text">${btnText}</span>`;
             } else {
                 submitBtn.disabled = false;
-                submitBtn.className = 'w-full sm:w-auto bg-primary hover:bg-primary/90 text-white font-bold py-2.5 px-7 rounded-xl shadow-md shadow-primary/20 transition-all flex items-center justify-center gap-2 text-sm min-w-[140px] cursor-pointer';
-                const btnIcon = existingEntryId ? 'edit_note' : 'save';
-                const btnText = existingEntryId ? 'Update Entry' : 'Save Entry';
+                submitBtn.className = 'flex-1 sm:flex-none bg-primary hover:bg-primary/90 text-white font-bold py-2.5 px-6 rounded-xl shadow-md shadow-primary/20 transition-all flex items-center justify-center gap-2 text-sm min-w-[150px] cursor-pointer';
+                submitBtn.title = 'Verified — ready to save';
                 submitBtn.innerHTML = `<span id="submit-icon" class="material-symbols-outlined text-lg">${btnIcon}</span><span id="submit-text">${btnText}</span>`;
             }
         }
@@ -2163,6 +2201,9 @@ async function initAddEntry() {
             return;
         }
         applyDailyRecordLockState();
+        } finally {
+            _suppressVerifyReset = false;
+        }
     }, 15000);
 
     const lockAutoSyncedFields = (isExisting = false) => {
@@ -2347,6 +2388,11 @@ async function initAddEntry() {
 
     async function checkExisting() {
         if (!datePicker) return;
+        _suppressVerifyReset = true;
+        try {
+        isEntryVerified = false;
+        const reconSecInit = document.getElementById('add-entry-recon-section');
+        if (reconSecInit) reconSecInit.classList.add('hidden');
 
         // Refresh system online balance for the new date
         const systemRes = await fetchSystemOnline(datePicker.value);
@@ -2526,6 +2572,9 @@ async function initAddEntry() {
         }
 
         applyDailyRecordLockState();
+        } finally {
+            _suppressVerifyReset = false;
+        }
     }
 
     if (datePicker) {
@@ -3609,6 +3658,301 @@ async function initAddEntry() {
         }
     }
 
+    // --- Verify Entry & Channel Reconciliation (Step 1 before Save/Update) ---
+    const populateAddEntryReconciliation = async (dateStr, hasValidationFail = false) => {
+        const v = (id) => parseFloat(document.getElementById(id)?.value) || 0;
+        const manualCash = v('cash');
+        const manualOnline = v('online') + v('roinet') + v('go2sms') + v('jio') + v('pending');
+
+        const systemCash = await fetchSystemCashForModal(dateStr);
+        const sysOnlineRes = await fetchSystemOnline(dateStr);
+        const systemOnline = Number(sysOnlineRes?.total ?? currentSystemOnline ?? 0);
+
+        // Compute Manual Income using exact chronological running balance up to strictly before dateStr
+        const normTs = (dStr) => {
+            if (!dStr) return 0;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
+                const [y, m, d] = dStr.split('-').map(Number);
+                return new Date(y, m - 1, d).getTime();
+            }
+            const parsed = new Date(dStr);
+            return isNaN(parsed) ? 0 : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()).getTime();
+        };
+        const targetTs = normTs(dateStr);
+        const allEnt = await loadEntries();
+        allEnt.sort((a, b) => normTs(a.date) - normTs(b.date));
+        let runningBal = 0;
+        for (const e of allEnt) {
+            const eTs = normTs(e.date);
+            if (eTs >= targetTs) break;
+            const det = e.details || {};
+            const ecash = parseFloat(det.cash) || 0;
+            const eon = parseFloat(det.online) || 0;
+            const eroi = parseFloat(det.roinet) || 0;
+            const ejio = parseFloat(det.jio) || 0;
+            const ecgb = parseFloat(det.crgb_bc) || parseFloat(det.go2sms) || 0;
+            const ecr = parseFloat(det.credit) || 0;
+            const epen = parseFloat(det.pending) || 0;
+            const edmg = parseFloat(det.damages) || 0;
+            const edep = parseFloat(det.deposit) || 0;
+            const etexp = parseFloat(e.expense) || 0;
+            const ewit = parseFloat(det.withdrawal) || parseFloat(e.withdrawal) || 0;
+            const eDisplayTotal = (ecash + eon + eroi + ejio + ecgb + ecr + epen + edmg - edep) + etexp;
+            runningBal = (eDisplayTotal - etexp) - ewit;
+        }
+        const manualTcf = manualCash + v('online') + v('roinet') + v('jio') + v('go2sms') + v('credit') + v('pending') + v('damages') - v('deposit');
+        const manualExp = v('expense');
+        const manualCap = v('capital');
+        const manualIncome = Math.max(0, (manualTcf + manualExp) - (runningBal + manualCap));
+
+        // Compute System Income from today's daily_transactions (exact match with Analytics)
+        let systemIncome = 0;
+        let dayTxnSnap = null;
+        if (dateStr) {
+            const dq = getPossibleDateFormats(dateStr);
+            dayTxnSnap = await getDocs(query(collection(db, 'daily_transactions'), where('date', 'in', dq)));
+            dayTxnSnap.forEach(ds => {
+                const t = ds.data();
+                const amt = parseFloat(t.amount || 0);
+                const chg = parseFloat(t.charges || 0);
+                if (t.type !== 'SETTLEMENT') {
+                    systemIncome += chg;
+                    if (t.type === 'PROCESSING_FEE' || t.type === 'INTEREST_INCOME') {
+                        systemIncome += amt;
+                    }
+                }
+            });
+        }
+
+        const fmtINR = (val) => `₹${Math.round(val).toLocaleString('en-IN')}`;
+        const fmtDiff = (diff) => `${diff > 0 ? '+' : (diff < 0 ? '-' : '')}₹${Math.round(Math.abs(diff)).toLocaleString('en-IN')}`;
+        const setCardVal = (id, text, cls) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.textContent = text;
+            if (cls) el.className = cls;
+        };
+
+        const cashDiff = manualCash - systemCash;
+        const onlineDiff = manualOnline - systemOnline;
+        const incomeDiff = manualIncome - systemIncome;
+        const diffCls = (d, accent) => `text-sm sm:text-base font-black mt-0.5 truncate ${Math.abs(d) < 1 ? 'text-emerald-500' : (d > 0 ? accent : 'text-rose-500')}`;
+
+        setCardVal('ae-recon-manual-cash', fmtINR(manualCash));
+        setCardVal('ae-recon-system-cash', fmtINR(systemCash));
+        setCardVal('ae-recon-diff-cash', fmtDiff(cashDiff), diffCls(cashDiff, 'text-amber-500'));
+
+        setCardVal('ae-recon-manual-online', fmtINR(manualOnline));
+        setCardVal('ae-recon-system-online', fmtINR(systemOnline));
+        setCardVal('ae-recon-diff-online', fmtDiff(onlineDiff), diffCls(onlineDiff, 'text-blue-500'));
+
+        setCardVal('ae-recon-manual-income', fmtINR(manualIncome));
+        setCardVal('ae-recon-system-income', fmtINR(systemIncome));
+        setCardVal('ae-recon-diff-income', fmtDiff(incomeDiff), diffCls(incomeDiff, 'text-emerald-500'));
+
+        const badge = document.getElementById('ae-recon-status-badge');
+        if (badge) {
+            if (hasValidationFail) {
+                badge.textContent = 'Check Discrepancy';
+                badge.className = 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-rose-500/15 text-rose-500 border border-rose-500/30';
+            } else {
+                badge.textContent = existingEntryId ? 'Verified · Ready to Update' : 'Verified · Ready to Save';
+                badge.className = 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30';
+            }
+        }
+        const reconSec = document.getElementById('add-entry-recon-section');
+        if (reconSec) {
+            reconSec.classList.remove('hidden');
+            reconSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        return { systemCash, systemOnline, dayTxnSnap };
+    };
+
+    const runVerifyEntry = async () => {
+        const lockState = window.getDailyRecordLockState ? window.getDailyRecordLockState(datePicker?.value) : { locked: false };
+        if (lockState.locked) {
+            applyDailyRecordLockState();
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'error', title: lockState.title, text: lockState.message, confirmButtonColor: '#e11d48' });
+            } else {
+                alert(`${lockState.title}\n${lockState.message}`);
+            }
+            return false;
+        }
+
+        const inputs = Array.from(form.querySelectorAll('input[type="number"]'));
+        let hasEmptyFields = false;
+        inputs.forEach(input => {
+            if (input.value === '') {
+                input.classList.add('border-rose-500', 'ring-2', 'ring-rose-500/20');
+                hasEmptyFields = true;
+            } else {
+                input.classList.remove('border-rose-500', 'ring-2', 'ring-rose-500/20');
+            }
+        });
+        if (hasEmptyFields) {
+            invalidateVerification();
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'warning', title: 'Validation Alert', text: 'Please fill in all fields (use 0 if empty) before verifying.', confirmButtonColor: '#f59e0b' });
+            } else {
+                alert('Please fill in all fields (use 0 if empty) before verifying.');
+            }
+            return false;
+        }
+
+        isVerifyingNow = true;
+        applyDailyRecordLockState();
+        try {
+            const dateStr = datePicker?.value || '';
+            const reconInfo = await populateAddEntryReconciliation(dateStr, false);
+            currentSystemOnline = reconInfo.systemOnline;
+
+            let hasValidationError = false;
+            let validationErrorMsg = '';
+            const checkDifferences = (inputIds, settingKey) => {
+                if (window.getAppSetting ? !window.getAppSetting(settingKey, true) : (localStorage.getItem(settingKey) === 'false')) return;
+                const nameMap = {
+                    'online_p1': 'Online(Parsu)', 'online_p2': 'Online(Shop)', 'online_p3': 'Online(Dalai)',
+                    'roinet_1': 'Roinet(Parsu)', 'roinet_2': 'Roinet(Dalai)', 'airtel_1': 'Airtel(Parsu)',
+                    'airtel_2': 'Airtel(Dalai)', 'spicemoney': 'SpiceMoney', 'cgb_1': 'CGB BC (Parsu)', 'cgb_2': 'CGB BC (Dalai)'
+                };
+                for (let i = 0; i < inputIds.length; i++) {
+                    const inp = document.getElementById(inputIds[i]);
+                    const exp = document.getElementById('expected-' + inputIds[i]);
+                    if (inp && inp.value !== '' && exp && exp.dataset && exp.dataset.val != null) {
+                        const entered = parseFloat(inp.value) || 0;
+                        const expected = parseFloat(exp.dataset.val) || 0;
+                        const diff = Math.abs(entered - expected);
+                        const lim = getValidationLimit(settingKey === 'validate_online_diff' ? 'online' : 'csp');
+                        if (diff > lim) {
+                            hasValidationError = true;
+                            const name = nameMap[inputIds[i]] || inputIds[i].replace(/_/g, ' ');
+                            validationErrorMsg = `${name} individual difference is Rs ${diff.toLocaleString('en-IN')} which exceeds the Rs ${lim.toLocaleString('en-IN')} limit.`;
+                            break;
+                        }
+                    }
+                }
+            };
+
+            checkDifferences(['online_p1', 'online_p2', 'online_p3'], 'validate_online_diff');
+            if (!hasValidationError) checkDifferences(['roinet_1', 'roinet_2', 'airtel_1', 'airtel_2', 'spicemoney', 'cgb_1', 'cgb_2'], 'validate_csp_diff');
+
+            const checkMainDifference = (inputId, expId, name, settingKey) => {
+                if (window.getAppSetting ? !window.getAppSetting(settingKey, true) : (localStorage.getItem(settingKey) === 'false')) return;
+                const inp = document.getElementById(inputId);
+                const exp = document.getElementById(expId);
+                if (inp && inp.value !== '' && exp && exp.dataset && exp.dataset.val != null) {
+                    const entered = parseFloat(inp.value) || 0;
+                    const expected = parseFloat(exp.dataset.val) || 0;
+                    const diff = Math.abs(entered - expected);
+                    const limType = settingKey === 'validate_online_diff' ? 'online' : 'csp';
+                    if (diff > getValidationLimit(limType)) {
+                        hasValidationError = true;
+                        validationErrorMsg = `${name} manual total and Expected ${name} difference is Rs ${diff.toLocaleString('en-IN')} which exceeds the Rs ${getValidationLimit(limType).toLocaleString('en-IN')} limit.`;
+                    }
+                }
+            };
+            if (!hasValidationError) checkMainDifference('online', 'expected-online-split-total-display', 'Online', 'validate_online_diff');
+            if (!hasValidationError) checkMainDifference('roinet', 'expected-split-total-display', 'CSP Wallet', 'validate_csp_diff');
+            if (!hasValidationError) checkMainDifference('go2sms', 'expected-cgb-split-total-display', 'CGB BC', 'validate_csp_diff');
+
+            if (!hasValidationError && (window.getAppSetting ? window.getAppSetting('validate_online_diff', true) : (localStorage.getItem('validate_online_diff') !== 'false'))) {
+                const v = (id) => parseFloat(document.getElementById(id)?.value) || 0;
+                const manualTotal = v('online') + v('roinet') + v('jio') + v('go2sms') + v('pending');
+                const diff = Math.abs(manualTotal - reconInfo.systemOnline);
+                if (diff > getValidationLimit('online')) {
+                    hasValidationError = true;
+                    validationErrorMsg = `Overall Online Accounts (Online+CSP+Jio+CRGB+Pending) total difference is Rs ${diff.toLocaleString('en-IN')} which exceeds the Rs ${getValidationLimit('online').toLocaleString('en-IN')} limit.`;
+                }
+            }
+
+            if (!hasValidationError && (window.getAppSetting ? window.getAppSetting('validate_cash_diff', true) : (localStorage.getItem('validate_cash_diff') !== 'false'))) {
+                const cashVal = parseFloat(document.getElementById('cash')?.value) || 0;
+                const diff = Math.abs(cashVal - reconInfo.systemCash);
+                if (diff > getValidationLimit('cash')) {
+                    hasValidationError = true;
+                    validationErrorMsg = `Cash difference is Rs ${diff.toLocaleString('en-IN')} which exceeds the Rs ${getValidationLimit('cash').toLocaleString('en-IN')} limit.`;
+                }
+            }
+
+            if (hasValidationError) {
+                isEntryVerified = false;
+                const badge = document.getElementById('ae-recon-status-badge');
+                if (badge) {
+                    badge.textContent = 'Check Discrepancy';
+                    badge.className = 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-rose-500/15 text-rose-500 border border-rose-500/30';
+                }
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ title: 'Verification Failed', text: validationErrorMsg + ' Please verify on the Daily Txn page first.', icon: 'error', confirmButtonColor: '#e11d48' });
+                } else {
+                    alert(validationErrorMsg);
+                }
+                return false;
+            }
+
+            const isValidateTxnsChecked = window.getAppSetting ? window.getAppSetting('validate_txns_checked', true) : (localStorage.getItem('validate_txns_checked') !== 'false');
+            if (isValidateTxnsChecked && reconInfo.dayTxnSnap) {
+                const uncheckedTxns = [];
+                const typesToCheck = ['AEPS', 'MATM', 'DEPOSIT', 'WITHDRAWAL', 'QR_WITHDRAWAL', 'AADHAAR_PAY'];
+                reconInfo.dayTxnSnap.forEach(docSnap => {
+                    const txn = docSnap.data();
+                    const txnType = (txn.type || '').toUpperCase();
+                    if (typesToCheck.includes(txnType) && txn.checked !== true) {
+                        uncheckedTxns.push({ type: txn.type, provider: txn.provider || 'N/A', amount: txn.amount || 0 });
+                    }
+                });
+                if (uncheckedTxns.length > 0) {
+                    isEntryVerified = false;
+                    const badge = document.getElementById('ae-recon-status-badge');
+                    if (badge) {
+                        badge.textContent = 'Unchecked Txns Found';
+                        badge.className = 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-rose-500/15 text-rose-500 border border-rose-500/30';
+                    }
+                    const accentColor = localStorage.getItem('biz_accent_color') || '#7f13ec';
+                    const grouped = {};
+                    uncheckedTxns.forEach(t => {
+                        const key = `${t.type}_${t.provider}`;
+                        if (!grouped[key]) grouped[key] = { type: t.type, provider: t.provider, amount: 0, count: 0 };
+                        grouped[key].amount += Number(t.amount);
+                        grouped[key].count += 1;
+                    });
+                    const groupedList = Object.values(grouped);
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            title: 'Verification Alert',
+                            html: `<div class="text-sm font-bold" style="color: inherit; opacity: 0.9; line-height: 1.5; margin-bottom: 12px;">Cannot verify daily record because some transactions (AEPS, MATM, Deposit, or Withdrawal) are unchecked on the Daily Txn page.</div><div class="max-h-[200px] overflow-y-auto pr-1">` +
+                                groupedList.map(g => `<div class="text-xs text-left mt-1.5 border-b border-primary/10 pb-1.5 flex justify-between"><span>Type: <b style="color: ${accentColor};">${g.type}</b> (${g.provider}) x${g.count}</span> <span><b>₹${g.amount}</b></span></div>`).join('') + `</div>`,
+                            icon: 'error',
+                            confirmButtonColor: accentColor
+                        });
+                    } else {
+                        alert('Cannot verify daily record because some transactions are unchecked on the Daily Txn page.');
+                    }
+                    return false;
+                }
+            }
+
+            isEntryVerified = true;
+            const fnEl = document.getElementById('entry-footer-note');
+            if (fnEl) fnEl.textContent = `Entry verified cleanly. Review Channel Reconciliation below and click ${existingEntryId ? 'Update Entry' : 'Save Entry'}.`;
+            return true;
+        } finally {
+            isVerifyingNow = false;
+            applyDailyRecordLockState();
+        }
+    };
+
+    if (verifyBtn) {
+        verifyBtn.addEventListener('click', runVerifyEntry);
+    }
+    form.addEventListener('input', (ev) => {
+        if (ev.target && ev.target.id !== 'entry-date-picker') invalidateVerification();
+    });
+    ['online_p1', 'online_p2', 'online_p3', 'roinet_1', 'roinet_2', 'airtel_1', 'airtel_2', 'spicemoney', 'cgb_1', 'cgb_2'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', invalidateVerification);
+    });
+
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const lockState = window.getDailyRecordLockState ? window.getDailyRecordLockState(datePicker?.value) : { locked: false };
@@ -3624,6 +3968,10 @@ async function initAddEntry() {
             } else {
                 alert(`${lockState.title}\n${lockState.message}`);
             }
+            return;
+        }
+        if (!isEntryVerified) {
+            await runVerifyEntry();
             return;
         }
         // Clear the draft on successful save
@@ -3928,6 +4276,9 @@ async function initAddEntry() {
             }
 
             await saveEntry(payload);
+            isEntryVerified = false;
+            const reconSecAfter = document.getElementById('add-entry-recon-section');
+            if (reconSecAfter) reconSecAfter.classList.add('hidden');
             // Success Toast
             (function showAddEntryToast() {
                 let container = document.getElementById('success-toast-container');
