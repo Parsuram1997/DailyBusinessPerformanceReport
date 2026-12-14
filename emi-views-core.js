@@ -3344,71 +3344,92 @@ export function renderScheduleView(container, ctx) {
             includeNextPeriodInterest: true
         });
         const isDark = document.documentElement.classList.contains('dark');
+        const settleCust = (state.customers || []).find(x => x.id === acc.customerId);
+        const cleanSettlePrd = String(acc.productName || '').trim().replace(/^(\S+)\s+\1\b/i, '$1');
+        const settlePic = settleCust?.photoData || '';
+        const settleInit = (acc.customerName || 'C').trim()[0]?.toUpperCase() || 'C';
         const res = await Swal.fire({
-            title: `
-                <div class="flex flex-col items-center gap-1.5 pt-1">
-                    <div class="flex items-center gap-2">
-                        <span class="size-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center border border-amber-500/30">
-                            <span class="material-symbols-outlined text-xl">bolt</span>
-                        </span>
-                        <span class="text-xl font-black tracking-tight">Early Settlement</span>
-                        <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-black bg-blue-500/15 text-blue-500 border border-blue-500/30">${esc(acc.accountId)}</span>
-                    </div>
-                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${esc(acc.customerName || 'Customer')}${acc.productName ? ` · ${esc(acc.productName)}` : ''}</p>
-                </div>
-            `,
-            width: 540,
+            width: 500,
             background: isDark ? '#0f172a' : '#ffffff',
             color: isDark ? '#f8fafc' : '#0f172a',
             buttonsStyling: false,
             customClass: {
-                popup: 'rounded-2xl border border-amber-500/30 shadow-2xl',
-                actions: 'flex flex-wrap justify-center gap-3 w-full pt-3',
-                confirmButton: 'px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-black tracking-wide shadow-lg shadow-amber-500/25 transition-all cursor-pointer focus:outline-none',
-                cancelButton: 'px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none'
+                popup: '!p-4 sm:!p-5 rounded-2xl border border-amber-500/30 shadow-2xl',
+                htmlContainer: '!m-0 !p-0 !text-left',
+                actions: 'grid grid-cols-2 sm:flex sm:justify-end gap-2 w-full !mt-3 !pt-0',
+                cancelButton: 'w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none order-1',
+                confirmButton: 'w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-black tracking-wide shadow-lg shadow-amber-500/25 transition-all cursor-pointer focus:outline-none order-2'
             },
             html: `
-                <div class="text-left space-y-3 mt-1">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                            <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Outstanding Principal</span>
-                            <span class="block text-base font-mono font-black text-slate-900 dark:text-white mt-0.5">${formatINR(quote.outstandingPrincipal)}</span>
-                            <span class="block text-[10px] text-slate-400 mt-0.5">Remaining dealer principal</span>
-                        </div>
-                        <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                            <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Current Period Interest</span>
-                            <span class="block text-base font-mono font-black text-amber-600 dark:text-amber-400 mt-0.5">${formatINR(quote.chargeableInterest)}</span>
-                            <span class="block text-[10px] text-slate-400 mt-0.5">Accrued current installment</span>
-                        </div>
-                        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
-                            <div class="flex items-center justify-between gap-1">
-                                <span class="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Future Interest Saved</span>
-                                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[9px] font-black uppercase">Rebate</span>
+                <div class="text-left space-y-2.5">
+                    <!-- Compact Header -->
+                    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-white/10">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="size-8 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 flex items-center justify-center shrink-0">
+                                <span class="material-symbols-outlined text-lg">bolt</span>
+                            </span>
+                            <div class="min-w-0">
+                                <h3 class="text-sm sm:text-base font-black tracking-tight text-slate-900 dark:text-white truncate">Early Settlement Quote</h3>
+                                <p class="text-[10px] font-medium text-slate-400 truncate">Pre-closure calculation &amp; interest rebate</p>
                             </div>
-                            <span class="block text-base font-mono font-black text-emerald-600 dark:text-emerald-400 mt-0.5">${formatINR(quote.interestRebate)}</span>
-                            <span class="block text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">Waived on early closure</span>
                         </div>
-                        <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                            <div class="flex items-center justify-between gap-1">
-                                <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Foreclosure Fee</span>
-                                <span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500 text-[9px] font-mono font-black">${quote.foreclosureFeePercent}%</span>
-                            </div>
-                            <span class="block text-base font-mono font-black text-slate-900 dark:text-white mt-0.5">${formatINR(quote.foreclosureFee)}</span>
-                            <span class="block text-[10px] text-slate-400 mt-0.5">Processing / closure charge</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-black bg-blue-500/15 text-blue-500 border border-blue-500/30 shrink-0">${esc(acc.accountId)}</span>
+                    </div>
+
+                    <!-- Customer + Product Profile Strip -->
+                    <div class="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 flex items-center gap-2.5">
+                        ${settlePic
+                            ? `<img src="${esc(settlePic)}" class="size-9 sm:size-10 rounded-xl object-cover border border-amber-500/40 shrink-0">`
+                            : `<div class="size-9 sm:size-10 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 flex items-center justify-center font-black text-sm shrink-0">${esc(settleInit)}</div>`}
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">${esc(acc.customerName || 'Customer')}</div>
+                            <div class="text-[10.5px] font-semibold text-blue-500 truncate">${esc(cleanSettlePrd || 'Finance Account')}</div>
                         </div>
                     </div>
 
-                    <div class="p-4 rounded-xl bg-gradient-to-r from-blue-600/15 via-indigo-500/10 to-emerald-500/15 border border-blue-500/30 flex items-center justify-between gap-3">
-                        <div>
-                            <span class="block text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400">Net Settlement Payable</span>
-                            <span class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">Closes all ${quote.unpaidInstallmentsCount} remaining installment(s)</span>
+                    <!-- Compact 2x2 Breakdown Grid -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 min-w-0">
+                            <span class="block text-[9px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Outstanding Principal</span>
+                            <span class="block text-sm sm:text-base font-mono font-black text-slate-900 dark:text-white mt-0.5 truncate">${formatINR(quote.outstandingPrincipal)}</span>
+                            <span class="block text-[9.5px] text-slate-400 truncate">Remaining principal</span>
                         </div>
-                        <span class="text-2xl font-mono font-black text-slate-900 dark:text-white tracking-tight">${formatINR(quote.settlementPayable)}</span>
+                        <div class="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 min-w-0">
+                            <span class="block text-[9px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Current Interest</span>
+                            <span class="block text-sm sm:text-base font-mono font-black text-amber-600 dark:text-amber-400 mt-0.5 truncate">${formatINR(quote.chargeableInterest)}</span>
+                            <span class="block text-[9.5px] text-slate-400 truncate">Accrued installment</span>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 min-w-0">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-[9px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 truncate">Interest Saved</span>
+                                <span class="px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[8.5px] font-black uppercase shrink-0">Rebate</span>
+                            </div>
+                            <span class="block text-sm sm:text-base font-mono font-black text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">${formatINR(quote.interestRebate)}</span>
+                            <span class="block text-[9.5px] text-emerald-600/80 dark:text-emerald-400/80 truncate">Waived on closure</span>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 min-w-0">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-[9px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Foreclosure Fee</span>
+                                <span class="px-1 py-0.5 rounded bg-rose-500/15 text-rose-500 text-[8.5px] font-mono font-black shrink-0">${quote.foreclosureFeePercent}%</span>
+                            </div>
+                            <span class="block text-sm sm:text-base font-mono font-black text-slate-900 dark:text-white mt-0.5 truncate">${formatINR(quote.foreclosureFee)}</span>
+                            <span class="block text-[9.5px] text-slate-400 truncate">Pre-closure charge</span>
+                        </div>
+                    </div>
+
+                    <!-- Net Settlement Payable Strip -->
+                    <div class="p-3 rounded-xl bg-gradient-to-r from-blue-600/15 via-indigo-500/10 to-emerald-500/15 border border-blue-500/30 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="block text-[9.5px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 truncate">Net Settlement Payable</span>
+                            <span class="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Closes all ${quote.unpaidInstallmentsCount} remaining installment(s)</span>
+                        </div>
+                        <span class="text-lg sm:text-2xl font-mono font-black text-slate-900 dark:text-white tracking-tight shrink-0">${formatINR(quote.settlementPayable)}</span>
                     </div>
                 </div>
             `,
             showCancelButton: true,
-            confirmButtonText: 'Proceed to Collect Foreclosure',
+            reverseButtons: true,
+            confirmButtonText: 'Proceed to Collect',
             cancelButtonText: 'Cancel'
         });
         if (res.isConfirmed) {

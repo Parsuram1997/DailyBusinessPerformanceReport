@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v302'; // Fix ReferenceError TDZ on Edit / + Finance button in renderAddCustomerView
+const CACHE_NAME = 'biz-report-v303'; // Compact responsive Early Settlement Quote modal
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
