@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v316'; // Auto-save Draft & Restore on refresh for New Customer Finance form
+const CACHE_NAME = 'biz-report-v317'; // Remove top draft banner, keep silent auto-draft & bottom actions
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -33,11 +33,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=316';
+} from './emi-db.js?v=317';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=316';
+} from './emi-agreement.js?v=317';
 
 let _dashboardChart = null;
 
@@ -459,18 +459,6 @@ export function renderAddCustomerView(container, ctx) {
 
     container.innerHTML = `
         <form id="emi-unified-form" class="w-full space-y-5">
-            ${!c ? `
-                <div id="emi-draft-bar" class="hidden flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs">
-                    <div class="flex items-center gap-2 text-amber-400 font-bold">
-                        <span class="material-symbols-outlined text-base shrink-0">drafts</span>
-                        <span id="emi-draft-status">Auto-Saved Draft Ready ✓</span>
-                    </div>
-                    <div class="flex items-center gap-2 ml-auto">
-                        <button type="button" id="emi-save-draft-now-btn" class="px-3 py-1 rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white text-[11px] font-black transition cursor-pointer">Save Draft Now</button>
-                        <button type="button" id="emi-clear-draft-btn" class="px-3 py-1 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500 hover:text-white text-[11px] font-black transition cursor-pointer">Clear Draft</button>
-                    </div>
-                </div>
-            ` : ''}
             <!-- SECTION 1: CUSTOMER BASIC & ADDRESS DETAILS -->
             <section id="sec-customer-card" class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
@@ -1145,7 +1133,7 @@ export function renderAddCustomerView(container, ctx) {
                 <p id="unified-flow-hint" class="text-xs font-semibold text-slate-500 dark:text-slate-400">All 6 sections save cleanly in one click: Customer → KYC → Parties → Product → EMI → Controls.</p>
                 <div class="flex flex-wrap items-center gap-2.5 ml-auto">
                     <button type="button" id="unified-cancel-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer">Cancel</button>
-                    ${!c ? `<button type="button" id="unified-save-draft-btn" class="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all"><span class="material-symbols-outlined text-sm">bookmark_added</span><span>Save Draft</span></button>` : ''}
+                    ${!c ? `<button type="button" id="emi-clear-draft-btn" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/25 text-rose-400 text-xs font-black items-center gap-1 cursor-pointer transition-all"><span class="material-symbols-outlined text-sm">delete_sweep</span><span>Clear Draft</span></button><button type="button" id="unified-save-draft-btn" class="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all"><span class="material-symbols-outlined text-sm">bookmark_added</span><span>Save Draft</span></button>` : ''}
                     <button type="submit" id="unified-submit-btn" class="relative overflow-hidden px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-90 disabled:cursor-wait text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer transition-all">
                         <span id="unified-submit-progress" class="absolute inset-y-0 left-0 w-0 bg-white/25 transition-all duration-300 pointer-events-none"></span>
                         <span id="unified-submit-icon" class="material-symbols-outlined text-base relative z-10">check_circle</span>
@@ -2254,13 +2242,11 @@ export function renderAddCustomerView(container, ctx) {
         try { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
         catch { return ''; }
     };
-    const showDraftBanner = (msg, visible = true) => {
-        const bar = document.getElementById('emi-draft-bar');
-        const st = document.getElementById('emi-draft-status');
-        if (st && msg) st.textContent = msg;
-        if (bar) {
-            bar.classList.toggle('hidden', !visible);
-            bar.classList.toggle('flex', visible);
+    const showDraftBanner = (_msg, visible = true) => {
+        const clrBtn = document.getElementById('emi-clear-draft-btn');
+        if (clrBtn) {
+            clrBtn.classList.toggle('hidden', !visible);
+            clrBtn.classList.toggle('inline-flex', visible);
         }
     };
     const clearNewFinanceDraft = () => {
@@ -2434,7 +2420,6 @@ export function renderAddCustomerView(container, ctx) {
         document.querySelectorAll('button[data-party-photo-clear]').forEach(btn => {
             btn.addEventListener('click', () => setTimeout(() => saveNewFinanceDraft(false), 60));
         });
-        document.getElementById('emi-save-draft-now-btn')?.addEventListener('click', () => saveNewFinanceDraft(true));
         document.getElementById('unified-save-draft-btn')?.addEventListener('click', () => saveNewFinanceDraft(true));
         document.getElementById('emi-clear-draft-btn')?.addEventListener('click', async () => {
             const conf = await Swal.fire({
