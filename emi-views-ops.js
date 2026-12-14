@@ -1820,30 +1820,30 @@ export function renderAgreementsView(container, ctx) {
                         <div class="text-[10px] text-slate-400 leading-tight mt-0.5">Prin: ${formatINR(snapFin.financePrincipal || 0)} | Payable: <b class="text-emerald-500">${formatINR(snapFin.totalPayable || 0)}</b></div>
                     </td>
                     <td class="py-2.5 px-2 text-center whitespace-nowrap">
-                        <span class="w-[88px] h-[28px] inline-flex items-center justify-center rounded-[4px] text-[10px] font-black ${statusBadge(a.status)}">${esc(AGREEMENT_STATUS_LABELS[a.status] || a.status)}</span>
+                        <span class="min-w-[88px] px-2.5 h-[28px] inline-flex items-center justify-center rounded-[4px] text-[10px] font-black whitespace-nowrap ${statusBadge(a.status)}">${esc(AGREEMENT_STATUS_LABELS[a.status] || a.status)}</span>
                         ${a.signedAt ? `<div class="text-[9px] text-emerald-500 font-bold mt-0.5">Signed: ${esc(String(a.signedAt).slice(0, 10))}</div>` : ''}
                     </td>
                     <td class="py-2.5 px-2 text-center whitespace-nowrap">
                         <div class="inline-flex flex-col items-center gap-1">
                             <div class="inline-flex items-center justify-center gap-1">
-                                <button type="button" data-agr-dl-office="${esc(a.id)}" class="w-[106px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-emerald-600/15 text-emerald-500 hover:bg-emerald-600 hover:text-white text-[10px] font-black transition-colors cursor-pointer">Office Copy PDF</button>
-                                <button type="button" data-agr-dl-cust="${esc(a.id)}" class="w-[106px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-blue-600/15 text-blue-500 hover:bg-blue-600 hover:text-white text-[10px] font-black transition-colors cursor-pointer">Customer Copy PDF</button>
+                                <button type="button" data-agr-dl-office="${esc(a.id)}" class="min-w-[106px] px-2.5 h-[28px] inline-flex items-center justify-center rounded-[4px] bg-emerald-600/15 text-emerald-500 hover:bg-emerald-600 hover:text-white text-[10px] font-black transition-colors cursor-pointer">Office Copy PDF</button>
+                                <button type="button" data-agr-dl-cust="${esc(a.id)}" class="min-w-[106px] px-2.5 h-[28px] inline-flex items-center justify-center rounded-[4px] bg-blue-600/15 text-blue-500 hover:bg-blue-600 hover:text-white text-[10px] font-black transition-colors cursor-pointer">Customer Copy PDF</button>
                             </div>
                             ${a.signedDocId ? `
-                                <button type="button" data-agr-dl-signed="${esc(a.id)}" class="w-[216px] h-[24px] inline-flex items-center justify-center rounded-[4px] bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] font-black transition-colors cursor-pointer">Signed Original Scan ↓</button>
+                                <button type="button" data-agr-dl-signed="${esc(a.id)}" class="min-w-[216px] px-2.5 h-[24px] inline-flex items-center justify-center rounded-[4px] bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] font-black transition-colors cursor-pointer">Signed Original Scan ↓</button>
                             ` : ''}
                             ${a.physicalCopyKept ? `
-                                <span class="w-[216px] h-[22px] inline-flex items-center justify-center gap-1 rounded-[4px] bg-teal-500/15 text-teal-400 border border-teal-500/30 text-[9px] font-black" title="${esc(a.physicalStorageNote || 'Physical Signed Original Kept in Office File')}">
-                                    <span class="material-symbols-outlined text-[11px]">folder_check</span>Physical File Kept${a.physicalStorageNote ? ` · ${esc(a.physicalStorageNote)}` : ''}
+                                <span class="min-w-[216px] max-w-[260px] px-2 h-[22px] inline-flex items-center justify-center gap-1 rounded-[4px] bg-teal-500/15 text-teal-400 border border-teal-500/30 text-[9px] font-black" title="${esc(a.physicalStorageNote || 'Physical Signed Original Kept in Office File')}">
+                                    <span class="material-symbols-outlined text-[11px] shrink-0">folder_check</span><span class="truncate">Physical File Kept${a.physicalStorageNote ? ` · ${esc(a.physicalStorageNote)}` : ''}</span>
                                 </span>
                             ` : ''}
                         </div>
                     </td>
                     <td class="py-2.5 px-2 text-right whitespace-nowrap">
                         <div class="inline-flex items-center justify-end gap-1">
-                            <button type="button" data-agr-print="${esc(a.id)}" class="w-[96px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-slate-800 hover:bg-blue-600 text-white text-[10px] font-bold transition-colors cursor-pointer">Print</button>
-                            ${a.status !== 'CANCELLED' ? `<button type="button" data-agr-regen="${esc(a.id)}" class="w-[96px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-indigo-500/15 text-indigo-400 hover:bg-indigo-600 hover:text-white text-[10px] font-bold transition-colors cursor-pointer" title="Create new version printable copy without overwriting signed original">Reprint / New Ver</button>` : ''}
-                            <button type="button" data-agr-status="${esc(a.id)}" class="w-[96px] h-[28px] inline-flex items-center justify-center rounded-[4px] bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[10px] font-bold transition-colors cursor-pointer">${a.status === 'FULLY_SIGNED' ? 'View Sign Status' : 'Sign / Status'}</button>
+                            <button type="button" data-agr-print="${esc(a.id)}" class="min-w-[72px] px-2.5 h-[28px] inline-flex items-center justify-center rounded-[4px] bg-slate-800 hover:bg-blue-600 text-white text-[10px] font-bold transition-colors cursor-pointer">Print</button>
+                            ${a.status !== 'CANCELLED' ? `<button type="button" data-agr-regen="${esc(a.id)}" class="min-w-[96px] px-2.5 h-[28px] inline-flex items-center justify-center rounded-[4px] bg-indigo-500/15 text-indigo-400 hover:bg-indigo-600 hover:text-white text-[10px] font-bold transition-colors cursor-pointer" title="Create new version printable copy without overwriting signed original">Reprint / New Ver</button>` : ''}
+                            <button type="button" data-agr-status="${esc(a.id)}" class="min-w-[96px] px-2.5 h-[28px] inline-flex items-center justify-center rounded-[4px] bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[10px] font-bold transition-colors cursor-pointer">${a.status === 'FULLY_SIGNED' ? 'View Sign Status' : 'Sign / Status'}</button>
                         </div>
                     </td>
                 </tr>

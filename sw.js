@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v283'; // Add Upload Scan & Keep Physical Copy dual proof options for Agreements
+const CACHE_NAME = 'biz-report-v284'; // Fix status badge and action button horizontal overflow in Agreements table
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
