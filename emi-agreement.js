@@ -278,7 +278,8 @@ export function buildAgreementSnapshot({
             maskedPan: String(customer.maskedPan || 'Not Provided'),
             maskedAadhaar: String(customer.maskedAadhaar || 'Not Provided'),
             kycRefId: String(customer.kycRefId || ''),
-            photoData: String(customer.photoData || '')
+            photoData: String(customer.photoData || ''),
+            signatureData: String(customer.signatureData || '')
         },
         product: {
             productDocId: product.id,
@@ -518,7 +519,7 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
 }
 
 function renderCustomerGstBillPage(doc, snap, ctxDims) {
-    const { pageWidth, margin, contentWidth, logoDataUri, brand = null } = ctxDims;
+    const { pageWidth, margin, contentWidth, logoDataUri, brand = null, isCustomerCopy = true } = ctxDims;
     const invNo = snap.product.invoiceNumber || `INV-${snap.finance.accountCode}`;
     const invDate = snap.product.purchaseDate || snap.agreementDate;
     const gstRate = Number(snap.financier.gstRate ?? 18);
@@ -535,8 +536,8 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
         margin,
         logoDataUri,
         logoMedia: brand?.logo || null,
-        badgeLabel: 'Tax invoice · Customer copy',
-        badgeRgb: [37, 99, 235],
+        badgeLabel: isCustomerCopy ? 'Tax invoice · Customer copy' : 'Tax invoice · Office copy',
+        badgeRgb: isCustomerCopy ? [37, 99, 235] : [5, 150, 105],
         metaLines: [
             `Invoice no: ${invNo}`,
             `Date: ${invDate}  |  Fin: ${snap.finance.accountCode}`,
@@ -871,30 +872,39 @@ async function resolvePreparedBrandBundle(snapOrReceipt = null, options = {}) {
             ''
         ).trim();
 
+    const rawBorrowerSig = String(
+        options.kycDocs?.customerSignatureData ||
+        snapOrReceipt?.kycDocs?.customerSignatureData ||
+        snapOrReceipt?.customer?.signatureData ||
+        ''
+    ).trim();
+
     const fallbackLogoUri = (!rawLogo && options.logoDataUri === undefined)
         ? await getCompanyLogoDataUri()
         : (options.logoDataUri || '');
     const effectiveLogoUri = rawLogo || fallbackLogoUri || '';
 
-    const [logo, seal, signature, authPhoto] = await Promise.all([
+    const [logo, seal, signature, authPhoto, borrowerSig] = await Promise.all([
         prepareKycMediaForPdf(effectiveLogoUri, 360, 0.88, true, false),
         prepareKycMediaForPdf(rawSeal, 420, 0.88, true, true),
         prepareKycMediaForPdf(rawSig, 420, 0.88, true, true),
-        prepareKycMediaForPdf(rawAuthPhoto, 360, 0.86, false, false)
+        prepareKycMediaForPdf(rawAuthPhoto, 360, 0.86, false, false),
+        prepareKycMediaForPdf(rawBorrowerSig, 420, 0.88, true, true)
     ]);
-    return { logo, seal, signature, authPhoto };
+    return { logo, seal, signature, authPhoto, borrowerSig };
 }
 
 async function resolvePreparedKycBundle(kycDocs = null) {
     if (!kycDocs || typeof kycDocs !== 'object') {
-        return { pan: null, aadhaarFront: null, aadhaarBack: null };
+        return { pan: null, aadhaarFront: null, aadhaarBack: null, passbook: null };
     }
-    const [pan, aadhaarFront, aadhaarBack] = await Promise.all([
+    const [pan, aadhaarFront, aadhaarBack, passbook] = await Promise.all([
         prepareKycMediaForPdf(kycDocs.idDocData || kycDocs.panDocData || ''),
         prepareKycMediaForPdf(kycDocs.addressDocData || kycDocs.aadhaarFrontData || ''),
-        prepareKycMediaForPdf(kycDocs.addressDocBackData || kycDocs.aadhaarBackData || '')
+        prepareKycMediaForPdf(kycDocs.addressDocBackData || kycDocs.aadhaarBackData || ''),
+        prepareKycMediaForPdf(kycDocs.passbookDocData || kycDocs.bankPassbookData || '')
     ]);
-    return { pan, aadhaarFront, aadhaarBack };
+    return { pan, aadhaarFront, aadhaarBack, passbook };
 }
 
 function drawKycAnnexureHeader(doc, snap, heading, metaLine, ctxDims) {
@@ -991,7 +1001,7 @@ function drawKycDocumentFrame(doc, title, subLabel, mediaObj, x, y, w, h, accent
 }
 
 function renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, ctxDims) {
-    const { margin, contentWidth, brand = null } = ctxDims;
+    const { margin, contentWidth, brand = null, isCustomerCopy = false } = ctxDims;
     const startY = drawKycAnnexureHeader(
         doc,
         snap,
@@ -1046,6 +1056,11 @@ function renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, ctxDims) {
     const halfW = (contentWidth - 12) / 2;
     const sigBaseY = boxY + boxH - 7.5;
     drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, margin + 4, boxY + 17.5, halfW - 4, sigBaseY - (boxY + 18));
+    if (isCustomerCopy && brand?.borrowerSig?.kind === 'IMAGE') {
+        try {
+            drawAspectImageInside(doc, brand.borrowerSig, margin + halfW + 10, boxY + 17.5, halfW - 16, sigBaseY - (boxY + 18));
+        } catch {}
+    }
     doc.setDrawColor(100, 116, 139);
     doc.setLineWidth(0.25);
     doc.line(margin + 4, sigBaseY, margin + 4 + halfW - 6, sigBaseY);
@@ -1059,7 +1074,7 @@ function renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, ctxDims) {
 }
 
 function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
-    const { margin, contentWidth, brand = null } = ctxDims;
+    const { margin, contentWidth, brand = null, isCustomerCopy = false } = ctxDims;
     const startY = drawKycAnnexureHeader(
         doc,
         snap,
@@ -1103,6 +1118,76 @@ function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
     const halfW = (contentWidth - 12) / 2;
     const sigBaseY = boxY + boxH - 10.5;
     drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, margin + 4, boxY + 21.5, halfW - 4, sigBaseY - (boxY + 22));
+    if (isCustomerCopy && brand?.borrowerSig?.kind === 'IMAGE') {
+        try {
+            drawAspectImageInside(doc, brand.borrowerSig, margin + halfW + 10, boxY + 21.5, halfW - 16, sigBaseY - (boxY + 22));
+        } catch {}
+    }
+    doc.setDrawColor(100, 116, 139);
+    doc.setLineWidth(0.25);
+    doc.line(margin + 4, sigBaseY, margin + 4 + halfW - 6, sigBaseY);
+    doc.line(margin + halfW + 8, sigBaseY, margin + contentWidth - 4, sigBaseY);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.6);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Financier / OSV verified officer sign & stamp', margin + 4, sigBaseY + 4.5);
+    doc.text('Borrower full signature & date (Self-attested)', margin + halfW + 8, sigBaseY + 4.5);
+}
+
+function renderKycAnnexurePassbookPage(doc, snap, preparedKyc, ctxDims) {
+    const { margin, contentWidth, brand = null, isCustomerCopy = false } = ctxDims;
+    const autoPay = snap?.finance?.autoPay || {};
+    const bankLine = autoPay.bankName
+        ? `${toCleanTitleCase(autoPay.bankName)} (${autoPay.maskedAccountNumber || 'A/C on file'})`
+        : (autoPay.maskedAccountNumber || 'Bank passbook / Account proof on file');
+    const startY = drawKycAnnexureHeader(
+        doc,
+        snap,
+        'KYC annexure III — Bank passbook (Account proof)',
+        `Borrower: ${snap.customer.name} (${snap.customer.customerCode})   |   Bank: ${bankLine}   |   IFSC: ${autoPay.bankIfsc || 'On File'}`,
+        ctxDims
+    );
+
+    const pbFrameH = 144;
+    drawKycDocumentFrame(
+        doc,
+        'Bank passbook front page / Cancelled cheque copy',
+        `Account: ${snap.finance.accountCode}`,
+        preparedKyc?.passbook || null,
+        margin,
+        startY,
+        contentWidth,
+        pbFrameH,
+        [8, 145, 178]
+    );
+
+    const boxY = startY + pbFrameH + 5;
+    const boxH = 62;
+    doc.setDrawColor(203, 213, 225);
+    doc.setFillColor(248, 250, 252);
+    doc.setLineWidth(0.32);
+    doc.roundedRect(margin, boxY, contentWidth, boxH, 1.8, 1.8, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.8);
+    doc.setTextColor(30, 58, 138);
+    doc.text('Bank account & passbook verification declaration', margin + 4, boxY + 6);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.1);
+    doc.setTextColor(51, 65, 85);
+    const pbDecl = `I, ${snap.customer.name}, hereby confirm that the Bank Passbook / Account Proof attached above belongs to me and is valid for EMI repayment and e-Mandate / NACH verification for Account ${snap.finance.accountCode}.`;
+    doc.text(doc.splitTextToSize(pbDecl, contentWidth - 8), margin + 4, boxY + 11.5);
+
+    const halfW = (contentWidth - 12) / 2;
+    const sigBaseY = boxY + boxH - 10.5;
+    drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, margin + 4, boxY + 21.5, halfW - 4, sigBaseY - (boxY + 22));
+    if (isCustomerCopy && brand?.borrowerSig?.kind === 'IMAGE') {
+        try {
+            drawAspectImageInside(doc, brand.borrowerSig, margin + halfW + 10, boxY + 21.5, halfW - 16, sigBaseY - (boxY + 22));
+        } catch {}
+    }
     doc.setDrawColor(100, 116, 139);
     doc.setLineWidth(0.25);
     doc.line(margin + 4, sigBaseY, margin + 4 + halfW - 6, sigBaseY);
@@ -1155,13 +1240,11 @@ export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY'
     const brand = options.brand || await resolvePreparedBrandBundle(snap, options);
     const preparedKyc = options.preparedKyc || await resolvePreparedKycBundle(options.kycDocs || snap?.kycDocs || null);
 
-    // ---------- CUSTOMER COPY PAGE 1: OFFICIAL GST TAX INVOICE / RETAIL BILL ----------
-    if (isCustomerCopy) {
-        renderCustomerGstBillPage(doc, snap, { pageWidth, pageHeight, margin, contentWidth, logoDataUri, brand });
-        doc.addPage();
-    }
+    // ---------- PAGE 1 (BOTH OFFICE & CUSTOMER COPIES): OFFICIAL GST TAX INVOICE / RETAIL BILL ----------
+    renderCustomerGstBillPage(doc, snap, { pageWidth, pageHeight, margin, contentWidth, logoDataUri, brand, isCustomerCopy });
+    doc.addPage();
 
-    // ---------- AGREEMENT HEADER (Page 1 for Office Copy, Page 2 for Customer Copy) ----------
+    // ---------- AGREEMENT HEADER (Page 2 onwards) ----------
     drawInstitutionalBannerHeader(doc, snap, {
         pageWidth,
         margin,
@@ -1280,12 +1363,17 @@ export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY'
                 doc.setTextColor(30, 58, 138);
                 doc.text('Borrower photo', fx + frameW / 2, fy + frameH - 1.6, { align: 'center' });
 
-                // Customer signature box directly below Borrower photo
+                // Customer signature box directly below Borrower photo (auto-signed on Customer Copy only; blank wet-ink on Office Copy)
                 const sy = fy + frameH + gap;
                 doc.setDrawColor(148, 163, 184);
                 doc.setFillColor(255, 255, 255);
                 doc.setLineWidth(0.3);
                 doc.roundedRect(fx, sy, frameW, signAreaH, 1.2, 1.2, 'FD');
+                if (isCustomerCopy && brand?.borrowerSig?.kind === 'IMAGE') {
+                    try {
+                        drawAspectImageInside(doc, brand.borrowerSig, fx + 2.2, sy + 0.8, frameW - 4.4, signAreaH - 5.0);
+                    } catch {}
+                }
                 doc.setDrawColor(100, 116, 139);
                 doc.setLineWidth(0.22);
                 doc.line(fx + 2.2, sy + signAreaH - 3.8, fx + frameW - 2.2, sy + signAreaH - 3.8);
@@ -1450,6 +1538,19 @@ export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY'
     doc.text('A. Customer / borrower, co-borrowers & guarantor signatures', margin, sigY);
     sigY += 3;
 
+    const drawPartyCornerPhoto = (photoUri, boxX, boxY) => {
+        if (!photoUri || !String(photoUri).startsWith('data:image/')) return;
+        try {
+            doc.setDrawColor(148, 163, 184);
+            doc.setFillColor(255, 255, 255);
+            doc.setLineWidth(0.25);
+            doc.rect(boxX + halfW - 15.5, boxY + 7.2, 13, 15.5, 'FD');
+            doc.addImage(photoUri, detectPdfImgFmt(photoUri), boxX + halfW - 15, boxY + 7.7, 12, 14.5);
+        } catch {
+            // Skip invalid party image safely
+        }
+    };
+
     const halfW = (contentWidth - 4) / 2;
     const custBoxH = 38;
     drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '1. Borrower / customer', [
@@ -1457,24 +1558,25 @@ export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY'
         `Mobile no: ${snap.customer.mobile} | ID: ${snap.customer.customerCode}`
     ], snap.agreementDate || '');
     if (hasBorrowerPhoto) {
+        drawPartyCornerPhoto(snap.customer.photoData, margin, sigY);
+    }
+    if (isCustomerCopy && brand?.borrowerSig?.kind === 'IMAGE') {
         try {
-            doc.setDrawColor(148, 163, 184);
-            doc.setLineWidth(0.25);
-            doc.rect(margin + halfW - 15.5, sigY + 7.2, 13, 15.5);
-            doc.addImage(snap.customer.photoData, detectPdfImgFmt(snap.customer.photoData), margin + halfW - 15, sigY + 7.7, 12, 14.5);
-        } catch {
-            // Skip invalid image data safely
-        }
+            drawAspectImageInside(doc, brand.borrowerSig, margin + 4, sigY + 17.5, halfW - 23, 10.0);
+        } catch {}
     }
     const parties = snap.parties || {};
     const fmtPartyLines = (p = {}) => [
-        `Full name: ${toCleanTitleCase(String(p?.name || '').trim()) || '_____________________________'}`,
-        `Mobile no (Opt.): ${String(p?.mobile || '').trim() || '_______________________'}`
+        `Full name: ${toCleanTitleCase(String(p?.name || '').trim()) || '_______________________'}`,
+        `Mobile no (Opt.): ${String(p?.mobile || '').trim() || '_________________'}`
     ];
     drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '2. Co-borrower 1', fmtPartyLines(parties.coBorrower1), snap.agreementDate || '');
+    drawPartyCornerPhoto(parties.coBorrower1?.photoData, margin + halfW + 4, sigY);
     sigY += custBoxH + 3.5;
     drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '3. Co-borrower 2', fmtPartyLines(parties.coBorrower2), snap.agreementDate || '');
+    drawPartyCornerPhoto(parties.coBorrower2?.photoData, margin, sigY);
     drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '4. Guarantor / additional signatory', fmtPartyLines(parties.guarantor), snap.agreementDate || '');
+    drawPartyCornerPhoto(parties.guarantor?.photoData, margin + halfW + 4, sigY);
     sigY += custBoxH + 6;
 
     // B. FINANCIER / AUTHORIZED SIGNATORY + BUSINESS STAMP
@@ -1555,27 +1657,33 @@ export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY'
     const witBoxH = 48;
     const fmtWitnessLines = (w = {}) => {
         const wAddr = String(w?.address || '').trim();
-        const addrWrapped = wAddr ? doc.splitTextToSize(`Full address: ${wAddr}`, halfW - 6) : [];
+        const hasWitPhoto = Boolean(w?.photoData && String(w.photoData).startsWith('data:image/'));
+        const maxAddrW = hasWitPhoto ? halfW - 20 : halfW - 6;
+        const addrWrapped = wAddr ? doc.splitTextToSize(`Full address: ${wAddr}`, maxAddrW) : [];
         return [
-            `Full name: ${toCleanTitleCase(String(w?.name || '').trim()) || '_____________________________'}`,
-            `Father's name (Opt.): ${toCleanTitleCase(String(w?.fatherName || '').trim()) || '___________________'}`,
-            `Mobile: ${String(w?.mobile || '').trim() || '_______________'}  PIN: ${String(w?.pin || '').trim() || '___________'}`,
+            `Full name: ${toCleanTitleCase(String(w?.name || '').trim()) || '_______________________'}`,
+            `Father's name (Opt.): ${toCleanTitleCase(String(w?.fatherName || '').trim()) || '_____________'}`,
+            `Mobile: ${String(w?.mobile || '').trim() || '____________'}  PIN: ${String(w?.pin || '').trim() || '_______'}`,
             addrWrapped[0] || 'Full address: ___________________________',
             addrWrapped[1] || (wAddr ? '' : '_______________________________________')
         ].filter(Boolean);
     };
     drawSignatureBox(doc, margin, sigY, halfW, witBoxH, 'Witness 1 details & signature', fmtWitnessLines(parties.witness1), snap.agreementDate || '');
+    drawPartyCornerPhoto(parties.witness1?.photoData, margin, sigY);
     drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, witBoxH, 'Witness 2 details & signature', fmtWitnessLines(parties.witness2), snap.agreementDate || '');
+    drawPartyCornerPhoto(parties.witness2?.photoData, margin + halfW + 4, sigY);
 
-    // ---------- LAST 2 PAGES: KYC ANNEXURES (PAGE N-1: AADHAAR 2 SIDES, PAGE N: PAN CARD) ----------
+    // ---------- LAST 3 PAGES: KYC ANNEXURES (AADHAAR, PAN CARD, BANK PASSBOOK) ----------
     doc.addPage();
-    renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth, brand });
+    renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth, brand, isCustomerCopy });
     doc.addPage();
-    renderKycAnnexurePanPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth, brand });
+    renderKycAnnexurePanPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth, brand, isCustomerCopy });
+    doc.addPage();
+    renderKycAnnexurePassbookPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth, brand, isCustomerCopy });
 
     // ---------- RUNNING HEADER (PAGES AFTER MAIN HEADER) & PER-PAGE SIGN + FOOTER (ALL PAGES 1..N) ----------
     const totalPages = doc.getNumberOfPages();
-    const agrFirstPage = isCustomerCopy ? 2 : 1;
+    const agrFirstPage = 2;
     for (let i = 1; i <= totalPages; i++) {
         doc.setPage(i);
         if (i > agrFirstPage) {
@@ -1625,6 +1733,11 @@ export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY'
         doc.setDrawColor(148, 163, 184);
         doc.setFillColor(255, 255, 255);
         doc.roundedRect(sigX, sigStripY + 1, sigBoxW - 1.5, 10.5, 1, 1, 'FD');
+        if (isCustomerCopy && brand?.borrowerSig?.kind === 'IMAGE') {
+            try {
+                drawAspectImageInside(doc, brand.borrowerSig, sigX + 4, sigStripY + 1.4, sigBoxW - 9.5, 6.4);
+            } catch {}
+        }
         doc.setDrawColor(100, 116, 139);
         doc.setLineWidth(0.22);
         doc.line(sigX + 3, sigStripY + 8.1, sigX + sigBoxW - 4.5, sigStripY + 8.1);

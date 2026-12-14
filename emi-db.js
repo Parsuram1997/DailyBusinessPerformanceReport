@@ -41,7 +41,7 @@ import {
     AGREEMENT_STATUSES,
     buildAgreementSnapshot,
     generateBothAgreementCopies
-} from './emi-agreement.js?v=311';
+} from './emi-agreement.js?v=312';
 
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',
@@ -559,12 +559,14 @@ export async function getCustomerKycDecrypted(customerId) {
         aadhaar: raw.aadhaarEncrypted ? await decryptSensitive(raw.aadhaarEncrypted) : '',
         idDocData: raw.idDocEncrypted ? await decryptSensitive(raw.idDocEncrypted) : '',
         addressDocData: raw.addressDocEncrypted ? await decryptSensitive(raw.addressDocEncrypted) : '',
-        addressDocBackData: raw.addressDocBackEncrypted ? await decryptSensitive(raw.addressDocBackEncrypted) : ''
+        addressDocBackData: raw.addressDocBackEncrypted ? await decryptSensitive(raw.addressDocBackEncrypted) : '',
+        passbookDocData: raw.passbookDocEncrypted ? await decryptSensitive(raw.passbookDocEncrypted) : '',
+        signatureData: raw.signatureEncrypted ? await decryptSensitive(raw.signatureEncrypted) : ''
     };
 }
 
 /**
- * Resolve KYC document scans (PAN, Aadhaar Front, Aadhaar Back) for Agreement PDF Annexures.
+ * Resolve KYC document scans (PAN, Aadhaar Front, Aadhaar Back, Passbook, Customer Signature) for Agreement PDF Annexures.
  * Merges any newly uploaded in-memory base64 scans with encrypted Firestore KYC vault records cleanly.
  */
 async function getCustomerKycDocsForAgreement(customerId, providedDocs = null) {
@@ -575,23 +577,29 @@ async function getCustomerKycDocsForAgreement(customerId, providedDocs = null) {
     const out = {
         idDocData: pickValid(providedDocs?.idDocData),
         addressDocData: pickValid(providedDocs?.addressDocData),
-        addressDocBackData: pickValid(providedDocs?.addressDocBackData)
+        addressDocBackData: pickValid(providedDocs?.addressDocBackData),
+        passbookDocData: pickValid(providedDocs?.passbookDocData),
+        customerSignatureData: pickValid(providedDocs?.customerSignatureData)
     };
-    if (!customerId || (out.idDocData && out.addressDocData && out.addressDocBackData)) {
+    if (!customerId || (out.idDocData && out.addressDocData && out.addressDocBackData && out.passbookDocData && out.customerSignatureData)) {
         return out;
     }
     try {
         const kycSnap = await getDoc(doc(db, EMI_COLLECTIONS.kyc, `kyc_${customerId}`));
         if (!kycSnap.exists()) return out;
         const raw = kycSnap.data();
-        const [decId, decFront, decBack] = await Promise.all([
+        const [decId, decFront, decBack, decPassbook, decSig] = await Promise.all([
             (!out.idDocData && raw.idDocEncrypted) ? decryptSensitive(raw.idDocEncrypted) : '',
             (!out.addressDocData && raw.addressDocEncrypted) ? decryptSensitive(raw.addressDocEncrypted) : '',
-            (!out.addressDocBackData && raw.addressDocBackEncrypted) ? decryptSensitive(raw.addressDocBackEncrypted) : ''
+            (!out.addressDocBackData && raw.addressDocBackEncrypted) ? decryptSensitive(raw.addressDocBackEncrypted) : '',
+            (!out.passbookDocData && raw.passbookDocEncrypted) ? decryptSensitive(raw.passbookDocEncrypted) : '',
+            (!out.customerSignatureData && raw.signatureEncrypted) ? decryptSensitive(raw.signatureEncrypted) : ''
         ]);
         if (!out.idDocData) out.idDocData = pickValid(decId);
         if (!out.addressDocData) out.addressDocData = pickValid(decFront);
         if (!out.addressDocBackData) out.addressDocBackData = pickValid(decBack);
+        if (!out.passbookDocData) out.passbookDocData = pickValid(decPassbook);
+        if (!out.customerSignatureData) out.customerSignatureData = pickValid(decSig);
     } catch {
         // Fallback gracefully with available KYC docs
     }
@@ -638,14 +646,16 @@ export async function saveCustomerWithKyc(payload, existingId = null) {
 
     const cleanParty = (p = {}) => ({
         name: String(p?.name || '').trim(),
-        mobile: String(p?.mobile || '').replace(/\D/g, '').slice(0, 10)
+        mobile: String(p?.mobile || '').replace(/\D/g, '').slice(0, 10),
+        photoData: String(p?.photoData || '').trim()
     });
     const cleanWitness = (w = {}) => ({
         name: String(w?.name || '').trim(),
         fatherName: String(w?.fatherName || '').trim(),
         mobile: String(w?.mobile || '').replace(/\D/g, '').slice(0, 10),
         pin: String(w?.pin || '').replace(/\D/g, '').slice(0, 6),
-        address: String(w?.address || '').trim()
+        address: String(w?.address || '').trim(),
+        photoData: String(w?.photoData || '').trim()
     });
 
     const customerDoc = {
@@ -669,8 +679,9 @@ export async function saveCustomerWithKyc(payload, existingId = null) {
         maskedPan,
         maskedAadhaar,
         kycRefId: payload.kycRefId || kycId,
-        kycVerified: Boolean(maskedPan || maskedAadhaar || payload.idDocBase64 || payload.addressDocBase64 || payload.addressDocBackBase64),
+        kycVerified: Boolean(maskedPan || maskedAadhaar || payload.idDocBase64 || payload.addressDocBase64 || payload.addressDocBackBase64 || payload.passbookDocBase64),
         photoData: payload.photoBase64 || payload.existingPhotoData || '',
+        signatureData: payload.signatureBase64 || payload.existingSignatureData || '',
         status: payload.status || 'ACTIVE',
         updatedBy: actor.username,
         updatedAt: new Date().toISOString()
@@ -695,9 +706,13 @@ export async function saveCustomerWithKyc(payload, existingId = null) {
         idDocEncrypted: payload.idDocBase64 ? await encryptSensitive(payload.idDocBase64) : (prevKyc.idDocEncrypted || ''),
         addressDocEncrypted: payload.addressDocBase64 ? await encryptSensitive(payload.addressDocBase64) : (prevKyc.addressDocEncrypted || ''),
         addressDocBackEncrypted: payload.addressDocBackBase64 ? await encryptSensitive(payload.addressDocBackBase64) : (prevKyc.addressDocBackEncrypted || ''),
+        passbookDocEncrypted: payload.passbookDocBase64 ? await encryptSensitive(payload.passbookDocBase64) : (prevKyc.passbookDocEncrypted || ''),
+        signatureEncrypted: payload.signatureBase64 ? await encryptSensitive(payload.signatureBase64) : (prevKyc.signatureEncrypted || ''),
         hasIdDoc: Boolean(payload.idDocBase64 || prevKyc.hasIdDoc),
         hasAddressDoc: Boolean(payload.addressDocBase64 || prevKyc.hasAddressDoc),
         hasAddressDocBack: Boolean(payload.addressDocBackBase64 || prevKyc.hasAddressDocBack),
+        hasPassbookDoc: Boolean(payload.passbookDocBase64 || prevKyc.hasPassbookDoc),
+        hasSignatureDoc: Boolean(payload.signatureBase64 || prevKyc.hasSignatureDoc),
         verifiedBy: actor.username,
         updatedAt: new Date().toISOString()
     };
@@ -2669,6 +2684,9 @@ export async function generateAndSaveAgreementForAccount(accountDocId, options =
     });
 
     const kycDocs = await getCustomerKycDocsForAgreement(customer.id, options?.kycDocs || null);
+    if (!snapshot.customer.signatureData && kycDocs?.customerSignatureData) {
+        snapshot.customer.signatureData = kycDocs.customerSignatureData;
+    }
     const { officePdf, customerPdf } = await generateBothAgreementCopies(snapshot, { kycDocs });
 
     const officeDocId = `AGRDOC_${agreementId}_OFFICE_V${version}`;
@@ -2854,6 +2872,11 @@ export async function regenerateAgreementCopy(agreementId, options = {}) {
     }
     if (latestCustSnap && latestCustSnap.exists()) {
         const lc = latestCustSnap.data();
+        if (!versionedSnapshot.customer) versionedSnapshot.customer = {};
+        if (lc.photoData) versionedSnapshot.customer.photoData = lc.photoData;
+        if (lc.signatureData || kycDocs?.customerSignatureData) {
+            versionedSnapshot.customer.signatureData = lc.signatureData || kycDocs?.customerSignatureData || '';
+        }
         versionedSnapshot.parties = {
             coBorrower1: lc.coBorrower1 || versionedSnapshot.parties?.coBorrower1 || {},
             coBorrower2: lc.coBorrower2 || versionedSnapshot.parties?.coBorrower2 || {},
@@ -2861,6 +2884,8 @@ export async function regenerateAgreementCopy(agreementId, options = {}) {
             witness1: lc.witness1 || versionedSnapshot.parties?.witness1 || {},
             witness2: lc.witness2 || versionedSnapshot.parties?.witness2 || {}
         };
+    } else if (kycDocs?.customerSignatureData && versionedSnapshot.customer) {
+        versionedSnapshot.customer.signatureData = kycDocs.customerSignatureData;
     }
     const { officePdf, customerPdf } = await generateBothAgreementCopies(versionedSnapshot, { kycDocs });
     const officeDocId = `AGRDOC_${agreementId}_OFFICE_V${nextVersion}_${Date.now()}`;

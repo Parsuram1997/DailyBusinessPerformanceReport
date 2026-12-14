@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v311'; // Fix Authorized Person Date clearance & expand agreement to 20 clauses
+const CACHE_NAME = 'biz-report-v312'; // Party photos, borrower signature (Customer copy only), passbook annexure, dual copy GST invoice
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -33,11 +33,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=311';
+} from './emi-db.js?v=312';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=311';
+} from './emi-agreement.js?v=312';
 
 let _dashboardChart = null;
 
@@ -327,9 +327,18 @@ export function renderAddCustomerView(container, ctx) {
     const defaultFirstDue = addFrequencyDate(today, 1, settings.defaultFrequency || 'MONTHLY');
 
     let photoBase64 = c ? (c.photoData || '') : '';
+    let signatureBase64 = c ? (c.signatureData || '') : '';
     let idDocBase64 = '';
     let addressDocBase64 = '';
     let addressDocBackBase64 = '';
+    let passbookDocBase64 = '';
+    const partyPhotos = {
+        'cust-cb1': c?.coBorrower1?.photoData || '',
+        'cust-cb2': c?.coBorrower2?.photoData || '',
+        'cust-guar': c?.guarantor?.photoData || '',
+        'cust-wit1': c?.witness1?.photoData || '',
+        'cust-wit2': c?.witness2?.photoData || ''
+    };
 
     // Initial workflow modes:
     // - If editingCustomer -> load their linked Finance Account & Product automatically so Customer + Product + Finance all edit together
@@ -385,6 +394,26 @@ export function renderAddCustomerView(container, ctx) {
         ? 'bg-blue-600 text-white shadow-sm'
         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-500/10';
 
+    const renderPartyPhotoBox = (prefix, label, data = {}) => {
+        const photoSrc = String(data?.photoData || '').trim();
+        return `
+            <div class="pt-1.5 border-t border-slate-200/70 dark:border-white/10">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="${prefix}-photo" class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-slate-900 border border-slate-300/70 dark:border-white/10 text-[10px] font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-600/15 hover:text-blue-400 transition">
+                        <span class="material-symbols-outlined text-[13px]">add_a_photo</span>
+                        <span>Photo (Opt.)</span>
+                    </label>
+                    <input id="${prefix}-photo" data-party-photo="${prefix}" type="file" accept="image/*" class="hidden">
+                    <div id="${prefix}-photo-wrap" class="${photoSrc ? 'flex' : 'hidden'} items-center gap-1.5">
+                        <img id="${prefix}-photo-preview" src="${esc(photoSrc)}" onclick="window.previewKycZoom && window.previewKycZoom(this.src, '${esc(label)} Photograph')" class="size-8 rounded-lg object-cover border border-blue-500/40 cursor-zoom-in bg-white" title="Click to Zoom">
+                        <button type="button" data-party-photo-clear="${prefix}" class="size-6 rounded-md bg-rose-500/15 text-rose-400 hover:bg-rose-500 hover:text-white flex items-center justify-center transition" title="Remove photo">
+                            <span class="material-symbols-outlined text-[13px]">close</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    };
     const renderMiniPartyCard = (prefix, label, data = {}) => `
         <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2">
             <div class="text-[10px] font-black uppercase tracking-wider text-blue-500">${label}</div>
@@ -396,6 +425,7 @@ export function renderAddCustomerView(container, ctx) {
                 <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Mobile No (Opt.)</label>
                 <input id="${prefix}-mobile" type="tel" maxlength="10" value="${esc(data?.mobile || '')}" placeholder="10-digit mobile" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
             </div>
+            ${renderPartyPhotoBox(prefix, label, data)}
         </div>
     `;
     const renderWitnessCard = (prefix, label, data = {}) => `
@@ -423,6 +453,7 @@ export function renderAddCustomerView(container, ctx) {
                 <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Full Address</label>
                 <input id="${prefix}-addr" type="text" value="${esc(data?.address || '')}" placeholder="Village / Post / Dist" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
             </div>
+            ${renderPartyPhotoBox(prefix, label, data)}
         </div>
     `;
 
@@ -545,12 +576,21 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
                             <div class="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
                                 <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Customer Photograph * <span class="text-[9px] text-blue-500 normal-case font-bold">(Required · Printed on PDF)</span></label>
                                 <input id="cust-photo-file" type="file" accept="image/*" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:font-bold cursor-pointer">
                                 <div id="cust-photo-preview-wrap" onclick="window.previewKycZoom && window.previewKycZoom(document.getElementById('cust-photo-preview')?.src, 'Customer Photograph')" class="${photoBase64 ? '' : 'hidden'} mt-2.5 relative group cursor-zoom-in rounded-xl border border-blue-500/30 bg-white dark:bg-slate-950 p-1.5">
                                     <img id="cust-photo-preview" src="${esc(photoBase64)}" class="w-full h-44 sm:h-48 rounded-lg object-contain">
+                                    <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none"><span class="material-symbols-outlined text-[13px]">zoom_in</span> Click to Zoom</span>
+                                </div>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Borrower Signature (Opt.) <span class="text-[9px] text-purple-400 normal-case font-bold">(Customer Copy only)</span></label>
+                                <input id="cust-sig-file" type="file" accept="image/*" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-purple-600 file:text-white file:font-bold cursor-pointer">
+                                <p id="cust-sig-status" class="text-[11px] text-emerald-500 font-bold mt-1.5">${signatureBase64 ? 'Signature loaded ✓ (choose file to replace)' : ''}</p>
+                                <div id="cust-sig-preview-wrap" onclick="window.previewKycZoom && window.previewKycZoom(document.getElementById('cust-sig-preview')?.src, 'Borrower Signature')" class="${signatureBase64 ? '' : 'hidden'} mt-2 relative group cursor-zoom-in rounded-xl border border-purple-500/30 bg-white p-1.5">
+                                    <img id="cust-sig-preview" src="${esc(signatureBase64)}" class="w-full h-44 sm:h-48 rounded-lg object-contain">
                                     <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none"><span class="material-symbols-outlined text-[13px]">zoom_in</span> Click to Zoom</span>
                                 </div>
                             </div>
@@ -579,6 +619,15 @@ export function renderAddCustomerView(container, ctx) {
                                 <p id="cust-addr-dup-warn" class="hidden text-[11px] font-bold text-amber-500 mt-1">⚠ Same image selected on Front &amp; Back — please verify both sides!</p>
                                 <div id="cust-addr-back-preview-wrap" onclick="window.previewKycZoom && window.previewKycZoom(document.getElementById('cust-addr-back-preview')?.src, 'Address Proof — Aadhaar Back')" class="hidden mt-2 relative group cursor-zoom-in rounded-xl border border-emerald-500/30 bg-white dark:bg-slate-950 p-1.5">
                                     <img id="cust-addr-back-preview" class="w-full h-44 sm:h-48 rounded-lg object-contain">
+                                    <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none"><span class="material-symbols-outlined text-[13px]">zoom_in</span> Click to Zoom</span>
+                                </div>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10">
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Bank Passbook / Cancelled Cheque <span class="text-[9px] text-cyan-500 normal-case font-bold">(Opt. · Agreement End)</span></label>
+                                <input id="cust-passbook-file" type="file" accept="image/*,.pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-cyan-600 file:text-white file:font-bold cursor-pointer">
+                                <p id="cust-passbook-status" class="text-[11px] text-emerald-500 font-bold mt-1.5"></p>
+                                <div id="cust-passbook-preview-wrap" onclick="window.previewKycZoom && window.previewKycZoom(document.getElementById('cust-passbook-preview')?.src, 'Bank Passbook / Account Proof')" class="hidden mt-2 relative group cursor-zoom-in rounded-xl border border-cyan-500/30 bg-white dark:bg-slate-950 p-1.5">
+                                    <img id="cust-passbook-preview" class="w-full h-44 sm:h-48 rounded-lg object-contain">
                                     <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none"><span class="material-symbols-outlined text-[13px]">zoom_in</span> Click to Zoom</span>
                                 </div>
                             </div>
@@ -1133,9 +1182,38 @@ export function renderAddCustomerView(container, ctx) {
             checkDuplicateAadhaarSides();
         });
     };
+    bindKycDocUpload('cust-sig-file', 'cust-sig-status', 'cust-sig-preview-wrap', 'cust-sig-preview', (v) => { signatureBase64 = v; });
     bindKycDocUpload('cust-id-file', 'cust-id-status', 'cust-id-preview-wrap', 'cust-id-preview', (v) => { idDocBase64 = v; });
     bindKycDocUpload('cust-addr-file', 'cust-addr-status', 'cust-addr-preview-wrap', 'cust-addr-preview', (v) => { addressDocBase64 = v; });
     bindKycDocUpload('cust-addr-back-file', 'cust-addr-back-status', 'cust-addr-back-preview-wrap', 'cust-addr-back-preview', (v) => { addressDocBackBase64 = v; });
+    bindKycDocUpload('cust-passbook-file', 'cust-passbook-status', 'cust-passbook-preview-wrap', 'cust-passbook-preview', (v) => { passbookDocBase64 = v; });
+
+    document.querySelectorAll('input[data-party-photo]').forEach((inp) => {
+        inp.addEventListener('change', async (e) => {
+            const prefix = inp.getAttribute('data-party-photo');
+            const f = e.target.files?.[0];
+            if (!prefix || !f) return;
+            const encoded = await compressImageFile(f, 320, 0.7);
+            partyPhotos[prefix] = encoded;
+            const prev = document.getElementById(`${prefix}-photo-preview`);
+            const wrap = document.getElementById(`${prefix}-photo-wrap`);
+            if (prev) prev.src = encoded;
+            if (wrap) { wrap.classList.remove('hidden'); wrap.classList.add('flex'); }
+        });
+    });
+    document.querySelectorAll('button[data-party-photo-clear]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const prefix = btn.getAttribute('data-party-photo-clear');
+            if (!prefix) return;
+            partyPhotos[prefix] = '';
+            const inp = document.getElementById(`${prefix}-photo`);
+            const prev = document.getElementById(`${prefix}-photo-preview`);
+            const wrap = document.getElementById(`${prefix}-photo-wrap`);
+            if (inp) inp.value = '';
+            if (prev) prev.removeAttribute('src');
+            if (wrap) { wrap.classList.add('hidden'); wrap.classList.remove('flex'); }
+        });
+    });
 
     // ---------- Section 2 DOM Refs & Product Inventory ----------
     const prdEnableChk = document.getElementById('prd-enable-toggle');
@@ -2070,9 +2148,11 @@ export function renderAddCustomerView(container, ctx) {
     if (c && isAdmin) {
         const panInp = document.getElementById('cust-pan');
         const aadhaarInp = document.getElementById('cust-aadhaar');
+        const sigStEl = document.getElementById('cust-sig-status');
         const idStEl = document.getElementById('cust-id-status');
         const addrStEl = document.getElementById('cust-addr-status');
         const addrBackStEl = document.getElementById('cust-addr-back-status');
+        const passbookStEl = document.getElementById('cust-passbook-status');
         const showExistingKycDoc = (statusEl, wrapId, previewId, dataUrl, localOverride, label) => {
             if (!statusEl || !document.contains(statusEl) || !dataUrl || localOverride) return;
             statusEl.textContent = `Existing ${label} archived ✓ (choose file to replace)`;
@@ -2091,9 +2171,12 @@ export function renderAddCustomerView(container, ctx) {
             if (aadhaarInp && document.contains(aadhaarInp) && !aadhaarInp.value && kyc.aadhaar) {
                 aadhaarInp.value = kyc.aadhaar;
             }
+            if (!signatureBase64 && kyc.signatureData) signatureBase64 = kyc.signatureData;
+            showExistingKycDoc(sigStEl, 'cust-sig-preview-wrap', 'cust-sig-preview', kyc.signatureData || c?.signatureData, '', 'Borrower Signature');
             showExistingKycDoc(idStEl, 'cust-id-preview-wrap', 'cust-id-preview', kyc.idDocData, idDocBase64, 'PAN Card');
             showExistingKycDoc(addrStEl, 'cust-addr-preview-wrap', 'cust-addr-preview', kyc.addressDocData, addressDocBase64, 'Aadhaar Front');
             showExistingKycDoc(addrBackStEl, 'cust-addr-back-preview-wrap', 'cust-addr-back-preview', kyc.addressDocBackData, addressDocBackBase64, 'Aadhaar Back');
+            showExistingKycDoc(passbookStEl, 'cust-passbook-preview-wrap', 'cust-passbook-preview', kyc.passbookDocData, passbookDocBase64, 'Bank Passbook');
         }).catch(err => console.warn('[KYC Auto-Fill]', err));
     }
 
@@ -2159,29 +2242,34 @@ export function renderAddCustomerView(container, ctx) {
                     monthlyIncome: document.getElementById('cust-income').value,
                     coBorrower1: {
                         name: document.getElementById('cust-cb1-name')?.value || '',
-                        mobile: document.getElementById('cust-cb1-mobile')?.value || ''
+                        mobile: document.getElementById('cust-cb1-mobile')?.value || '',
+                        photoData: partyPhotos['cust-cb1'] || ''
                     },
                     coBorrower2: {
                         name: document.getElementById('cust-cb2-name')?.value || '',
-                        mobile: document.getElementById('cust-cb2-mobile')?.value || ''
+                        mobile: document.getElementById('cust-cb2-mobile')?.value || '',
+                        photoData: partyPhotos['cust-cb2'] || ''
                     },
                     guarantor: {
                         name: document.getElementById('cust-guar-name')?.value || '',
-                        mobile: document.getElementById('cust-guar-mobile')?.value || ''
+                        mobile: document.getElementById('cust-guar-mobile')?.value || '',
+                        photoData: partyPhotos['cust-guar'] || ''
                     },
                     witness1: {
                         name: document.getElementById('cust-wit1-name')?.value || '',
                         fatherName: document.getElementById('cust-wit1-father')?.value || '',
                         mobile: document.getElementById('cust-wit1-mobile')?.value || '',
                         pin: document.getElementById('cust-wit1-pin')?.value || '',
-                        address: document.getElementById('cust-wit1-addr')?.value || ''
+                        address: document.getElementById('cust-wit1-addr')?.value || '',
+                        photoData: partyPhotos['cust-wit1'] || ''
                     },
                     witness2: {
                         name: document.getElementById('cust-wit2-name')?.value || '',
                         fatherName: document.getElementById('cust-wit2-father')?.value || '',
                         mobile: document.getElementById('cust-wit2-mobile')?.value || '',
                         pin: document.getElementById('cust-wit2-pin')?.value || '',
-                        address: document.getElementById('cust-wit2-addr')?.value || ''
+                        address: document.getElementById('cust-wit2-addr')?.value || '',
+                        photoData: partyPhotos['cust-wit2'] || ''
                     },
                     address,
                     city: document.getElementById('cust-city').value,
@@ -2191,11 +2279,14 @@ export function renderAddCustomerView(container, ctx) {
                     kycRefId: document.getElementById('cust-kyc-ref').value,
                     photoBase64,
                     existingPhotoData: c?.photoData || '',
+                    signatureBase64,
+                    existingSignatureData: c?.signatureData || '',
                     existingMaskedPan: c?.maskedPan || '',
                     existingMaskedAadhaar: c?.maskedAadhaar || '',
                     idDocBase64,
                     addressDocBase64,
-                    addressDocBackBase64
+                    addressDocBackBase64,
+                    passbookDocBase64
                 };
             }
 
@@ -2461,7 +2552,9 @@ export function renderAddCustomerView(container, ctx) {
                             kycDocs: {
                                 idDocData: custPayload?.idDocBase64 || custPayload?.existingIdDocData || '',
                                 addressDocData: custPayload?.addressDocBase64 || custPayload?.existingAddressDocData || '',
-                                addressDocBackData: custPayload?.addressDocBackBase64 || custPayload?.existingAddressDocBackData || ''
+                                addressDocBackData: custPayload?.addressDocBackBase64 || custPayload?.existingAddressDocBackData || '',
+                                passbookDocData: custPayload?.passbookDocBase64 || custPayload?.existingPassbookDocData || '',
+                                customerSignatureData: custPayload?.signatureBase64 || custPayload?.existingSignatureData || ''
                             }
                         });
                         sessionGeneratedAgreement = generatedAgr;
