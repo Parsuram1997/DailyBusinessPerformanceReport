@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v290'; // Add Daily Business Report WhatsApp notification for both business partners on Save Entry
+const CACHE_NAME = 'biz-report-v291'; // Include Manual Income, System Income & Difference in Partner WhatsApp report
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

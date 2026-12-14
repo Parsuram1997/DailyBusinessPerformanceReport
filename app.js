@@ -689,10 +689,12 @@ window.getDailyReportPartners = function () {
  * Template parameters:
  *   {{1}} Partner Name
  *   {{2}} Entry Date (DD-MM-YYYY)
- *   {{3}} Today Income (formatted INR number without ₹)
- *   {{4}} Today Expense (without ₹)
- *   {{5}} Today Profit (without ₹)
- *   {{6}} Total Number of Transactions
+ *   {{3}} Manual Income (without Rs.)
+ *   {{4}} System Income (without Rs.)
+ *   {{5}} Income Difference (signed with Rs., e.g. +Rs.50 / -Rs.50 / Rs.0)
+ *   {{6}} Today Expense (without Rs.)
+ *   {{7}} Today Net Profit (without Rs.)
+ *   {{8}} Total Number of Transactions
  */
 window.sendDailyPartnerWhatsAppReport = async function (summary = {}, overrideConfig = null) {
     try {
@@ -761,7 +763,19 @@ window.sendDailyPartnerWhatsAppReport = async function (summary = {}, overrideCo
                 ? `-${Math.abs(num).toLocaleString('en-IN')}`
                 : num.toLocaleString('en-IN');
         };
-        const incStr = fmtAmt(summary.income);
+        const fmtDiffRs = (val) => {
+            const num = Math.round(Number(val) || 0);
+            if (num > 0) return `+Rs.${num.toLocaleString('en-IN')}`;
+            if (num < 0) return `-Rs.${Math.abs(num).toLocaleString('en-IN')}`;
+            return 'Rs.0';
+        };
+        const manualVal = summary.manualIncome !== undefined ? summary.manualIncome : summary.income;
+        const sysVal = summary.systemIncome ?? 0;
+        const diffVal = summary.incomeDiff !== undefined ? summary.incomeDiff : (Number(manualVal || 0) - Number(sysVal || 0));
+
+        const manualIncStr = fmtAmt(manualVal);
+        const sysIncStr = fmtAmt(sysVal);
+        const diffStr = fmtDiffRs(diffVal);
         const expStr = fmtAmt(summary.expense);
         const profStr = fmtAmt(summary.profit);
         const txnCountStr = String(Math.max(0, Math.round(Number(summary.totalTxns) || 0)));
@@ -787,7 +801,7 @@ window.sendDailyPartnerWhatsAppReport = async function (summary = {}, overrideCo
                 destination: dest,
                 userName: cleanPartnerName,
                 source: 'BizPerform Daily Report',
-                templateParams: [cleanPartnerName, formattedDate, incStr, expStr, profStr, txnCountStr]
+                templateParams: [cleanPartnerName, formattedDate, manualIncStr, sysIncStr, diffStr, expStr, profStr, txnCountStr]
             };
             try {
                 const resp = await fetch(targetUrl, {
@@ -816,7 +830,15 @@ window.sendDailyPartnerWhatsAppReport = async function (summary = {}, overrideCo
             sentCount,
             total: results.length,
             results,
-            summary: { date: formattedDate, income: incStr, expense: expStr, profit: profStr, totalTxns: txnCountStr },
+            summary: {
+                date: formattedDate,
+                manualIncome: manualIncStr,
+                systemIncome: sysIncStr,
+                incomeDiff: diffStr,
+                expense: expStr,
+                profit: profStr,
+                totalTxns: txnCountStr
+            },
             error: sentCount === 0 ? (results[0]?.error || 'Failed to deliver WhatsApp messages.') : ''
         };
     } catch (e) {
@@ -4503,23 +4525,38 @@ async function initAddEntry() {
                 const todayProf = todayInc - todayExp;
 
                 let totalTxnsCount = 0;
+                let systemInc = 0;
                 if (db && entryDateStr) {
                     const dqSave = getPossibleDateFormats(entryDateStr);
                     const tSnap = await getDocs(query(collection(db, 'daily_transactions'), where('date', 'in', dqSave)));
                     totalTxnsCount = tSnap.size;
+                    tSnap.forEach(ds => {
+                        const t = ds.data();
+                        const amt = parseFloat(t.amount || 0);
+                        const chg = parseFloat(t.charges || 0);
+                        if (t.type !== 'SETTLEMENT') {
+                            systemInc += chg;
+                            if (t.type === 'PROCESSING_FEE' || t.type === 'INTEREST_INCOME') {
+                                systemInc += amt;
+                            }
+                        }
+                    });
                 }
+                const incomeDiff = todayInc - systemInc;
 
                 if (typeof window.sendDailyPartnerWhatsAppReport === 'function') {
                     const waRes = await window.sendDailyPartnerWhatsAppReport({
                         date: entryDateStr,
-                        income: todayInc,
+                        manualIncome: todayInc,
+                        systemIncome: systemInc,
+                        incomeDiff,
                         expense: todayExp,
                         profit: todayProf,
                         totalTxns: totalTxnsCount
                     });
                     if (waRes?.sentCount > 0) {
                         const names = (waRes.results || []).filter(r => r.sent).map(r => r.name).join(' & ');
-                        waPartnerBadgeHtml = `<div class="mt-3 px-4 py-2 rounded-xl bg-white/15 border border-white/25 text-xs font-bold text-white">WhatsApp sent to ${names} (Income ₹${waRes.summary.income} · Profit ₹${waRes.summary.profit} · Txns ${waRes.summary.totalTxns})</div>`;
+                        waPartnerBadgeHtml = `<div class="mt-3 px-4 py-2 rounded-xl bg-white/15 border border-white/25 text-xs font-bold text-white">WhatsApp sent to ${names} (Manual ₹${waRes.summary.manualIncome} · Sys ₹${waRes.summary.systemIncome} · Diff ${waRes.summary.incomeDiff} · Profit ₹${waRes.summary.profit} · Txns ${waRes.summary.totalTxns})</div>`;
                     } else if (waRes?.error && !waRes?.skipped) {
                         waPartnerBadgeHtml = `<div class="mt-3 px-4 py-2 rounded-xl bg-rose-900/40 border border-rose-200/30 text-xs font-bold text-rose-100">Partner WhatsApp failed: ${waRes.error}</div>`;
                     }

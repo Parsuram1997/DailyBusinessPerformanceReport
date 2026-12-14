@@ -729,16 +729,18 @@
             <!-- Right: Ready AiSensy Template Guide -->
             <div class="lg:col-span-5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-emerald-500/20 flex flex-col justify-between space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[9.5px] font-black uppercase tracking-wider text-emerald-500">AiSensy Template Format (6 Params)</span>
+                    <span class="text-[9.5px] font-black uppercase tracking-wider text-emerald-500">AiSensy Template Format (8 Params)</span>
                     <button type="button" id="btn-copy-partner-tpl" class="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500 text-emerald-500 hover:text-white text-[9.5px] font-black transition-colors cursor-pointer">Copy Format</button>
                 </div>
                 <pre id="partner-wa-template-preview" class="text-[10px] leading-relaxed font-sans text-slate-600 dark:text-slate-300 whitespace-pre-wrap bg-white dark:bg-slate-900/80 p-2 rounded-lg border border-slate-200 dark:border-white/10 overflow-x-auto">Dear Partner *{{1}}*,
 Daily Business Closing Report (*{{2}}*) has been saved.
 
-Today Income: *Rs.{{3}}*
-Today Expense: *Rs.{{4}}*
-Today Net Profit: *Rs.{{5}}*
-Total Transactions: *{{6}}*
+Manual Income: *Rs.{{3}}*
+System Income: *Rs.{{4}}*
+Income Difference: *{{5}}*
+Today Expense: *Rs.{{6}}*
+Today Net Profit: *Rs.{{7}}*
+Total Transactions: *{{8}}*
 
 Great teamwork today! Let's review tomorrow's targets.</pre>
             </div>
@@ -1562,7 +1564,7 @@ Great teamwork today! Let's review tomorrow's targets.</pre>
     </div>
 </div>
 
-<script type="module" src="app.js?v=290"></script>
+<script type="module" src="app.js?v=291"></script>
 
 <!-- Active Devices Real-Time Listener -->
 <script type="module">
@@ -2158,7 +2160,9 @@ if (btnTestPartnerWa) {
             }
             const res = await window.sendDailyPartnerWhatsAppReport({
                 date: getLocalISODate(0),
-                income: 5450,
+                manualIncome: 5450,
+                systemIncome: 5400,
+                incomeDiff: 50,
                 expense: 206,
                 profit: 5244,
                 totalTxns: 38
