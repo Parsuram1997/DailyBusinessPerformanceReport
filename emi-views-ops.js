@@ -1037,26 +1037,31 @@ export function renderReportsView(container, ctx) {
     let currentRows = [];
     let currentCols = [];
 
+    const repTabBaseCls = 'rep-tab-btn px-1.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl font-bold cursor-pointer whitespace-nowrap truncate text-center';
     container.innerHTML = `
-        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex flex-wrap gap-1.5 text-xs">
-                    <button data-rep-tab="DAILY" class="rep-tab-btn px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">Daily Report</button>
-                    <button data-rep-tab="MONTHLY" class="rep-tab-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Monthly Report</button>
-                    <button data-rep-tab="CUSTOMER" class="rep-tab-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Customer-wise</button>
-                    <button data-rep-tab="PRODUCT" class="rep-tab-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Product-wise</button>
+        <div class="p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-2.5 sm:space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                <div class="grid grid-cols-4 sm:flex gap-1 sm:gap-1.5 w-full lg:w-auto text-[10px] sm:text-xs">
+                    <button data-rep-tab="DAILY" class="${repTabBaseCls} bg-blue-600 text-white"><span class="sm:hidden">Daily</span><span class="hidden sm:inline">Daily Report</span></button>
+                    <button data-rep-tab="MONTHLY" class="${repTabBaseCls} bg-slate-100 dark:bg-slate-800"><span class="sm:hidden">Monthly</span><span class="hidden sm:inline">Monthly Report</span></button>
+                    <button data-rep-tab="CUSTOMER" class="${repTabBaseCls} bg-slate-100 dark:bg-slate-800"><span class="sm:hidden">Customer</span><span class="hidden sm:inline">Customer-wise</span></button>
+                    <button data-rep-tab="PRODUCT" class="${repTabBaseCls} bg-slate-100 dark:bg-slate-800"><span class="sm:hidden">Product</span><span class="hidden sm:inline">Product-wise</span></button>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 text-xs">
-                    <input id="rep-from" type="date" value="${monthStart}" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold">
-                    <span class="text-slate-400">to</span>
-                    <input id="rep-to" type="date" value="${today}" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold">
-                    <button id="rep-excel-btn" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">Excel</button>
-                    <button id="rep-pdf-btn" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">PDF</button>
+                <div class="flex flex-nowrap items-center gap-1.5 w-full lg:w-auto text-[11px] sm:text-xs">
+                    <input id="rep-from" type="date" value="${monthStart}" class="flex-1 min-w-0 sm:w-auto rounded-lg sm:rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 text-[11px] sm:text-xs font-semibold">
+                    <span class="text-slate-400 text-[10px] shrink-0">to</span>
+                    <input id="rep-to" type="date" value="${today}" class="flex-1 min-w-0 sm:w-auto rounded-lg sm:rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 text-[11px] sm:text-xs font-semibold">
                 </div>
             </div>
-            <div id="rep-summary" class="flex flex-wrap gap-3 text-xs font-mono"></div>
+            <div class="flex items-center justify-between gap-2">
+                <div id="rep-summary" class="flex flex-wrap gap-2 text-[11px] sm:text-xs font-mono min-w-0"></div>
+                <div class="flex items-center gap-1.5 shrink-0 text-xs">
+                    <button id="rep-excel-btn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">Excel</button>
+                    <button id="rep-pdf-btn" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">Pdf</button>
+                </div>
+            </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs border-collapse">
+                <table class="w-full text-left text-[11px] sm:text-xs border-collapse whitespace-nowrap">
                     <thead id="rep-thead"></thead>
                     <tbody id="rep-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
                 </table>
@@ -1110,18 +1115,18 @@ export function renderReportsView(container, ctx) {
             document.getElementById('rep-summary').innerHTML = `<span class="px-3 py-1 rounded-lg bg-indigo-500/15 text-indigo-400 font-black">Financed Products: ${currentRows.length}</span>`;
         }
 
-        document.getElementById('rep-thead').innerHTML = `<tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">${currentCols.map(c => `<th class="py-2 px-3">${esc(c)}</th>`).join('')}</tr>`;
+        document.getElementById('rep-thead').innerHTML = `<tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">${currentCols.map(c => `<th class="py-1.5 px-2">${esc(c)}</th>`).join('')}</tr>`;
         document.getElementById('rep-tbody').innerHTML = currentRows.length === 0
-            ? `<tr><td colspan="${currentCols.length}" class="py-10 text-center text-slate-400 font-bold">No records in selected filter range.</td></tr>`
-            : currentRows.map(r => `<tr class="hover:bg-blue-500/5">${r.map(v => `<td class="py-2 px-3">${esc(v)}</td>`).join('')}</tr>`).join('');
+            ? `<tr><td colspan="${currentCols.length}" class="py-8 text-center text-slate-400 font-bold">No records in selected filter range.</td></tr>`
+            : currentRows.map(r => `<tr class="hover:bg-blue-500/5">${r.map(v => `<td class="py-1.5 px-2">${esc(v)}</td>`).join('')}</tr>`).join('');
     };
 
     build();
     container.querySelectorAll('.rep-tab-btn').forEach(b => {
         b.onclick = () => {
             reportTab = b.dataset.repTab;
-            container.querySelectorAll('.rep-tab-btn').forEach(x => x.className = 'rep-tab-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer');
-            b.className = 'rep-tab-btn px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer';
+            container.querySelectorAll('.rep-tab-btn').forEach(x => x.className = `${repTabBaseCls} bg-slate-100 dark:bg-slate-800`);
+            b.className = `${repTabBaseCls} bg-blue-600 text-white`;
             build();
         };
     });
