@@ -3594,27 +3594,132 @@ export function renderScheduleView(container, ctx) {
         btn.onclick = async () => {
             const inst = rows.find(r => r.id === btn.dataset.adjInst);
             if (!inst) return;
+            const isDarkAdj = document.documentElement.classList.contains('dark');
+            const origTotal = round2(Number(inst.principalComponent || 0) + Number(inst.interestComponent || 0));
+            const adjCust = (state.customers || []).find(x => x.id === acc.customerId);
+            const adjPic = adjCust?.photoData || '';
+            const adjInit = (acc.customerName || 'C').trim()[0]?.toUpperCase() || 'C';
+            const cleanAdjPrd = String(acc.productName || '').trim().replace(/^(\S+)\s+\1\b/i, '$1');
+
             const { value } = await Swal.fire({
-                title: `Adjust EMI #${inst.installmentNo} (${acc.accountId})`,
+                width: 490,
+                background: isDarkAdj ? '#0f172a' : '#ffffff',
+                color: isDarkAdj ? '#f8fafc' : '#0f172a',
+                buttonsStyling: false,
+                customClass: {
+                    popup: '!p-4 sm:!p-5 rounded-2xl border border-blue-500/30 shadow-2xl',
+                    htmlContainer: '!m-0 !p-0 !text-left',
+                    actions: 'grid grid-cols-2 sm:flex sm:justify-end gap-2 w-full !mt-3 !pt-0',
+                    cancelButton: 'w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none order-1',
+                    confirmButton: 'w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black tracking-wide shadow-lg shadow-blue-600/25 transition-all cursor-pointer focus:outline-none order-2'
+                },
                 html: `
-                    <div class="text-left space-y-2 text-xs">
-                        <label class="block font-bold">Due Date</label>
-                        <input id="adj-date" type="date" value="${inst.dueDate}" class="swal2-input w-full !m-0">
-                        <label class="block font-bold mt-2">Principal Component (₹)</label>
-                        <input id="adj-prin" type="number" step="0.01" value="${inst.principalComponent}" class="swal2-input w-full !m-0">
-                        <label class="block font-bold mt-2">Interest Component (₹)</label>
-                        <input id="adj-int" type="number" step="0.01" value="${inst.interestComponent}" class="swal2-input w-full !m-0">
-                        <label class="block font-bold mt-2">Audit Reason *</label>
-                        <input id="adj-reason" type="text" placeholder="Why is this schedule being adjusted?" class="swal2-input w-full !m-0">
+                    <div class="text-left space-y-2.5">
+                        <!-- Header -->
+                        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-white/10">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="size-8 rounded-xl bg-blue-500/15 text-blue-500 border border-blue-500/30 flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-lg">edit_calendar</span>
+                                </span>
+                                <div class="min-w-0">
+                                    <h3 class="text-sm sm:text-base font-black tracking-tight text-slate-900 dark:text-white truncate">Adjust EMI #${inst.installmentNo}</h3>
+                                    <p class="text-[10px] font-medium text-slate-400 truncate">Modify due date or installment split with audit log</p>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-black bg-blue-500/15 text-blue-500 border border-blue-500/30 shrink-0">${esc(acc.accountId)}</span>
+                        </div>
+
+                        <!-- Compact Customer Strip -->
+                        <div class="p-2 rounded-xl bg-slate-100/90 dark:bg-slate-800/75 border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${adjPic
+                                    ? `<img src="${esc(adjPic)}" class="size-8 rounded-lg object-cover border border-blue-500/30 shrink-0">`
+                                    : `<div class="size-8 rounded-lg bg-blue-500/15 text-blue-500 border border-blue-500/25 flex items-center justify-center font-black text-xs shrink-0">${esc(adjInit)}</div>`}
+                                <div class="min-w-0">
+                                    <div class="text-xs font-black text-slate-900 dark:text-white truncate">${esc(acc.customerName || 'Customer')}</div>
+                                    <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">${esc(cleanAdjPrd || 'Finance Account')}</div>
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="block text-[8.5px] font-black uppercase text-slate-400">Original EMI</span>
+                                <span class="block text-xs font-mono font-black text-slate-700 dark:text-slate-200">${formatINR(origTotal)}</span>
+                            </div>
+                        </div>
+
+                        <!-- Structured Inputs -->
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="min-w-0">
+                                <label class="block text-[9.5px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Due Date *</label>
+                                <input id="adj-date" type="date" value="${esc(inst.dueDate)}" class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:border-blue-500 focus:outline-none">
+                            </div>
+                            <div class="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col justify-center min-w-0">
+                                <span class="block text-[9px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 truncate">New EMI Total</span>
+                                <span id="adj-live-total" class="block text-sm sm:text-base font-mono font-black text-emerald-600 dark:text-emerald-400 truncate mt-0.5">${formatINR(origTotal)}</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="min-w-0">
+                                <label class="block text-[9.5px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Principal Component (₹)</label>
+                                <input id="adj-prin" type="number" step="0.01" min="0" value="${esc(inst.principalComponent)}" class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs sm:text-sm font-mono font-black text-slate-900 dark:text-white focus:border-blue-500 focus:outline-none">
+                            </div>
+                            <div class="min-w-0">
+                                <label class="block text-[9.5px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Interest Component (₹)</label>
+                                <input id="adj-int" type="number" step="0.01" min="0" value="${esc(inst.interestComponent)}" class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs sm:text-sm font-mono font-black text-amber-600 dark:text-amber-400 focus:border-blue-500 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label class="block text-[9.5px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Audit Reason *</label>
+                            <input id="adj-reason" type="text" placeholder="Why is this schedule being adjusted?" class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:border-blue-500 focus:outline-none">
+                            <div class="flex flex-wrap gap-1 pt-0.5">
+                                ${['Customer Date Request', 'Grace Extension', 'Interest Waiver', 'Amount Rescheduled'].map(chip => `
+                                    <button type="button" data-adj-chip="${esc(chip)}" class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 text-slate-600 dark:text-slate-300 hover:text-blue-500 border border-slate-200 dark:border-white/10 text-[9.5px] font-bold cursor-pointer transition-colors">${esc(chip)}</button>
+                                `).join('')}
+                            </div>
+                        </div>
                     </div>
                 `,
                 showCancelButton: true,
-                preConfirm: () => ({
-                    dueDate: document.getElementById('adj-date').value,
-                    principalComponent: document.getElementById('adj-prin').value,
-                    interestComponent: document.getElementById('adj-int').value,
-                    reason: document.getElementById('adj-reason').value
-                })
+                reverseButtons: true,
+                confirmButtonText: 'Save Adjustment',
+                cancelButtonText: 'Cancel',
+                didOpen: () => {
+                    const pInp = document.getElementById('adj-prin');
+                    const iInp = document.getElementById('adj-int');
+                    const totEl = document.getElementById('adj-live-total');
+                    const reasonEl = document.getElementById('adj-reason');
+                    const syncTot = () => {
+                        if (!totEl) return;
+                        const t = round2(Number(pInp?.value || 0) + Number(iInp?.value || 0));
+                        totEl.textContent = formatINR(t);
+                    };
+                    pInp?.addEventListener('input', syncTot);
+                    iInp?.addEventListener('input', syncTot);
+                    document.querySelectorAll('[data-adj-chip]').forEach(cb => {
+                        cb.addEventListener('click', () => {
+                            if (reasonEl) {
+                                reasonEl.value = cb.dataset.adjChip || '';
+                                reasonEl.focus();
+                            }
+                        });
+                    });
+                },
+                preConfirm: () => {
+                    const dueDate = document.getElementById('adj-date')?.value || '';
+                    const principalComponent = document.getElementById('adj-prin')?.value;
+                    const interestComponent = document.getElementById('adj-int')?.value;
+                    const reason = (document.getElementById('adj-reason')?.value || '').trim();
+                    if (!dueDate) {
+                        Swal.showValidationMessage('Please enter a valid Due Date.');
+                        return false;
+                    }
+                    if (!reason || reason.length < 3) {
+                        Swal.showValidationMessage('Please enter an Audit Reason (at least 3 chars).');
+                        return false;
+                    }
+                    return { dueDate, principalComponent, interestComponent, reason };
+                }
             });
             if (!value) return;
             try {

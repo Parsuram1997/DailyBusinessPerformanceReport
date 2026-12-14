@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v304'; // Structured searchable Account Picker dropdown in EMI Schedule view
+const CACHE_NAME = 'biz-report-v305'; // Redesign Adjust EMI modal with live total preview and reason presets
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
