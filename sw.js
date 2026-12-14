@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v281'; // Structured Customer Finance Accounts popup with photo and metrics
+const CACHE_NAME = 'biz-report-v282'; // Structured Agreement Status modal with option cards and descriptions
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

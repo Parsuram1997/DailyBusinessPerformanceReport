@@ -1916,44 +1916,194 @@ export function renderAgreementsView(container, ctx) {
 
                 const isLocked = a.status === 'FULLY_SIGNED';
                 const linkedAcc = (state.accounts || []).find(acc => acc.id === a.accountId);
+                const linkedCust = (state.customers || []).find(cust => cust.id === (linkedAcc?.customerId || a.customerId));
+                const custInitial = (a.customerName || linkedCust?.name || 'C').trim()[0].toUpperCase();
+                const isDarkAgr = document.documentElement.classList.contains('dark');
                 const needsPhase2Disb = Boolean(linkedAcc && (linkedAcc.status === 'APPROVED' || linkedAcc.disbursed === false));
+                const statusMeta = {
+                    GENERATED: {
+                        icon: 'description',
+                        color: 'blue',
+                        desc: 'PDF ready hai — print karke customer ko sign ke liye dein.'
+                    },
+                    PENDING_SIGNATURE: {
+                        icon: 'pending_actions',
+                        color: 'amber',
+                        desc: 'Print issue ho gaya hai — customer / witness signature baki hai.'
+                    },
+                    PARTIALLY_SIGNED: {
+                        icon: 'edit_note',
+                        color: 'cyan',
+                        desc: 'Kuch sign ho gaye hain — baki signatures complete karne hain.'
+                    },
+                    FULLY_SIGNED: {
+                        icon: 'verified',
+                        color: 'emerald',
+                        desc: needsPhase2Disb
+                            ? 'Signed scan zaroori: Loan DISBURSE, Daily Txn, WhatsApp & permanent Lock!'
+                            : 'Signed scan upload karke agreement ko permanently lock karein.'
+                    },
+                    CANCELLED: {
+                        icon: 'cancel',
+                        color: 'rose',
+                        desc: 'Admin only: sign upload hone se pehle cancel (reason mandatory).'
+                    }
+                };
+                const colorStyles = {
+                    blue: 'border-blue-500 bg-blue-500/15 text-blue-500',
+                    amber: 'border-amber-500 bg-amber-500/15 text-amber-500',
+                    cyan: 'border-cyan-500 bg-cyan-500/15 text-cyan-400',
+                    emerald: 'border-emerald-500 bg-emerald-500/15 text-emerald-500',
+                    rose: 'border-rose-500 bg-rose-500/15 text-rose-500'
+                };
                 const { value: formVals } = await Swal.fire({
-                    title: `Agreement Status — ${a.agreementNumber}`,
-                    width: 520,
+                    width: 560,
+                    background: isDarkAgr ? '#0f172a' : '#ffffff',
+                    color: isDarkAgr ? '#f8fafc' : '#0f172a',
+                    buttonsStyling: false,
+                    customClass: {
+                        popup: '!p-4 sm:!p-5 rounded-2xl border border-blue-500/25 shadow-2xl',
+                        htmlContainer: '!m-0 !p-0 !text-left',
+                        actions: 'grid grid-cols-2 sm:flex sm:justify-end gap-2 w-full !mt-3 !pt-0',
+                        cancelButton: 'w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none order-1',
+                        confirmButton: 'w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black tracking-wide shadow-lg shadow-blue-600/25 transition-all cursor-pointer focus:outline-none order-2'
+                    },
                     html: `
-                        <div class="text-left text-xs space-y-3">
-                            <p><b>Customer:</b> ${esc(a.customerName)} (${esc(a.accountCode)})</p>
-                            ${isLocked ? `<div class="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-500 font-bold">This agreement is FULLY SIGNED and permanently locked against deletion or cancellation.</div>` : ''}
-                            ${needsPhase2Disb && !isLocked ? `<div class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-500 font-bold">Phase 2 Trigger: Marking this agreement as <b>Fully Signed</b> will automatically <b>Disburse Loan ${esc(a.accountCode)}</b>, post Daily Cash/Online Txn, activate EMI Collection &amp; send Loan Disbursed WhatsApp.</div>` : ''}
+                        <div class="text-left space-y-3">
+                            <!-- Modal Header + Customer Photo Card -->
+                            <div class="p-3 rounded-xl bg-gradient-to-r from-blue-600/12 via-indigo-500/10 to-emerald-500/10 border border-blue-500/25 flex items-center gap-3">
+                                <div class="relative shrink-0">
+                                    ${linkedCust?.photoData
+                                        ? `<img src="${esc(linkedCust.photoData)}" class="size-12 rounded-xl object-cover border-2 border-blue-500/50 shadow">`
+                                        : `<div class="size-12 rounded-xl bg-blue-500/20 text-blue-500 border-2 border-blue-500/40 flex items-center justify-center font-black text-lg">${esc(custInitial)}</div>`}
+                                    <span class="absolute -bottom-1 -right-1 size-4 rounded-full bg-indigo-600 text-white flex items-center justify-center border border-white dark:border-slate-900">
+                                        <span class="material-symbols-outlined text-[10px]">description</span>
+                                    </span>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">${esc(a.customerName)}</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 ${statusBadge(a.status)}">${esc(AGREEMENT_STATUS_LABELS[a.status] || a.status)}</span>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 flex-wrap mt-0.5 text-[10.5px]">
+                                        <span class="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-blue-500 font-mono font-black">${esc(a.accountCode)}</span>
+                                        <span class="font-mono font-bold text-slate-500 dark:text-slate-400 truncate">${esc(a.agreementNumber)}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            ${isLocked ? `
+                                <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 text-[11px] font-bold flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-base shrink-0">lock</span>
+                                    <span>Agreement FULLY SIGNED hai — permanently locked &amp; loan disbursed hai.</span>
+                                </div>
+                            ` : ''}
+
+                            ${needsPhase2Disb && !isLocked ? `
+                                <div class="p-2.5 rounded-xl bg-amber-500/12 border border-amber-500/30 text-amber-500 text-[11px] font-semibold flex items-start gap-2">
+                                    <span class="material-symbols-outlined text-base shrink-0 mt-0.5">bolt</span>
+                                    <span><b>Phase 2 Trigger:</b> <b>Fully Signed</b> choose karke scan upload karte hi Loan <b>${esc(a.accountCode)}</b> Disburse ho jayega + Daily Txn &amp; WhatsApp send hoga.</span>
+                                </div>
+                            ` : ''}
+
+                            <!-- Structured Status Option Cards -->
+                            <input type="hidden" id="agr-st-sel" value="${esc(a.status)}">
                             <div>
-                                <label class="block font-bold mb-1">Agreement Status</label>
-                                <select id="agr-st-sel" ${isLocked ? 'disabled' : ''} class="swal2-input w-full !m-0">
+                                <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Select Agreement Stage</div>
+                                <div class="space-y-1.5 max-h-[34vh] overflow-y-auto pr-0.5">
                                     ${AGREEMENT_STATUSES.map(st => {
                                         if (st === 'CANCELLED' && (!isAdmin || a.signedDocId)) return '';
-                                        return `<option value="${st}" ${a.status === st ? 'selected' : ''}>${AGREEMENT_STATUS_LABELS[st]}</option>`;
+                                        const meta = statusMeta[st] || { icon: 'info', color: 'blue', desc: '' };
+                                        const isSel = a.status === st;
+                                        return `
+                                            <button type="button" data-agr-opt="${st}" ${isLocked ? 'disabled' : ''}
+                                                class="agr-opt-card w-full text-left p-2.5 rounded-xl border transition-all flex items-start gap-2.5 ${isLocked ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:border-blue-500/50'} ${isSel ? `${colorStyles[meta.color]} ring-1 ring-current` : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200'}">
+                                                <span class="size-7 rounded-lg bg-slate-200/70 dark:bg-slate-900/80 flex items-center justify-center shrink-0 mt-0.5">
+                                                    <span class="material-symbols-outlined text-base">${meta.icon}</span>
+                                                </span>
+                                                <div class="min-w-0 flex-1">
+                                                    <div class="flex items-center justify-between gap-2">
+                                                        <span class="text-xs font-black tracking-tight">${esc(AGREEMENT_STATUS_LABELS[st])}</span>
+                                                        <span class="agr-opt-check text-[9.5px] font-black uppercase ${isSel ? 'inline-flex items-center gap-0.5' : 'hidden'}">
+                                                            <span class="material-symbols-outlined text-xs">check_circle</span>Selected
+                                                        </span>
+                                                    </div>
+                                                    <p class="text-[10.5px] opacity-80 leading-snug mt-0.5">${meta.desc}</p>
+                                                </div>
+                                            </button>
+                                        `;
                                     }).join('')}
-                                </select>
+                                </div>
                             </div>
-                            <div>
-                                <label class="block font-bold mb-1">Upload Signed Agreement Copy (PDF / Scan Image)</label>
-                                <input id="agr-signed-file" type="file" accept=".pdf,image/*" ${isLocked ? 'disabled' : ''} class="w-full text-xs">
-                                <div id="agr-signed-file-st" class="text-[10px] text-emerald-500 font-bold mt-1">${a.signedDocId ? 'Signed document already archived cleanly.' : ''}</div>
+
+                            <!-- Styled File Upload Box -->
+                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-dashed border-blue-500/35 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label for="agr-signed-file" class="text-[10.5px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                                        <span class="material-symbols-outlined text-sm text-blue-500">upload_file</span>
+                                        Signed Agreement Scan (PDF / Photo)
+                                    </label>
+                                    ${!isLocked ? `
+                                        <label for="agr-signed-file" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10.5px] font-bold cursor-pointer transition-colors">
+                                            Choose Scan / PDF
+                                        </label>
+                                    ` : ''}
+                                </div>
+                                <input id="agr-signed-file" type="file" accept=".pdf,image/*" ${isLocked ? 'disabled' : ''} class="hidden">
+                                <div id="agr-signed-file-st" class="text-[11px] font-bold ${a.signedDocId ? 'text-emerald-500' : 'text-slate-400'}">
+                                    ${a.signedDocId ? 'Signed document already archived safely.' : 'No file selected yet (upload karte hi Fully Signed select ho jayega).'}
+                                </div>
                             </div>
-                            <div id="agr-cancel-reason-wrap" class="${a.status === 'CANCELLED' ? '' : 'hidden'}">
-                                <label class="block font-bold mb-1">Cancellation Reason *</label>
-                                <input id="agr-cancel-reason" type="text" placeholder="Mandatory audit reason (min 4 chars)" class="swal2-input w-full !m-0">
+
+                            <!-- Mandatory Cancel Reason (only shown if Cancelled chosen) -->
+                            <div id="agr-cancel-reason-wrap" class="${a.status === 'CANCELLED' ? '' : 'hidden'} p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30">
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-rose-500 mb-1">Cancellation Reason *</label>
+                                <input id="agr-cancel-reason" type="text" placeholder="Mandatory audit reason (min 4 chars)" class="w-full rounded-lg border border-rose-500/30 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none">
                             </div>
                         </div>
                     `,
                     showCancelButton: true,
+                    cancelButtonText: isLocked ? 'Close' : 'Cancel',
                     showConfirmButton: !isLocked,
-                    confirmButtonText: 'Save Agreement Status',
+                    confirmButtonText: needsPhase2Disb ? 'Save & Disburse Loan' : 'Save Agreement Status',
                     didOpen: () => {
-                        const stSel = document.getElementById('agr-st-sel');
+                        const stInput = document.getElementById('agr-st-sel');
                         const cWrap = document.getElementById('agr-cancel-reason-wrap');
-                        stSel?.addEventListener('change', () => {
-                            cWrap?.classList.toggle('hidden', stSel.value !== 'CANCELLED');
+                        const applySelection = (nextVal) => {
+                            if (!stInput || isLocked) return;
+                            stInput.value = nextVal;
+                            cWrap?.classList.toggle('hidden', nextVal !== 'CANCELLED');
+                            document.querySelectorAll('.agr-opt-card').forEach(card => {
+                                const code = card.dataset.agrOpt;
+                                const meta = statusMeta[code] || { color: 'blue' };
+                                const active = code === nextVal;
+                                const activeCls = (colorStyles[meta.color] || '').split(' ');
+                                card.classList.remove('ring-1', 'ring-current', ...Object.values(colorStyles).flatMap(s => s.split(' ')));
+                                card.classList.remove('bg-slate-50', 'dark:bg-slate-800/70', 'border-slate-200', 'dark:border-white/10', 'text-slate-700', 'dark:text-slate-200');
+                                if (active) {
+                                    card.classList.add(...activeCls, 'ring-1', 'ring-current');
+                                } else {
+                                    card.classList.add('bg-slate-50', 'dark:bg-slate-800/70', 'border-slate-200', 'dark:border-white/10', 'text-slate-700', 'dark:text-slate-200');
+                                }
+                                const chk = card.querySelector('.agr-opt-check');
+                                if (chk) {
+                                    chk.classList.toggle('hidden', !active);
+                                    chk.classList.toggle('inline-flex', active);
+                                    chk.classList.toggle('items-center', active);
+                                    chk.classList.toggle('gap-0.5', active);
+                                }
+                            });
+                            const confBtn = Swal.getConfirmButton();
+                            if (confBtn) {
+                                confBtn.textContent = (needsPhase2Disb && nextVal === 'FULLY_SIGNED')
+                                    ? 'Save & Disburse Loan'
+                                    : 'Save Agreement Status';
+                            }
+                        };
+                        document.querySelectorAll('.agr-opt-card').forEach(card => {
+                            card.addEventListener('click', () => applySelection(card.dataset.agrOpt));
                         });
+                        if (!isLocked) applySelection(stInput?.value || a.status);
                         document.getElementById('agr-signed-file')?.addEventListener('change', (ev) => {
                             const f = ev.target.files?.[0];
                             if (!f) return;
@@ -1964,10 +2114,11 @@ export function renderAgreementsView(container, ctx) {
                                 uploadedMime = f.type || 'application/pdf';
                                 uploadedSize = f.size;
                                 const el = document.getElementById('agr-signed-file-st');
-                                if (el) el.textContent = `Ready: ${f.name} (${Math.round(f.size / 1024)} KB)`;
-                                if (stSel && !isLocked && stSel.value !== 'FULLY_SIGNED') {
-                                    stSel.value = 'FULLY_SIGNED';
+                                if (el) {
+                                    el.className = 'text-[11px] font-bold text-emerald-500';
+                                    el.textContent = `Ready: ${f.name} (${Math.round(f.size / 1024)} KB)`;
                                 }
+                                applySelection('FULLY_SIGNED');
                             };
                             reader.readAsDataURL(f);
                         });
