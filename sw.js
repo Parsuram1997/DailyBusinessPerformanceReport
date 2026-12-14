@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v297'; // Split 4 fees boxes, photo sign box, single-line address dedup, larger seal, Aadhaar self-attestation
+const CACHE_NAME = 'biz-report-v298'; // Light royal-blue corporate PDF header & hide internal online accounts
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

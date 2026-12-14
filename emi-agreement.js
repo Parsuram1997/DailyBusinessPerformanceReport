@@ -287,7 +287,7 @@ export function buildAgreementTermsClauses(snap) {
     const { financier, finance, customer, product, policy } = snap;
     const fName = financier.businessName;
     const feeDesc = finance.totalFees > 0
-        ? `Total disclosed fees of ${formatPdfINR(finance.totalFees)} (Documentation: ${formatPdfINR(finance.fees.documentationFee)}, Device Security/Lock: ${formatPdfINR(finance.fees.deviceLockFee)}, AutoPay Setup: ${formatPdfINR(finance.fees.autoCollectionFee)}, Processing: ${formatPdfINR(finance.fees.financeProcessingFee)}) have been disclosed and treated as ${finance.fees.feeTreatment === 'FINANCE' ? 'included in the Finance Principal' : `collected upfront via ${finance.fees.feePaymentMode === 'ONLINE' ? (finance.fees.feeOnlineAccount || 'Online') : (finance.fees.feePaymentMode || 'Cash')}`}.`
+        ? `Total disclosed fees of ${formatPdfINR(finance.totalFees)} (Documentation: ${formatPdfINR(finance.fees.documentationFee)}, Device security/lock: ${formatPdfINR(finance.fees.deviceLockFee)}, AutoPay setup: ${formatPdfINR(finance.fees.autoCollectionFee)}, Processing: ${formatPdfINR(finance.fees.financeProcessingFee)}) have been disclosed and treated as ${finance.fees.feeTreatment === 'FINANCE' ? 'included in the Finance Principal' : `collected upfront via ${finance.fees.feePaymentMode === 'ONLINE' ? 'authorized online payment (UPI / bank transfer)' : 'cash at the Financier counter'}`}.`
         : 'No additional processing, documentation, or setup fees have been charged for this facility.';
 
     const lateFeeClause = policy.lateFeePerDay > 0
@@ -314,7 +314,7 @@ export function buildAgreementTermsClauses(snap) {
         ['3. Down Payment & Financed Amount', `Against the agreed Product Price of ${formatPdfINR(finance.productPrice)}, the Borrower has paid a Down Payment of ${formatPdfINR(finance.downPayment)}, leaving a Base Financed Amount of ${formatPdfINR(finance.basePrincipal)} and total Finance Principal of ${formatPdfINR(finance.financePrincipal)}.`],
         ['4. Interest Calculation Method', `Interest is computed under the ${finance.interestType === 'REDUCING' ? 'Reducing Balance' : 'Flat Interest'} method at ${finance.interestRate}% (${finance.rateMode === 'MONTHLY' ? 'Monthly' : 'Annual'}), resulting in fixed disclosed Total Interest of ${formatPdfINR(finance.totalInterest)}. No unrecorded interest compounding applies.`],
         ['5. Disclosed Processing & Setup Fees', feeDesc],
-        ['6. EMI Due Dates & Payment Methods', `Repayment commences on ${finance.firstDueDate} with ${finance.isVariable ? 'custom variable installments' : `standard EMI of ${formatPdfINR(finance.installmentAmount)}`} per period. Valid payments are accepted against official system receipts via Cash (linked to Daily Cash Ledger) or authorized Online accounts (${'online(parsu), online(dalai), online(shop)'}).`],
+        ['6. EMI Due Dates & Payment Methods', `Repayment commences on ${finance.firstDueDate} with ${finance.isVariable ? 'custom variable installments' : `standard EMI of ${formatPdfINR(finance.installmentAmount)}`} per period. Valid payments are accepted against official system receipts via cash at the Financier counter or authorized online payment modes (UPI, bank transfer, or AutoPay).`],
         ['7. Late Payment Charges Policy', lateFeeClause],
         ['8. AutoPay / UPI AutoPay / eNACH', autoPayClause],
         ['9. Default & Overdue Procedures', `Non-payment of two consecutive installments or continuous overdue status beyond the grace period constitutes an Event of Default. The Financier may issue written/SMS recall notices, pursue amicable recovery, and enforce contractual rights strictly in accordance with applicable Indian laws.`],
@@ -418,15 +418,22 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
         metaLines = []
     } = options;
 
-    doc.setFillColor(15, 23, 42);
-    doc.rect(0, 0, pageWidth, 34, 'F');
+    // Clean Light Royal-Blue Corporate Letterhead (no dark black fill; crisp on screen & print)
+    doc.setFillColor(239, 246, 255);
+    doc.rect(0, 0, pageWidth, 33.5, 'F');
+    doc.setFillColor(30, 64, 175);
+    doc.rect(0, 0, pageWidth, 2.2, 'F');
+    doc.setFillColor(37, 99, 235);
+    doc.rect(0, 33.5, pageWidth, 0.9, 'F');
 
     let textStartX = margin;
     const resolvedLogo = logoMedia || (logoDataUri ? { kind: 'IMAGE', dataUrl: logoDataUri, format: detectPdfImgFmt(logoDataUri), width: 100, height: 100 } : null);
     if (resolvedLogo && resolvedLogo.kind === 'IMAGE' && resolvedLogo.dataUrl) {
         try {
             doc.setFillColor(255, 255, 255);
-            doc.roundedRect(margin, 6, 19, 19, 2, 2, 'F');
+            doc.setDrawColor(203, 213, 225);
+            doc.setLineWidth(0.28);
+            doc.roundedRect(margin, 6, 19, 19, 2, 2, 'FD');
             drawAspectImageInside(doc, resolvedLogo, margin + 1.2, 7.2, 16.6, 16.6);
             textStartX = margin + 23;
         } catch {
@@ -435,14 +442,14 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
     }
 
     const bannerDisplayName = toCleanTitleCase(snap.financier.businessName || 'DN Mobile Finance');
-    doc.setTextColor(255, 255, 255);
+    doc.setTextColor(30, 58, 138);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.text(bannerDisplayName, textStartX, 11.2);
+    doc.setFontSize(14.5);
+    doc.text(bannerDisplayName, textStartX, 11.4);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.8);
-    doc.setTextColor(203, 213, 225);
+    doc.setTextColor(51, 65, 85);
     const gstOrReg = snap.financier.gstin
         ? `GSTIN: ${snap.financier.gstin}`
         : (snap.financier.regNumber ? `Reg: ${snap.financier.regNumber}` : '');
@@ -454,23 +461,24 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
     const line2 = phones ? `Ph: ${phones}` : '';
     const line3 = [webStr ? `Web: ${webStr}` : '', emailStr ? `Email: ${emailStr}` : ''].filter(Boolean).join('  |  ');
 
-    let subY = 16.2;
+    let subY = 16.4;
     [line1, line2, line3].filter(Boolean).forEach((ln) => {
         doc.text(ln, textStartX, subY, { maxWidth: 112 });
         subY += 4.6;
     });
 
     doc.setFillColor(...badgeRgb);
-    doc.roundedRect(pageWidth - margin - 52, 4.5, 52, 8, 1.5, 1.5, 'F');
+    doc.roundedRect(pageWidth - margin - 52, 5.2, 52, 7.6, 1.5, 1.5, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.4);
-    doc.text(badgeLabel, pageWidth - margin - 26, 9.8, { align: 'center' });
+    doc.text(badgeLabel, pageWidth - margin - 26, 10.3, { align: 'center' });
 
     doc.setFontSize(8.0);
-    doc.setTextColor(226, 232, 240);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 41, 59);
     metaLines.forEach((line, idx) => {
-        doc.text(line, pageWidth - margin, 17.6 + idx * 4.8, { align: 'right' });
+        doc.text(line, pageWidth - margin, 17.8 + idx * 4.8, { align: 'right' });
     });
 }
 
@@ -573,7 +581,7 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
         ...billTableOpts,
         startY: doc.lastAutoTable.finalY + 4.5,
         head: [[
-            { content: '3. Itemized product & GST tax summary', colSpan: 8, styles: { fillColor: [15, 23, 42] } }
+            { content: '3. Itemized product & GST tax summary', colSpan: 8, styles: { fillColor: [30, 58, 138] } }
         ], [
             '#', 'Description of goods & IMEI', 'HSN', 'Qty', 'Taxable value', `CGST (${halfRate}%)`, `SGST (${halfRate}%)`, 'Total incl. GST'
         ]],
@@ -1315,7 +1323,7 @@ export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY'
         startY: doc.lastAutoTable.finalY + 5,
         showHead: 'everyPage',
         head: [
-            [{ content: `4. Complete EMI repayment schedule (${snap.schedule.length} installments)`, colSpan: 6, styles: { fillColor: [15, 23, 42] } }],
+            [{ content: `4. Complete EMI repayment schedule (${snap.schedule.length} installments)`, colSpan: 6, styles: { fillColor: [30, 58, 138] } }],
             ['EMI #', 'Due date', 'Opening principal', 'Principal part', 'Interest part', 'Total installment']
         ],
         body: [
@@ -1627,14 +1635,18 @@ export async function generateReceiptPdf(receipt, settings = null) {
     const rcptNo = String(receipt.receiptNo || 'RCPT');
     const isForeclosure = Boolean(receipt.isForeclosure);
 
-    // Top Navy Banner (matching Agreement PDF design)
-    doc.setFillColor(15, 23, 42);
+    // Clean Light Royal-Blue Corporate Header (matching Agreement PDF letterhead)
+    doc.setFillColor(239, 246, 255);
     doc.rect(0, 0, pageWidth, 33, 'F');
+    doc.setFillColor(30, 64, 175);
+    doc.rect(0, 0, pageWidth, 2.2, 'F');
     doc.setFillColor(37, 99, 235);
-    doc.rect(0, 33, pageWidth, 1.4, 'F');
+    doc.rect(0, 33, pageWidth, 0.9, 'F');
 
     doc.setFillColor(255, 255, 255);
-    doc.roundedRect(margin, 6, 17, 17, 2, 2, 'F');
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.28);
+    doc.roundedRect(margin, 6, 17, 17, 2, 2, 'FD');
     let logoDrawn = false;
     if (brand?.logo?.kind === 'IMAGE') {
         try {
@@ -1651,17 +1663,17 @@ export async function generateReceiptPdf(receipt, settings = null) {
     }
 
     const titleX = margin + 21;
-    doc.setTextColor(255, 255, 255);
+    doc.setTextColor(30, 58, 138);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14.5);
-    doc.text(bizName, titleX, 11.0, { maxWidth: contentWidth - 74 });
+    doc.text(toCleanTitleCase(bizName), titleX, 11.2, { maxWidth: contentWidth - 74 });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.8);
-    doc.setTextColor(203, 213, 225);
+    doc.setTextColor(51, 65, 85);
     const rLine1 = formatDedupAddress(bizAddress);
     const rLine2 = bizPhone ? `Ph: ${bizPhone}` : '';
     const rLine3 = [bizWeb ? `Web: ${bizWeb}` : '', bizEmail ? `Email: ${bizEmail}` : ''].filter(Boolean).join('  |  ');
-    let rSubY = 16.0;
+    let rSubY = 16.2;
     [rLine1, rLine2, rLine3].filter(Boolean).forEach((ln) => {
         doc.text(ln, titleX, rSubY, { maxWidth: contentWidth - 76 });
         rSubY += 4.6;
@@ -1676,7 +1688,8 @@ export async function generateReceiptPdf(receipt, settings = null) {
     doc.text(isForeclosure ? 'Foreclosure receipt' : 'Payment receipt', pageWidth - margin - 24, 10.2, { align: 'center' });
 
     doc.setFontSize(8.4);
-    doc.setTextColor(226, 232, 240);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 41, 59);
     doc.text(`Rcpt: ${rcptNo}`, pageWidth - margin, 17.6, { align: 'right' });
     doc.text(`Date: ${receipt.paymentDate || '-'}`, pageWidth - margin, 22.4, { align: 'right' });
     doc.text(`A/C: ${receipt.accountCode || '-'}`, pageWidth - margin, 27.2, { align: 'right' });
@@ -1702,7 +1715,6 @@ export async function generateReceiptPdf(receipt, settings = null) {
 
     const modeDisplay = [
         receipt.mode || '-',
-        receipt.onlineAccount ? `(${receipt.onlineAccount})` : '',
         receipt.bankOrUpiName ? `- ${receipt.bankOrUpiName}` : ''
     ].filter(Boolean).join(' ');
 
