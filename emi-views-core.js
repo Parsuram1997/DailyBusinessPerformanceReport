@@ -33,11 +33,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=317';
+} from './emi-db.js?v=318';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=317';
+} from './emi-agreement.js?v=318';
 
 let _dashboardChart = null;
 
@@ -1137,7 +1137,7 @@ export function renderAddCustomerView(container, ctx) {
                     <button type="submit" id="unified-submit-btn" class="relative overflow-hidden px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-90 disabled:cursor-wait text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer transition-all">
                         <span id="unified-submit-progress" class="absolute inset-y-0 left-0 w-0 bg-white/25 transition-all duration-300 pointer-events-none"></span>
                         <span id="unified-submit-icon" class="material-symbols-outlined text-base relative z-10">check_circle</span>
-                        <span id="unified-submit-label" class="relative z-10">Save Customer, Product & Create Finance Account</span>
+                        <span id="unified-submit-label" class="relative z-10">Approve</span>
                     </button>
                 </div>
             </div>
@@ -1979,15 +1979,15 @@ export function renderAddCustomerView(container, ctx) {
             if (submitLbl) submitLbl.textContent = 'Update Customer & KYC';
             if (hintEl) hintEl.textContent = 'Updates customer profile and encrypted KYC documents.';
         } else if (c && editingAcc) {
-            if (submitLbl) submitLbl.textContent = 'Update Customer, Product & Finance Account';
+            if (submitLbl) submitLbl.textContent = 'Approve';
             if (hintEl) hintEl.textContent = editingAccHasPayments
                 ? `₹${editingAccPaidTotal.toLocaleString('en-IN')} EMI paid — Customer, Product, AutoPay & Locker update directly.`
                 : 'Updates Customer KYC, Product details, and Finance Schedule in one click.';
         } else if (createFinanceEnabled && custMode === 'NEW' && prdMode === 'NEW') {
-            if (submitLbl) submitLbl.textContent = 'Save Customer, Product & Create Finance Account';
+            if (submitLbl) submitLbl.textContent = 'Approve';
             if (hintEl) hintEl.textContent = 'All 6 sections save together in one click: Customer → KYC → Parties → Product → EMI → Controls.';
         } else if (createFinanceEnabled) {
-            if (submitLbl) submitLbl.textContent = `${prdMode === 'NEW' ? 'Save Product & ' : ''}Create Finance Account`;
+            if (submitLbl) submitLbl.textContent = 'Approve';
             if (hintEl) hintEl.textContent = 'Links selected Customer & Product directly into the EMI Finance Schedule.';
         } else {
             if (submitLbl) submitLbl.textContent = custMode === 'NEW' ? 'Save Customer & Product' : 'Save Product';
@@ -2459,7 +2459,7 @@ export function renderAddCustomerView(container, ctx) {
         const btnIcon = document.getElementById('unified-submit-icon');
         const btnLabel = document.getElementById('unified-submit-label');
         const hintEl = document.getElementById('unified-flow-hint');
-        const origLabel = btnLabel ? btnLabel.textContent : 'Save Customer, Product & Create Finance Account';
+        const origLabel = btnLabel ? btnLabel.textContent : 'Approve';
         const origHint = hintEl ? hintEl.textContent : '';
         const setSubmitProgress = (pct, text) => {
             if (btnProg) btnProg.style.width = `${Math.max(0, Math.min(100, pct))}%`;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v317'; // Remove top draft banner, keep silent auto-draft & bottom actions
+const CACHE_NAME = 'biz-report-v318'; // Rename finance submit button to Approve
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
