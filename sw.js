@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v296'; // Remove duplicate Financier Contact row from Agreement Section 1 table
+const CACHE_NAME = 'biz-report-v297'; // Split 4 fees boxes, photo sign box, single-line address dedup, larger seal, Aadhaar self-attestation
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

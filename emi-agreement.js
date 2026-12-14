@@ -72,14 +72,29 @@ function toCleanTitleCase(str = '') {
 }
 
 function formatDedupAddress(addr, city, pin) {
-    const a = String(addr || '').trim();
-    const c = String(city || '').trim();
-    const p = String(pin || '').trim();
-    const parts = [];
-    if (a) parts.push(a);
-    if (c && (!a || !a.toLowerCase().includes(c.toLowerCase()))) parts.push(c);
-    if (p && (!a || !a.includes(p)) && (!c || !c.includes(p))) parts.push(p);
-    return parts.join(', ');
+    const rawTokens = [addr, city, pin]
+        .filter(Boolean)
+        .flatMap(v => String(v || '').split(','))
+        .map(s => s.replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+    const seen = [];
+    const seenKeys = new Set();
+    for (const tok of rawTokens) {
+        const key = tok.toLowerCase();
+        if (seenKeys.has(key)) continue;
+        // Skip standalone pin/city token if already contained at word boundary inside an earlier segment
+        const alreadyContained = seen.some(prev => {
+            const pLow = prev.toLowerCase();
+            return pLow === key || (key.length >= 4 && new RegExp(`(^|[\\s,-])${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[\\s,-])`, 'i').test(pLow));
+        });
+        if (alreadyContained && rawTokens.filter(t => t.toLowerCase() === key).length >= 1) {
+            seenKeys.add(key);
+            continue;
+        }
+        seenKeys.add(key);
+        seen.push(tok);
+    }
+    return seen.join(', ');
 }
 
 function dedupBrandModel(brand, model) {
@@ -625,10 +640,10 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
     });
 
     // Invoice Declaration & Authorized Seller Stamp Block (safely above per-page Customer Sign strip at y=269)
-    const declY = Math.min(doc.lastAutoTable.finalY + 5, 224);
-    const declLeftW = contentWidth * 0.60;
+    const declY = Math.min(doc.lastAutoTable.finalY + 4, 221);
+    const declLeftW = contentWidth * 0.58;
     const declRightW = contentWidth - declLeftW - 4;
-    const declH = 34;
+    const declH = 38;
 
     doc.setDrawColor(203, 213, 225);
     doc.setFillColor(248, 250, 252);
@@ -649,20 +664,20 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
         '3. Brand warranty per OEM terms; physical or liquid damage is not covered.',
         '4. Goods received in sealed, good working condition with all accessories.'
     ].join('\n');
-    doc.text(doc.splitTextToSize(declLines, declLeftW - 6), margin + 3, declY + 10.5);
+    doc.text(doc.splitTextToSize(declLines, declLeftW - 6), margin + 3, declY + 11.2);
 
     const sx = margin + declLeftW + 4;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.6);
     doc.setTextColor(30, 58, 138);
-    doc.text(`For ${toCleanTitleCase(snap.financier.businessName)}`, sx + declRightW / 2, declY + 5.5, { align: 'center', maxWidth: declRightW - 4 });
-    drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, sx + 3, declY + 7.5, declRightW - 6, declH - 17);
+    doc.text(`For ${toCleanTitleCase(snap.financier.businessName)}`, sx + declRightW / 2, declY + 5.2, { align: 'center', maxWidth: declRightW - 4 });
+    drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, sx + 2, declY + 6.5, declRightW - 4, declH - 14.5);
     doc.setDrawColor(100, 116, 139);
-    doc.line(sx + 5, declY + declH - 8.5, sx + declRightW - 5, declY + declH - 8.5);
+    doc.line(sx + 5, declY + declH - 7.5, sx + declRightW - 5, declY + declH - 7.5);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.6);
     doc.setTextColor(71, 85, 105);
-    doc.text('Authorized Signatory & Seller Stamp', sx + declRightW / 2, declY + declH - 4, { align: 'center' });
+    doc.text('Authorized signatory & seller stamp', sx + declRightW / 2, declY + declH - 3.3, { align: 'center' });
 }
 
 function detectPdfImgFmt(dataUri) {
@@ -686,13 +701,13 @@ function drawSealAndSignaturePair(doc, sealMedia, sigMedia, x, y, w, h) {
     if (!hasSeal && !hasSig) return;
     try {
         if (hasSeal && hasSig) {
-            const sealW = Math.min(w * 0.56, h * 1.85);
-            drawAspectImageInside(doc, sealMedia, x + (w - sealW) / 2 - w * 0.08, y, sealW, h);
-            drawAspectImageInside(doc, sigMedia, x + w * 0.22, y + h * 0.14, w * 0.72, Math.max(4, h * 0.78));
+            const sealW = Math.min(w * 0.88, h * 2.8);
+            drawAspectImageInside(doc, sealMedia, x + (w - sealW) / 2 - w * 0.03, y, sealW, h);
+            drawAspectImageInside(doc, sigMedia, x + w * 0.20, y + h * 0.12, w * 0.78, Math.max(5, h * 0.80));
         } else if (hasSeal) {
             drawAspectImageInside(doc, sealMedia, x, y, w, h);
         } else {
-            drawAspectImageInside(doc, sigMedia, x, y + 0.5, w, Math.max(4, h - 1));
+            drawAspectImageInside(doc, sigMedia, x, y + 0.5, w, Math.max(5, h - 1));
         }
     } catch {
         // Skip image gracefully if invalid
@@ -910,7 +925,7 @@ function drawKycDocumentFrame(doc, title, subLabel, mediaObj, x, y, w, h, accent
 }
 
 function renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, ctxDims) {
-    const { margin, contentWidth } = ctxDims;
+    const { margin, contentWidth, brand = null } = ctxDims;
     const startY = drawKycAnnexureHeader(
         doc,
         snap,
@@ -919,7 +934,7 @@ function renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, ctxDims) {
         ctxDims
     );
 
-    const frameH = 105;
+    const frameH = 84;
     drawKycDocumentFrame(
         doc,
         '1. Aadhaar card — Front side (Photo & identity)',
@@ -937,11 +952,44 @@ function renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, ctxDims) {
         'Address & identity proof · Side 2 of 2',
         preparedKyc?.aadhaarBack || null,
         margin,
-        startY + frameH + 5,
+        startY + frameH + 4,
         contentWidth,
         frameH,
         [16, 185, 129]
     );
+
+    // Self-Attestation & OSV Verification Block on Aadhaar Annexure Page (above sigStripY = 269)
+    const boxY = startY + frameH * 2 + 8;
+    const boxH = 44;
+    doc.setDrawColor(203, 213, 225);
+    doc.setFillColor(248, 250, 252);
+    doc.setLineWidth(0.32);
+    doc.roundedRect(margin, boxY, contentWidth, boxH, 1.8, 1.8, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.6);
+    doc.setTextColor(30, 58, 138);
+    doc.text('Aadhaar KYC self-attestation & original seen verification (OSV)', margin + 4, boxY + 5.5);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(51, 65, 85);
+    const aadhaarDecl = `I, ${snap.customer.name}, hereby self-attest that the Aadhaar Card (Front & Back) copies above are true and genuine KYC proof for Finance Account ${snap.finance.accountCode}.`;
+    doc.text(doc.splitTextToSize(aadhaarDecl, contentWidth - 8), margin + 4, boxY + 10.2);
+
+    const halfW = (contentWidth - 12) / 2;
+    const sigBaseY = boxY + boxH - 7.5;
+    drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, margin + 4, boxY + 17.5, halfW - 4, sigBaseY - (boxY + 18));
+    doc.setDrawColor(100, 116, 139);
+    doc.setLineWidth(0.25);
+    doc.line(margin + 4, sigBaseY, margin + 4 + halfW - 6, sigBaseY);
+    doc.line(margin + halfW + 8, sigBaseY, margin + contentWidth - 4, sigBaseY);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.4);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Financier / OSV verified officer sign & stamp', margin + 4, sigBaseY + 4.3);
+    doc.text('Borrower full signature & date (Self-attested)', margin + halfW + 8, sigBaseY + 4.3);
 }
 
 function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
@@ -954,7 +1002,7 @@ function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
         ctxDims
     );
 
-    const panFrameH = 148;
+    const panFrameH = 144;
     drawKycDocumentFrame(
         doc,
         'Permanent account number (PAN card) — Official ID copy',
@@ -968,8 +1016,8 @@ function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
     );
 
     // Verification & OSV Declaration Block below PAN Card (safely above y=269 signature strip)
-    const boxY = startY + panFrameH + 6;
-    const boxH = 59;
+    const boxY = startY + panFrameH + 5;
+    const boxH = 62;
     doc.setDrawColor(203, 213, 225);
     doc.setFillColor(248, 250, 252);
     doc.setLineWidth(0.32);
@@ -987,8 +1035,8 @@ function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
     doc.text(doc.splitTextToSize(kycDecl, contentWidth - 8), margin + 4, boxY + 11.5);
 
     const halfW = (contentWidth - 12) / 2;
-    const sigBaseY = boxY + boxH - 11;
-    drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, margin + 4, boxY + 23.5, halfW - 10, sigBaseY - (boxY + 24));
+    const sigBaseY = boxY + boxH - 10.5;
+    drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, margin + 4, boxY + 21.5, halfW - 4, sigBaseY - (boxY + 22));
     doc.setDrawColor(100, 116, 139);
     doc.setLineWidth(0.25);
     doc.line(margin + 4, sigBaseY, margin + 4 + halfW - 6, sigBaseY);
@@ -997,17 +1045,37 @@ function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.6);
     doc.setTextColor(71, 85, 105);
-    doc.text('Financier / OSV Verified Officer Sign & Stamp', margin + 4, sigBaseY + 4.5);
-    doc.text('Borrower Full Signature & Date (Self-Attested)', margin + halfW + 8, sigBaseY + 4.5);
+    doc.text('Financier / OSV verified officer sign & stamp', margin + 4, sigBaseY + 4.5);
+    doc.text('Borrower full signature & date (Self-attested)', margin + halfW + 8, sigBaseY + 4.5);
 }
 
 /**
  * Generate a complete, multi-page A4 PDF for either 'OFFICE COPY' or 'CUSTOMER COPY'.
  */
-export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', options = {}) {
+export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY', options = {}) {
     if (typeof window === 'undefined' || !window.jspdf || !window.jspdf.jsPDF) {
         throw new Error('PDF Engine (jsPDF) is not loaded on this page.');
     }
+    const snap = {
+        ...rawSnap,
+        financier: {
+            ...(rawSnap?.financier || {}),
+            businessName: toCleanTitleCase(rawSnap?.financier?.businessName || 'DN Mobile Finance'),
+            businessAddress: formatDedupAddress(rawSnap?.financier?.businessAddress || '')
+        },
+        customer: {
+            ...(rawSnap?.customer || {}),
+            name: toCleanTitleCase(rawSnap?.customer?.name || ''),
+            guardianName: toCleanTitleCase(rawSnap?.customer?.guardianName || ''),
+            address: formatDedupAddress(rawSnap?.customer?.address || '')
+        },
+        product: {
+            ...(rawSnap?.product || {}),
+            category: toCleanTitleCase(rawSnap?.product?.category || ''),
+            brand: toCleanTitleCase(rawSnap?.product?.brand || ''),
+            model: dedupBrandModel(toCleanTitleCase(rawSnap?.product?.brand || ''), toCleanTitleCase(rawSnap?.product?.model || ''))
+        }
+    };
     const normalizedCopy = String(copyType).toUpperCase().includes('CUSTOMER') ? 'Customer copy' : 'Office copy';
     const isCustomerCopy = normalizedCopy === 'Customer copy';
     const { jsPDF } = window.jspdf;
@@ -1063,7 +1131,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
 
     const detectPdfImgFmt = (dataUri) => String(dataUri || '').toLowerCase().includes('image/png') ? 'PNG' : 'JPEG';
 
-    // ---------- 1. PARTIES & KYC TABLE (+ BORROWER PASSPORT PHOTO INSIDE FULL-WIDTH TABLE) ----------
+    // ---------- 1. PARTIES & KYC TABLE (+ BORROWER PASSPORT PHOTO + SIGN BOX INSIDE RIGHT COLUMN) ----------
     const hasBorrowerPhoto = Boolean(snap.customer.photoData && snap.customer.photoData.startsWith('data:image/'));
     const photoColW = hasBorrowerPhoto ? 34 : 0;
     const sec1Cols = hasBorrowerPhoto ? 5 : 4;
@@ -1073,12 +1141,13 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             snap.financier.businessName,
             'Agreement number',
             snap.agreementNumber,
-            ...(hasBorrowerPhoto ? [{ content: '', rowSpan: 5, styles: { fillColor: [248, 250, 252], cellWidth: photoColW } }] : [])
+            ...(hasBorrowerPhoto ? [{ content: '', rowSpan: 6, styles: { fillColor: [248, 250, 252], cellWidth: photoColW } }] : [])
         ],
         ['Finance account ID', snap.finance.accountCode, 'Agreement date', snap.agreementDate],
         ['Borrower name', `${snap.customer.name} (${snap.customer.customerCode})`, 'Mobile / Alt mobile', `${snap.customer.mobile}${snap.customer.altMobile ? ' / ' + snap.customer.altMobile : ''}`],
         ['Father / Guardian', snap.customer.guardianName || 'N/A', 'KYC reference ID', snap.customer.kycRefId || 'On file'],
-        ['Masked PAN / UID', `PAN: ${snap.customer.maskedPan} | UID: ${snap.customer.maskedAadhaar}`, 'Full address', snap.customer.address || 'N/A']
+        ['Masked PAN no.', snap.customer.maskedPan || 'N/A', 'Masked Aadhaar UID', snap.customer.maskedAadhaar || 'N/A'],
+        ['Full address', { content: snap.customer.address || 'N/A', colSpan: 3 }, '', '']
     ];
 
     doc.autoTable({
@@ -1094,47 +1163,70 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         body: sec1Body,
         didParseCell: (data) => {
             if (data.section === 'head' && data.column.index === 0) data.cell.colSpan = sec1Cols;
-            if (data.section === 'body' && (data.column.index === 0 || data.column.index === 2)) {
+            if (data.section === 'body' && data.column.index === 0) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fillColor = [248, 250, 252];
                 data.cell.styles.cellWidth = hasBorrowerPhoto ? 31 : 37;
             }
-            if (hasBorrowerPhoto && data.section === 'body' && data.column.index === 1) {
+            if (data.section === 'body' && data.column.index === 2 && data.row.index !== 5) {
+                data.cell.styles.fontStyle = 'bold';
+                data.cell.styles.fillColor = [248, 250, 252];
+                data.cell.styles.cellWidth = hasBorrowerPhoto ? 31 : 37;
+            }
+            if (hasBorrowerPhoto && data.section === 'body' && data.column.index === 1 && data.row.index !== 5) {
                 data.cell.styles.cellWidth = 44;
             }
-            if (hasBorrowerPhoto && data.section === 'body' && data.column.index === 3) {
+            if (hasBorrowerPhoto && data.section === 'body' && data.column.index === 3 && data.row.index !== 5) {
                 data.cell.styles.cellWidth = 42;
             }
         },
         didDrawCell: (data) => {
             if (hasBorrowerPhoto && data.section === 'body' && data.row.index === 0 && data.column.index === 4) {
                 const cell = data.cell;
-                const innerPad = 2.0;
-                const frameW = Math.min(cell.width - innerPad * 2, 30);
-                const frameH = Math.min(cell.height - innerPad * 2, 40);
+                const innerPad = 1.6;
+                const frameW = Math.min(cell.width - innerPad * 2, 30.8);
+                const signAreaH = 11.2;
+                const gap = 1.5;
+                const availH = Math.max(30, cell.height - innerPad * 2);
+                const frameH = Math.min(34, Math.max(20, availH - signAreaH - gap));
+                const totalBlockH = frameH + gap + signAreaH;
                 const fx = cell.x + (cell.width - frameW) / 2;
-                const fy = cell.y + (cell.height - frameH) / 2;
+                const fy = cell.y + Math.max(innerPad, (cell.height - totalBlockH) / 2);
 
                 doc.setDrawColor(148, 163, 184);
                 doc.setFillColor(255, 255, 255);
-                doc.setLineWidth(0.35);
-                doc.roundedRect(fx, fy, frameW, frameH, 1.5, 1.5, 'FD');
+                doc.setLineWidth(0.32);
+                doc.roundedRect(fx, fy, frameW, frameH, 1.3, 1.3, 'FD');
                 try {
                     doc.addImage(
                         snap.customer.photoData,
                         detectPdfImgFmt(snap.customer.photoData),
-                        fx + 1.2,
-                        fy + 1.2,
-                        frameW - 2.4,
-                        Math.max(12, frameH - 7.8)
+                        fx + 1.0,
+                        fy + 1.0,
+                        frameW - 2.0,
+                        Math.max(12, frameH - 6.0)
                     );
                 } catch {
                     // Skip invalid image data safely
                 }
                 doc.setFont('helvetica', 'bold');
-                doc.setFontSize(6.8);
+                doc.setFontSize(6.5);
                 doc.setTextColor(30, 58, 138);
-                doc.text('Borrower photo', fx + frameW / 2, fy + frameH - 2.1, { align: 'center' });
+                doc.text('Borrower photo', fx + frameW / 2, fy + frameH - 1.6, { align: 'center' });
+
+                // Customer signature box directly below Borrower photo
+                const sy = fy + frameH + gap;
+                doc.setDrawColor(148, 163, 184);
+                doc.setFillColor(255, 255, 255);
+                doc.setLineWidth(0.3);
+                doc.roundedRect(fx, sy, frameW, signAreaH, 1.2, 1.2, 'FD');
+                doc.setDrawColor(100, 116, 139);
+                doc.setLineWidth(0.22);
+                doc.line(fx + 2.2, sy + signAreaH - 3.8, fx + frameW - 2.2, sy + signAreaH - 3.8);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(6.1);
+                doc.setTextColor(71, 85, 105);
+                doc.text('Customer sign', fx + frameW / 2, sy + signAreaH - 1.2, { align: 'center' });
             }
         }
     });
@@ -1175,9 +1267,10 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         ? `${snap.finance.autoPay.mandateType === 'ENACH' ? 'eNACH' : 'UPI AutoPay'} | ${toCleanTitleCase(snap.finance.autoPay.accountHolderName)} | A/C: ${snap.finance.autoPay.maskedAccountNumber}${snap.finance.autoPay.upiId ? ` | VPA: ${snap.finance.autoPay.upiId}` : ''}`
         : 'Not configured (Manual cash / online EMI collection)';
 
-    const feeLine = snap.finance.totalFees > 0
-        ? `${formatPdfINR(snap.finance.totalFees)} [${toCleanTitleCase(snap.finance.fees.feeTreatment)}] (Doc: ${formatPdfINR(snap.finance.fees.documentationFee)}, Lock: ${formatPdfINR(snap.finance.fees.deviceLockFee)}, AutoPay: ${formatPdfINR(snap.finance.fees.autoCollectionFee)}, Proc: ${formatPdfINR(snap.finance.fees.financeProcessingFee)})`
-        : `${formatPdfINR(0)} (None charged)`;
+    const feeTreatNice3 = snap.finance.fees.feeTreatment === 'UPFRONT' ? 'Upfront' : (snap.finance.fees.feeTreatment === 'FINANCE' ? 'Financed' : 'None');
+    const feeTotalLine = snap.finance.totalFees > 0
+        ? `${formatPdfINR(snap.finance.totalFees)} (${feeTreatNice3})`
+        : `${formatPdfINR(0)} (None)`;
 
     const intTypeDisp = snap.finance.interestType === 'REDUCING' ? 'Reducing' : 'Flat';
     const rateModeDisp = snap.finance.rateMode === 'MONTHLY' ? 'Monthly' : 'Annual';
@@ -1189,7 +1282,9 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         head: [['3. Complete financial breakdown & mandate summary', '', '', '']],
         body: [
             ['Product price', formatPdfINR(snap.finance.productPrice), 'Down payment', formatPdfINR(snap.finance.downPayment)],
-            ['Net financed (base)', formatPdfINR(snap.finance.basePrincipal), 'Total processing fees', feeLine],
+            ['Net financed (base)', formatPdfINR(snap.finance.basePrincipal), 'Total processing fees', feeTotalLine],
+            ['Documentation fee', formatPdfINR(snap.finance.fees.documentationFee), 'Mobile lock / security', formatPdfINR(snap.finance.fees.deviceLockFee)],
+            ['AutoPay setup fee', formatPdfINR(snap.finance.fees.autoCollectionFee), 'Finance processing fee', formatPdfINR(snap.finance.fees.financeProcessingFee)],
             ['Finance principal', formatPdfINR(snap.finance.financePrincipal), 'Interest method & rate', `${intTypeDisp} @ ${snap.finance.interestRate}% (${rateModeDisp})`],
             ['Total interest payable', formatPdfINR(snap.finance.totalInterest), 'Total payable amount', formatPdfINR(snap.finance.totalPayable)],
             ['No. of installments', `${snap.finance.tenure} (${freqDisp})`, 'Standard EMI amount', `${formatPdfINR(snap.finance.installmentAmount)}${snap.finance.isVariable ? ' (Variable)' : ''}`],
@@ -1198,16 +1293,16 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         ],
         didParseCell: (data) => {
             if (data.section === 'head' && data.column.index === 0) data.cell.colSpan = 4;
-            if (data.section === 'body' && data.row.index === 6 && data.column.index === 1) data.cell.colSpan = 3;
+            if (data.section === 'body' && data.row.index === 8 && data.column.index === 1) data.cell.colSpan = 3;
             if (data.section === 'body' && (data.column.index === 0 || data.column.index === 2)) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fillColor = [248, 250, 252];
                 data.cell.styles.cellWidth = 40;
             }
-            if (data.section === 'body' && data.column.index === 1 && data.row.index !== 6) {
+            if (data.section === 'body' && data.column.index === 1 && data.row.index !== 8) {
                 data.cell.styles.cellWidth = 44;
             }
-            if (data.section === 'body' && data.row.index === 3 && data.column.index === 3) {
+            if (data.section === 'body' && data.row.index === 5 && data.column.index === 3) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.textColor = [5, 150, 105];
             }
@@ -1345,9 +1440,9 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     doc.setLineDashPattern([], 0);
     if (brand?.seal?.kind === 'IMAGE') {
         try {
-            drawAspectImageInside(doc, brand.seal, sealX + 4, sigY + 3, sealW - 8, finBoxH - 10);
+            drawAspectImageInside(doc, brand.seal, sealX + 2, sigY + 2, sealW - 4, finBoxH - 8);
             if (brand?.signature?.kind === 'IMAGE') {
-                drawAspectImageInside(doc, brand.signature, sealX + 6, sigY + 5.5, sealW - 12, finBoxH - 14);
+                drawAspectImageInside(doc, brand.signature, sealX + 4, sigY + 4.5, sealW - 8, finBoxH - 12);
             }
         } catch {
             // Skip seal image if invalid
@@ -1393,7 +1488,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
 
     // ---------- LAST 2 PAGES: KYC ANNEXURES (PAGE N-1: AADHAAR 2 SIDES, PAGE N: PAN CARD) ----------
     doc.addPage();
-    renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth });
+    renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth, brand });
     doc.addPage();
     renderKycAnnexurePanPage(doc, snap, preparedKyc, { pageWidth, pageHeight, margin, contentWidth, brand });
 
