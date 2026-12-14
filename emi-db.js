@@ -41,7 +41,7 @@ import {
     AGREEMENT_STATUSES,
     buildAgreementSnapshot,
     generateBothAgreementCopies
-} from './emi-agreement.js?v=298';
+} from './emi-agreement.js?v=300';
 
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',
@@ -945,10 +945,12 @@ export async function createFinanceAccount(params) {
     const feePaymentMode = ['CASH', 'ONLINE', 'UPI', 'BANK'].includes(rawFeeMode) ? rawFeeMode : 'CASH';
     const feeOnlineAccount = feePaymentMode === 'ONLINE' ? String(rawFees.feeOnlineAccount || '').trim() : '';
     const feeReferenceNo = String(rawFees.feeReferenceNo || '').trim();
-    const upfrontFeeCollected = Boolean(rawFees.upfrontFeeCollected && rawFees.upfrontFeeTxnId);
-    const upfrontFeeTxnId = upfrontFeeCollected ? String(rawFees.upfrontFeeTxnId).trim() : '';
-    const upfrontFeeLinkId = upfrontFeeCollected ? String(rawFees.upfrontFeeLinkId || '').trim() : '';
-    const upfrontFeeCollectedAt = upfrontFeeCollected ? String(rawFees.upfrontFeeCollectedAt || '').trim() : '';
+    const prevFeesObj = prevAcc.fees || {};
+    const keepPrevUpfront = feeTreatment === 'UPFRONT' && totalFees > 0 && Boolean(prevFeesObj.upfrontFeeCollected && prevFeesObj.upfrontFeeTxnId);
+    const upfrontFeeCollected = Boolean((rawFees.upfrontFeeCollected && rawFees.upfrontFeeTxnId) || keepPrevUpfront);
+    const upfrontFeeTxnId = upfrontFeeCollected ? String(rawFees.upfrontFeeTxnId || prevFeesObj.upfrontFeeTxnId || '').trim() : '';
+    const upfrontFeeLinkId = upfrontFeeCollected ? String(rawFees.upfrontFeeLinkId || prevFeesObj.upfrontFeeLinkId || '').trim() : '';
+    const upfrontFeeCollectedAt = upfrontFeeCollected ? String(rawFees.upfrontFeeCollectedAt || prevFeesObj.upfrontFeeCollectedAt || '').trim() : '';
 
     if (feeTreatment === 'UPFRONT' && totalFees > 0) {
         if (feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(feeOnlineAccount)) {
@@ -1284,10 +1286,12 @@ export async function updateFinanceAccount(accountDocId, params) {
     const feePaymentMode = ['CASH', 'ONLINE', 'UPI', 'BANK'].includes(rawFeeMode) ? rawFeeMode : 'CASH';
     const feeOnlineAccount = feePaymentMode === 'ONLINE' ? String(rawFees.feeOnlineAccount || '').trim() : '';
     const feeReferenceNo = String(rawFees.feeReferenceNo || '').trim();
-    const upfrontFeeCollected = Boolean(rawFees.upfrontFeeCollected && rawFees.upfrontFeeTxnId);
-    const upfrontFeeTxnId = upfrontFeeCollected ? String(rawFees.upfrontFeeTxnId).trim() : '';
-    const upfrontFeeLinkId = upfrontFeeCollected ? String(rawFees.upfrontFeeLinkId || '').trim() : '';
-    const upfrontFeeCollectedAt = upfrontFeeCollected ? String(rawFees.upfrontFeeCollectedAt || '').trim() : '';
+    const prevFeesObj = prevAcc.fees || {};
+    const keepPrevUpfront = feeTreatment === 'UPFRONT' && totalFees > 0 && Boolean(prevFeesObj.upfrontFeeCollected && prevFeesObj.upfrontFeeTxnId);
+    const upfrontFeeCollected = Boolean((rawFees.upfrontFeeCollected && rawFees.upfrontFeeTxnId) || keepPrevUpfront);
+    const upfrontFeeTxnId = upfrontFeeCollected ? String(rawFees.upfrontFeeTxnId || prevFeesObj.upfrontFeeTxnId || '').trim() : '';
+    const upfrontFeeLinkId = upfrontFeeCollected ? String(rawFees.upfrontFeeLinkId || prevFeesObj.upfrontFeeLinkId || '').trim() : '';
+    const upfrontFeeCollectedAt = upfrontFeeCollected ? String(rawFees.upfrontFeeCollectedAt || prevFeesObj.upfrontFeeCollectedAt || '').trim() : '';
 
     if (feeTreatment === 'UPFRONT' && totalFees > 0) {
         if (feePaymentMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(feeOnlineAccount)) {
@@ -1405,7 +1409,11 @@ export async function updateFinanceAccount(accountDocId, params) {
         feeTreatment,
         feePaymentMode: feeTreatment === 'UPFRONT' && totalFees > 0 ? feePaymentMode : '',
         feeOnlineAccount: feeTreatment === 'UPFRONT' && totalFees > 0 && feePaymentMode === 'ONLINE' ? feeOnlineAccount : '',
-        feeReferenceNo: feeTreatment === 'UPFRONT' && totalFees > 0 ? feeReferenceNo : ''
+        feeReferenceNo: feeTreatment === 'UPFRONT' && totalFees > 0 ? feeReferenceNo : '',
+        upfrontFeeCollected,
+        upfrontFeeTxnId,
+        upfrontFeeLinkId,
+        upfrontFeeCollectedAt
     };
 
     const autoPayObj = {
@@ -1484,18 +1492,24 @@ export async function updateFinanceAccount(accountDocId, params) {
 
     // Full schedule & daily-cash re-sync (when zero payments recorded yet)
     const alreadyDisbursed = prevAcc.disbursed !== false && prevAcc.status !== 'APPROVED';
+    const hasPreCollectedUpfront = Boolean(upfrontFeeCollected && upfrontFeeTxnId);
     const oldLinks = [];
-    for (const lid of [`link_disb_${accountDocId}`, `link_fee_${accountDocId}`]) {
+    const linkIdsToCheck = hasPreCollectedUpfront
+        ? [`link_disb_${accountDocId}`]
+        : [`link_disb_${accountDocId}`, `link_fee_${accountDocId}`];
+    for (const lid of linkIdsToCheck) {
         const lSnap = await getDoc(doc(db, EMI_COLLECTIONS.dailyCashLinks, lid));
         if (lSnap.exists()) oldLinks.push({ id: lSnap.id, ...lSnap.data() });
     }
     if (oldLinks.length > 0 || alreadyDisbursed) {
         await revertDailyLinksAndTxns(oldLinks, {
-            extraDailyTxnIds: [`emi_disb_${accountDocId}`, `emi_fee_${accountDocId}`, `emi_fee_online_${accountDocId}`]
+            extraDailyTxnIds: hasPreCollectedUpfront
+                ? [`emi_disb_${accountDocId}`]
+                : [`emi_disb_${accountDocId}`, `emi_fee_${accountDocId}`, `emi_fee_online_${accountDocId}`]
         });
     }
 
-    const shouldLinkFeeDaily = alreadyDisbursed && feeTreatment === 'UPFRONT' && totalFees > 0 && ['CASH', 'ONLINE'].includes(feePaymentMode) && settings.autoLinkDailyCash !== false;
+    const shouldLinkFeeDaily = alreadyDisbursed && !hasPreCollectedUpfront && feeTreatment === 'UPFRONT' && totalFees > 0 && ['CASH', 'ONLINE'].includes(feePaymentMode) && settings.autoLinkDailyCash !== false;
     const shouldLinkDealerDaily = alreadyDisbursed && dealerEnabled && dealerAmount > 0 && settings.autoLinkDailyCash !== false;
     const existingEntryDocId = (shouldLinkFeeDaily || shouldLinkDealerDaily)
         ? await findDailyEntryDocIdForDate(startDate)
@@ -1601,7 +1615,22 @@ export async function updateFinanceAccount(accountDocId, params) {
         const entryMovements = [];
         const tsSecBase = Math.floor(Date.now() / 1000);
 
-        if (shouldLinkFeeDaily) {
+        if (upfrontFeeTxnId) {
+            if (preFeeSnap && preFeeSnap.exists()) {
+                tx.update(doc(db, 'daily_transactions', upfrontFeeTxnId), {
+                    emiAccountId: accountDocId,
+                    emiAccountCode: accountCode,
+                    customerId: cust.id,
+                    customerName: cust.name,
+                    note: `${cust.name} (${accountCode})`
+                });
+            }
+            if (preLinkSnap && preLinkSnap.exists()) {
+                tx.update(doc(db, EMI_COLLECTIONS.dailyCashLinks, upfrontFeeLinkId), {
+                    accountId: accountDocId
+                });
+            }
+        } else if (shouldLinkFeeDaily) {
             const feeTxnId = feePaymentMode === 'ONLINE' ? `emi_fee_online_${accountDocId}` : `emi_fee_${accountDocId}`;
             tx.set(doc(db, 'daily_transactions', feeTxnId), buildDailyTxnRecord({
                 type: 'PROCESSING_FEE',
@@ -2969,7 +2998,11 @@ export async function updateAgreementStatusAndSignedDoc(agreementId, payload = {
         const dealerName = String(dealerObj.dealerName || '').trim();
         const dealerRef = String(dealerObj.referenceNo || '').trim();
 
-        const shouldLinkFeeDaily = feeTreatment === 'UPFRONT' && totalFees > 0 && ['CASH', 'ONLINE'].includes(feePaymentMode) && settings.autoLinkDailyCash !== false;
+        const existingLedgerSnap = await getDocs(query(collection(db, EMI_COLLECTIONS.ledger), where('accountId', '==', accPre.id)));
+        const hasExistingFeeLedger = existingLedgerSnap.docs.some(d => d.data()?.type === 'FEE_COLLECTION');
+        const hasUpfrontPreCollected = Boolean(feesObj.upfrontFeeCollected || feesObj.upfrontFeeTxnId || hasExistingFeeLedger);
+
+        const shouldLinkFeeDaily = !hasUpfrontPreCollected && feeTreatment === 'UPFRONT' && totalFees > 0 && ['CASH', 'ONLINE'].includes(feePaymentMode) && settings.autoLinkDailyCash !== false;
         const shouldLinkDealerDaily = dealerEnabled && dealerAmount > 0 && settings.autoLinkDailyCash !== false;
         const existingEntryDocId = (shouldLinkFeeDaily || shouldLinkDealerDaily)
             ? await findDailyEntryDocIdForDate(disburseDate)
@@ -3036,7 +3069,7 @@ export async function updateAgreementStatusAndSignedDoc(agreementId, payload = {
                 });
 
                 const entryMovements = [];
-                if (feeTreatment === 'UPFRONT' && totalFees > 0 && !feesObj.upfrontFeeCollected && !feesObj.upfrontFeeTxnId) {
+                if (!hasUpfrontPreCollected && feeTreatment === 'UPFRONT' && totalFees > 0 && !feesObj.upfrontFeeCollected && !feesObj.upfrontFeeTxnId) {
                     const feeLedgerId = makeShortUid('LDG');
                     const feeChannelLabel = feePaymentMode === 'ONLINE' ? `ONLINE - ${feeOnlineAccount}` : feePaymentMode;
                     tx.set(doc(db, EMI_COLLECTIONS.ledger, feeLedgerId), {

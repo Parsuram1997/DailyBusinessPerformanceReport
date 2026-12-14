@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v299'; // Global live Capitalize Each Word on EMI text entry fields
+const CACHE_NAME = 'biz-report-v300'; // Fix duplicate PROCESSING_FEE on finance edit & Phase 2 disbursement
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

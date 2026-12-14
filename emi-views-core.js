@@ -33,11 +33,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=298';
+} from './emi-db.js?v=300';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=298';
+} from './emi-agreement.js?v=300';
 
 let _dashboardChart = null;
 
@@ -352,7 +352,15 @@ export function renderAddCustomerView(container, ctx) {
     let isUnifiedSubmitting = false;
     let collectedUpfrontFeeInfo = (editingAcc?.fees?.upfrontFeeCollected && editingAcc?.fees?.upfrontFeeTxnId)
         ? { ...editingAcc.fees }
-        : null;
+        : ((editingAcc && editingAcc.disbursed !== false && editingAcc.status !== 'APPROVED' && (editingAcc.fees?.feeTreatment || 'UPFRONT') === 'UPFRONT' && Number(editingAcc.totalFees ?? editingAcc.fees?.totalFees ?? 0) > 0)
+            ? {
+                ...editingAcc.fees,
+                totalFees: Number(editingAcc.totalFees ?? editingAcc.fees?.totalFees ?? 0),
+                upfrontFeeCollected: true,
+                upfrontFeeTxnId: `emi_fee_${editingAcc.id}`,
+                upfrontFeeLinkId: `link_fee_${editingAcc.id}`
+            }
+            : null);
 
     // Calculator state
     let customDueDates = [];
