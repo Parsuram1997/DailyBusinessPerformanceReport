@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v274'; // Compact EMI Schedule 6-card KPI grid and AutoPay/Locker/Dealer strips
+const CACHE_NAME = 'biz-report-v275'; // Compact EMI Finance Agreements Registry header & single-row filter bar
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

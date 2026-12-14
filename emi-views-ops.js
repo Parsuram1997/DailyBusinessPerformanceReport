@@ -1667,35 +1667,35 @@ export function renderAgreementsView(container, ctx) {
             ` : ''}
 
             <!-- Agreements List Table -->
-            <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                            <span class="material-symbols-outlined text-blue-500">description</span>
-                            EMI Finance Agreements Registry
+            <div class="p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-2.5 sm:space-y-3">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5 leading-tight">
+                            <span class="material-symbols-outlined text-blue-500 text-lg shrink-0">description</span>
+                            <span class="truncate">EMI Finance Agreements Registry</span>
                         </h2>
-                        <p class="text-[11px] text-slate-500">Workflow: Generated → Print Office + Customer Copy → Obtain Signatures → Upload Signed Copy → Fully Signed (Locked).</p>
+                        <p class="text-[10px] sm:text-[11px] text-slate-500 truncate mt-0.5">Generated → Print Copies → Signatures → Upload Signed → Locked</p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <select id="agr-status-filter" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold">
+                    <div class="flex flex-nowrap items-center gap-2 w-full lg:w-auto">
+                        <select id="agr-status-filter" class="w-[125px] sm:w-auto shrink-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-bold">
                             <option value="ALL">All Statuses</option>
                             ${AGREEMENT_STATUSES.map(st => `<option value="${esc(st)}">${esc(AGREEMENT_STATUS_LABELS[st] || st)}</option>`).join('')}
                         </select>
-                        <input id="agr-search-inp" type="search" placeholder="Search Agreement #, FIN #, Customer..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold w-full sm:w-60">
+                        <input id="agr-search-inp" type="search" placeholder="Search Agreement #, FIN #, Customer..." class="flex-1 min-w-0 sm:w-56 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold">
                     </div>
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
+                    <table class="w-full text-left text-[11px] sm:text-xs border-collapse whitespace-nowrap">
                         <thead>
                             <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
-                                <th class="py-2.5 px-3 w-10 text-center">#</th>
-                                <th class="py-2.5 px-3">Agreement # / Ver</th>
-                                <th class="py-2.5 px-3">Customer / Finance A/C</th>
-                                <th class="py-2.5 px-3">Date & Financials</th>
-                                <th class="py-2.5 px-3 text-center">Status</th>
-                                <th class="py-2.5 px-3 text-center">PDF Copies (A4)</th>
-                                <th class="py-2.5 px-3 text-right">Workflow Actions</th>
+                                <th class="py-1.5 px-2 w-8 text-center">#</th>
+                                <th class="py-1.5 px-2">Agreement # / Ver</th>
+                                <th class="py-1.5 px-2">Customer / Finance A/C</th>
+                                <th class="py-1.5 px-2">Date &amp; Financials</th>
+                                <th class="py-1.5 px-2 text-center">Status</th>
+                                <th class="py-1.5 px-2 text-center">PDF Copies (A4)</th>
+                                <th class="py-1.5 px-2 text-right">Workflow Actions</th>
                             </tr>
                         </thead>
                         <tbody id="agr-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
