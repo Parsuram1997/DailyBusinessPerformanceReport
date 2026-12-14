@@ -102,6 +102,8 @@ export const DEFAULT_EMI_SETTINGS = {
     aisensyEnabled: false,
     aisensyApiKey: '',
     aisensyCampaignName: '',
+    aisensyApprovedCampaignName: '',
+    aisensyDisbursedCampaignName: '',
     backupScheduleHint: 'Manual + Local JSON Export'
 };
 
@@ -338,16 +340,16 @@ function formatAisensyAmount(amt) {
     });
 }
 
-/**
- * Triggers the AiSensy v2 WhatsApp API Campaign for an EMI payment receipt.
- * Template parameters:
- *  {{1}} Customer Name
- *  {{2}} Amount Received (without ₹ sign since template includes ₹{{2}})
- *  {{3}} Payment Date (DD-MM-YYYY)
- *  {{4}} Loan ID (e.g. FIN-0001)
- *  {{5}} Remaining EMIs count
- */
-export async function triggerAisensyEmiPaidCampaign(receiptData, overrideConfig = null) {
+async function sendAisensyCampaign({
+    customerMobile,
+    customerName = 'Customer',
+    campaignName = '',
+    templateParams = [],
+    entityType = 'emi_payments',
+    entityId = '',
+    auditSummary = '',
+    overrideConfig = null
+}) {
     try {
         const settings = overrideConfig ? { ...DEFAULT_EMI_SETTINGS, ...overrideConfig } : await getEmiSettings();
         const isTest = Boolean(overrideConfig && overrideConfig.isTest);
@@ -357,35 +359,24 @@ export async function triggerAisensyEmiPaidCampaign(receiptData, overrideConfig 
         }
 
         const apiKey = String(settings.aisensyApiKey || '').trim();
-        const campaignName = String(settings.aisensyCampaignName || '').trim();
-        if (!apiKey || !campaignName) {
+        const resolvedCampaign = String(campaignName || '').trim();
+        if (!apiKey || !resolvedCampaign) {
             return { sent: false, skipped: !isTest, error: 'Missing AiSensy API Key or Campaign Name in EMI Settings.' };
         }
 
-        const destination = normalizeWhatsAppDestination(receiptData?.customerMobile);
+        const destination = normalizeWhatsAppDestination(customerMobile);
         if (!destination) {
             return { sent: false, skipped: false, error: 'Customer mobile number is missing or invalid.' };
         }
 
-        const customerName = String(receiptData?.customerName || 'Customer').trim() || 'Customer';
-        const amountStr = formatAisensyAmount(receiptData?.amount || 0);
-        const dateStr = formatAisensyDateDDMMYYYY(receiptData?.paymentDate || todayISO());
-        const loanId = String(receiptData?.accountCode || receiptData?.accountId || '').trim() || '-';
-        const remainingEmisStr = String(Math.max(0, Number(receiptData?.remainingEmisCount ?? 0)));
-
+        const cleanName = String(customerName || 'Customer').trim() || 'Customer';
         const payload = {
             apiKey,
-            campaignName,
+            campaignName: resolvedCampaign,
             destination,
-            userName: customerName,
+            userName: cleanName,
             source: 'D.N. Mobile Finance Portal',
-            templateParams: [
-                customerName,
-                amountStr,
-                dateStr,
-                loanId,
-                remainingEmisStr
-            ]
+            templateParams: templateParams.map(v => String(v ?? ''))
         };
 
         const useExpress = await checkExpressBackend();
@@ -408,21 +399,115 @@ export async function triggerAisensyEmiPaidCampaign(receiptData, overrideConfig 
             const errMsg = respBody?.message || respBody?.error || `AiSensy HTTP ${resp.status}`;
             if (!isTest) {
                 try {
-                    await writeAuditLog('WHATSAPP_AISENSY_FAILED', 'emi_payments', receiptData?.paymentId || receiptData?.receiptNo || loanId, `AiSensy WhatsApp failed for ${destination}: ${errMsg}`);
+                    await writeAuditLog('WHATSAPP_AISENSY_FAILED', entityType, entityId, `AiSensy "${resolvedCampaign}" failed for ${destination}: ${errMsg}`);
                 } catch {}
             }
-            return { sent: false, destination, error: errMsg, response: respBody };
+            return { sent: false, destination, campaignName: resolvedCampaign, error: errMsg, response: respBody };
         }
 
         if (!isTest) {
             try {
-                await writeAuditLog('WHATSAPP_AISENSY_SENT', 'emi_payments', receiptData?.paymentId || receiptData?.receiptNo || loanId, `Sent AiSensy campaign "${campaignName}" to ${destination} (₹${amountStr}, Loan ${loanId})`);
+                await writeAuditLog('WHATSAPP_AISENSY_SENT', entityType, entityId, auditSummary || `Sent AiSensy "${resolvedCampaign}" to ${destination}`);
             } catch {}
         }
-        return { sent: true, destination, campaignName, templateParams: payload.templateParams, response: respBody };
+        return { sent: true, destination, campaignName: resolvedCampaign, templateParams: payload.templateParams, response: respBody };
     } catch (err) {
         return { sent: false, error: err?.message || 'Network error calling AiSensy API' };
     }
+}
+
+/**
+ * Triggers the AiSensy v2 WhatsApp API Campaign for an EMI payment receipt.
+ * Template parameters:
+ *  {{1}} Customer Name
+ *  {{2}} Amount Received (without ₹ sign since template includes ₹{{2}})
+ *  {{3}} Payment Date (DD-MM-YYYY)
+ *  {{4}} Loan ID (e.g. FIN-0001)
+ *  {{5}} Remaining EMIs count
+ */
+export async function triggerAisensyEmiPaidCampaign(receiptData, overrideConfig = null) {
+    const settings = overrideConfig ? { ...DEFAULT_EMI_SETTINGS, ...overrideConfig } : await getEmiSettings();
+    const campaignName = String(settings.aisensyCampaignName || '').trim();
+    const amountStr = formatAisensyAmount(receiptData?.amount || 0);
+    const dateStr = formatAisensyDateDDMMYYYY(receiptData?.paymentDate || todayISO());
+    const loanId = String(receiptData?.accountCode || receiptData?.accountId || '').trim() || '-';
+    const remainingEmisStr = String(Math.max(0, Number(receiptData?.remainingEmisCount ?? 0)));
+    const customerName = String(receiptData?.customerName || 'Customer').trim() || 'Customer';
+
+    return sendAisensyCampaign({
+        customerMobile: receiptData?.customerMobile,
+        customerName,
+        campaignName,
+        templateParams: [customerName, amountStr, dateStr, loanId, remainingEmisStr],
+        entityType: 'emi_payments',
+        entityId: receiptData?.paymentId || receiptData?.receiptNo || loanId,
+        auditSummary: `Sent EMI Paid WhatsApp "${campaignName}" (₹${amountStr}, Loan ${loanId})`,
+        overrideConfig
+    });
+}
+
+/**
+ * Phase 1: Triggers AiSensy Campaign when New Finance is Approved (awaiting agreement signature).
+ * Template parameters:
+ *  {{1}} Customer Name
+ *  {{2}} Approved Loan Amount (without ₹ sign)
+ *  {{3}} Loan ID (e.g. FIN-0001)
+ *  {{4}} Product & EMI Plan (e.g. Realme 14 Lite | 4 x ₹3,581.10)
+ *  {{5}} Approval Date (DD-MM-YYYY)
+ */
+export async function triggerAisensyLoanApprovedCampaign(accData, overrideConfig = null) {
+    const settings = overrideConfig ? { ...DEFAULT_EMI_SETTINGS, ...overrideConfig } : await getEmiSettings();
+    const campaignName = String(overrideConfig?.aisensyApprovedCampaignName ?? settings.aisensyApprovedCampaignName ?? '').trim();
+    const customerName = String(accData?.customerName || 'Customer').trim() || 'Customer';
+    const loanAmtStr = formatAisensyAmount(accData?.financePrincipal || 0);
+    const loanId = String(accData?.accountId || accData?.accountCode || accData?.id || '').trim() || '-';
+    const emiAmtStr = formatAisensyAmount(accData?.installmentAmount || 0);
+    const productPlan = `${String(accData?.productName || 'Product').trim()} | ${Number(accData?.tenure || 0)} x ₹${emiAmtStr}`;
+    const approvalDateStr = formatAisensyDateDDMMYYYY(accData?.approvedDate || accData?.startDate || todayISO());
+
+    return sendAisensyCampaign({
+        customerMobile: accData?.customerMobile,
+        customerName,
+        campaignName,
+        templateParams: [customerName, loanAmtStr, loanId, productPlan, approvalDateStr],
+        entityType: 'emi_finance_accounts',
+        entityId: accData?.id || loanId,
+        auditSummary: `Sent Loan Approved WhatsApp "${campaignName}" (₹${loanAmtStr}, Loan ${loanId})`,
+        overrideConfig
+    });
+}
+
+/**
+ * Phase 2: Triggers AiSensy Campaign when Signed Agreement is Locked & Loan is Disbursed.
+ * Template parameters:
+ *  {{1}} Customer Name
+ *  {{2}} Disbursed Amount (without ₹ sign)
+ *  {{3}} Disbursement Date (DD-MM-YYYY)
+ *  {{4}} Loan ID (e.g. FIN-0001)
+ *  {{5}} First EMI Due Date & Amount (e.g. 05-01-2027 (₹3,581.10))
+ */
+export async function triggerAisensyLoanDisbursedCampaign(accData, overrideConfig = null) {
+    const settings = overrideConfig ? { ...DEFAULT_EMI_SETTINGS, ...overrideConfig } : await getEmiSettings();
+    const campaignName = String(overrideConfig?.aisensyDisbursedCampaignName ?? settings.aisensyDisbursedCampaignName ?? '').trim();
+    const customerName = String(accData?.customerName || 'Customer').trim() || 'Customer';
+    const rawDisbAmt = accData?.dealerPayout?.enabled && Number(accData?.dealerPayout?.amount || 0) > 0
+        ? accData.dealerPayout.amount
+        : (accData?.financePrincipal || 0);
+    const disbAmtStr = formatAisensyAmount(rawDisbAmt);
+    const disbDateStr = formatAisensyDateDDMMYYYY(accData?.disbursedDate || todayISO());
+    const loanId = String(accData?.accountId || accData?.accountCode || accData?.id || '').trim() || '-';
+    const firstDueStr = `${formatAisensyDateDDMMYYYY(accData?.firstDueDate || accData?.startDate || todayISO())} (₹${formatAisensyAmount(accData?.installmentAmount || 0)})`;
+
+    return sendAisensyCampaign({
+        customerMobile: accData?.customerMobile,
+        customerName,
+        campaignName,
+        templateParams: [customerName, disbAmtStr, disbDateStr, loanId, firstDueStr],
+        entityType: 'emi_finance_accounts',
+        entityId: accData?.id || loanId,
+        auditSummary: `Sent Loan Disbursed WhatsApp "${campaignName}" (₹${disbAmtStr}, Loan ${loanId})`,
+        overrideConfig
+    });
 }
 
 // ==================== AUDIT LOGS ====================
@@ -827,12 +912,8 @@ export async function createFinanceAccount(params) {
     const accountCode = await generateSequentialCode(EMI_COLLECTIONS.accounts, 'FIN');
     const nowIso = new Date().toISOString();
     const startDate = params.startDate || todayISO();
-    const shouldLinkFeeDaily = feeTreatment === 'UPFRONT' && totalFees > 0 && ['CASH', 'ONLINE'].includes(feePaymentMode) && settings.autoLinkDailyCash !== false;
-    const shouldLinkDealerDaily = dealerEnabled && dealerAmount > 0 && settings.autoLinkDailyCash !== false;
-    const existingEntryDocId = (shouldLinkFeeDaily || shouldLinkDealerDaily)
-        ? await findDailyEntryDocIdForDate(startDate)
-        : null;
 
+    let createdAccPayload = null;
     await runTransaction(db, async (tx) => {
         const custRef = doc(db, EMI_COLLECTIONS.customers, params.customerId);
         const prodRef = doc(db, EMI_COLLECTIONS.products, params.productId);
@@ -846,13 +927,6 @@ export async function createFinanceAccount(params) {
         const prod = prodSnap.data();
         if (prod.status === 'FINANCED' && prod.linkedAccountId) {
             throw new Error(`Product ${prod.productId} (${prod.brand} ${prod.model}) is already financed under ${prod.linkedAccountId}.`);
-        }
-
-        let entryRef = null;
-        let entrySnap = null;
-        if (existingEntryDocId) {
-            entryRef = doc(db, 'entries', existingEntryDocId);
-            entrySnap = await tx.get(entryRef);
         }
 
         const feeSummaryObj = {
@@ -930,10 +1004,17 @@ export async function createFinanceAccount(params) {
             isVariable: calc.isVariable || false,
             notes: String(params.notes || '').trim(),
             branch: localStorage.getItem('selected_branch') || 'Branch-1',
-            status: 'ACTIVE',
+            status: 'APPROVED',
+            disbursed: false,
+            approvedAt: nowIso,
+            approvedDate: startDate,
+            disbursedAt: null,
+            disbursedDate: '',
+            agreementStatus: 'GENERATED',
             createdBy: actor.username,
             createdAt: nowIso
         };
+        createdAccPayload = accountDoc;
 
         tx.set(doc(db, EMI_COLLECTIONS.accounts, accountDocId), accountDoc);
         tx.update(prodRef, {
@@ -959,7 +1040,7 @@ export async function createFinanceAccount(params) {
             });
         }
 
-        // Opening Ledger entry (Debit = Finance Principal + Interest Payable)
+        // Phase 1 Ledger note (Loan Approved — Disbursement & Cash/Online debit run in Phase 2 once Agreement is Fully Signed)
         const ledgerId = makeShortUid('LDG');
         tx.set(doc(db, EMI_COLLECTIONS.ledger, ledgerId), {
             id: ledgerId,
@@ -968,137 +1049,48 @@ export async function createFinanceAccount(params) {
             customerId: cust.id,
             customerName: cust.name,
             date: startDate,
-            type: 'DISBURSEMENT',
-            debit: calc.totalPayable,
+            type: 'LOAN_APPROVED',
+            debit: 0,
             credit: 0,
-            principalDelta: calc.financePrincipal,
-            interestDelta: calc.totalInterest,
-            runningBalance: calc.totalPayable,
+            principalDelta: 0,
+            interestDelta: 0,
+            runningBalance: 0,
             refId: accountCode,
-            description: `Finance created for ${prod.brand} ${prod.model} (Price: ₹${calc.productPrice}, DP: ₹${calc.downPayment}, Financed: ₹${calc.financePrincipal}${totalFees > 0 ? `, Fees[${feeTreatment}]: ₹${totalFees}` : ''})`,
+            description: `Phase 1 Approved: ${prod.brand} ${prod.model} (Financed: ₹${calc.financePrincipal}, ${calc.tenure} EMIs). Awaiting Fully Signed Agreement for Phase 2 Disbursement.`,
             createdBy: actor.username,
             createdAt: nowIso,
             tsSeconds: Math.floor(Date.now() / 1000)
         });
 
-        const entryMovements = [];
-        const tsSecBase = Math.floor(Date.now() / 1000);
-
-        // If Processing & Setup Fees collected Upfront -> log Fee ledger + Daily Record link (CASH or ONLINE)
-        if (feeTreatment === 'UPFRONT' && totalFees > 0) {
-            const feeLedgerId = makeShortUid('LDG');
-            const feeChannelLabel = feePaymentMode === 'ONLINE' ? `ONLINE - ${feeOnlineAccount}` : feePaymentMode;
-            tx.set(doc(db, EMI_COLLECTIONS.ledger, feeLedgerId), {
-                id: feeLedgerId,
-                accountId: accountDocId,
-                accountCode,
-                customerId: cust.id,
-                customerName: cust.name,
-                date: startDate,
-                type: 'FEE_COLLECTION',
-                debit: 0,
-                credit: totalFees,
-                principalDelta: 0,
-                interestDelta: 0,
-                runningBalance: calc.totalPayable,
-                refId: feeReferenceNo || accountCode,
-                mode: feePaymentMode,
-                onlineAccount: feeOnlineAccount,
-                description: `Upfront Fees (${feeChannelLabel}): Doc ₹${documentationFee}, Lock ₹${deviceLockFee}, AutoPay ₹${autoCollectionFee}, Proc ₹${financeProcessingFee}`,
-                createdBy: actor.username,
-                createdAt: nowIso,
-                tsSeconds: tsSecBase + 1
-            });
-
-            if (shouldLinkFeeDaily) {
-                const feeTxnId = feePaymentMode === 'ONLINE' ? `emi_fee_online_${accountDocId}` : `emi_fee_${accountDocId}`;
-                tx.set(doc(db, 'daily_transactions', feeTxnId), buildDailyTxnRecord({
-                    type: 'PROCESSING_FEE',
-                    amount: totalFees,
-                    mode: feePaymentMode,
-                    onlineAccount: feeOnlineAccount,
-                    referenceNo: feeReferenceNo,
-                    note: `${cust.name} (${accountCode})`,
-                    remark: `Upfront EMI Fees | Doc:₹${documentationFee} Lock:₹${deviceLockFee} Auto:₹${autoCollectionFee} Proc:₹${financeProcessingFee}`,
-                    extraFields: { emiAccountId: accountDocId, emiAccountCode: accountCode, customerName: cust.name, emiComponent: 'PROCESSING_FEE' },
-                    date: startDate,
-                    tsSec: tsSecBase + 1,
-                    nowIso
-                }));
-                entryMovements.push({ delta: totalFees, mode: feePaymentMode, onlineAccount: feeOnlineAccount, affectIncome: true });
-                tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_fee_${accountDocId}`), {
-                    id: `link_fee_${accountDocId}`,
-                    paymentId: feeTxnId,
-                    accountId: accountDocId,
-                    direction: 'IN',
-                    mode: feePaymentMode,
-                    onlineAccount: feeOnlineAccount,
-                    amount: totalFees,
-                    date: startDate,
-                    dailyTxnDocId: feeTxnId,
-                    linkedEntryDocId: existingEntryDocId || null,
-                    entryUpdated: Boolean(entrySnap && entrySnap.exists()),
-                    createdBy: actor.username,
-                    createdAt: nowIso
-                });
-            }
-        }
-
-        // Dealer / Shop Finance Amount Payout -> debit Daily Cash or selected Online account
-        if (shouldLinkDealerDaily) {
-            const disbTxnId = `emi_disb_${accountDocId}`;
-            const shopChannelLabel = dealerMode === 'ONLINE' ? `ONLINE - ${dealerOnlineAccount}` : 'CASH';
-            tx.set(doc(db, 'daily_transactions', disbTxnId), buildDailyTxnRecord({
-                type: 'EMI_DISBURSEMENT',
-                amount: dealerAmount,
-                mode: dealerMode,
-                onlineAccount: dealerOnlineAccount,
-                referenceNo: dealerRef,
-                note: `${cust.name} (${accountCode})`,
-                remark: `Dealer: ${dealerName || 'Shop'} (${shopChannelLabel}) | ${prod.brand} ${prod.model}`,
-                extraFields: { emiAccountId: accountDocId, emiAccountCode: accountCode, customerId: cust.id, customerCode: cust.customerId, customerName: cust.name, dealerName, dealerAmount },
-                date: startDate,
-                tsSec: tsSecBase + 2,
-                nowIso
-            }));
-            entryMovements.push({ delta: -dealerAmount, mode: dealerMode, onlineAccount: dealerOnlineAccount, affectIncome: false });
-            tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_disb_${accountDocId}`), {
-                id: `link_disb_${accountDocId}`,
-                paymentId: disbTxnId,
-                accountId: accountDocId,
-                direction: 'OUT',
-                mode: dealerMode,
-                onlineAccount: dealerOnlineAccount,
-                amount: -dealerAmount,
-                date: startDate,
-                dailyTxnDocId: disbTxnId,
-                linkedEntryDocId: existingEntryDocId || null,
-                entryUpdated: Boolean(entrySnap && entrySnap.exists()),
-                createdBy: actor.username,
-                createdAt: nowIso
-            });
-        }
-
-        if (entryMovements.length > 0) {
-            applyMultiDailyEntryDeltas(tx, entrySnap, entryRef, entryMovements);
-        }
-
         const auditId = makeShortUid('AUD');
         tx.set(doc(db, EMI_COLLECTIONS.auditLogs, auditId), {
             id: auditId,
-            action: 'CREATE_FINANCE_ACCOUNT',
+            action: 'APPROVE_FINANCE_ACCOUNT',
             entityType: 'emi_finance_accounts',
             entityId: accountDocId,
-            summary: `Created finance ${accountCode} for ${cust.name} — ₹${calc.financePrincipal} (${calc.tenure} EMIs)`,
+            summary: `Phase 1 Loan Approved: ${accountCode} for ${cust.name} — ₹${calc.financePrincipal} (${calc.tenure} EMIs, awaiting signature)`,
             actor: actor.username,
             actorRole: actor.role,
-            after: { accountCode, financePrincipal: calc.financePrincipal, totalPayable: calc.totalPayable, tenure: calc.tenure },
+            after: { accountCode, status: 'APPROVED', disbursed: false, financePrincipal: calc.financePrincipal, totalPayable: calc.totalPayable, tenure: calc.tenure },
             timestamp: nowIso,
             tsSeconds: Math.floor(Date.now() / 1000)
         });
     });
 
-    return { id: accountDocId, accountId: accountCode, scheduleCount: calc.schedule.length, totalPayable: calc.totalPayable };
+    let approvedWhatsappStatus = { sent: false, skipped: true };
+    if (createdAccPayload) {
+        approvedWhatsappStatus = await triggerAisensyLoanApprovedCampaign(createdAccPayload);
+    }
+
+    return {
+        id: accountDocId,
+        accountId: accountCode,
+        status: 'APPROVED',
+        disbursed: false,
+        scheduleCount: calc.schedule.length,
+        totalPayable: calc.totalPayable,
+        approvedWhatsappStatus
+    };
 }
 
 export async function updateFinanceAccount(accountDocId, params) {
@@ -1318,17 +1310,20 @@ export async function updateFinanceAccount(accountDocId, params) {
     }
 
     // Full schedule & daily-cash re-sync (when zero payments recorded yet)
+    const alreadyDisbursed = prevAcc.disbursed !== false && prevAcc.status !== 'APPROVED';
     const oldLinks = [];
     for (const lid of [`link_disb_${accountDocId}`, `link_fee_${accountDocId}`]) {
         const lSnap = await getDoc(doc(db, EMI_COLLECTIONS.dailyCashLinks, lid));
         if (lSnap.exists()) oldLinks.push({ id: lSnap.id, ...lSnap.data() });
     }
-    await revertDailyLinksAndTxns(oldLinks, {
-        extraDailyTxnIds: [`emi_disb_${accountDocId}`, `emi_fee_${accountDocId}`, `emi_fee_online_${accountDocId}`]
-    });
+    if (oldLinks.length > 0 || alreadyDisbursed) {
+        await revertDailyLinksAndTxns(oldLinks, {
+            extraDailyTxnIds: [`emi_disb_${accountDocId}`, `emi_fee_${accountDocId}`, `emi_fee_online_${accountDocId}`]
+        });
+    }
 
-    const shouldLinkFeeDaily = feeTreatment === 'UPFRONT' && totalFees > 0 && ['CASH', 'ONLINE'].includes(feePaymentMode) && settings.autoLinkDailyCash !== false;
-    const shouldLinkDealerDaily = dealerEnabled && dealerAmount > 0 && settings.autoLinkDailyCash !== false;
+    const shouldLinkFeeDaily = alreadyDisbursed && feeTreatment === 'UPFRONT' && totalFees > 0 && ['CASH', 'ONLINE'].includes(feePaymentMode) && settings.autoLinkDailyCash !== false;
+    const shouldLinkDealerDaily = alreadyDisbursed && dealerEnabled && dealerAmount > 0 && settings.autoLinkDailyCash !== false;
     const existingEntryDocId = (shouldLinkFeeDaily || shouldLinkDealerDaily)
         ? await findDailyEntryDocIdForDate(startDate)
         : null;
@@ -1816,6 +1811,9 @@ export async function recordEmiPayment(payload) {
         const accSnap = await tx.get(accRef);
         if (!accSnap.exists()) throw new Error('Finance account not found.');
         const acc = accSnap.data();
+        if (acc.status === 'APPROVED' || acc.disbursed === false) {
+            throw new Error(`Loan ${acc.accountId} is only APPROVED (awaiting Fully Signed Agreement & Disbursement). Collect EMI after signing.`);
+        }
         if (acc.status === 'CLOSED' || acc.status === 'FORECLOSED') {
             throw new Error(`Finance account ${acc.accountId} is already ${acc.status}.`);
         }
@@ -2769,22 +2767,229 @@ export async function updateAgreementStatusAndSignedDoc(agreementId, payload = {
         };
     }
 
-    const batch = writeBatch(db);
-    if (signedDocRecord) {
-        batch.set(doc(db, EMI_COLLECTIONS.agreementDocuments, signedDocId), signedDocRecord);
+    const accRef = doc(db, EMI_COLLECTIONS.accounts, agr.accountId);
+    const accSnapPre = await getDoc(accRef);
+    const accPre = accSnapPre.exists() ? accSnapPre.data() : null;
+    const needsDisbursement = nextStatus === 'FULLY_SIGNED' && Boolean(accPre) && (accPre.status === 'APPROVED' || accPre.disbursed === false);
+
+    let disbursementExecuted = false;
+    let disbursedAccForMsg = null;
+
+    if (needsDisbursement) {
+        const settings = await getEmiSettings();
+        const disburseDate = todayISO();
+        const feesObj = accPre.fees || {};
+        const feeTreatment = String(feesObj.feeTreatment || 'UPFRONT').toUpperCase();
+        const totalFees = round2(accPre.totalFees ?? feesObj.totalFees ?? 0);
+        const feePaymentMode = String(feesObj.feePaymentMode || 'CASH').toUpperCase();
+        const feeOnlineAccount = String(feesObj.feeOnlineAccount || '').trim();
+        const feeReferenceNo = String(feesObj.feeReferenceNo || '').trim();
+        const dealerObj = accPre.dealerPayout || {};
+        const dealerEnabled = Boolean(dealerObj.enabled);
+        const dealerAmount = round2(dealerObj.amount || 0);
+        const dealerMode = String(dealerObj.mode || 'CASH').toUpperCase() === 'ONLINE' ? 'ONLINE' : 'CASH';
+        const dealerOnlineAccount = dealerMode === 'ONLINE' ? String(dealerObj.onlineAccount || '').trim() : '';
+        const dealerName = String(dealerObj.dealerName || '').trim();
+        const dealerRef = String(dealerObj.referenceNo || '').trim();
+
+        const shouldLinkFeeDaily = feeTreatment === 'UPFRONT' && totalFees > 0 && ['CASH', 'ONLINE'].includes(feePaymentMode) && settings.autoLinkDailyCash !== false;
+        const shouldLinkDealerDaily = dealerEnabled && dealerAmount > 0 && settings.autoLinkDailyCash !== false;
+        const existingEntryDocId = (shouldLinkFeeDaily || shouldLinkDealerDaily)
+            ? await findDailyEntryDocIdForDate(disburseDate)
+            : null;
+
+        await runTransaction(db, async (tx) => {
+            const liveAgrSnap = await tx.get(ref);
+            const liveAccSnap = await tx.get(accRef);
+            if (!liveAgrSnap.exists()) throw new Error('Agreement record not found.');
+            if (!liveAccSnap.exists()) throw new Error('Linked finance account not found.');
+            const liveAcc = liveAccSnap.data();
+
+            let entryRef = null;
+            let entrySnap = null;
+            if (existingEntryDocId) {
+                entryRef = doc(db, 'entries', existingEntryDocId);
+                entrySnap = await tx.get(entryRef);
+            }
+
+            if (signedDocRecord) {
+                tx.set(doc(db, EMI_COLLECTIONS.agreementDocuments, signedDocId), signedDocRecord);
+            }
+            tx.update(ref, {
+                status: nextStatus,
+                signedDocId,
+                signedByUser: actor.username,
+                signedAt: nowIso,
+                updatedAt: nowIso
+            });
+
+            if (liveAcc.status === 'APPROVED' || liveAcc.disbursed === false) {
+                tx.update(accRef, {
+                    status: 'ACTIVE',
+                    disbursed: true,
+                    disbursedAt: nowIso,
+                    disbursedDate: disburseDate,
+                    disbursedBy: actor.username,
+                    agreementStatus: nextStatus,
+                    updatedAt: nowIso
+                });
+
+                const tsSecBase = Math.floor(Date.now() / 1000);
+                const disbLedgerId = makeShortUid('LDG');
+                tx.set(doc(db, EMI_COLLECTIONS.ledger, disbLedgerId), {
+                    id: disbLedgerId,
+                    accountId: liveAcc.id,
+                    accountCode: liveAcc.accountId,
+                    customerId: liveAcc.customerId,
+                    customerName: liveAcc.customerName,
+                    date: disburseDate,
+                    type: 'DISBURSEMENT',
+                    debit: liveAcc.totalPayable,
+                    credit: 0,
+                    principalDelta: liveAcc.financePrincipal,
+                    interestDelta: liveAcc.totalInterest,
+                    runningBalance: liveAcc.totalPayable,
+                    refId: agr.agreementNumber,
+                    description: `Phase 2 Disbursed after Fully Signed ${agr.agreementNumber} (${liveAcc.productName} | Financed: ₹${liveAcc.financePrincipal})`,
+                    createdBy: actor.username,
+                    createdAt: nowIso,
+                    tsSeconds: tsSecBase
+                });
+
+                const entryMovements = [];
+                if (feeTreatment === 'UPFRONT' && totalFees > 0) {
+                    const feeLedgerId = makeShortUid('LDG');
+                    const feeChannelLabel = feePaymentMode === 'ONLINE' ? `ONLINE - ${feeOnlineAccount}` : feePaymentMode;
+                    tx.set(doc(db, EMI_COLLECTIONS.ledger, feeLedgerId), {
+                        id: feeLedgerId,
+                        accountId: liveAcc.id,
+                        accountCode: liveAcc.accountId,
+                        customerId: liveAcc.customerId,
+                        customerName: liveAcc.customerName,
+                        date: disburseDate,
+                        type: 'FEE_COLLECTION',
+                        debit: 0,
+                        credit: totalFees,
+                        principalDelta: 0,
+                        interestDelta: 0,
+                        runningBalance: liveAcc.totalPayable,
+                        refId: feeReferenceNo || liveAcc.accountId,
+                        mode: feePaymentMode,
+                        onlineAccount: feeOnlineAccount,
+                        description: `Upfront Fees (${feeChannelLabel}): Doc ₹${feesObj.documentationFee || 0}, Lock ₹${feesObj.deviceLockFee || 0}, AutoPay ₹${feesObj.autoCollectionFee || 0}, Proc ₹${feesObj.financeProcessingFee || 0}`,
+                        createdBy: actor.username,
+                        createdAt: nowIso,
+                        tsSeconds: tsSecBase + 1
+                    });
+
+                    if (shouldLinkFeeDaily) {
+                        const feeTxnId = feePaymentMode === 'ONLINE' ? `emi_fee_online_${liveAcc.id}` : `emi_fee_${liveAcc.id}`;
+                        tx.set(doc(db, 'daily_transactions', feeTxnId), buildDailyTxnRecord({
+                            type: 'PROCESSING_FEE',
+                            amount: totalFees,
+                            mode: feePaymentMode,
+                            onlineAccount: feeOnlineAccount,
+                            referenceNo: feeReferenceNo,
+                            note: `${liveAcc.customerName} (${liveAcc.accountId})`,
+                            remark: `Upfront EMI Fees | ${agr.agreementNumber}`,
+                            extraFields: { emiAccountId: liveAcc.id, emiAccountCode: liveAcc.accountId, customerName: liveAcc.customerName, emiComponent: 'PROCESSING_FEE' },
+                            date: disburseDate,
+                            tsSec: tsSecBase + 1,
+                            nowIso
+                        }));
+                        entryMovements.push({ delta: totalFees, mode: feePaymentMode, onlineAccount: feeOnlineAccount, affectIncome: true });
+                        tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_fee_${liveAcc.id}`), {
+                            id: `link_fee_${liveAcc.id}`,
+                            paymentId: feeTxnId,
+                            accountId: liveAcc.id,
+                            direction: 'IN',
+                            mode: feePaymentMode,
+                            onlineAccount: feeOnlineAccount,
+                            amount: totalFees,
+                            date: disburseDate,
+                            dailyTxnDocId: feeTxnId,
+                            linkedEntryDocId: existingEntryDocId || null,
+                            entryUpdated: Boolean(entrySnap && entrySnap.exists()),
+                            createdBy: actor.username,
+                            createdAt: nowIso
+                        });
+                    }
+                }
+
+                if (shouldLinkDealerDaily) {
+                    const disbTxnId = `emi_disb_${liveAcc.id}`;
+                    const shopChannelLabel = dealerMode === 'ONLINE' ? `ONLINE - ${dealerOnlineAccount}` : 'CASH';
+                    tx.set(doc(db, 'daily_transactions', disbTxnId), buildDailyTxnRecord({
+                        type: 'EMI_DISBURSEMENT',
+                        amount: dealerAmount,
+                        mode: dealerMode,
+                        onlineAccount: dealerOnlineAccount,
+                        referenceNo: dealerRef,
+                        note: `${liveAcc.customerName} (${liveAcc.accountId})`,
+                        remark: `Dealer: ${dealerName || 'Shop'} (${shopChannelLabel}) | ${liveAcc.productName}`,
+                        extraFields: { emiAccountId: liveAcc.id, emiAccountCode: liveAcc.accountId, customerId: liveAcc.customerId, customerCode: liveAcc.customerCode, customerName: liveAcc.customerName, dealerName, dealerAmount },
+                        date: disburseDate,
+                        tsSec: tsSecBase + 2,
+                        nowIso
+                    }));
+                    entryMovements.push({ delta: -dealerAmount, mode: dealerMode, onlineAccount: dealerOnlineAccount, affectIncome: false });
+                    tx.set(doc(db, EMI_COLLECTIONS.dailyCashLinks, `link_disb_${liveAcc.id}`), {
+                        id: `link_disb_${liveAcc.id}`,
+                        paymentId: disbTxnId,
+                        accountId: liveAcc.id,
+                        direction: 'OUT',
+                        mode: dealerMode,
+                        onlineAccount: dealerOnlineAccount,
+                        amount: -dealerAmount,
+                        date: disburseDate,
+                        dailyTxnDocId: disbTxnId,
+                        linkedEntryDocId: existingEntryDocId || null,
+                        entryUpdated: Boolean(entrySnap && entrySnap.exists()),
+                        createdBy: actor.username,
+                        createdAt: nowIso
+                    });
+                }
+
+                if (entryMovements.length > 0) {
+                    applyMultiDailyEntryDeltas(tx, entrySnap, entryRef, entryMovements);
+                }
+
+                const disbAuditId = makeShortUid('AUD');
+                tx.set(doc(db, EMI_COLLECTIONS.auditLogs, disbAuditId), {
+                    id: disbAuditId,
+                    action: 'DISBURSE_FINANCE_ACCOUNT',
+                    entityType: 'emi_finance_accounts',
+                    entityId: liveAcc.id,
+                    summary: `Phase 2 Disbursed ${liveAcc.accountId} (${liveAcc.customerName}) on Fully Signed ${agr.agreementNumber}`,
+                    actor: actor.username,
+                    actorRole: actor.role,
+                    after: { accountCode: liveAcc.accountId, status: 'ACTIVE', disbursed: true, disbursedDate: disburseDate },
+                    timestamp: nowIso,
+                    tsSeconds: tsSecBase + 3
+                });
+
+                disbursementExecuted = true;
+                disbursedAccForMsg = { ...liveAcc, status: 'ACTIVE', disbursed: true, disbursedDate: disburseDate };
+            }
+        });
+    } else {
+        const batch = writeBatch(db);
+        if (signedDocRecord) {
+            batch.set(doc(db, EMI_COLLECTIONS.agreementDocuments, signedDocId), signedDocRecord);
+        }
+        batch.update(ref, {
+            status: nextStatus,
+            signedDocId,
+            ...(nextStatus === 'FULLY_SIGNED' ? { signedByUser: actor.username, signedAt: nowIso } : {}),
+            ...(nextStatus === 'CANCELLED' ? { cancelledReason: String(payload.reason || '').trim(), cancelledBy: actor.username, cancelledAt: nowIso } : {}),
+            updatedAt: nowIso
+        });
+        batch.update(accRef, {
+            agreementStatus: nextStatus,
+            updatedAt: nowIso
+        });
+        await batch.commit();
     }
-    batch.update(ref, {
-        status: nextStatus,
-        signedDocId,
-        ...(nextStatus === 'FULLY_SIGNED' ? { signedByUser: actor.username, signedAt: nowIso } : {}),
-        ...(nextStatus === 'CANCELLED' ? { cancelledReason: String(payload.reason || '').trim(), cancelledBy: actor.username, cancelledAt: nowIso } : {}),
-        updatedAt: nowIso
-    });
-    batch.update(doc(db, EMI_COLLECTIONS.accounts, agr.accountId), {
-        agreementStatus: nextStatus,
-        updatedAt: nowIso
-    });
-    await batch.commit();
 
     await writeAuditLog(
         'UPDATE_AGREEMENT_STATUS',
@@ -2802,7 +3007,19 @@ export async function updateAgreementStatusAndSignedDoc(agreementId, payload = {
         signedDoc: signedDocRecord
     });
 
-    return { agreementId, status: nextStatus, signedDocId };
+    let disbursedWhatsappStatus = { sent: false, skipped: true };
+    if (disbursementExecuted && disbursedAccForMsg) {
+        disbursedWhatsappStatus = await triggerAisensyLoanDisbursedCampaign(disbursedAccForMsg);
+    }
+
+    return {
+        agreementId,
+        status: nextStatus,
+        signedDocId,
+        disbursementExecuted,
+        accountCode: agr.accountCode,
+        disbursedWhatsappStatus
+    };
 }
 
 export async function recordAgreementPrintAudit(agreementId, copyType = 'OFFICE_COPY', actionType = 'PRINT_AGREEMENT') {

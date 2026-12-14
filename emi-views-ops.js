@@ -24,8 +24,10 @@ import {
     recordAgreementPrintAudit,
     adminDeleteEmiPayment,
     adminClearAllTrialEmiData,
-    triggerAisensyEmiPaidCampaign
-} from './emi-db.js?v=261';
+    triggerAisensyEmiPaidCampaign,
+    triggerAisensyLoanApprovedCampaign,
+    triggerAisensyLoanDisbursedCampaign
+} from './emi-db.js?v=280';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
@@ -1325,7 +1327,7 @@ export function renderSettingsView(container, ctx) {
                         </span>
                         <label class="flex items-center gap-1.5 font-bold cursor-pointer">
                             <input id="set-aisensy-enabled" type="checkbox" ${settings.aisensyEnabled ? 'checked' : ''} ${!isAdmin ? 'disabled' : ''} class="rounded text-emerald-500">
-                            <span>Auto-Send on Paid</span>
+                            <span>Auto-Send Campaigns</span>
                         </label>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1337,16 +1339,31 @@ export function renderSettingsView(container, ctx) {
                             </div>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Live API Campaign Name</label>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Phase 1: Loan Approved Campaign</label>
+                            <input id="set-aisensy-approved-campaign" type="text" value="${esc(settings.aisensyApprovedCampaignName || '')}" ${!isAdmin ? 'disabled' : ''} placeholder="e.g. loan_approved" autocomplete="off" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-mono font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Phase 2: Loan Disbursed Campaign</label>
+                            <input id="set-aisensy-disbursed-campaign" type="text" value="${esc(settings.aisensyDisbursedCampaignName || '')}" ${!isAdmin ? 'disabled' : ''} placeholder="e.g. loan_disbursed" autocomplete="off" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-mono font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">EMI Paid Campaign</label>
                             <input id="set-aisensy-campaign" type="text" value="${esc(settings.aisensyCampaignName || '')}" ${!isAdmin ? 'disabled' : ''} placeholder="e.g. emi_payment_successful" autocomplete="off" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-mono font-semibold">
                         </div>
                     </div>
-                    <div class="px-2.5 py-2 rounded-lg bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                        Params: <b class="text-slate-700 dark:text-slate-200">{{1}}</b> Customer Name · <b class="text-slate-700 dark:text-slate-200">{{2}}</b> Amount · <b class="text-slate-700 dark:text-slate-200">{{3}}</b> Date · <b class="text-slate-700 dark:text-slate-200">{{4}}</b> Loan ID · <b class="text-slate-700 dark:text-slate-200">{{5}}</b> Remaining EMIs
+                    <div class="px-2.5 py-2 rounded-lg bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 text-[10px] font-mono text-slate-500 dark:text-slate-400 space-y-0.5">
+                        <div><b class="text-amber-500">Approved {{1..5}}:</b> Name · Amount · Loan ID · Product &amp; EMI Plan · Approval Date</div>
+                        <div><b class="text-blue-400">Disbursed {{1..5}}:</b> Name · Disbursed Amt · Disbursed Date · Loan ID · 1st EMI Due</div>
+                        <div><b class="text-emerald-500">EMI Paid {{1..5}}:</b> Name · Paid Amt · Payment Date · Loan ID · Remaining EMIs</div>
                     </div>
                     ${isAdmin ? `
                         <div class="flex flex-wrap items-center gap-2 pt-1">
-                            <input id="set-aisensy-test-phone" type="tel" placeholder="Test Mobile (e.g. 7008422103)" class="flex-1 min-w-[180px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-mono text-xs font-semibold">
+                            <select id="set-aisensy-test-type" class="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs font-bold">
+                                <option value="LOAN_APPROVED">Test: Loan Approved</option>
+                                <option value="LOAN_DISBURSED">Test: Loan Disbursed</option>
+                                <option value="EMI_PAID" selected>Test: EMI Paid</option>
+                            </select>
+                            <input id="set-aisensy-test-phone" type="tel" placeholder="Test Mobile (e.g. 7008422103)" class="flex-1 min-w-[160px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-3 py-2 font-mono text-xs font-semibold">
                             <button type="button" id="set-aisensy-test-btn" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0">
                                 <span class="material-symbols-outlined text-sm">send</span>
                                 <span>Send Test WhatsApp</span>
@@ -1463,7 +1480,9 @@ export function renderSettingsView(container, ctx) {
                 aisensyEnabled: Boolean(document.getElementById('set-aisensy-enabled')?.checked),
                 ...(isAdmin ? {
                     aisensyApiKey: (document.getElementById('set-aisensy-key')?.value || '').trim(),
-                    aisensyCampaignName: (document.getElementById('set-aisensy-campaign')?.value || '').trim()
+                    aisensyCampaignName: (document.getElementById('set-aisensy-campaign')?.value || '').trim(),
+                    aisensyApprovedCampaignName: (document.getElementById('set-aisensy-approved-campaign')?.value || '').trim(),
+                    aisensyDisbursedCampaignName: (document.getElementById('set-aisensy-disbursed-campaign')?.value || '').trim()
                 } : {}),
                 financeLogoData: brandState.financeLogoData,
                 financeSealData: brandState.financeSealData,
@@ -1498,11 +1517,16 @@ export function renderSettingsView(container, ctx) {
     const testWaBtn = document.getElementById('set-aisensy-test-btn');
     if (testWaBtn) {
         testWaBtn.addEventListener('click', async () => {
+            const testType = document.getElementById('set-aisensy-test-type')?.value || 'EMI_PAID';
             const phone = (document.getElementById('set-aisensy-test-phone')?.value || '').trim();
             const apiKey = (document.getElementById('set-aisensy-key')?.value || '').trim();
-            const campaignName = (document.getElementById('set-aisensy-campaign')?.value || '').trim();
+            const campaignName = testType === 'LOAN_APPROVED'
+                ? (document.getElementById('set-aisensy-approved-campaign')?.value || '').trim()
+                : (testType === 'LOAN_DISBURSED'
+                    ? (document.getElementById('set-aisensy-disbursed-campaign')?.value || '').trim()
+                    : (document.getElementById('set-aisensy-campaign')?.value || '').trim());
             if (!apiKey || !campaignName) {
-                Swal.fire('Missing Details', 'Enter both AiSensy API Key and Live Campaign Name first.', 'warning');
+                Swal.fire('Missing Details', 'Enter both AiSensy API Key and the selected Campaign Name first.', 'warning');
                 return;
             }
             if (!phone) {
@@ -1513,19 +1537,39 @@ export function renderSettingsView(container, ctx) {
             testWaBtn.disabled = true;
             testWaBtn.innerHTML = '<span class="material-symbols-outlined text-sm animate-spin">sync</span><span>Sending...</span>';
             try {
-                const res = await triggerAisensyEmiPaidCampaign({
-                    customerName: 'Test Customer',
-                    customerMobile: phone,
-                    amount: 1500,
-                    paymentDate: formatDateISO(new Date()),
-                    accountCode: 'FIN-TEST-01',
-                    remainingEmisCount: 5
-                }, {
-                    isTest: true,
-                    aisensyEnabled: true,
-                    aisensyApiKey: apiKey,
-                    aisensyCampaignName: campaignName
-                });
+                const todayIso = formatDateISO(new Date());
+                let res;
+                if (testType === 'LOAN_APPROVED') {
+                    res = await triggerAisensyLoanApprovedCampaign({
+                        customerName: 'Test Customer',
+                        customerMobile: phone,
+                        financePrincipal: 12000,
+                        accountId: 'FIN-TEST-01',
+                        productName: 'Realme 14 Lite',
+                        tenure: 4,
+                        installmentAmount: 3300,
+                        approvedDate: todayIso
+                    }, { isTest: true, aisensyEnabled: true, aisensyApiKey: apiKey, aisensyApprovedCampaignName: campaignName });
+                } else if (testType === 'LOAN_DISBURSED') {
+                    res = await triggerAisensyLoanDisbursedCampaign({
+                        customerName: 'Test Customer',
+                        customerMobile: phone,
+                        financePrincipal: 12000,
+                        accountId: 'FIN-TEST-01',
+                        disbursedDate: todayIso,
+                        firstDueDate: todayIso,
+                        installmentAmount: 3300
+                    }, { isTest: true, aisensyEnabled: true, aisensyApiKey: apiKey, aisensyDisbursedCampaignName: campaignName });
+                } else {
+                    res = await triggerAisensyEmiPaidCampaign({
+                        customerName: 'Test Customer',
+                        customerMobile: phone,
+                        amount: 1500,
+                        paymentDate: todayIso,
+                        accountCode: 'FIN-TEST-01',
+                        remainingEmisCount: 5
+                    }, { isTest: true, aisensyEnabled: true, aisensyApiKey: apiKey, aisensyCampaignName: campaignName });
+                }
                 if (res.sent) {
                     Swal.fire({
                         icon: 'success',
@@ -1533,7 +1577,7 @@ export function renderSettingsView(container, ctx) {
                         text: `Triggered "${campaignName}" to ${res.destination} with sample values.`
                     });
                 } else {
-                    Swal.fire('Send Failed', res.error || 'AiSensy rejected the request. Check API Key and Live Campaign Name.', 'error');
+                    Swal.fire('Send Failed', res.error || 'AiSensy rejected the request. Check API Key and Campaign Name.', 'error');
                 }
             } finally {
                 testWaBtn.disabled = false;
@@ -1871,6 +1915,8 @@ export function renderAgreementsView(container, ctx) {
                 let uploadedSize = 0;
 
                 const isLocked = a.status === 'FULLY_SIGNED';
+                const linkedAcc = (state.accounts || []).find(acc => acc.id === a.accountId);
+                const needsPhase2Disb = Boolean(linkedAcc && (linkedAcc.status === 'APPROVED' || linkedAcc.disbursed === false));
                 const { value: formVals } = await Swal.fire({
                     title: `Agreement Status — ${a.agreementNumber}`,
                     width: 520,
@@ -1878,6 +1924,7 @@ export function renderAgreementsView(container, ctx) {
                         <div class="text-left text-xs space-y-3">
                             <p><b>Customer:</b> ${esc(a.customerName)} (${esc(a.accountCode)})</p>
                             ${isLocked ? `<div class="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-500 font-bold">This agreement is FULLY SIGNED and permanently locked against deletion or cancellation.</div>` : ''}
+                            ${needsPhase2Disb && !isLocked ? `<div class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-500 font-bold">Phase 2 Trigger: Marking this agreement as <b>Fully Signed</b> will automatically <b>Disburse Loan ${esc(a.accountCode)}</b>, post Daily Cash/Online Txn, activate EMI Collection &amp; send Loan Disbursed WhatsApp.</div>` : ''}
                             <div>
                                 <label class="block font-bold mb-1">Agreement Status</label>
                                 <select id="agr-st-sel" ${isLocked ? 'disabled' : ''} class="swal2-input w-full !m-0">
@@ -1936,9 +1983,21 @@ export function renderAgreementsView(container, ctx) {
                 });
                 if (!formVals || isLocked) return;
                 try {
-                    await updateAgreementStatusAndSignedDoc(a.id, formVals);
+                    const updRes = await updateAgreementStatusAndSignedDoc(a.id, formVals);
                     await reloadAll();
-                    Swal.fire({ icon: 'success', title: 'Agreement Status Updated', timer: 1400, showConfirmButton: false });
+                    if (updRes?.disbursementExecuted) {
+                        const wa = updRes.disbursedWhatsappStatus;
+                        const waTxt = wa?.sent
+                            ? `Disbursement WhatsApp sent to ${wa.destination}.`
+                            : (wa?.error && !wa?.skipped ? `Disbursement WhatsApp error: ${wa.error}` : 'Disbursement WhatsApp skipped (set Loan Disbursed Campaign in EMI Settings).');
+                        await Swal.fire({
+                            icon: 'success',
+                            title: 'Phase 2 Complete: Loan Disbursed!',
+                            html: `<div class="text-xs space-y-1.5"><p><b>${esc(a.accountCode)}</b> is now <b>ACTIVE</b> &amp; Daily Txn posted.</p><p class="text-emerald-500 font-semibold">${esc(waTxt)}</p></div>`
+                        });
+                    } else {
+                        Swal.fire({ icon: 'success', title: 'Agreement Status Updated', timer: 1400, showConfirmButton: false });
+                    }
                     renderAgreementsView(container, ctx);
                 } catch (err) {
                     Swal.fire('Update Failed', err.message, 'error');

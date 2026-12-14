@@ -32,7 +32,7 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=261';
+} from './emi-db.js?v=280';
 import {
     triggerDataUriDownload,
     printPdfDataUri
@@ -108,11 +108,13 @@ export function renderDashboardView(container, ctx) {
     const { state, navigate } = ctx;
     const today = formatDateISO(new Date());
 
+    const approvedPendingAccounts = state.accounts.filter(a => a.status === 'APPROVED' || a.disbursed === false);
+    const disbursedAccounts = state.accounts.filter(a => a.status !== 'APPROVED' && a.disbursed !== false);
     const activeAccounts = state.accounts.filter(a => a.status === 'ACTIVE');
     const closedAccounts = state.accounts.filter(a => a.status === 'CLOSED' || a.status === 'FORECLOSED');
     const validPayments = state.payments.filter(p => !p.isReversal && p.status !== 'REVERSED');
 
-    const totalFinance = round2(state.accounts.reduce((s, a) => s + Number(a.financePrincipal || 0), 0));
+    const totalFinance = round2(disbursedAccounts.reduce((s, a) => s + Number(a.financePrincipal || 0), 0));
     const totalCollection = round2(validPayments.reduce((s, p) => s + Number(p.amount || 0), 0));
     const principalOutstanding = round2(activeAccounts.reduce((s, a) => s + Number(a.outstandingPrincipal || 0), 0));
     const interestOutstanding = round2(activeAccounts.reduce((s, a) => s + Number(a.outstandingInterest || 0), 0));
@@ -164,8 +166,23 @@ export function renderDashboardView(container, ctx) {
         .slice(0, 8);
 
     container.innerHTML = `
+        ${approvedPendingAccounts.length > 0 ? `
+            <div class="p-3 sm:p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+                    <span class="size-8 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-lg">pending_actions</span>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="font-black text-amber-500 uppercase tracking-wide text-[11px]">Phase 1 Approved — Awaiting Signed Agreement (${approvedPendingAccounts.length})</div>
+                        <div class="text-[11px] text-slate-600 dark:text-slate-300 truncate">${approvedPendingAccounts.map(a => `${esc(a.accountId)} (${esc(a.customerName)})`).join(' · ')}</div>
+                    </div>
+                </div>
+                <button type="button" onclick="window.emiNavigate('agreements')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-[11px] shrink-0 cursor-pointer">Upload Signed &amp; Disburse →</button>
+            </div>
+        ` : ''}
+
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
-            ${kpiCard('Total Finance', formatINR(totalFinance), 'account_balance', 'blue', `${state.accounts.length} total loan(s)`)}
+            ${kpiCard('Total Disbursed', formatINR(totalFinance), 'account_balance', 'blue', `${disbursedAccounts.length} disbursed${approvedPendingAccounts.length ? ` · ${approvedPendingAccounts.length} pending sign` : ''}`)}
             ${kpiCard('Total Collection', formatINR(totalCollection), 'payments', 'emerald', `${validPayments.length} posted receipt(s)`)}
             ${kpiCard('Principal Outstanding', formatINR(principalOutstanding), 'hourglass_top', 'indigo', 'Active loan principal')}
             ${kpiCard('Interest Outstanding', formatINR(interestOutstanding), 'percent', 'cyan', 'Uncollected future interest')}
@@ -2067,8 +2084,8 @@ export function renderAddCustomerView(container, ctx) {
                                     ${editingAcc
                                         ? `Updates ${esc(editingAcc.accountId)} (${esc(dealerChannel)}) & syncs Mobile Finance Pending`
                                         : (dealerPayload?.enabled && dealerPayload.amount > 0
-                                            ? `Debits ${formatINR(dealerPayload.amount)} (${esc(dealerChannel)}) & adds to Mobile Finance Pending`
-                                            : 'Creates Finance Schedule & generates Office/Customer A4 Agreement PDFs')}
+                                            ? `Phase 1: Approves Loan & creates Agreements. Debits ${formatINR(dealerPayload.amount)} (${esc(dealerChannel)}) in Phase 2 once Fully Signed.`
+                                            : 'Phase 1: Marks Loan APPROVED & generates A4 Agreements. Disburses in Phase 2 once Fully Signed.')}
                                 </span>
                                 <span class="font-mono font-black text-emerald-600 dark:text-emerald-400 shrink-0">${formatINR(previewCalc.totalPayable)} Total</span>
                             </div>
@@ -2187,10 +2204,16 @@ export function renderAddCustomerView(container, ctx) {
                     navigate('schedule');
                 } else if (generatedAgr) {
                     const agrNo = generatedAgr.agreement.agreementNumber;
+                    const waApp = createdAcc.approvedWhatsappStatus;
+                    const waBadgeHtml = waApp?.sent
+                        ? `<div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-600 dark:text-emerald-400"><span class="material-symbols-outlined text-base shrink-0">mark_chat_read</span><span>Phase 1 Loan Approved WhatsApp sent to ${esc(waApp.destination || '')}</span></div>`
+                        : (waApp?.error && !waApp?.skipped
+                            ? `<div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-[11px] font-semibold text-rose-500"><span class="material-symbols-outlined text-base shrink-0">sms_failed</span><span>Loan Approved WhatsApp not sent: ${esc(waApp.error)}</span></div>`
+                            : `<div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-500"><span class="material-symbols-outlined text-base shrink-0">chat</span><span>Loan Approved WhatsApp skipped (configure Loan Approved Campaign in EMI Settings).</span></div>`);
                     const isDark = document.documentElement.classList.contains('dark');
                     const res = await Swal.fire({
                         icon: 'success',
-                        title: '<span class="text-xl font-black tracking-tight">Finance & Agreement Ready!</span>',
+                        title: '<span class="text-lg sm:text-xl font-black tracking-tight">Phase 1: Loan Approved &amp; Agreement Ready!</span>',
                         width: 580,
                         background: isDark ? '#0f172a' : '#ffffff',
                         color: isDark ? '#f8fafc' : '#0f172a',
@@ -2202,11 +2225,11 @@ export function renderAddCustomerView(container, ctx) {
                             cancelButton: 'px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none'
                         },
                         html: `
-                            <div class="text-left space-y-3.5 mt-1">
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div class="text-left space-y-3 mt-1">
+                                <div class="grid grid-cols-2 gap-2.5">
                                     <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                                        <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Finance Account</span>
-                                        <span class="block text-sm font-black text-slate-900 dark:text-white mt-0.5">${esc(createdAcc.accountId)} <span class="text-xs font-bold text-emerald-500">(${createdAcc.scheduleCount} EMIs)</span></span>
+                                        <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Loan Approved</span>
+                                        <span class="block text-sm font-black text-slate-900 dark:text-white mt-0.5">${esc(createdAcc.accountId)} <span class="text-xs font-bold text-amber-500">(${createdAcc.scheduleCount} EMIs)</span></span>
                                     </div>
                                     <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
                                         <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Agreement Number</span>
@@ -2214,9 +2237,11 @@ export function renderAddCustomerView(container, ctx) {
                                     </div>
                                 </div>
 
-                                <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                                    <span class="material-symbols-outlined text-base shrink-0">verified</span>
-                                    <span>Both <b>OFFICE COPY</b> and <b>CUSTOMER COPY</b> A4 PDFs have been permanently archived.</span>
+                                ${waBadgeHtml}
+
+                                <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] font-semibold text-amber-500">
+                                    <span class="material-symbols-outlined text-base shrink-0">draw</span>
+                                    <span><b>Phase 2 Next:</b> Print &amp; get Customer Signatures, then upload Signed Copy in <b>EMI Agreements → Sign / Status</b> to <b>Disburse Loan</b> &amp; send Disbursement WhatsApp.</span>
                                 </div>
 
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -2720,7 +2745,7 @@ export function renderScheduleView(container, ctx) {
                     <select id="sch-account-select" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-bold w-full sm:w-auto sm:min-w-[260px] max-w-full min-w-0 truncate">
                         ${state.accounts.map(a => `<option value="${esc(a.id)}" ${a.id === selId ? 'selected' : ''}>${esc(a.accountId)} · ${esc(a.customerName)} (${esc(a.productName)}) [${esc(a.status)}]</option>`).join('')}
                     </select>
-                    <span class="px-2.5 py-1 rounded-lg text-[10px] font-black ${acc.status === 'ACTIVE' ? 'bg-blue-500/15 text-blue-500' : 'bg-emerald-500/15 text-emerald-500'}">${esc(acc.status)}</span>
+                    <span class="px-2.5 py-1 rounded-lg text-[10px] font-black ${acc.status === 'ACTIVE' ? 'bg-blue-500/15 text-blue-500' : (acc.status === 'APPROVED' ? 'bg-amber-500/15 text-amber-500' : 'bg-emerald-500/15 text-emerald-500')}">${acc.status === 'APPROVED' ? 'APPROVED · PENDING SIGN' : esc(acc.status)}</span>
                     ${linkedAgr
                         ? `<button type="button" onclick="window.emiOpenAgreement('${esc(linkedAgr.id)}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/25 text-indigo-400 text-[10px] font-black cursor-pointer hover:bg-indigo-600 hover:text-white">Agreement: ${esc(linkedAgr.agreementNumber)} (${esc(linkedAgr.status)})</button>`
                         : `<button type="button" id="sch-gen-agr-btn" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/25 text-emerald-500 text-[10px] font-black cursor-pointer hover:bg-emerald-600 hover:text-white">+ Generate Agreement PDF</button>`}
@@ -2730,9 +2755,16 @@ export function renderScheduleView(container, ctx) {
                         <button id="sch-foreclose-btn" class="flex-1 sm:flex-initial px-2 sm:px-3 py-2 rounded-xl bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[10px] sm:text-xs font-black cursor-pointer whitespace-nowrap text-center"><span class="sm:hidden">Settle Quote</span><span class="hidden sm:inline">Early Settlement Quote</span></button>
                         <button onclick="window.emiQuickCollect('${esc(acc.id)}')" class="flex-1 sm:flex-initial px-2 sm:px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[10px] sm:text-xs font-black cursor-pointer whitespace-nowrap text-center"><span class="sm:hidden">Collect Pay</span><span class="hidden sm:inline">Collect Payment</span></button>
                     ` : ''}
+                    ${acc.status === 'APPROVED' && linkedAgr ? `<button type="button" onclick="window.emiOpenAgreement('${esc(linkedAgr.id)}')" class="flex-1 sm:flex-initial px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[10px] sm:text-xs font-black cursor-pointer whitespace-nowrap text-center">Sign &amp; Disburse Loan</button>` : ''}
                     ${isAdmin ? `<button id="sch-delete-acc-btn" class="flex-1 sm:flex-initial px-2 sm:px-3 py-2 rounded-xl bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[10px] sm:text-xs font-black cursor-pointer whitespace-nowrap text-center"><span class="sm:hidden">Delete</span><span class="hidden sm:inline">Delete Account</span></button>` : ''}
                 </div>
             </div>
+
+            ${acc.status === 'APPROVED' ? `
+                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs font-bold flex items-center justify-between gap-2">
+                    <span>Phase 1 Approved — Loan is awaiting Fully Signed Agreement before Cash/Online Disbursement &amp; EMI Collection.</span>
+                </div>
+            ` : ''}
 
             <div class="grid grid-cols-3 lg:grid-cols-6 gap-1.5 sm:gap-2 text-xs">
                 <div class="px-2 py-1.5 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5 min-w-0"><div class="text-[8.5px] sm:text-[9.5px] text-slate-500 font-bold truncate">PRINCIPAL</div><div class="font-black font-mono text-xs sm:text-sm truncate">${formatINR(acc.financePrincipal)}</div></div>

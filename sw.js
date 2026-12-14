@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v279'; // Structure Add/Edit Customer, Product & Finance step headers cleanly on mobile
+const CACHE_NAME = 'biz-report-v280'; // Implement 2-phase Loan Approval & Signed-Agreement Disbursement + WhatsApp triggers
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
