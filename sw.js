@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v298'; // Light royal-blue corporate PDF header & hide internal online accounts
+const CACHE_NAME = 'biz-report-v299'; // Global live Capitalize Each Word on EMI text entry fields
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

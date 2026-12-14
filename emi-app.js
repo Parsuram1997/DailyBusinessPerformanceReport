@@ -188,7 +188,56 @@ window.emiOpenAgreement = (agreementIdOrAccountId) => {
     navigate('agreements');
 };
 
+const AUTO_CAP_SKIP_ID_RE = /(pan|aadhaar|pincode|pin|kyc-ref|imei|serial|invoice|upi|vpa|ifsc|acct|phone|phone2|mobile|web|website|email|gstin|campaign|merchant-key|key|ref|url|search|code)$/i;
+
+function isAutoCapitalizeTarget(el) {
+    if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return false;
+    if (el.readOnly || el.disabled || el.dataset?.noAutocap === 'true') return false;
+    if (el.tagName === 'INPUT') {
+        const type = String(el.type || 'text').toLowerCase();
+        if (type !== 'text') return false;
+    }
+    if (el.classList.contains('font-mono') || el.classList.contains('uppercase')) return false;
+    if (el.id && AUTO_CAP_SKIP_ID_RE.test(el.id)) return false;
+    return true;
+}
+
+function capitalizeEachWord(val, normalizeUpperWords = false) {
+    let str = String(val || '');
+    if (normalizeUpperWords) {
+        str = str.replace(/\b[A-Z]{4,}\b/g, (w) => w.charAt(0) + w.slice(1).toLowerCase());
+    }
+    return str.replace(/(^|[\s\/\-.,(&]+)([a-z])/g, (_, pre, ch) => pre + ch.toUpperCase());
+}
+
+function applyAutoCapitalize(el, normalizeUpperWords = false) {
+    if (!isAutoCapitalizeTarget(el)) return;
+    const orig = el.value;
+    if (!orig) return;
+    const next = capitalizeEachWord(orig, normalizeUpperWords);
+    if (next === orig) return;
+    const selStart = typeof el.selectionStart === 'number' ? el.selectionStart : null;
+    const selEnd = typeof el.selectionEnd === 'number' ? el.selectionEnd : null;
+    el.value = next;
+    if (selStart !== null && selEnd !== null && document.activeElement === el) {
+        try {
+            el.setSelectionRange(selStart, selEnd);
+        } catch {
+            // Skip if input type rejects selection range
+        }
+    }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+    // Auto-capitalize each word across all Customer / Product / Party / Note text inputs
+    document.addEventListener('focusin', (e) => {
+        if (isAutoCapitalizeTarget(e.target) && !e.target.hasAttribute('autocapitalize')) {
+            e.target.setAttribute('autocapitalize', 'words');
+        }
+    }, true);
+    document.addEventListener('input', (e) => applyAutoCapitalize(e.target, false), true);
+    document.addEventListener('change', (e) => applyAutoCapitalize(e.target, true), true);
+
     // Prevent accidental +/- value changes on all number inputs via Up/Down keys or mouse wheel
     document.addEventListener('keydown', (e) => {
         if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target?.tagName === 'INPUT' && e.target.type === 'number') {
