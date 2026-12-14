@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v278'; // Attractive Delete Customer confirmation modal with customer photo
+const CACHE_NAME = 'biz-report-v279'; // Structure Add/Edit Customer, Product & Finance step headers cleanly on mobile
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

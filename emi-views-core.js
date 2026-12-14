@@ -387,32 +387,36 @@ export function renderAddCustomerView(container, ctx) {
     container.innerHTML = `
         <form id="emi-unified-form" class="w-full space-y-5">
             <!-- SECTION 1: CUSTOMER & KYC DETAILS -->
-            <section id="sec-customer-card" class="p-5 md:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
-                    <div>
-                        <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                            <span class="size-7 rounded-lg bg-blue-600 text-white text-xs font-black flex items-center justify-center">1</span>
-                            <span class="material-symbols-outlined text-blue-500">person_add</span>
-                            ${c ? (editingAcc ? `Edit Customer, Product & Finance (${esc(c.customerId)} · ${esc(editingAcc.accountId)})` : `Edit Customer (${esc(c.customerId)})`) : 'Customer & KYC Details'}
-                        </h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">PAN, Aadhaar & KYC Documents are AES-GCM encrypted before saving to vault.</p>
+            <section id="sec-customer-card" class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <span class="size-7 shrink-0 rounded-lg bg-blue-600 text-white text-xs font-black flex items-center justify-center mt-0.5">1</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="material-symbols-outlined text-blue-500 text-lg shrink-0">person_add</span>
+                                <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-tight">
+                                    ${c ? (editingAcc ? 'Edit Customer, Product &amp; Finance' : 'Edit Customer') : 'Customer &amp; KYC Details'}
+                                </h2>
+                                <span class="px-2 py-0.5 rounded-lg bg-blue-600/15 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-[10px] font-black font-mono whitespace-nowrap">ID: ${esc(nextCustCode)}${editingAcc ? ` · ${esc(editingAcc.accountId)}` : ''}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">PAN, Aadhaar &amp; KYC docs are AES-GCM encrypted in vault.</p>
+                        </div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
                         ${c && custAccounts.length > 1 ? `
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[10px] font-black uppercase text-amber-500">Editing Account:</span>
-                                <select id="edit-acc-switcher" class="rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400 px-2.5 py-1.5 text-xs font-black">
+                            <div class="flex items-center gap-1.5 w-full sm:w-auto">
+                                <span class="text-[10px] font-black uppercase text-amber-500 shrink-0">Account:</span>
+                                <select id="edit-acc-switcher" class="flex-1 sm:flex-initial rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400 px-2.5 py-1.5 text-xs font-black">
                                     ${custAccounts.map(a => `<option value="${esc(a.id)}" ${editingAcc && editingAcc.id === a.id ? 'selected' : ''}>${esc(a.accountId)} · ${esc(a.productName)} (${esc(a.status)})</option>`).join('')}
                                 </select>
                             </div>
                         ` : ''}
                         ${!c ? `
-                            <div class="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                                <button type="button" id="cust-mode-new" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer ${custBtnCls(custMode === 'NEW')}">+ New Customer</button>
-                                <button type="button" id="cust-mode-existing" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer ${custBtnCls(custMode === 'EXISTING')}">Existing Customer (${state.customers.length})</button>
+                            <div class="grid grid-cols-2 sm:flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 w-full sm:w-auto">
+                                <button type="button" id="cust-mode-new" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer text-center whitespace-nowrap ${custBtnCls(custMode === 'NEW')}">+ New Customer</button>
+                                <button type="button" id="cust-mode-existing" class="px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer text-center whitespace-nowrap ${custBtnCls(custMode === 'EXISTING')}">Existing (${state.customers.length})</button>
                             </div>
                         ` : ''}
-                        <span class="px-3 py-1 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-xs font-black font-mono">ID: ${esc(nextCustCode)}</span>
                     </div>
                 </div>
 
@@ -565,15 +569,17 @@ export function renderAddCustomerView(container, ctx) {
             </section>
 
             <!-- SECTION 2: PRODUCT DETAILS -->
-            <section id="sec-product-card" class="p-5 md:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-3">
-                    <div>
-                        <h2 id="prd-sec-title" class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                            <span class="size-7 rounded-lg bg-indigo-600 text-white text-xs font-black flex items-center justify-center">2</span>
-                            <span class="material-symbols-outlined text-indigo-400">devices</span>
-                            Product Details (Mobile / Electronics)
-                        </h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Category, Brand, Model, IMEI, Serial & Invoice details — enter Product Price in Finance Section 3 below.</p>
+            <section id="sec-product-card" class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <span class="size-7 shrink-0 rounded-lg bg-indigo-600 text-white text-xs font-black flex items-center justify-center mt-0.5">2</span>
+                        <div class="min-w-0 flex-1">
+                            <h2 id="prd-sec-title" class="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5 leading-tight">
+                                <span class="material-symbols-outlined text-indigo-400 text-lg shrink-0">devices</span>
+                                <span class="truncate">Product Details (Mobile / Electronics)</span>
+                            </h2>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Category, Brand, Model, IMEI, Serial &amp; Invoice details.</p>
+                        </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <div class="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
@@ -680,17 +686,19 @@ export function renderAddCustomerView(container, ctx) {
             </section>
 
             <!-- SECTION 3: FINANCE ACCOUNT & EMI SCHEDULE -->
-            <section id="sec-finance-card" class="p-5 md:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-3">
-                    <div>
-                        <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                            <span class="size-7 rounded-lg bg-emerald-600 text-white text-xs font-black flex items-center justify-center">3</span>
-                            <span class="material-symbols-outlined text-emerald-500">calculate</span>
-                            Finance Account & EMI Calculator
-                        </h2>
-                        <p class="text-xs text-slate-500">Supports Flat/Reducing interest, Processing Fees (Cash / Online 3 accounts) & Custom schedules.</p>
+            <section id="sec-finance-card" class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <span class="size-7 shrink-0 rounded-lg bg-emerald-600 text-white text-xs font-black flex items-center justify-center mt-0.5">3</span>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5 leading-tight">
+                                <span class="material-symbols-outlined text-emerald-500 text-lg shrink-0">calculate</span>
+                                <span class="truncate">Finance Account &amp; EMI Calculator</span>
+                            </h2>
+                            <p class="text-[11px] text-slate-500 mt-0.5 truncate">Flat/Reducing interest, Processing Fees &amp; Custom schedules.</p>
+                        </div>
                     </div>
-                    <label class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-black text-emerald-500 cursor-pointer">
+                    <label class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-black text-emerald-500 cursor-pointer shrink-0">
                         <input id="fin-enable-toggle" type="checkbox" ${createFinanceEnabled ? 'checked' : ''} class="rounded text-emerald-600">
                         <span>Create Finance Account & Schedule</span>
                     </label>
