@@ -2436,86 +2436,86 @@ export function renderAllCustomersView(container, ctx) {
                         : (kyc?.aadhaar || 'Not Provided');
                     const initials = (cust?.name || 'C').trim()[0].toUpperCase();
                     Swal.fire({
-                        width: 600,
+                        width: 560,
                         background: isDark ? '#0f172a' : '#ffffff',
                         color: isDark ? '#f8fafc' : '#0f172a',
                         buttonsStyling: false,
                         customClass: {
-                            popup: 'rounded-2xl border border-blue-500/30 shadow-2xl',
-                            actions: 'flex justify-center w-full pt-3',
-                            confirmButton: 'px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black tracking-wide shadow-lg shadow-blue-600/25 transition-all cursor-pointer focus:outline-none'
+                            popup: '!p-4 sm:!p-5 rounded-2xl border border-blue-500/30 shadow-2xl',
+                            htmlContainer: '!m-0 !p-0 !text-left',
+                            actions: 'flex justify-end sm:justify-center w-full !mt-3 !pt-0',
+                            confirmButton: 'w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black tracking-wide shadow-lg shadow-blue-600/25 transition-all cursor-pointer focus:outline-none'
                         },
-                        title: `
-                            <div class="flex items-center justify-between gap-3 w-full text-left pt-1">
-                                <div class="flex items-center gap-3 min-w-0">
+                        html: `
+                            <div class="text-left space-y-3">
+                                <!-- Structured Header -->
+                                <div class="flex items-center gap-3 pb-3 border-b border-slate-200 dark:border-white/10">
                                     ${cust?.photoData
                                         ? `<img src="${esc(cust.photoData)}" class="size-12 rounded-xl object-cover border-2 border-blue-500/40 shrink-0">`
                                         : `<div class="size-12 rounded-xl bg-blue-500/15 text-blue-500 border border-blue-500/30 flex items-center justify-center font-black text-lg shrink-0">${esc(initials)}</div>`}
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-2 flex-wrap">
-                                            <span class="text-lg font-black tracking-tight truncate">${esc(cust?.name || 'Customer')}</span>
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
-                                                <span class="material-symbols-outlined text-xs">verified_user</span>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <h3 class="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white truncate">${esc(cust?.name || 'Customer')}</h3>
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 shrink-0 whitespace-nowrap">
+                                                <span class="material-symbols-outlined text-[11px]">verified_user</span>
                                                 AES-GCM Unlocked
                                             </span>
                                         </div>
-                                        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">${cust?.mobile ? `Ph: ${esc(cust.mobile)} · ` : ''}${esc(cust?.city || cust?.address || 'Verified Customer')}</p>
+                                        <p class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 truncate">${cust?.mobile ? `Ph: ${esc(cust.mobile)} · ` : ''}${esc(cust?.city || cust?.address || 'Verified Customer')}</p>
                                     </div>
                                 </div>
-                            </div>
-                        `,
-                        html: `
-                            <div class="text-left space-y-3 mt-1">
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                    <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                                        <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Customer ID</span>
-                                        <span class="block text-sm font-mono font-black text-blue-600 dark:text-blue-400 mt-0.5">${esc(cust?.customerId || '-')}</span>
+
+                                <!-- Structured 2x2 Info Grid -->
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div class="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 flex flex-col justify-between min-w-0">
+                                        <span class="block text-[9px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Customer ID</span>
+                                        <span class="block text-xs sm:text-sm font-mono font-black text-blue-600 dark:text-blue-400 mt-1 truncate">${esc(cust?.customerId || '-')}</span>
                                     </div>
-                                    <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                                        <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">KYC Vault Ref</span>
-                                        <span class="block text-sm font-mono font-black text-slate-900 dark:text-white mt-0.5">${esc(kyc?.kycRefCode || '-')}</span>
+                                    <div class="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 flex flex-col justify-between min-w-0">
+                                        <span class="block text-[9px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">KYC Vault Ref</span>
+                                        <span class="block text-[11px] sm:text-xs font-mono font-bold text-slate-900 dark:text-white mt-1 truncate" title="${esc(kyc?.kycRefCode || '-')}">${esc(kyc?.kycRefCode || '-')}</span>
                                     </div>
-                                    <div class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25">
+                                    <div class="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex flex-col justify-between min-w-0">
                                         <div class="flex items-center justify-between gap-1">
-                                            <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Decrypted PAN</span>
-                                            <span class="material-symbols-outlined text-sm text-indigo-500">badge</span>
+                                            <span class="text-[9px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 truncate">Decrypted PAN</span>
+                                            <span class="material-symbols-outlined text-sm text-indigo-500 shrink-0">badge</span>
                                         </div>
-                                        <span class="block text-base font-mono font-black tracking-wider text-slate-900 dark:text-white mt-1">${esc(panText)}</span>
+                                        <span class="block text-xs sm:text-sm font-mono font-black tracking-wide text-slate-900 dark:text-white mt-1 truncate">${esc(panText)}</span>
                                     </div>
-                                    <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                                    <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col justify-between min-w-0">
                                         <div class="flex items-center justify-between gap-1">
-                                            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Decrypted Aadhaar UID</span>
-                                            <span class="material-symbols-outlined text-sm text-emerald-500">fingerprint</span>
+                                            <span class="text-[9px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 truncate">Decrypted Aadhaar</span>
+                                            <span class="material-symbols-outlined text-sm text-emerald-500 shrink-0">fingerprint</span>
                                         </div>
-                                        <span class="block text-base font-mono font-black tracking-wider text-slate-900 dark:text-white mt-1">${esc(aadhaarText)}</span>
+                                        <span class="block text-xs sm:text-sm font-mono font-black tracking-wide text-slate-900 dark:text-white mt-1 truncate">${esc(aadhaarText)}</span>
                                     </div>
                                 </div>
 
                                 ${(() => {
                                     const vaultDocs = [
                                         { title: 'PAN Card (ID Proof)', icon: 'credit_card', iconCls: 'text-indigo-500', btnCls: 'bg-indigo-600', data: kyc?.idDocData, file: 'pan-card.pdf' },
-                                        { title: 'Aadhaar Card — Front', icon: 'badge', iconCls: 'text-emerald-500', btnCls: 'bg-emerald-600', data: kyc?.addressDocData, file: 'aadhaar-front.pdf' },
-                                        { title: 'Aadhaar Card — Back', icon: 'home_pin', iconCls: 'text-teal-500', btnCls: 'bg-teal-600', data: kyc?.addressDocBackData, file: 'aadhaar-back.pdf' }
+                                        { title: 'Aadhaar — Front', icon: 'badge', iconCls: 'text-emerald-500', btnCls: 'bg-emerald-600', data: kyc?.addressDocData, file: 'aadhaar-front.pdf' },
+                                        { title: 'Aadhaar — Back', icon: 'home_pin', iconCls: 'text-teal-500', btnCls: 'bg-teal-600', data: kyc?.addressDocBackData, file: 'aadhaar-back.pdf' }
                                     ].filter(d => Boolean(d.data));
                                     if (!vaultDocs.length) {
                                         return `
                                             <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                                <span class="material-symbols-outlined text-sm">lock</span>
-                                                <span>PAN & Aadhaar are encrypted in Firestore vault and decrypted in-memory only for Admin viewing.</span>
+                                                <span class="material-symbols-outlined text-sm shrink-0">lock</span>
+                                                <span>PAN &amp; Aadhaar are encrypted in Firestore vault and decrypted in-memory only for Admin viewing.</span>
                                             </div>`;
                                     }
                                     const gridCols = vaultDocs.length >= 3 ? 'sm:grid-cols-3' : (vaultDocs.length === 2 ? 'sm:grid-cols-2' : '');
                                     return `
-                                        <div class="grid grid-cols-1 ${gridCols} gap-2.5 pt-1">
+                                        <div class="grid grid-cols-1 ${gridCols} gap-2">
                                             ${vaultDocs.map(d => `
-                                                <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 space-y-2">
-                                                    <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                                                        <span class="material-symbols-outlined text-sm ${d.iconCls}">${d.icon}</span>
-                                                        ${d.title}
+                                                <div class="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 space-y-2">
+                                                    <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                                        <span class="material-symbols-outlined text-sm ${d.iconCls} shrink-0">${d.icon}</span>
+                                                        <span class="truncate">${d.title}</span>
                                                     </div>
                                                     ${d.data.startsWith('data:image')
-                                                        ? `<img src="${d.data}" class="w-full max-h-40 object-contain rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900">`
-                                                        : `<a href="${d.data}" download="${d.file}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${d.btnCls} text-white text-xs font-bold"><span class="material-symbols-outlined text-sm">download</span>Download PDF</a>`}
+                                                        ? `<img src="${d.data}" class="w-full h-36 object-contain rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-950 p-1">`
+                                                        : `<a href="${d.data}" download="${d.file}" class="inline-flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg ${d.btnCls} text-white text-xs font-bold"><span class="material-symbols-outlined text-sm">download</span>Download PDF</a>`}
                                                 </div>
                                             `).join('')}
                                         </div>`;

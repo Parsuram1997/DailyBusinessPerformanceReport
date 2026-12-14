@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v268'; // Keep 3 EMI Schedule action buttons in a single row on mobile
+const CACHE_NAME = 'biz-report-v269'; // Structure KYC Vault decrypted modal cleanly on mobile & desktop
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
