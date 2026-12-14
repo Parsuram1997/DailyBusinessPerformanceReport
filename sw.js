@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v270'; // Compact single-line formatting for EMI schedule tables
+const CACHE_NAME = 'biz-report-v271'; // Structure Confirm EMI Collection modal compactly on mobile
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

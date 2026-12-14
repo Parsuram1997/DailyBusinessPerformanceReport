@@ -571,58 +571,64 @@ export function renderCollectionView(container, ctx) {
         const isDarkCol = document.documentElement.classList.contains('dark');
         const channelText = mode === 'ONLINE' ? `ONLINE · ${onlineAccount}` : 'CASH (Daily Cash)';
         const confCol = await Swal.fire({
-            width: 540,
+            width: 520,
             background: isDarkCol ? '#0f172a' : '#ffffff',
             color: isDarkCol ? '#f8fafc' : '#0f172a',
             buttonsStyling: false,
             customClass: {
-                popup: 'rounded-2xl border border-blue-500/30 shadow-2xl',
-                actions: 'flex flex-wrap justify-center gap-3 w-full pt-3',
-                confirmButton: `px-5 py-2.5 rounded-xl bg-gradient-to-r ${existingDup ? 'from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 shadow-amber-500/25' : 'from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-600/25'} text-white text-xs font-black tracking-wide shadow-lg transition-all cursor-pointer focus:outline-none`,
-                cancelButton: 'px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none'
+                popup: '!p-4 sm:!p-5 rounded-2xl border border-blue-500/30 shadow-2xl',
+                htmlContainer: '!m-0 !p-0 !text-left',
+                actions: 'grid grid-cols-2 sm:flex sm:justify-end gap-2 w-full !mt-3 !pt-0',
+                cancelButton: 'w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none order-1',
+                confirmButton: `w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r ${existingDup ? 'from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 shadow-amber-500/25' : 'from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-600/25'} text-white text-xs font-black tracking-wide shadow-lg transition-all cursor-pointer focus:outline-none order-2`
             },
-            title: `
-                <div class="flex flex-col items-center gap-1 pt-1">
-                    <div class="flex items-center gap-2">
-                        <span class="size-9 rounded-xl ${existingDup ? 'bg-amber-500/15 text-amber-500 border-amber-500/30' : 'bg-blue-500/15 text-blue-500 border-blue-500/30'} flex items-center justify-center border">
+            html: `
+                <div class="text-left space-y-2.5">
+                    <!-- Structured Header -->
+                    <div class="flex items-center gap-3 pb-2.5 border-b border-slate-200 dark:border-white/10">
+                        <span class="size-10 rounded-xl ${existingDup ? 'bg-amber-500/15 text-amber-500 border-amber-500/30' : 'bg-blue-500/15 text-blue-500 border-blue-500/30'} flex items-center justify-center border shrink-0">
                             <span class="material-symbols-outlined text-xl">${existingDup ? 'warning' : 'payments'}</span>
                         </span>
-                        <span class="text-xl font-black tracking-tight">${existingDup ? 'Repeat Payment Warning & Confirm' : 'Confirm EMI Collection'}</span>
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white leading-tight truncate">${existingDup ? 'Repeat Payment Warning' : 'Confirm EMI Collection'}</h3>
+                            <p class="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 truncate">${esc(selAcc.customerName)} · ${esc(selAcc.accountId)}${selAcc.productName ? ` (${esc(selAcc.productName)})` : ''}</p>
+                        </div>
                     </div>
-                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${esc(selAcc.customerName)} · ${esc(selAcc.accountId)} (${esc(selAcc.productName || '')})</p>
-                </div>
-            `,
-            html: `
-                <div class="text-left space-y-3 mt-1">
+
                     ${existingDup ? `
-                        <div class="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs font-bold text-amber-500 flex items-center gap-2">
+                        <div class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[11px] font-bold text-amber-500 flex items-center gap-2">
                             <span class="material-symbols-outlined text-base shrink-0">warning</span>
                             <span>${formatINR(amtVal)} (${esc(mode)}) already posted on ${esc(paymentDate)} (${esc(existingDup.receiptNo)}). Confirm only if recording a second payment.</span>
                         </div>
                     ` : ''}
-                    <div class="p-3.5 rounded-xl bg-gradient-to-r from-blue-600/15 via-indigo-500/10 to-emerald-500/15 border border-blue-500/30 flex items-center justify-between gap-3">
-                        <div>
-                            <span class="block text-[10px] font-black uppercase tracking-widest text-blue-500">${foreChk.checked ? 'Early Settlement / Foreclosure' : 'Total EMI Collection'}</span>
-                            <span class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">${esc(channelText)} · ${esc(paymentDate)}</span>
+
+                    <!-- Total Amount Hero Card -->
+                    <div class="p-3 rounded-xl bg-gradient-to-r from-blue-600/15 via-indigo-500/10 to-emerald-500/15 border border-blue-500/30 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="block text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-blue-500 truncate">${foreChk.checked ? 'Early Settlement / Foreclosure' : 'Total EMI Collection'}</span>
+                            <span class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 truncate">${esc(channelText)} · ${esc(paymentDate)}</span>
                         </div>
-                        <span class="text-2xl font-mono font-black text-slate-900 dark:text-white">${formatINR(amtVal)}</span>
+                        <span class="text-xl sm:text-2xl font-mono font-black text-slate-900 dark:text-white shrink-0">${formatINR(amtVal)}</span>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                            <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500">Principal (Pending Minus)</span>
-                            <span class="block text-base font-mono font-black text-blue-600 dark:text-blue-400 mt-0.5">${formatINR(prevPrin)}</span>
-                            <span class="block text-[10px] text-slate-400">Logged as EMI Collection</span>
+
+                    <!-- Side-by-Side Principal & Interest Cards -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 min-w-0">
+                            <span class="block text-[9px] font-black uppercase tracking-wider text-slate-500 truncate">Principal (Pending -)</span>
+                            <span class="block text-sm sm:text-base font-mono font-black text-blue-600 dark:text-blue-400 mt-0.5 truncate">${formatINR(prevPrin)}</span>
+                            <span class="block text-[10px] text-slate-400 truncate">EMI Collection</span>
                         </div>
-                        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
-                            <span class="block text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Interest Income</span>
-                            <span class="block text-base font-mono font-black text-emerald-600 dark:text-emerald-400 mt-0.5">${formatINR(prevInt)}</span>
-                            <span class="block text-[10px] text-emerald-600/80 dark:text-emerald-400/80">New Interest Income entry in Daily Txn</span>
+                        <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 min-w-0">
+                            <span class="block text-[9px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 truncate">Interest Income</span>
+                            <span class="block text-sm sm:text-base font-mono font-black text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">${formatINR(prevInt)}</span>
+                            <span class="block text-[10px] text-emerald-600/80 dark:text-emerald-400/80 truncate">Daily Txn Entry</span>
                         </div>
                     </div>
                 </div>
             `,
             showCancelButton: true,
-            confirmButtonText: existingDup ? 'Yes, Record Second Payment' : 'Confirm & Collect EMI',
+            reverseButtons: true,
+            confirmButtonText: existingDup ? 'Record 2nd Payment' : 'Confirm & Collect',
             cancelButtonText: 'Cancel'
         });
         if (!confCol.isConfirmed) return;
