@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v288'; // Fix accidental finally block in lockTickInterval inside app.js
+const CACHE_NAME = 'biz-report-v289'; // Require clicking Verified after Channel Reconciliation before enabling Save Entry
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

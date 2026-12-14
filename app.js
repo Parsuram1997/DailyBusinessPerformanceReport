@@ -2023,13 +2023,13 @@ async function initAddEntry() {
     const verifyBtn = document.getElementById('verify-entry-btn');
 
     let syncListenerUnsubscribe = null;
-    let isEntryVerified = false;
+    let verifyStage = 'NONE'; // 'NONE' | 'AUDIT_READY' | 'CONFIRMED'
     let isVerifyingNow = false;
     let _suppressVerifyReset = false;
 
     const invalidateVerification = () => {
         if (_suppressVerifyReset) return;
-        isEntryVerified = false;
+        verifyStage = 'NONE';
         const reconSec = document.getElementById('add-entry-recon-section');
         if (reconSec) reconSec.classList.add('hidden');
         applyDailyRecordLockState();
@@ -2161,10 +2161,16 @@ async function initAddEntry() {
                 vBtn.disabled = true;
                 vBtn.className = 'flex-1 sm:flex-none bg-amber-500/80 text-white font-bold py-2.5 px-6 rounded-xl cursor-wait transition-all flex items-center justify-center gap-2 text-sm min-w-[150px]';
                 vBtn.innerHTML = '<span id="verify-icon" class="material-symbols-outlined text-lg animate-spin">sync</span><span id="verify-text">Verifying...</span>';
-            } else if (isEntryVerified) {
+            } else if (verifyStage === 'AUDIT_READY') {
                 vBtn.disabled = false;
-                vBtn.className = 'flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-6 rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 text-sm min-w-[150px] cursor-pointer';
+                vBtn.className = 'flex-1 sm:flex-none bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 px-6 rounded-xl shadow-md shadow-teal-600/25 ring-2 ring-teal-400/40 transition-all flex items-center justify-center gap-2 text-sm min-w-[150px] cursor-pointer';
+                vBtn.title = 'Review Channel Reconciliation below, then click Verified to enable Save';
                 vBtn.innerHTML = '<span id="verify-icon" class="material-symbols-outlined text-lg">check_circle</span><span id="verify-text">Verified</span>';
+            } else if (verifyStage === 'CONFIRMED') {
+                vBtn.disabled = true;
+                vBtn.className = 'flex-1 sm:flex-none bg-emerald-600 text-white font-bold py-2.5 px-6 rounded-xl shadow-md shadow-emerald-600/20 opacity-90 cursor-default transition-all flex items-center justify-center gap-2 text-sm min-w-[150px]';
+                vBtn.title = 'Confirmed & Verified';
+                vBtn.innerHTML = '<span id="verify-icon" class="material-symbols-outlined text-lg">verified</span><span id="verify-text">Verified ✓</span>';
             } else {
                 vBtn.disabled = false;
                 vBtn.className = 'flex-1 sm:flex-none bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 px-6 rounded-xl shadow-md shadow-amber-500/20 transition-all flex items-center justify-center gap-2 text-sm min-w-[150px] cursor-pointer';
@@ -2178,15 +2184,17 @@ async function initAddEntry() {
                 submitBtn.disabled = true;
                 submitBtn.className = 'flex-1 sm:flex-none bg-slate-300 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-bold py-2.5 px-6 rounded-xl border border-slate-300 dark:border-white/10 cursor-not-allowed transition-all flex items-center justify-center gap-2 text-sm min-w-[160px]';
                 submitBtn.innerHTML = '<span id="submit-icon" class="material-symbols-outlined text-lg">lock</span><span id="submit-text">Locked (10:00 PM)</span>';
-            } else if (!isEntryVerified) {
+            } else if (verifyStage !== 'CONFIRMED') {
                 submitBtn.disabled = true;
                 submitBtn.className = 'flex-1 sm:flex-none bg-slate-300 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-bold py-2.5 px-6 rounded-xl border border-slate-300 dark:border-white/10 cursor-not-allowed transition-all flex items-center justify-center gap-2 text-sm min-w-[150px]';
-                submitBtn.title = 'Click Verify Entry first to review Channel Reconciliation';
+                submitBtn.title = verifyStage === 'AUDIT_READY'
+                    ? 'Inspect Channel Reconciliation below, then click Verified to enable Save'
+                    : 'Click Verify Entry first to review Channel Reconciliation';
                 submitBtn.innerHTML = `<span id="submit-icon" class="material-symbols-outlined text-lg">${btnIcon}</span><span id="submit-text">${btnText}</span>`;
             } else {
                 submitBtn.disabled = false;
                 submitBtn.className = 'flex-1 sm:flex-none bg-primary hover:bg-primary/90 text-white font-bold py-2.5 px-6 rounded-xl shadow-md shadow-primary/20 transition-all flex items-center justify-center gap-2 text-sm min-w-[150px] cursor-pointer';
-                submitBtn.title = 'Verified — ready to save';
+                submitBtn.title = 'Confirmed & Verified — ready to save';
                 submitBtn.innerHTML = `<span id="submit-icon" class="material-symbols-outlined text-lg">${btnIcon}</span><span id="submit-text">${btnText}</span>`;
             }
         }
@@ -2387,7 +2395,7 @@ async function initAddEntry() {
         if (!datePicker) return;
         _suppressVerifyReset = true;
         try {
-        isEntryVerified = false;
+        verifyStage = 'NONE';
         const reconSecInit = document.getElementById('add-entry-recon-section');
         if (reconSecInit) reconSecInit.classList.add('hidden');
 
@@ -3873,7 +3881,7 @@ async function initAddEntry() {
             }
 
             if (hasValidationError) {
-                isEntryVerified = false;
+                verifyStage = 'NONE';
                 const badge = document.getElementById('ae-recon-status-badge');
                 if (badge) {
                     badge.textContent = 'Check Discrepancy';
@@ -3899,7 +3907,7 @@ async function initAddEntry() {
                     }
                 });
                 if (uncheckedTxns.length > 0) {
-                    isEntryVerified = false;
+                    verifyStage = 'NONE';
                     const badge = document.getElementById('ae-recon-status-badge');
                     if (badge) {
                         badge.textContent = 'Unchecked Txns Found';
@@ -3929,9 +3937,14 @@ async function initAddEntry() {
                 }
             }
 
-            isEntryVerified = true;
+            verifyStage = 'AUDIT_READY';
+            const badge = document.getElementById('ae-recon-status-badge');
+            if (badge) {
+                badge.textContent = 'Audit Loaded · Click Verified';
+                badge.className = 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-500 border border-amber-500/30';
+            }
             const fnEl = document.getElementById('entry-footer-note');
-            if (fnEl) fnEl.textContent = `Entry verified cleanly. Review Channel Reconciliation below and click ${existingEntryId ? 'Update Entry' : 'Save Entry'}.`;
+            if (fnEl) fnEl.textContent = `Review Channel Reconciliation below, then click Verified to enable ${existingEntryId ? 'Update Entry' : 'Save Entry'}.`;
             return true;
         } finally {
             isVerifyingNow = false;
@@ -3939,8 +3952,24 @@ async function initAddEntry() {
         }
     };
 
+    const handleVerifyButtonClick = async () => {
+        if (verifyStage === 'AUDIT_READY') {
+            verifyStage = 'CONFIRMED';
+            const badge = document.getElementById('ae-recon-status-badge');
+            if (badge) {
+                badge.textContent = existingEntryId ? 'Confirmed · Ready to Update' : 'Confirmed · Ready to Save';
+                badge.className = 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30';
+            }
+            const fnEl = document.getElementById('entry-footer-note');
+            if (fnEl) fnEl.textContent = `Entry verified & confirmed! Click ${existingEntryId ? 'Update Entry' : 'Save Entry'} to save now.`;
+            applyDailyRecordLockState();
+            return;
+        }
+        await runVerifyEntry();
+    };
+
     if (verifyBtn) {
-        verifyBtn.addEventListener('click', runVerifyEntry);
+        verifyBtn.addEventListener('click', handleVerifyButtonClick);
     }
     form.addEventListener('input', (ev) => {
         if (ev.target && ev.target.id !== 'entry-date-picker') invalidateVerification();
@@ -3967,8 +3996,8 @@ async function initAddEntry() {
             }
             return;
         }
-        if (!isEntryVerified) {
-            await runVerifyEntry();
+        if (verifyStage !== 'CONFIRMED') {
+            await handleVerifyButtonClick();
             return;
         }
         // Clear the draft on successful save
@@ -4273,7 +4302,7 @@ async function initAddEntry() {
             }
 
             await saveEntry(payload);
-            isEntryVerified = false;
+            verifyStage = 'NONE';
             const reconSecAfter = document.getElementById('add-entry-recon-section');
             if (reconSecAfter) reconSecAfter.classList.add('hidden');
             // Success Toast
