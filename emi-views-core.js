@@ -33,11 +33,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=314';
+} from './emi-db.js?v=315';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=314';
+} from './emi-agreement.js?v=315';
 
 let _dashboardChart = null;
 
@@ -1002,9 +1002,9 @@ export function renderAddCustomerView(container, ctx) {
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start text-xs">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch text-xs">
                         <!-- Customer AutoPay Mandate (UPI AutoPay / eNACH) -->
-                        <div class="p-3.5 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-2.5">
+                        <div class="h-full flex flex-col p-3.5 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <label class="flex items-center gap-2 font-black text-indigo-400 cursor-pointer">
                                     <input id="fin-autopay-enabled" type="checkbox" checked class="rounded text-indigo-600">
@@ -1012,7 +1012,7 @@ export function renderAddCustomerView(container, ctx) {
                                     <span class="text-[11px] uppercase tracking-wider">AutoPay Mandate (UPI / eNACH)</span>
                                 </label>
                             </div>
-                            <div id="fin-autopay-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                            <div id="fin-autopay-fields" class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                                 <div>
                                     <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">AutoPay Mode *</label>
                                     <select id="fin-autopay-type" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
@@ -1052,7 +1052,7 @@ export function renderAddCustomerView(container, ctx) {
                         </div>
 
                         <!-- Safe EMI Locker Registration -->
-                        <div class="p-3.5 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2.5">
+                        <div class="h-full flex flex-col p-3.5 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <label class="flex items-center gap-2 font-black text-amber-500 cursor-pointer">
                                     <input id="fin-locker-enabled" type="checkbox" ${(settings.lockerEnabled !== false && settings.lockerWarnBeforeDisburse !== false) ? 'checked' : ''} class="rounded text-amber-500">
@@ -1061,24 +1061,29 @@ export function renderAddCustomerView(container, ctx) {
                                 </label>
                                 ${settings.lockerPortalUrl ? `<a href="${esc(settings.lockerPortalUrl)}" target="_blank" rel="noopener" class="text-[10px] font-bold text-amber-400 hover:underline">Open Locker →</a>` : `<button type="button" onclick="window.emiNavigate('settings')" class="text-[10px] font-bold text-slate-400 hover:text-amber-400 cursor-pointer">Settings ⚙</button>`}
                             </div>
-                            <div id="fin-locker-fields" class="${(settings.lockerEnabled !== false && settings.lockerWarnBeforeDisburse !== false) ? '' : 'hidden'} grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 pt-1">
-                                <div>
-                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Locker Device / Key ID</label>
-                                    <input id="fin-locker-device-id" type="text" placeholder="Auto-fills IMEI or enter Locker ID" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono font-bold">
+                            <div id="fin-locker-fields" class="${(settings.lockerEnabled !== false && settings.lockerWarnBeforeDisburse !== false) ? '' : 'hidden'} flex-1 flex flex-col justify-between gap-2.5 pt-1">
+                                <div class="space-y-2.5">
+                                    <div>
+                                        <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Locker Device / Key ID</label>
+                                        <input id="fin-locker-device-id" type="text" placeholder="Auto-fills IMEI or enter Locker ID" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono font-bold">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Device Lock Status</label>
+                                        <select id="fin-locker-status" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                            <option value="REGISTERED">Registered (Ready)</option>
+                                            <option value="UNLOCKED">Unlocked</option>
+                                            <option value="LOCKED">Locked</option>
+                                        </select>
+                                    </div>
                                 </div>
-                                <div>
-                                    <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Device Lock Status</label>
-                                    <select id="fin-locker-status" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
-                                        <option value="REGISTERED">Registered (Ready)</option>
-                                        <option value="UNLOCKED">Unlocked</option>
-                                        <option value="LOCKED">Locked</option>
-                                    </select>
+                                <div class="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[10px] font-bold text-amber-400">
+                                    Links device IMEI / Locker key to this account (Auto-lock after ${esc(settings.lockerAutoLockOverdueDays ?? 5)} overdue days).
                                 </div>
                             </div>
                         </div>
 
                         <!-- Shop / Dealer Payout (Debit Finance Amount to Daily Txn) -->
-                        <div class="p-3.5 rounded-xl bg-rose-500/5 border border-rose-500/20 space-y-2.5">
+                        <div class="h-full flex flex-col p-3.5 rounded-xl bg-rose-500/5 border border-rose-500/20 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <label class="flex items-center gap-2 font-black text-rose-400 cursor-pointer">
                                     <input id="fin-dealer-pay-chk" type="checkbox" checked class="rounded text-rose-500">
@@ -1087,7 +1092,7 @@ export function renderAddCustomerView(container, ctx) {
                                 </label>
                                 <span class="text-[10px] font-bold text-slate-400">Daily Txn Debit</span>
                             </div>
-                            <div id="fin-dealer-pay-fields" class="space-y-2.5 pt-1">
+                            <div id="fin-dealer-pay-fields" class="flex-1 flex flex-col justify-between gap-2.5 pt-1">
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                     <div>
                                         <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Finance Payout Amount (₹)</label>

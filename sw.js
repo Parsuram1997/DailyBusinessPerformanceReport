@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v314'; // Show min down payment % badge inside Down Payment input box
+const CACHE_NAME = 'biz-report-v315'; // Equal-height cards in Section 6 AutoPay / Locker / Dealer Payout
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
