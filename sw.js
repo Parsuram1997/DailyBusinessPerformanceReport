@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v293'; // Add Collect Fees upfront button & gate in New Customer Finance form
+const CACHE_NAME = 'biz-report-v294'; // Redesign Collect Upfront Fees confirm and success modals with photo & breakdown
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

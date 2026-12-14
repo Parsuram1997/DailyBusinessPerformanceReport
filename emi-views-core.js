@@ -1454,22 +1454,82 @@ export function renderAddCustomerView(container, ctx) {
         const feeDate = startInp?.value || today;
         const modeTxt = fees.feePaymentMode === 'ONLINE' ? fees.feeOnlineAccount : 'Daily Cash';
 
+        const feeCustObj = custMode === 'EXISTING' ? state.customers.find(x => x.id === custExistSel?.value) : null;
+        const feeCustPic = custMode === 'EXISTING' ? (feeCustObj?.photoData || '') : (photoBase64 || '');
+        const feeCustInit = (rawCustName || 'C').trim()[0]?.toUpperCase() || 'C';
+        const feeDateDisp = /^\d{4}-\d{2}-\d{2}$/.test(feeDate) ? `${feeDate.slice(8, 10)}-${feeDate.slice(5, 7)}-${feeDate.slice(0, 4)}` : feeDate;
+        const feeRows = [
+            { label: 'Documentation Fee', amt: fees.documentationFee },
+            { label: 'Mobile Lock / Security', amt: fees.deviceLockFee },
+            { label: 'Auto Collection Setup', amt: fees.autoCollectionFee },
+            { label: 'Finance Processing Fee', amt: fees.financeProcessingFee }
+        ].filter(r => r.amt > 0);
+
         const isDarkFee = document.documentElement.classList.contains('dark');
         const ask = await Swal.fire({
-            icon: 'question',
-            width: 440,
+            width: 480,
             background: isDarkFee ? '#0f172a' : '#ffffff',
             color: isDarkFee ? '#f8fafc' : '#0f172a',
-            title: `Collect Upfront Fees — ${formatINR(fees.totalFees)}`,
+            buttonsStyling: false,
+            customClass: {
+                popup: '!p-4 sm:!p-5 rounded-2xl border border-emerald-500/30 shadow-2xl',
+                htmlContainer: '!m-0 !p-0 !text-left',
+                actions: 'grid grid-cols-2 sm:flex sm:justify-end gap-2 w-full !mt-3 !pt-0',
+                cancelButton: 'w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none order-1',
+                confirmButton: 'w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black tracking-wide shadow-lg shadow-emerald-600/25 transition-all cursor-pointer focus:outline-none order-2'
+            },
             html: `
-                <div class="text-left text-xs space-y-2">
-                    <p><b>Customer:</b> ${esc(rawCustName)}</p>
-                    <p><b>Payment Mode:</b> ${esc(modeTxt)} · <b>Date:</b> ${esc(feeDate)}</p>
-                    <p class="text-[11px] text-emerald-500 font-semibold">Posts a <b>PROCESSING_FEE</b> entry in Daily Transactions and updates Daily Cash/Online balance immediately.</p>
+                <div class="text-left space-y-2.5">
+                    <!-- Top Header Strip -->
+                    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-white/10">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="size-8 rounded-xl bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                                <span class="material-symbols-outlined text-lg">payments</span>
+                            </span>
+                            <div class="min-w-0">
+                                <h3 class="text-sm sm:text-base font-black tracking-tight text-slate-900 dark:text-white truncate">Collect Upfront Fees</h3>
+                                <p class="text-[10.5px] font-medium text-slate-400 truncate">Immediate Daily Txn &amp; Cash/Online receipt</p>
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 font-mono font-black text-xs text-emerald-500 shrink-0">${formatINR(fees.totalFees)}</span>
+                    </div>
+
+                    <!-- Customer Profile Card with Photo -->
+                    <div class="p-2.5 rounded-xl bg-gradient-to-r from-emerald-500/8 via-slate-100/80 to-blue-500/8 dark:from-emerald-500/12 dark:via-slate-800/80 dark:to-blue-500/12 border border-slate-200 dark:border-white/10 flex items-center gap-3">
+                        ${feeCustPic
+                            ? `<img src="${esc(feeCustPic)}" class="size-11 rounded-xl object-cover border-2 border-emerald-500/45 shrink-0">`
+                            : `<div class="size-11 rounded-xl bg-emerald-500/20 text-emerald-500 border-2 border-emerald-500/40 flex items-center justify-center font-black text-base shrink-0">${esc(feeCustInit)}</div>`}
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">${esc(rawCustName)}</div>
+                            <div class="flex items-center gap-1.5 flex-wrap mt-0.5 text-[10.5px]">
+                                <span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 font-bold">${esc(modeTxt)}</span>
+                                <span class="font-mono font-semibold text-slate-400">${esc(feeDateDisp)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Fee Breakdown Table -->
+                    <div class="rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 divide-y divide-slate-200 dark:divide-white/10 text-xs">
+                        ${feeRows.map(r => `
+                            <div class="px-3 py-1.5 flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">${esc(r.label)}</span>
+                                <span class="font-mono font-bold text-slate-900 dark:text-white">${formatINR(r.amt)}</span>
+                            </div>
+                        `).join('')}
+                        <div class="px-3 py-2 flex items-center justify-between gap-2 bg-emerald-500/10">
+                            <span class="text-[11px] font-black uppercase tracking-wider text-emerald-500">Total Collecting Now</span>
+                            <span class="font-mono font-black text-sm text-emerald-500">${formatINR(fees.totalFees)}</span>
+                        </div>
+                    </div>
+
+                    <div class="px-3 py-2 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-start gap-2 text-[10.5px] font-semibold text-blue-500">
+                        <span class="material-symbols-outlined text-sm shrink-0 mt-0.5">receipt_long</span>
+                        <span>Posts a <b>PROCESSING_FEE</b> entry in Daily Transactions and updates <b>${esc(modeTxt)}</b> balance immediately.</span>
+                    </div>
                 </div>
             `,
             showCancelButton: true,
-            confirmButtonColor: '#059669',
+            cancelButtonText: 'Cancel',
             confirmButtonText: `Collect ${formatINR(fees.totalFees)} & Post Txn`
         });
         if (!ask.isConfirmed) return;
@@ -1486,11 +1546,22 @@ export function renderAddCustomerView(container, ctx) {
             collectedUpfrontFeeInfo = res;
             syncSectionVisibility();
             Swal.fire({
-                icon: 'success',
-                title: 'Upfront Fees Collected!',
-                text: `${formatINR(res.totalFees)} recorded in Daily Transactions (${modeTxt}). You can now proceed and save the Finance Account.`,
+                width: 400,
+                background: isDarkFee ? '#0f172a' : '#ffffff',
+                color: isDarkFee ? '#f8fafc' : '#0f172a',
+                buttonsStyling: false,
+                customClass: { popup: '!p-4 rounded-2xl border border-emerald-500/35 shadow-2xl' },
+                showConfirmButton: false,
                 timer: 2000,
-                showConfirmButton: false
+                html: `
+                    <div class="flex flex-col items-center text-center gap-2 py-2">
+                        <span class="size-12 rounded-2xl bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-3xl">task_alt</span>
+                        </span>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">Upfront Fees Collected!</h3>
+                        <p class="text-xs font-semibold text-slate-400"><b>${formatINR(res.totalFees)}</b> posted to Daily Transactions (${esc(modeTxt)}). Save &amp; Create Finance is now unlocked.</p>
+                    </div>
+                `
             });
         } catch (err) {
             syncUpfrontCollectBarAndGate(getFeeValues());
