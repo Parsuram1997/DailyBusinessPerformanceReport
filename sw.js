@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v308'; // Default District=Sukma and PIN=494115 in Village Master and Customer City/PIN
+const CACHE_NAME = 'biz-report-v309'; // Add Swal CDN + fallback toast & Save Partner WA button state feedback
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

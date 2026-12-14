@@ -3,6 +3,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
 <title>Settings - Business Performance Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&display=swap" rel="stylesheet"/>
@@ -1959,8 +1960,22 @@ function getLocalISODate(offsetDays = 0) {
 
 function showSettingsToast(icon, title) {
     if (typeof Swal !== 'undefined' && Swal.mixin) {
-        Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2400, timerProgressBar: true }).fire({ icon, title });
+        Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2600, timerProgressBar: true }).fire({ icon, title });
+        return;
     }
+    let toast = document.getElementById('settings-fallback-toast');
+    if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'settings-fallback-toast';
+        document.body.appendChild(toast);
+    }
+    const palette = icon === 'error'
+        ? 'bg-rose-600 text-white border-rose-400'
+        : (icon === 'warning' ? 'bg-amber-500 text-white border-amber-300' : 'bg-emerald-600 text-white border-emerald-400');
+    toast.className = `fixed top-4 right-4 z-[999999] px-4 py-2.5 rounded-xl border shadow-xl text-xs font-black flex items-center gap-2 ${palette}`;
+    toast.innerHTML = `<span class="material-symbols-outlined text-base">${icon === 'error' ? 'error' : (icon === 'warning' ? 'warning' : 'check_circle')}</span><span>${String(title || '')}</span>`;
+    clearTimeout(window.__settingsToastTimer);
+    window.__settingsToastTimer = setTimeout(() => toast.remove(), 2600);
 }
 
 function updateDailyLockAdminUI() {
@@ -2120,18 +2135,46 @@ function collectPartnerWaFormValues() {
 }
 
 async function savePartnerWaSettings(showToast = true) {
-    if (getSettingsUserRole() !== 'admin') return;
-    const vals = collectPartnerWaFormValues();
-    localStorage.setItem('partner_wa_enabled', String(vals.partner_wa_enabled));
-    localStorage.setItem('partner_wa_campaign', vals.partner_wa_campaign);
-    localStorage.setItem('partner_wa_api_key', vals.partner_wa_api_key);
-    localStorage.setItem('partner_wa_partners', JSON.stringify(vals.partner_wa_partners));
-    updatePartnerWaAdminUI();
-    window.dispatchEvent(new Event('appSettingsUpdated'));
-    if (window.saveAppSettings) {
-        await window.saveAppSettings(vals);
+    if (getSettingsUserRole() !== 'admin') {
+        if (showToast) showSettingsToast('warning', 'Admin permission required');
+        return;
     }
-    if (showToast) showSettingsToast('success', 'Partner WhatsApp settings saved');
+    const origHtml = btnSavePartnerWa ? btnSavePartnerWa.innerHTML : '';
+    if (btnSavePartnerWa) {
+        btnSavePartnerWa.disabled = true;
+        btnSavePartnerWa.innerHTML = '<span class="material-symbols-outlined text-sm animate-spin">sync</span>Saving...';
+    }
+    try {
+        const vals = collectPartnerWaFormValues();
+        localStorage.setItem('partner_wa_enabled', String(vals.partner_wa_enabled));
+        localStorage.setItem('partner_wa_campaign', vals.partner_wa_campaign);
+        localStorage.setItem('partner_wa_api_key', vals.partner_wa_api_key);
+        localStorage.setItem('partner_wa_partners', JSON.stringify(vals.partner_wa_partners));
+        updatePartnerWaAdminUI();
+        window.dispatchEvent(new Event('appSettingsUpdated'));
+        let remoteRes = { message: 'Local only' };
+        if (window.saveAppSettings) {
+            remoteRes = await window.saveAppSettings(vals);
+        }
+        if (showToast) {
+            if (remoteRes === null) {
+                showSettingsToast('warning', 'Saved locally (cloud sync failed — check internet)');
+            } else {
+                showSettingsToast('success', 'Partner WhatsApp settings saved!');
+            }
+        }
+        if (btnSavePartnerWa) {
+            btnSavePartnerWa.innerHTML = '<span class="material-symbols-outlined text-sm">check_circle</span>Saved ✓';
+            setTimeout(() => {
+                if (btnSavePartnerWa) btnSavePartnerWa.innerHTML = origHtml;
+            }, 1800);
+        }
+    } catch (err) {
+        if (showToast) showSettingsToast('error', err?.message || 'Failed to save settings');
+        if (btnSavePartnerWa) btnSavePartnerWa.innerHTML = origHtml;
+    } finally {
+        if (btnSavePartnerWa) btnSavePartnerWa.disabled = false;
+    }
 }
 
 if (togglePartnerWaEnabled) {
