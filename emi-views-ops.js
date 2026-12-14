@@ -224,18 +224,18 @@ export function renderCollectionView(container, ctx) {
 
                     <div id="col-account-snapshot" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 space-y-1"></div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Collection Amount (₹) *</label>
-                            <input id="col-amount" type="number" step="any" min="1" required class="w-full rounded-xl border border-blue-500/30 bg-blue-500/5 px-3 py-2 text-sm font-mono font-black text-blue-600 dark:text-blue-400">
+                    <div class="grid grid-cols-2 gap-2 sm:gap-3">
+                        <div class="min-w-0">
+                            <label class="block text-[9px] sm:text-[10px] font-black uppercase text-slate-500 mb-1 truncate">Collection Amount (₹) *</label>
+                            <input id="col-amount" type="number" step="any" min="1" required class="w-full rounded-xl border border-blue-500/30 bg-blue-500/5 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-mono font-black text-blue-600 dark:text-blue-400">
                         </div>
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Payment Date *</label>
-                            <input id="col-date" type="date" required value="${today}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                        <div class="min-w-0">
+                            <label class="block text-[9px] sm:text-[10px] font-black uppercase text-slate-500 mb-1 truncate">Payment Date *</label>
+                            <input id="col-date" type="date" required value="${today}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold">
                         </div>
                     </div>
 
-                    <div id="col-quick-presets" class="flex flex-wrap gap-1.5"></div>
+                    <div id="col-quick-presets" class="flex flex-nowrap sm:flex-wrap gap-1 sm:gap-1.5"></div>
 
                     <div class="grid grid-cols-2 gap-2">
                         <label class="p-2.5 rounded-xl border cursor-pointer flex items-center justify-center gap-1.5 font-black has-[:checked]:bg-emerald-600/15 has-[:checked]:border-emerald-500 has-[:checked]:text-emerald-500 border-slate-200 dark:border-white/10">
@@ -344,9 +344,9 @@ export function renderCollectionView(container, ctx) {
 
         const presets = document.getElementById('col-quick-presets');
         presets.innerHTML = `
-            ${nextInst ? `<button type="button" data-amt="${nextInst.remainingAmount}" data-fore="0" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 font-bold cursor-pointer">Next EMI (${formatINR(nextInst.remainingAmount)})</button>` : ''}
-            ${insts.length >= 2 ? `<button type="button" data-amt="${twoEmiAmt}" data-fore="0" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 font-bold cursor-pointer">2 EMIs (${formatINR(twoEmiAmt)})</button>` : ''}
-            <button type="button" data-amt="${acc.outstandingTotal}" data-fore="0" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 font-bold cursor-pointer">Full Balance (${formatINR(acc.outstandingTotal)})</button>
+            ${nextInst ? `<button type="button" data-amt="${nextInst.remainingAmount}" data-fore="0" class="flex-1 sm:flex-initial min-w-0 px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 font-bold cursor-pointer text-[9.5px] sm:text-[11px] whitespace-nowrap truncate text-center"><span class="sm:hidden">1 EMI</span><span class="hidden sm:inline">Next EMI</span> (${formatINR(nextInst.remainingAmount)})</button>` : ''}
+            ${insts.length >= 2 ? `<button type="button" data-amt="${twoEmiAmt}" data-fore="0" class="flex-1 sm:flex-initial min-w-0 px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 font-bold cursor-pointer text-[9.5px] sm:text-[11px] whitespace-nowrap truncate text-center"><span class="sm:hidden">2 EMI</span><span class="hidden sm:inline">2 EMIs</span> (${formatINR(twoEmiAmt)})</button>` : ''}
+            <button type="button" data-amt="${acc.outstandingTotal}" data-fore="0" class="flex-1 sm:flex-initial min-w-0 px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/15 font-bold cursor-pointer text-[9.5px] sm:text-[11px] whitespace-nowrap truncate text-center"><span class="sm:hidden">Full</span><span class="hidden sm:inline">Full Balance</span> (${formatINR(acc.outstandingTotal)})</button>
         `;
         presets.querySelectorAll('button').forEach(b => {
             b.onclick = () => {

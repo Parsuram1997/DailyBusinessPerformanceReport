@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v272'; // Structured 1-2 line rows for EMI Collection History & Receipts tables
+const CACHE_NAME = 'biz-report-v273'; // Put Collect EMI amount/date & 3 quick presets on single lines on mobile
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
