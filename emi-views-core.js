@@ -2565,26 +2565,154 @@ export function renderAllCustomersView(container, ctx) {
             b.onclick = () => {
                 const cust = state.customers.find(x => x.id === b.dataset.custAccounts);
                 const list = accByCustomer.get(b.dataset.custAccounts) || [];
+                const isDarkAcc = document.documentElement.classList.contains('dark');
+                const accInitials = (cust?.name || 'C').trim()[0].toUpperCase();
                 Swal.fire({
-                    title: `${cust?.name || 'Customer'} — Finance Accounts (${list.length})`,
-                    width: 620,
-                    html: list.length === 0 ? '<p class="text-xs text-slate-400">No finance accounts yet.</p>' : `
-                        <div class="text-left space-y-2 max-h-80 overflow-y-auto">
-                            ${list.map(a => `
-                                <div class="p-3 rounded-xl border border-slate-200 dark:border-white/10 flex justify-between items-center text-xs gap-2">
-                                    <div>
-                                        <div class="font-black">${esc(a.accountId)} · ${esc(a.productName)}</div>
-                                        <div class="text-[11px] text-slate-500">Status: <b>${esc(a.status)}</b> | Outstanding: <b>${formatINR(a.outstandingTotal)}</b></div>
+                    width: 560,
+                    background: isDarkAcc ? '#0f172a' : '#ffffff',
+                    color: isDarkAcc ? '#f8fafc' : '#0f172a',
+                    buttonsStyling: false,
+                    confirmButtonText: 'Close',
+                    customClass: {
+                        popup: '!p-4 sm:!p-5 rounded-2xl border border-blue-500/25 shadow-2xl',
+                        htmlContainer: '!m-0 !p-0 !text-left',
+                        actions: 'flex justify-end w-full !mt-3 !pt-0',
+                        confirmButton: 'px-5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none'
+                    },
+                    html: `
+                        <div class="text-left space-y-3">
+                            <!-- Customer Profile Header with Photo -->
+                            <div class="p-3 rounded-xl bg-gradient-to-r from-blue-600/12 via-indigo-500/10 to-emerald-500/10 border border-blue-500/25 flex items-center gap-3">
+                                <div class="relative shrink-0">
+                                    ${cust?.photoData
+                                        ? `<img src="${esc(cust.photoData)}" class="size-14 rounded-2xl object-cover border-2 border-blue-500/50 shadow-md">`
+                                        : `<div class="size-14 rounded-2xl bg-blue-500/20 text-blue-500 border-2 border-blue-500/40 flex items-center justify-center font-black text-xl shadow-inner">${esc(accInitials)}</div>`}
+                                    <span class="absolute -bottom-1 -right-1 size-5 rounded-full bg-blue-600 text-white flex items-center justify-center border-2 border-white dark:border-slate-900">
+                                        <span class="material-symbols-outlined text-[11px]">account_balance_wallet</span>
+                                    </span>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">${esc(cust?.name || 'Customer')}</h3>
+                                        <span class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-500 border border-blue-500/30 text-[10px] font-black shrink-0">${list.length} ${list.length === 1 ? 'Account' : 'Accounts'}</span>
                                     </div>
-                                    <div class="flex items-center gap-1.5 shrink-0">
-                                        <button onclick="Swal.close(); window.emiOpenSchedule('${esc(a.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold cursor-pointer">Schedule</button>
-                                        ${isAdmin ? `<button type="button" data-popup-del-acc="${esc(a.id)}" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">Delete</button>` : ''}
+                                    <div class="flex items-center gap-2 flex-wrap mt-0.5 text-[11px]">
+                                        ${cust?.customerId ? `<span class="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-blue-500 font-mono font-black text-[10px]">${esc(cust.customerId)}</span>` : ''}
+                                        ${cust?.mobile ? `<span class="font-semibold text-slate-500 dark:text-slate-400">Ph: ${esc(cust.mobile)}</span>` : ''}
+                                        ${(cust?.city || cust?.address) ? `<span class="text-slate-400 truncate">· ${esc(cust.city || cust.address)}</span>` : ''}
                                     </div>
                                 </div>
-                            `).join('')}
+                            </div>
+
+                            <!-- Finance Accounts List -->
+                            <div class="space-y-2.5 max-h-[55vh] overflow-y-auto pr-0.5">
+                                ${list.length === 0 ? `
+                                    <div class="p-6 rounded-xl bg-slate-100/80 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-white/10 text-center text-xs text-slate-400 font-bold">
+                                        No finance accounts created yet for this customer.
+                                    </div>
+                                ` : list.map(a => {
+                                    const isApproved = a.status === 'APPROVED' || a.disbursed === false;
+                                    const isClosed = a.status === 'CLOSED';
+                                    const stBadge = isApproved
+                                        ? 'bg-amber-500/15 text-amber-500 border-amber-500/30'
+                                        : isClosed
+                                            ? 'bg-slate-500/15 text-slate-400 border-slate-500/30'
+                                            : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30';
+                                    const stLabel = isApproved ? 'APPROVED · SIGN REQ.' : (a.status || 'ACTIVE');
+                                    const prod = (state.products || []).find(p => p.id === a.productId);
+                                    const rawBrand = (prod?.brand || '').trim();
+                                    const rawModel = (prod?.model || '').trim();
+                                    const cleanProduct = prod
+                                        ? (rawBrand && rawModel && rawModel.toLowerCase().startsWith(rawBrand.toLowerCase())
+                                            ? rawModel
+                                            : `${rawBrand} ${rawModel}`.trim())
+                                        : (a.productName || 'Product');
+                                    const totalEmis = a.tenure || (a.installments || []).length || 0;
+                                    const paidEmis = (a.installments || []).filter(i => i.status === 'PAID').length;
+                                    return `
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/75 border border-slate-200 dark:border-white/10 space-y-2.5">
+                                            <!-- Top Row: Product Pic Icon + Title + Status -->
+                                            <div class="flex items-start justify-between gap-2">
+                                                <div class="flex items-center gap-2.5 min-w-0">
+                                                    <div class="size-9 rounded-xl bg-indigo-500/15 text-indigo-400 border border-indigo-500/25 flex items-center justify-center shrink-0">
+                                                        <span class="material-symbols-outlined text-lg">smartphone</span>
+                                                    </div>
+                                                    <div class="min-w-0">
+                                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                                            <span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 font-mono font-black text-[10px]">${esc(a.accountId)}</span>
+                                                            <span class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">${esc(cleanProduct)}</span>
+                                                        </div>
+                                                        <div class="text-[10px] text-slate-400 font-semibold mt-0.5">
+                                                            ${totalEmis ? `${paidEmis}/${totalEmis} EMIs Paid · ` : ''}EMI ${formatINR(a.emiAmount || 0)} (${esc(a.frequency || 'MONTHLY')})
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <span class="px-2 py-0.5 rounded-full border text-[9.5px] font-black uppercase tracking-wider shrink-0 ${stBadge}">${esc(stLabel)}</span>
+                                            </div>
+
+                                            <!-- Structured 3-Metric Row -->
+                                            <div class="grid grid-cols-3 gap-1.5">
+                                                <div class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 min-w-0">
+                                                    <span class="block text-[8.5px] font-black uppercase tracking-wider text-slate-400">Principal</span>
+                                                    <span class="block text-[11px] sm:text-xs font-mono font-black text-slate-900 dark:text-white truncate">${formatINR(a.financePrincipal || 0)}</span>
+                                                </div>
+                                                <div class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 min-w-0">
+                                                    <span class="block text-[8.5px] font-black uppercase tracking-wider text-slate-400">Paid</span>
+                                                    <span class="block text-[11px] sm:text-xs font-mono font-black text-emerald-500 truncate">${formatINR(a.paidTotal || 0)}</span>
+                                                </div>
+                                                <div class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 min-w-0">
+                                                    <span class="block text-[8.5px] font-black uppercase tracking-wider text-slate-400">Outstanding</span>
+                                                    <span class="block text-[11px] sm:text-xs font-mono font-black text-rose-500 truncate">${formatINR(a.outstandingTotal || 0)}</span>
+                                                </div>
+                                            </div>
+
+                                            <!-- Action Buttons Row -->
+                                            <div class="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-slate-200 dark:border-white/10">
+                                                <button type="button" onclick="Swal.close(); window.emiOpenSchedule('${esc(a.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition-colors cursor-pointer">
+                                                    <span class="material-symbols-outlined text-sm">calendar_month</span>Schedule
+                                                </button>
+                                                ${isApproved ? `
+                                                    <button type="button" data-popup-sign-acc="${esc(a.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition-colors cursor-pointer">
+                                                        <span class="material-symbols-outlined text-sm">draw</span>Sign &amp; Disburse
+                                                    </button>
+                                                ` : (!isClosed ? `
+                                                    <button type="button" data-popup-collect-acc="${esc(a.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors cursor-pointer">
+                                                        <span class="material-symbols-outlined text-sm">payments</span>Collect
+                                                    </button>
+                                                ` : '')}
+                                                ${isAdmin ? `
+                                                    <button type="button" data-popup-del-acc="${esc(a.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer">
+                                                        <span class="material-symbols-outlined text-sm">delete</span>Delete
+                                                    </button>
+                                                ` : ''}
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
                         </div>
                     `,
                     didOpen: () => {
+                        document.querySelectorAll('[data-popup-sign-acc]').forEach(sBtn => {
+                            sBtn.onclick = () => {
+                                Swal.close();
+                                if (typeof window.emiOpenAgreement === 'function') {
+                                    window.emiOpenAgreement(sBtn.dataset.popupSignAcc);
+                                } else {
+                                    navigate('agreements');
+                                }
+                            };
+                        });
+                        document.querySelectorAll('[data-popup-collect-acc]').forEach(cBtn => {
+                            cBtn.onclick = () => {
+                                Swal.close();
+                                if (typeof window.emiQuickCollect === 'function') {
+                                    window.emiQuickCollect(cBtn.dataset.popupCollectAcc);
+                                } else {
+                                    window.emiOpenSchedule(cBtn.dataset.popupCollectAcc);
+                                }
+                            };
+                        });
                         document.querySelectorAll('[data-popup-del-acc]').forEach(delBtn => {
                             delBtn.onclick = async () => {
                                 const accId = delBtn.dataset.popupDelAcc;

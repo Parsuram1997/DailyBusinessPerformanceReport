@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v280'; // Implement 2-phase Loan Approval & Signed-Agreement Disbursement + WhatsApp triggers
+const CACHE_NAME = 'biz-report-v281'; // Structured Customer Finance Accounts popup with photo and metrics
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
