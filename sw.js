@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v305'; // Redesign Adjust EMI modal with live total preview and reason presets
+const CACHE_NAME = 'biz-report-v306'; // 7-color Theme Accent palette with Auto Daily rotation
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

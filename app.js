@@ -512,7 +512,17 @@ function initGlobalSettings() {
             checkAndSet('dtxn_showBalance', data.dtxn_showBalance);
             checkAndSet('dtxn_showDelete', data.dtxn_showDelete);
             checkAndSet('dtxn_showCharges', data.dtxn_showCharges);
-            checkAndSet('biz_accent_color', data.biz_accent_color);
+            checkAndSet('biz_accent_auto_daily', data.biz_accent_auto_daily !== undefined ? String(data.biz_accent_auto_daily) : 'true');
+            if (localStorage.getItem('biz_accent_auto_daily') !== 'false') {
+                const dailySeven = ['#f59e0b', '#3b82f6', '#f43f5e', '#10b981', '#06b6d4', '#7f13ec', '#ec4899'];
+                const todayHex = dailySeven[new Date().getDay()] || '#3b82f6';
+                if (localStorage.getItem('biz_accent_color') !== todayHex) {
+                    localStorage.setItem('biz_accent_color', todayHex);
+                    changed = true;
+                }
+            } else {
+                checkAndSet('biz_accent_color', data.biz_accent_color);
+            }
             checkAndSet('security_pin_enabled_add_entry', data.security_pin_enabled_add_entry !== undefined ? data.security_pin_enabled_add_entry : data.security_pin_enabled);
             checkAndSet('security_pin_enabled_daily_txn', data.security_pin_enabled_daily_txn !== undefined ? data.security_pin_enabled_daily_txn : data.security_pin_enabled);
             checkAndSet('security_pin_enabled_settings', data.security_pin_enabled_settings !== undefined ? data.security_pin_enabled_settings : data.security_pin_enabled);
@@ -17395,8 +17405,15 @@ if (document.readyState === 'loading') {
 }
 
 
-window.addEventListener('appSettingsUpdated', () => {
-    const hex = localStorage.getItem('biz_accent_color');
+const DAILY_SEVEN_ACCENTS = ['#f59e0b', '#3b82f6', '#f43f5e', '#10b981', '#06b6d4', '#7f13ec', '#ec4899'];
+
+function syncDailyAutoAccentTheme() {
+    const isAutoDaily = localStorage.getItem('biz_accent_auto_daily') !== 'false';
+    const todayHex = DAILY_SEVEN_ACCENTS[new Date().getDay()] || '#3b82f6';
+    if (isAutoDaily) {
+        localStorage.setItem('biz_accent_color', todayHex);
+    }
+    const hex = localStorage.getItem('biz_accent_color') || todayHex;
     if (hex) {
         let styleEl = document.getElementById('dynamic-accent-styles');
         if (!styleEl) {
@@ -17418,11 +17435,18 @@ window.addEventListener('appSettingsUpdated', () => {
             .peer-checked\\:bg-purple-600:checked ~ div, .peer-checked\\:bg-purple-600:peer-checked { background-color: ${hex} !important; }
             .shadow-primary\\/20 { --tw-shadow-color: ${hex}33 !important; }
         `;
-        
+
         const hexVal = document.getElementById('accent-hex-value');
         if (hexVal) {
             hexVal.innerText = hex;
             hexVal.style.color = hex;
+        }
+        const autoChk = document.getElementById('toggle-accent-auto-daily');
+        if (autoChk) autoChk.checked = isAutoDaily;
+        const modeLbl = document.getElementById('accent-mode-label');
+        if (modeLbl) {
+            const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            modeLbl.textContent = isAutoDaily ? `Auto Daily (${days[new Date().getDay()]}):` : 'Manual Accent:';
         }
         const picker = document.getElementById('accent-picker-container');
         if (picker) {
@@ -17432,7 +17456,7 @@ window.addEventListener('appSettingsUpdated', () => {
                 b.style.borderColor = 'transparent';
                 b.style.boxShadow = 'none';
                 b.classList.add('border-transparent');
-                if (b.getAttribute('data-color').toLowerCase() === hex.toLowerCase()) {
+                if ((b.getAttribute('data-color') || '').toLowerCase() === hex.toLowerCase()) {
                     b.classList.add('scale-110', 'ring-2', 'ring-offset-2', 'dark:ring-offset-slate-900');
                     b.style.borderColor = '#ffffff';
                     b.style.boxShadow = '0 10px 15px -3px rgba(0, 0, 0, 0.1)';
@@ -17441,5 +17465,13 @@ window.addEventListener('appSettingsUpdated', () => {
                 }
             });
         }
+    }
+}
+
+syncDailyAutoAccentTheme();
+window.addEventListener('appSettingsUpdated', syncDailyAutoAccentTheme);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && localStorage.getItem('biz_accent_auto_daily') !== 'false') {
+        syncDailyAutoAccentTheme();
     }
 });

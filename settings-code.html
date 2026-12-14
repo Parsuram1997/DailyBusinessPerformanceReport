@@ -401,32 +401,40 @@
     <!-- Theme Accent Color -->
     <div class="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-primary/10 shadow-sm flex flex-col justify-between">
         <div>
-            <div class="flex items-center gap-2.5 border-b border-primary/5 pb-2.5 mb-2.5">
-                <div class="size-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                    <span class="material-symbols-outlined font-bold text-lg">palette</span>
+            <div class="flex items-center justify-between gap-2 border-b border-primary/5 pb-2.5 mb-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="size-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                        <span class="material-symbols-outlined font-bold text-lg">palette</span>
+                    </div>
+                    <div class="min-w-0">
+                        <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Theme Accent Color</h4>
+                        <p class="text-[11px] text-slate-500 font-medium truncate">7 colors · auto daily rotation</p>
+                    </div>
                 </div>
-                <div class="min-w-0">
-                    <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">Theme Accent Color</h4>
-                    <p class="text-[11px] text-slate-500 font-medium truncate">Buttons, highlights &amp; charts</p>
-                </div>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer shrink-0 select-none" title="Automatically change accent color every day (Sun–Sat)">
+                    <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Auto Daily</span>
+                    <input type="checkbox" id="toggle-accent-auto-daily" class="sr-only peer" checked>
+                    <div class="w-8 h-4.5 bg-slate-300 dark:bg-slate-700 peer-checked:bg-primary rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:size-3.5 after:bg-white after:rounded-full after:transition-transform peer-checked:after:translate-x-3.5"></div>
+                </label>
             </div>
 
             <div>
-                <label class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest block mb-2">Primary Accent</label>
-                <div class="flex flex-wrap items-center gap-2.5" id="accent-picker-container">
-                    <button type="button" class="accent-btn size-7 rounded-full bg-[#7f13ec] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#7f13ec" title="Purple (Default)"></button>
-                    <button type="button" class="accent-btn size-7 rounded-full bg-[#10b981] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#10b981" title="Emerald Green"></button>
-                    <button type="button" class="accent-btn size-7 rounded-full bg-[#3b82f6] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#3b82f6" title="Ocean Blue"></button>
-                    <button type="button" class="accent-btn size-7 rounded-full bg-[#f43f5e] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#f43f5e" title="Crimson Rose"></button>
-                    <button type="button" class="accent-btn size-7 rounded-full bg-[#f59e0b] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#f59e0b" title="Amber Gold"></button>
-                    <button type="button" class="accent-btn size-7 rounded-full bg-[#06b6d4] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#06b6d4" title="Cyan Spark"></button>
+                <label class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest block mb-2">Primary Accent (7 Colors · 1 Per Day)</label>
+                <div class="flex flex-wrap items-center gap-2" id="accent-picker-container">
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#f59e0b] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#f59e0b" data-day="Sun" title="Sunday · Amber Gold"></button>
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#3b82f6] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#3b82f6" data-day="Mon" title="Monday · Ocean Blue"></button>
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#f43f5e] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#f43f5e" data-day="Tue" title="Tuesday · Crimson Rose"></button>
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#10b981] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#10b981" data-day="Wed" title="Wednesday · Emerald Green"></button>
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#06b6d4] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#06b6d4" data-day="Thu" title="Thursday · Cyan Spark"></button>
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#7f13ec] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#7f13ec" data-day="Fri" title="Friday · Royal Purple"></button>
+                    <button type="button" class="accent-btn size-7 rounded-full bg-[#ec4899] border-2 border-transparent hover:border-white dark:hover:border-slate-800 shadow-sm transition-all active:scale-95" data-color="#ec4899" data-day="Sat" title="Saturday · Hot Magenta"></button>
                 </div>
             </div>
         </div>
 
         <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 border-t border-primary/5 pt-2 mt-2.5">
-            <span>Current Accent:</span>
-            <span class="font-mono bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-primary font-bold" id="accent-hex-value">#7f13ec</span>
+            <span id="accent-mode-label">Current Accent (Auto Daily):</span>
+            <span class="font-mono bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-primary font-bold" id="accent-hex-value">#3b82f6</span>
         </div>
     </div>
 
@@ -1564,7 +1572,7 @@ Great teamwork today! Let's review tomorrow's targets.</pre>
     </div>
 </div>
 
-<script type="module" src="app.js?v=291"></script>
+<script type="module" src="app.js?v=306"></script>
 
 <!-- Active Devices Real-Time Listener -->
 <script type="module">
@@ -2598,51 +2606,80 @@ window.addEventListener('appSettingsUpdated', () => {
 
 
 // ─── ACCENT COLOR PICKER LOGIC ─────────────────────────────────
+const DAILY_SEVEN_ACCENTS = ['#f59e0b', '#3b82f6', '#f43f5e', '#10b981', '#06b6d4', '#7f13ec', '#ec4899'];
+const DAILY_DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function getDailySevenAccent(d = new Date()) {
+    const idx = Math.max(0, Math.min(6, d.getDay()));
+    return { hex: DAILY_SEVEN_ACCENTS[idx], dayLabel: DAILY_DAY_NAMES[idx] };
+}
+
 function initAccentColorPicker() {
     const picker = document.getElementById('accent-picker-container');
     const hexVal = document.getElementById('accent-hex-value');
+    const autoChk = document.getElementById('toggle-accent-auto-daily');
+    const modeLbl = document.getElementById('accent-mode-label');
     if (!picker || !hexVal) return;
 
-    // Apply saved accent or default
-    const savedAccent = localStorage.getItem('biz_accent_color') || '#7f13ec';
-    hexVal.innerText = savedAccent;
-    hexVal.style.color = savedAccent;
-
     const btns = picker.querySelectorAll('.accent-btn');
+    const highlightAccentBtn = (targetHex) => {
+        btns.forEach(b => {
+            b.classList.remove('scale-110', 'ring-2', 'ring-offset-2', 'dark:ring-offset-slate-900');
+            b.style.borderColor = 'transparent';
+            b.style.boxShadow = 'none';
+            b.classList.add('border-transparent');
+            const c = b.getAttribute('data-color') || '';
+            if (c.toLowerCase() === String(targetHex || '').toLowerCase()) {
+                b.classList.add('scale-110', 'ring-2', 'ring-offset-2', 'dark:ring-offset-slate-900');
+                b.style.borderColor = '#ffffff';
+                b.style.boxShadow = '0 10px 15px -3px rgba(0, 0, 0, 0.1)';
+                b.style.setProperty('--tw-ring-color', c);
+                b.classList.remove('border-transparent');
+            }
+        });
+    };
+
+    const syncAccentUi = () => {
+        const isAuto = localStorage.getItem('biz_accent_auto_daily') !== 'false';
+        const daily = getDailySevenAccent();
+        const activeHex = isAuto ? daily.hex : (localStorage.getItem('biz_accent_color') || daily.hex);
+        if (autoChk) autoChk.checked = isAuto;
+        if (modeLbl) modeLbl.textContent = isAuto ? `Auto Daily (${daily.dayLabel}):` : 'Manual Accent:';
+        hexVal.innerText = activeHex;
+        hexVal.style.color = activeHex;
+        highlightAccentBtn(activeHex);
+        return activeHex;
+    };
+
+    const initialHex = syncAccentUi();
+    applyAccentColor(initialHex, localStorage.getItem('biz_accent_auto_daily') !== 'false', false);
+
+    autoChk?.addEventListener('change', () => {
+        const enableAuto = Boolean(autoChk.checked);
+        localStorage.setItem('biz_accent_auto_daily', String(enableAuto));
+        const daily = getDailySevenAccent();
+        const nextHex = enableAuto ? daily.hex : (localStorage.getItem('biz_accent_color') || daily.hex);
+        applyAccentColor(nextHex, enableAuto, true);
+        syncAccentUi();
+    });
+
     btns.forEach(btn => {
         const color = btn.getAttribute('data-color');
-        
-        // Highlight active accent color button
-        if (color.toLowerCase() === savedAccent.toLowerCase()) {
-            btn.classList.add('scale-110', 'ring-2', 'ring-offset-2', 'dark:ring-offset-slate-900');
-            btn.style.borderColor = '#ffffff';
-            btn.style.boxShadow = '0 10px 15px -3px rgba(0, 0, 0, 0.1)';
-            btn.style.setProperty('--tw-ring-color', color);
-            btn.classList.remove('border-transparent');
-        }
-
         btn.addEventListener('click', () => {
-            btns.forEach(b => {
-                b.classList.remove('scale-110', 'ring-2', 'ring-offset-2', 'dark:ring-offset-slate-900');
-                b.style.borderColor = 'transparent';
-                b.style.boxShadow = 'none';
-                b.classList.add('border-transparent');
-            });
-            btn.classList.add('scale-110', 'ring-2', 'ring-offset-2', 'dark:ring-offset-slate-900');
-            btn.style.borderColor = '#ffffff';
-            btn.style.boxShadow = '0 10px 15px -3px rgba(0, 0, 0, 0.1)';
-            btn.style.setProperty('--tw-ring-color', color);
-            hexVal.innerText = color;
-            hexVal.style.color = color;
-            applyAccentColor(color);
+            localStorage.setItem('biz_accent_auto_daily', 'false');
+            applyAccentColor(color, false, true);
+            syncAccentUi();
         });
     });
+
+    window.addEventListener('appSettingsUpdated', syncAccentUi);
 }
 
-function applyAccentColor(hex) {
+function applyAccentColor(hex, isAutoDaily = (localStorage.getItem('biz_accent_auto_daily') !== 'false'), persistRemote = true) {
     localStorage.setItem('biz_accent_color', hex);
-    if (window.saveAppSettings) {
-        window.saveAppSettings({ biz_accent_color: hex });
+    localStorage.setItem('biz_accent_auto_daily', String(Boolean(isAutoDaily)));
+    if (persistRemote && window.saveAppSettings) {
+        window.saveAppSettings({ biz_accent_color: hex, biz_accent_auto_daily: String(Boolean(isAutoDaily)) });
     }
     
     let styleEl = document.getElementById('dynamic-accent-styles');
