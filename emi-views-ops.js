@@ -701,33 +701,36 @@ export function renderOverdueView(container, ctx) {
 
     let filterMode = 'ALL';
 
+    const ovTabBaseCls = 'ov-btn px-1 sm:px-2.5 py-1.5 rounded-lg sm:rounded-xl font-bold cursor-pointer whitespace-nowrap truncate text-center';
     container.innerHTML = `
-        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                    <span class="material-symbols-outlined text-rose-500">warning</span>
-                    Pending & Overdue Installments (${unpaid.length})
+        <div class="p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-2.5 sm:space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5 leading-tight">
+                    <span class="material-symbols-outlined text-rose-500 text-lg shrink-0">warning</span>
+                    <span>Pending &amp; Overdue Installments (${unpaid.length})</span>
                 </h2>
-                <div class="flex flex-wrap gap-1.5 text-xs">
-                    <button data-ov-filter="ALL" class="ov-btn px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">All Pending</button>
-                    <button data-ov-filter="OVERDUE" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Overdue</button>
-                    <button data-ov-filter="TODAY" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Due Today</button>
-                    <button data-ov-filter="TOMORROW" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Due Tomorrow</button>
-                    <button data-ov-filter="WEEK" class="ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">Next 7 Days</button>
-                    <input id="ov-search" type="search" placeholder="Search customer/loan..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 font-semibold w-full sm:w-auto">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+                    <div class="grid grid-cols-5 sm:flex gap-1 sm:gap-1.5 w-full sm:w-auto text-[10px] sm:text-xs">
+                        <button data-ov-filter="ALL" class="${ovTabBaseCls} bg-blue-600 text-white"><span class="sm:hidden">All</span><span class="hidden sm:inline">All Pending</span></button>
+                        <button data-ov-filter="OVERDUE" class="${ovTabBaseCls} bg-slate-100 dark:bg-slate-800">Overdue</button>
+                        <button data-ov-filter="TODAY" class="${ovTabBaseCls} bg-slate-100 dark:bg-slate-800"><span class="sm:hidden">Today</span><span class="hidden sm:inline">Due Today</span></button>
+                        <button data-ov-filter="TOMORROW" class="${ovTabBaseCls} bg-slate-100 dark:bg-slate-800"><span class="sm:hidden">Tmrw</span><span class="hidden sm:inline">Due Tomorrow</span></button>
+                        <button data-ov-filter="WEEK" class="${ovTabBaseCls} bg-slate-100 dark:bg-slate-800"><span class="sm:hidden">7 Days</span><span class="hidden sm:inline">Next 7 Days</span></button>
+                    </div>
+                    <input id="ov-search" type="search" placeholder="Search customer/loan..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold w-full sm:w-52">
                 </div>
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs border-collapse">
+                <table class="w-full text-left text-[11px] sm:text-xs border-collapse whitespace-nowrap">
                     <thead>
                         <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
-                            <th class="py-2 px-3 w-10 text-center">#</th>
-                            <th class="py-2 px-3">Customer</th>
-                            <th class="py-2 px-3">Loan / EMI #</th>
-                            <th class="py-2 px-3">Due Date</th>
-                            <th class="py-2 px-3">Aging</th>
-                            <th class="py-2 px-3 text-right">Due Amount</th>
-                            <th class="py-2 px-3 text-right">Action</th>
+                            <th class="py-1.5 px-2 w-8 text-center">#</th>
+                            <th class="py-1.5 px-2">Customer</th>
+                            <th class="py-1.5 px-2">Loan / EMI #</th>
+                            <th class="py-1.5 px-2">Due Date</th>
+                            <th class="py-1.5 px-2">Aging</th>
+                            <th class="py-1.5 px-2 text-right">Due Amount</th>
+                            <th class="py-1.5 px-2 text-right">Action</th>
                         </tr>
                     </thead>
                     <tbody id="ov-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
@@ -757,7 +760,7 @@ export function renderOverdueView(container, ctx) {
         }
         tbody.innerHTML = list.map((r, idx) => {
             const custObj = customerMap.get(r.customerId);
-            const avatarHtml = renderCustomerAvatar(custObj, r.customerName);
+            const avatarHtml = renderCustomerAvatar(custObj, r.customerName, '', 'size-7');
             const [ry, rm, rd] = String(r.dueDate || today).split('-').map(Number);
             const dueLocalMs = new Date(ry, rm - 1, rd).getTime();
             const diffDays = Math.round((todayLocalMs - dueLocalMs) / 86400000);
@@ -770,9 +773,9 @@ export function renderOverdueView(container, ctx) {
                         : `<span class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-500 text-[10px] font-black">In ${Math.abs(diffDays)}d</span>`;
             return `
                 <tr class="hover:bg-blue-500/5">
-                    <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
-                    <td class="py-2.5 px-3">
-                        <div class="flex items-center gap-2.5">
+                    <td class="py-1.5 px-2 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
+                    <td class="py-1.5 px-2 leading-tight">
+                        <div class="flex items-center gap-2">
                             ${avatarHtml}
                             <div class="min-w-0">
                                 <div class="font-black truncate">${esc(r.customerName)}</div>
@@ -780,11 +783,11 @@ export function renderOverdueView(container, ctx) {
                             </div>
                         </div>
                     </td>
-                    <td class="py-2.5 px-3 font-mono font-bold">${esc(r.accountCode)} · #${r.installmentNo}</td>
-                    <td class="py-2.5 px-3 font-mono">${esc(r.dueDate)}</td>
-                    <td class="py-2.5 px-3">${aging}</td>
-                    <td class="py-2.5 px-3 text-right font-mono font-black">${formatINR(r.remainingAmount)}</td>
-                    <td class="py-2.5 px-3 text-right"><button onclick="window.emiQuickCollect('${esc(r.accountId)}')" class="px-3 py-1 rounded-lg bg-blue-600 text-white font-bold text-[11px] cursor-pointer">Collect</button></td>
+                    <td class="py-1.5 px-2 font-mono font-bold">${esc(r.accountCode)} · #${r.installmentNo}</td>
+                    <td class="py-1.5 px-2 font-mono">${esc(r.dueDate)}</td>
+                    <td class="py-1.5 px-2">${aging}</td>
+                    <td class="py-1.5 px-2 text-right font-mono font-black">${formatINR(r.remainingAmount)}</td>
+                    <td class="py-1.5 px-2 text-right"><button onclick="window.emiQuickCollect('${esc(r.accountId)}')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold text-[10px] cursor-pointer">Collect</button></td>
                 </tr>
             `;
         }).join('');
@@ -794,8 +797,8 @@ export function renderOverdueView(container, ctx) {
     container.querySelectorAll('.ov-btn').forEach(b => {
         b.onclick = () => {
             filterMode = b.dataset.ovFilter;
-            container.querySelectorAll('.ov-btn').forEach(x => x.className = 'ov-btn px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer');
-            b.className = 'ov-btn px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer';
+            container.querySelectorAll('.ov-btn').forEach(x => x.className = `${ovTabBaseCls} bg-slate-100 dark:bg-slate-800`);
+            b.className = `${ovTabBaseCls} bg-blue-600 text-white`;
             draw();
         };
     });

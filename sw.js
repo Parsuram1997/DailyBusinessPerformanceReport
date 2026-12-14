@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v276'; // Compact structured EMI Reports toolbar and single-line table
+const CACHE_NAME = 'biz-report-v277'; // Structured single-row filter pills & single-line Pending/Overdue table
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
