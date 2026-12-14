@@ -41,7 +41,7 @@ import {
     AGREEMENT_STATUSES,
     buildAgreementSnapshot,
     generateBothAgreementCopies
-} from './emi-agreement.js?v=302';
+} from './emi-agreement.js?v=310';
 
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',
@@ -100,6 +100,8 @@ export const DEFAULT_EMI_SETTINGS = {
     financeSealData: '',
     financeSignatureData: '',
     financeSignatureDataPartner2: '',
+    financePhotoDataPartner1: '',
+    financePhotoDataPartner2: '',
     partner1Name: 'Parsuram Naik',
     partner2Name: 'Ramesh Kumar Dalai',
     aisensyEnabled: false,
@@ -2802,6 +2804,9 @@ export async function regenerateAgreementCopy(agreementId, options = {}) {
     const resolvedRegenSig = isPartner2
         ? String(latestSettings?.financeSignatureDataPartner2 || prevFinancier.signatureDataPartner2 || '').trim()
         : String(latestSettings?.financeSignatureData || prevFinancier.signatureData || '').trim();
+    const resolvedRegenPhoto = isPartner2
+        ? String(latestSettings?.financePhotoDataPartner2 || prevFinancier.authPhotoDataPartner2 || '').trim()
+        : String(latestSettings?.financePhotoDataPartner1 || prevFinancier.authPhotoData || '').trim();
     const versionedSnapshot = {
         ...agr.snapshot,
         version: nextVersion,
@@ -2821,7 +2826,9 @@ export async function regenerateAgreementCopy(agreementId, options = {}) {
             logoData: String(latestSettings?.financeLogoData || prevFinancier.logoData || '').trim(),
             sealData: String(latestSettings?.financeSealData || prevFinancier.sealData || '').trim(),
             signatureData: resolvedRegenSig,
-            signatureDataPartner2: String(latestSettings?.financeSignatureDataPartner2 || prevFinancier.signatureDataPartner2 || '').trim()
+            signatureDataPartner2: String(latestSettings?.financeSignatureDataPartner2 || prevFinancier.signatureDataPartner2 || '').trim(),
+            authPhotoData: resolvedRegenPhoto,
+            authPhotoDataPartner2: String(latestSettings?.financePhotoDataPartner2 || prevFinancier.authPhotoDataPartner2 || '').trim()
         }
     };
 
@@ -2840,6 +2847,9 @@ export async function regenerateAgreementCopy(agreementId, options = {}) {
             versionedSnapshot.financier.signatureData = isP2Now
                 ? String(latestSettings?.financeSignatureDataPartner2 || versionedSnapshot.financier.signatureDataPartner2 || '').trim()
                 : String(latestSettings?.financeSignatureData || versionedSnapshot.financier.signatureData || '').trim();
+            versionedSnapshot.financier.authPhotoData = isP2Now
+                ? String(latestSettings?.financePhotoDataPartner2 || versionedSnapshot.financier.authPhotoDataPartner2 || '').trim()
+                : String(latestSettings?.financePhotoDataPartner1 || versionedSnapshot.financier.authPhotoData || '').trim();
         }
     }
     if (latestCustSnap && latestCustSnap.exists()) {

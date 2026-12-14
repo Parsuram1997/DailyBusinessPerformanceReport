@@ -27,7 +27,7 @@ import {
     triggerAisensyEmiPaidCampaign,
     triggerAisensyLoanApprovedCampaign,
     triggerAisensyLoanDisbursedCampaign
-} from './emi-db.js?v=302';
+} from './emi-db.js?v=310';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
@@ -35,7 +35,7 @@ import {
     setAgreementBrandCache,
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=302';
+} from './emi-agreement.js?v=310';
 
 function esc(str) {
     return String(str ?? '')
@@ -1222,7 +1222,9 @@ export function renderSettingsView(container, ctx) {
         financeLogoData: String(settings.financeLogoData || ''),
         financeSealData: String(settings.financeSealData || ''),
         financeSignatureData: String(settings.financeSignatureData || ''),
-        financeSignatureDataPartner2: String(settings.financeSignatureDataPartner2 || '')
+        financeSignatureDataPartner2: String(settings.financeSignatureDataPartner2 || ''),
+        financePhotoDataPartner1: String(settings.financePhotoDataPartner1 || ''),
+        financePhotoDataPartner2: String(settings.financePhotoDataPartner2 || '')
     };
     const renderBrandCard = (key, title, hint, fileId, prevId, clearBtnId) => {
         const currentVal = brandState[key];
@@ -1285,14 +1287,14 @@ export function renderSettingsView(container, ctx) {
                     <label class="flex items-center gap-2 font-bold"><input id="set-staff-col" type="checkbox" ${settings.allowStaffCollection !== false ? 'checked' : ''} class="rounded text-blue-600"> Allow Staff users to record EMI collections</label>
                 </div>
 
-                <!-- Finance Branding: Custom Logo, Official Seal & Partner Signatures -->
+                <!-- Finance Branding: Custom Logo, Official Seal & Partner Signatures + Photos -->
                 <div class="p-3.5 rounded-xl bg-blue-500/5 border border-blue-500/20 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-1">
                         <span class="text-[11px] font-black uppercase tracking-wider text-blue-500 flex items-center gap-1.5">
                             <span class="material-symbols-outlined text-base">verified</span>
-                            Finance PDF Branding (Logo, Seal & Partner Signatures)
+                            Finance PDF Branding (Logo, Seal, Signatures &amp; Photos)
                         </span>
-                        <span class="text-[10px] text-slate-400 font-semibold">Signature matches selected Authorized Signatory on Agreements & Receipts</span>
+                        <span class="text-[10px] text-slate-400 font-semibold">Signature &amp; photo match selected Authorized Signatory on Agreement &amp; Receipts</span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
@@ -1304,11 +1306,13 @@ export function renderSettingsView(container, ctx) {
                             <input id="set-partner2-name" type="text" value="${esc(settings.partner2Name || 'Ramesh Kumar Dalai')}" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-semibold">
                         </div>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         ${renderBrandCard('financeLogoData', 'Finance Logo', 'Replaces DN', 'set-brand-logo-inp', 'set-brand-logo-prev', 'set-brand-logo-clr')}
                         ${renderBrandCard('financeSealData', 'Official Seal', 'Stamp PNG', 'set-brand-seal-inp', 'set-brand-seal-prev', 'set-brand-seal-clr')}
                         ${renderBrandCard('financeSignatureData', 'Partner 1 Sign', esc(settings.partner1Name || 'Parsuram Naik'), 'set-brand-sig-inp', 'set-brand-sig-prev', 'set-brand-sig-clr')}
+                        ${renderBrandCard('financePhotoDataPartner1', 'Partner 1 Photo', esc(settings.partner1Name || 'Parsuram Naik'), 'set-brand-photo1-inp', 'set-brand-photo1-prev', 'set-brand-photo1-clr')}
                         ${renderBrandCard('financeSignatureDataPartner2', 'Partner 2 Sign', esc(settings.partner2Name || 'Ramesh Kumar Dalai'), 'set-brand-sig2-inp', 'set-brand-sig2-prev', 'set-brand-sig2-clr')}
+                        ${renderBrandCard('financePhotoDataPartner2', 'Partner 2 Photo', esc(settings.partner2Name || 'Ramesh Kumar Dalai'), 'set-brand-photo2-inp', 'set-brand-photo2-prev', 'set-brand-photo2-clr')}
                     </div>
                 </div>
 
@@ -1473,7 +1477,9 @@ export function renderSettingsView(container, ctx) {
     wireBrandPicker('financeLogoData', 'Finance Logo', 'set-brand-logo-inp', 'set-brand-logo-prev', 'set-brand-logo-clr');
     wireBrandPicker('financeSealData', 'Business Seal / Stamp', 'set-brand-seal-inp', 'set-brand-seal-prev', 'set-brand-seal-clr');
     wireBrandPicker('financeSignatureData', 'Partner 1 Signature', 'set-brand-sig-inp', 'set-brand-sig-prev', 'set-brand-sig-clr');
+    wireBrandPicker('financePhotoDataPartner1', 'Partner 1 Photo', 'set-brand-photo1-inp', 'set-brand-photo1-prev', 'set-brand-photo1-clr');
     wireBrandPicker('financeSignatureDataPartner2', 'Partner 2 Signature', 'set-brand-sig2-inp', 'set-brand-sig2-prev', 'set-brand-sig2-clr');
+    wireBrandPicker('financePhotoDataPartner2', 'Partner 2 Photo', 'set-brand-photo2-inp', 'set-brand-photo2-prev', 'set-brand-photo2-clr');
 
     document.getElementById('emi-settings-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1519,7 +1525,9 @@ export function renderSettingsView(container, ctx) {
                 financeLogoData: brandState.financeLogoData,
                 financeSealData: brandState.financeSealData,
                 financeSignatureData: brandState.financeSignatureData,
-                financeSignatureDataPartner2: brandState.financeSignatureDataPartner2
+                financeSignatureDataPartner2: brandState.financeSignatureDataPartner2,
+                financePhotoDataPartner1: brandState.financePhotoDataPartner1,
+                financePhotoDataPartner2: brandState.financePhotoDataPartner2
             });
             setAgreementBrandCache(savedSettings);
             await reloadAll();

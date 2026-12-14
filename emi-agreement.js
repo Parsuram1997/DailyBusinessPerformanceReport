@@ -24,6 +24,8 @@ let _brandCache = {
     financeSealData: '',
     financeSignatureData: '',
     financeSignatureDataPartner2: '',
+    financePhotoDataPartner1: '',
+    financePhotoDataPartner2: '',
     partner1Name: 'Parsuram Naik',
     partner2Name: 'Ramesh Kumar Dalai',
     businessPhone2: '7008422103',
@@ -38,6 +40,8 @@ export function setAgreementBrandCache(settings = null) {
         financeSealData: String(settings.financeSealData || '').trim(),
         financeSignatureData: String(settings.financeSignatureData || '').trim(),
         financeSignatureDataPartner2: String(settings.financeSignatureDataPartner2 || '').trim(),
+        financePhotoDataPartner1: String(settings.financePhotoDataPartner1 || '').trim(),
+        financePhotoDataPartner2: String(settings.financePhotoDataPartner2 || '').trim(),
         partner1Name: String(settings.partner1Name || 'Parsuram Naik').trim(),
         partner2Name: String(settings.partner2Name || 'Ramesh Kumar Dalai').trim(),
         businessPhone2: String(settings.businessPhone2 ?? '7008422103').trim(),
@@ -188,6 +192,9 @@ export function buildAgreementSnapshot({
     const resolvedSigData = usePartner2Sig
         ? String(settings?.financeSignatureDataPartner2 || _brandCache.financeSignatureDataPartner2 || '').trim()
         : String(settings?.financeSignatureData || _brandCache.financeSignatureData || '').trim();
+    const resolvedAuthPhotoData = usePartner2Sig
+        ? String(settings?.financePhotoDataPartner2 || _brandCache.financePhotoDataPartner2 || '').trim()
+        : String(settings?.financePhotoDataPartner1 || _brandCache.financePhotoDataPartner1 || '').trim();
 
     return {
         agreementNumber: String(agreementNumber),
@@ -208,7 +215,9 @@ export function buildAgreementSnapshot({
             logoData: String(settings?.financeLogoData || _brandCache.financeLogoData || '').trim(),
             sealData: String(settings?.financeSealData || _brandCache.financeSealData || '').trim(),
             signatureData: resolvedSigData,
-            signatureDataPartner2: String(settings?.financeSignatureDataPartner2 || _brandCache.financeSignatureDataPartner2 || '').trim()
+            signatureDataPartner2: String(settings?.financeSignatureDataPartner2 || _brandCache.financeSignatureDataPartner2 || '').trim(),
+            authPhotoData: resolvedAuthPhotoData,
+            authPhotoDataPartner2: String(settings?.financePhotoDataPartner2 || _brandCache.financePhotoDataPartner2 || '').trim()
         },
         finance: {
             accountDocId: account.id,
@@ -844,18 +853,32 @@ async function resolvePreparedBrandBundle(snapOrReceipt = null, options = {}) {
             _brandCache.financeSignatureData ||
             ''
         ).trim();
+    const rawAuthPhoto = wantsPartner2
+        ? String(
+            options.financePhotoDataPartner2 ||
+            _brandCache.financePhotoDataPartner2 ||
+            snapOrReceipt?.financier?.authPhotoDataPartner2 ||
+            ''
+        ).trim()
+        : String(
+            options.financePhotoDataPartner1 ||
+            _brandCache.financePhotoDataPartner1 ||
+            snapOrReceipt?.financier?.authPhotoData ||
+            ''
+        ).trim();
 
     const fallbackLogoUri = (!rawLogo && options.logoDataUri === undefined)
         ? await getCompanyLogoDataUri()
         : (options.logoDataUri || '');
     const effectiveLogoUri = rawLogo || fallbackLogoUri || '';
 
-    const [logo, seal, signature] = await Promise.all([
+    const [logo, seal, signature, authPhoto] = await Promise.all([
         prepareKycMediaForPdf(effectiveLogoUri, 360, 0.88, true, false),
         prepareKycMediaForPdf(rawSeal, 420, 0.88, true, true),
-        prepareKycMediaForPdf(rawSig, 420, 0.88, true, true)
+        prepareKycMediaForPdf(rawSig, 420, 0.88, true, true),
+        prepareKycMediaForPdf(rawAuthPhoto, 360, 0.86, false, false)
     ]);
-    return { logo, seal, signature };
+    return { logo, seal, signature, authPhoto };
 }
 
 async function resolvePreparedKycBundle(kycDocs = null) {
@@ -1469,6 +1492,21 @@ export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY'
             drawAspectImageInside(doc, brand.signature, margin + 4, sigY + 18.2, finLeftW - 32, 12.6);
         } catch {
             // Skip signature image if invalid
+        }
+    }
+    if (brand?.authPhoto?.kind === 'IMAGE') {
+        try {
+            const apW = 18.5;
+            const apH = 22.5;
+            const apX = margin + finLeftW - apW - 2.5;
+            const apY = sigY + 7.4;
+            doc.setDrawColor(148, 163, 184);
+            doc.setFillColor(255, 255, 255);
+            doc.setLineWidth(0.28);
+            doc.rect(apX, apY, apW, apH, 'FD');
+            drawAspectImageInside(doc, brand.authPhoto, apX + 0.6, apY + 0.6, apW - 1.2, apH - 1.2);
+        } catch {
+            // Skip authorized person photo if invalid
         }
     }
     // Official Stamp / Seal box (+ Financier signature stamped over seal when both uploaded)

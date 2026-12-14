@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v309'; // Add Swal CDN + fallback toast & Save Partner WA button state feedback
+const CACHE_NAME = 'biz-report-v310'; // Partner 1 & 2 Authorized Person photo upload & Execution Page rendering
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
