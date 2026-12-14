@@ -2201,9 +2201,6 @@ async function initAddEntry() {
             return;
         }
         applyDailyRecordLockState();
-        } finally {
-            _suppressVerifyReset = false;
-        }
     }, 15000);
 
     const lockAutoSyncedFields = (isExisting = false) => {
