@@ -10,15 +10,15 @@ import {
     listLedgerEntries,
     listAgreements,
     listAuditLogs
-} from './emi-db.js?v=310';
+} from './emi-db.js?v=311';
 import { getCurrentUserContext } from './emi-security.js';
-import { setAgreementBrandCache } from './emi-agreement.js?v=310';
+import { setAgreementBrandCache } from './emi-agreement.js?v=311';
 import {
     renderDashboardView,
     renderAddCustomerView,
     renderAllCustomersView,
     renderScheduleView
-} from './emi-views-core.js?v=310';
+} from './emi-views-core.js?v=311';
 
 export const EMI_TABS = [
     { id: 'dashboard', label: 'EMI Dashboard', icon: 'dashboard' },
@@ -134,7 +134,7 @@ async function renderActiveView() {
             case 'customers': return await renderAllCustomersView(container, ctx);
             case 'schedule': return await renderScheduleView(container, ctx);
             default: {
-                const ops = await import('./emi-views-ops.js?v=310');
+                const ops = await import('./emi-views-ops.js?v=311');
                 if (ctx.activeView === 'agreements') return await ops.renderAgreementsView(container, ctx);
                 if (ctx.activeView === 'collection') return await ops.renderCollectionView(container, ctx);
                 if (ctx.activeView === 'overdue') return await ops.renderOverdueView(container, ctx);

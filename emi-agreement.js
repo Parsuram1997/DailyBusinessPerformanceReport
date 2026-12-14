@@ -312,7 +312,7 @@ export function buildAgreementSnapshot({
 }
 
 /**
- * 16 Comprehensive Terms & Conditions Clauses grounded strictly in saved settings and Indian law.
+ * 20 Comprehensive Terms & Conditions Clauses grounded strictly in saved settings and Indian law.
  */
 export function buildAgreementTermsClauses(snap) {
     const { financier, finance, customer, product, policy } = snap;
@@ -355,7 +355,11 @@ export function buildAgreementTermsClauses(snap) {
         ['13. Customer Consent & KYC Declaration', `The Borrower confirms that identity details (Customer ID: ${customer.customerCode}, KYC Ref: ${customer.kycRefId || 'On File'}, PAN: ${customer.maskedPan}, Aadhaar: ${customer.maskedAadhaar}), address, and photograph provided are genuine, true, and belong lawfully to the Borrower.`],
         ['14. Data Privacy & Document Security', `All sensitive KYC numbers and uploaded proofs are encrypted using AES-GCM vault protection and stored confidentially under applicable Indian data protection standards strictly for loan servicing, statutory compliance, and verification.`],
         ['15. Dispute Resolution & Jurisdiction', `Both parties shall first attempt amicable resolution of any dispute within 15 days of written notice. Failing resolution, disputes shall be governed by the laws of India (including the Arbitration and Conciliation Act, 1996, where applicable), subject to exclusive jurisdiction of competent courts at ${cityJurisdiction}.`],
-        ['16. Borrower Understanding & Declaration', `The Borrower declares that all financial figures, fees, EMI schedule rows, and Clauses 1 to 16 have been explained in a language understood by the Borrower prior to execution, and the Borrower executes this Agreement voluntarily after receiving a copy.`]
+        ['16. Restriction on Sale, Pledge & Transfer', `Until full repayment of Total Payable Amount and formal account closure under Account ${finance.accountCode}, the Borrower shall not sell, pledge, hypothecate, gift, rent, or transfer possession/ownership of the financed product (${product.brand} ${product.model}) to any third party without prior written consent of the Financier.`],
+        ['17. Risk of Loss, Theft & Physical Damage', `From delivery onwards, all risk of theft, loss, accidental breakage, or liquid/physical damage to the financed device rests solely with the Borrower. Any theft or damage does not pause, reduce, or extinguish the Borrower's obligation to repay remaining scheduled EMIs on time.`],
+        ['18. Change of Address & Contact Intimation', `The Borrower undertakes to notify the Financier in writing or via registered phone/WhatsApp within 7 calendar days of any change in residential address, mobile number, employment/business location, or bank account linked to EMI repayment.`],
+        ['19. Severability & Electronic Evidence Validity', `If any provision of this Agreement is found invalid under law, all remaining clauses shall remain binding and enforceable. Digital receipts, AES-GCM encrypted KYC records, audit logs, and system-generated Agreements constitute valid electronic records under the Information Technology Act, 2000.`],
+        ['20. Borrower Understanding & Declaration', `The Borrower declares that all financial figures, fees, EMI schedule rows, and Clauses 1 to 20 have been explained in a language understood by the Borrower prior to execution, and the Borrower executes this Agreement voluntarily after receiving a copy.`]
     ];
 }
 
@@ -1406,7 +1410,7 @@ export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY'
         }
     });
 
-    // ---------- 5. PROFESSIONAL TERMS & CONDITIONS (CLAUSES 1 TO 16) ----------
+    // ---------- 5. PROFESSIONAL TERMS & CONDITIONS (CLAUSES 1 TO 20) ----------
     const clauses = buildAgreementTermsClauses(snap);
     doc.autoTable({
         ...tableCommonOpts,
@@ -1414,7 +1418,7 @@ export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY'
         showHead: 'everyPage',
         rowPageBreak: 'avoid',
         styles: { ...tableCommonOpts.styles, fontSize: 8.5, cellPadding: 2.0 },
-        head: [['5. Agreement terms & conditions (Clauses 1 to 16)', '']],
+        head: [['5. Agreement terms & conditions (Clauses 1 to 20)', '']],
         body: clauses.map(([title, body]) => [title, body]),
         columnStyles: {
             0: { cellWidth: 54, fontStyle: 'bold', fillColor: [248, 250, 252] },
@@ -1496,15 +1500,15 @@ export async function generateAgreementPdfCopy(rawSnap, copyType = 'OFFICE COPY'
     }
     if (brand?.authPhoto?.kind === 'IMAGE') {
         try {
-            const apW = 18.5;
-            const apH = 22.5;
-            const apX = margin + finLeftW - apW - 2.5;
-            const apY = sigY + 7.4;
+            const apW = 15.5;
+            const apH = 18.5;
+            const apX = margin + finLeftW - apW - 4.5;
+            const apY = sigY + 7.2;
             doc.setDrawColor(148, 163, 184);
             doc.setFillColor(255, 255, 255);
-            doc.setLineWidth(0.28);
+            doc.setLineWidth(0.26);
             doc.rect(apX, apY, apW, apH, 'FD');
-            drawAspectImageInside(doc, brand.authPhoto, apX + 0.6, apY + 0.6, apW - 1.2, apH - 1.2);
+            drawAspectImageInside(doc, brand.authPhoto, apX + 0.5, apY + 0.5, apW - 1.0, apH - 1.0);
         } catch {
             // Skip authorized person photo if invalid
         }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v310'; // Partner 1 & 2 Authorized Person photo upload & Execution Page rendering
+const CACHE_NAME = 'biz-report-v311'; // Fix Authorized Person Date clearance & expand agreement to 20 clauses
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
