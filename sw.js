@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v303'; // Compact responsive Early Settlement Quote modal
+const CACHE_NAME = 'biz-report-v304'; // Structured searchable Account Picker dropdown in EMI Schedule view
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

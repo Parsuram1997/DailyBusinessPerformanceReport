@@ -3159,14 +3159,81 @@ export function renderScheduleView(container, ctx) {
     const acc = state.accounts.find(a => a.id === selId);
     const rows = state.installments.filter(i => i.accountId === selId).sort((a, b) => (a.installmentNo || 0) - (b.installmentNo || 0));
     const linkedAgr = (state.agreements || []).find(a => a.accountId === acc.id && a.status !== 'CANCELLED');
+    const custPhotoMap = new Map((state.customers || []).map(x => [x.id, x]));
+    const cleanPrdName = (raw) => String(raw || '').trim().replace(/^(\S+)\s+\1\b/i, '$1');
+    const getAccCustPhoto = (a) => custPhotoMap.get(a.customerId)?.photoData || '';
+    const renderSchAvatar = (a, sz = 'size-7') => {
+        const pic = getAccCustPhoto(a);
+        const init = (a.customerName || 'C').trim()[0]?.toUpperCase() || 'C';
+        return pic
+            ? `<img src="${esc(pic)}" class="${sz} rounded-lg object-cover border border-blue-500/30 shrink-0">`
+            : `<div class="${sz} rounded-lg bg-blue-500/15 text-blue-500 border border-blue-500/25 flex items-center justify-center font-black text-[11px] shrink-0">${esc(init)}</div>`;
+    };
+    const statusBadgeMeta = (st) => st === 'ACTIVE'
+        ? { cls: 'bg-blue-500/15 text-blue-500 border-blue-500/25', lbl: 'ACTIVE' }
+        : (st === 'APPROVED'
+            ? { cls: 'bg-amber-500/15 text-amber-500 border-amber-500/25', lbl: 'PENDING SIGN' }
+            : { cls: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/25', lbl: st || 'CLOSED' });
+    const renderPickerOptionsHtml = (filterText = '') => {
+        const q = String(filterText || '').trim().toLowerCase();
+        const filtered = q
+            ? state.accounts.filter(a => `${a.accountId} ${a.customerName} ${a.customerMobile || ''} ${cleanPrdName(a.productName)}`.toLowerCase().includes(q))
+            : state.accounts;
+        if (filtered.length === 0) {
+            return `<div class="py-5 text-center text-[11px] font-bold text-slate-400">No matching loan account found.</div>`;
+        }
+        return filtered.map(a => {
+            const isSel = a.id === selId;
+            const st = statusBadgeMeta(a.status);
+            const prdTxt = cleanPrdName(a.productName);
+            const bal = Number(a.outstandingTotal || 0);
+            return `
+                <button type="button" data-sch-pick="${esc(a.id)}" class="w-full text-left px-2.5 py-2 rounded-xl flex items-center gap-2.5 transition-all cursor-pointer ${isSel ? 'bg-blue-600/12 border border-blue-500/40' : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 border border-transparent'}">
+                    ${renderSchAvatar(a, 'size-8')}
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 text-[9.5px] font-mono font-black shrink-0">${esc(a.accountId)}</span>
+                            <span class="text-xs font-black text-slate-900 dark:text-white truncate">${esc(a.customerName)}</span>
+                            <span class="ml-auto px-1.5 py-0.5 rounded-full border text-[8.5px] font-black shrink-0 ${st.cls}">${esc(st.lbl)}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 mt-0.5 text-[10px]">
+                            <span class="text-slate-500 dark:text-slate-400 font-semibold truncate">${esc(prdTxt)}${a.customerMobile ? ` · ${esc(a.customerMobile)}` : ''}</span>
+                            <span class="font-mono font-black shrink-0 ${bal > 0.01 ? 'text-rose-500' : 'text-emerald-500'}">${bal > 0.01 ? `Bal: ${formatINR(bal)}` : 'Settled ✓'}</span>
+                        </div>
+                    </div>
+                </button>
+            `;
+        }).join('');
+    };
 
     container.innerHTML = `
         <div class="p-3 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/15 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-2 sm:gap-3 w-full lg:w-auto min-w-0">
-                    <select id="sch-account-select" class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-bold w-full sm:w-auto sm:min-w-[260px] max-w-full min-w-0 truncate">
-                        ${state.accounts.map(a => `<option value="${esc(a.id)}" ${a.id === selId ? 'selected' : ''}>${esc(a.accountId)} · ${esc(a.customerName)} (${esc(a.productName)}) [${esc(a.status)}]</option>`).join('')}
-                    </select>
+                <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full lg:w-auto min-w-0">
+                    <!-- Structured Searchable Account Dropdown -->
+                    <div id="sch-acc-picker" class="relative w-full sm:w-auto sm:min-w-[300px] sm:max-w-[430px] min-w-0">
+                        <input type="hidden" id="sch-account-select" value="${esc(selId)}">
+                        <button type="button" id="sch-acc-picker-btn" aria-expanded="false" class="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-800/90 hover:border-blue-500/40 px-2.5 py-1.5 flex items-center gap-2 text-left transition-all cursor-pointer">
+                            ${renderSchAvatar(acc, 'size-7')}
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 text-[9.5px] font-mono font-black shrink-0">${esc(acc.accountId)}</span>
+                                    <span class="text-xs font-black text-slate-900 dark:text-white truncate">${esc(acc.customerName)}</span>
+                                </div>
+                                <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate leading-tight">${esc(cleanPrdName(acc.productName) || 'Finance Account')}</div>
+                            </div>
+                            <span id="sch-acc-picker-arrow" class="material-symbols-outlined text-slate-400 text-lg shrink-0 transition-transform">expand_more</span>
+                        </button>
+                        <div id="sch-acc-picker-menu" class="hidden absolute left-0 top-full mt-1.5 w-full sm:w-[410px] rounded-2xl bg-white dark:bg-slate-900 border border-blue-500/30 shadow-2xl z-50 overflow-hidden">
+                            <div class="p-2 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/60">
+                                <div class="relative flex items-center">
+                                    <span class="material-symbols-outlined text-slate-400 text-sm absolute left-2.5 pointer-events-none">search</span>
+                                    <input id="sch-acc-picker-search" type="search" data-no-autocap="true" placeholder="Search loan #, name, mobile, product..." class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 pl-8 pr-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500">
+                                </div>
+                            </div>
+                            <div id="sch-acc-picker-list" class="p-1.5 max-h-72 overflow-y-auto space-y-1">${renderPickerOptionsHtml()}</div>
+                        </div>
+                    </div>
                     <span class="px-2.5 py-1 rounded-lg text-[10px] font-black ${acc.status === 'ACTIVE' ? 'bg-blue-500/15 text-blue-500' : (acc.status === 'APPROVED' ? 'bg-amber-500/15 text-amber-500' : 'bg-emerald-500/15 text-emerald-500')}">${acc.status === 'APPROVED' ? 'APPROVED · PENDING SIGN' : esc(acc.status)}</span>
                     ${linkedAgr
                         ? `<button type="button" onclick="window.emiOpenAgreement('${esc(linkedAgr.id)}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/25 text-indigo-400 text-[10px] font-black cursor-pointer hover:bg-indigo-600 hover:text-white">Agreement: ${esc(linkedAgr.agreementNumber)} (${esc(linkedAgr.status)})</button>`
@@ -3305,10 +3372,64 @@ export function renderScheduleView(container, ctx) {
         </div>
     `;
 
-    document.getElementById('sch-account-select')?.addEventListener('change', (e) => {
-        ctx.selectedAccountId = e.target.value;
-        renderScheduleView(container, ctx);
+    // Structured Searchable Account Picker Events
+    const pickerWrap = document.getElementById('sch-acc-picker');
+    const pickerBtn = document.getElementById('sch-acc-picker-btn');
+    const pickerMenu = document.getElementById('sch-acc-picker-menu');
+    const pickerArrow = document.getElementById('sch-acc-picker-arrow');
+    const pickerSearch = document.getElementById('sch-acc-picker-search');
+    const pickerList = document.getElementById('sch-acc-picker-list');
+    const closePicker = () => {
+        if (!pickerMenu) return;
+        pickerMenu.classList.add('hidden');
+        pickerBtn?.setAttribute('aria-expanded', 'false');
+        pickerArrow?.classList.remove('rotate-180');
+        document.removeEventListener('click', onDocClick);
+        document.removeEventListener('keydown', onDocEsc);
+    };
+    const bindPickerRowClicks = () => {
+        pickerList?.querySelectorAll('[data-sch-pick]').forEach(rowBtn => {
+            rowBtn.onclick = () => {
+                const pickedId = rowBtn.dataset.schPick;
+                closePicker();
+                if (pickedId && pickedId !== ctx.selectedAccountId) {
+                    ctx.selectedAccountId = pickedId;
+                    renderScheduleView(container, ctx);
+                }
+            };
+        });
+    };
+    const onDocClick = (ev) => {
+        if (!pickerWrap || !pickerWrap.contains(ev.target)) closePicker();
+    };
+    const onDocEsc = (ev) => {
+        if (ev.key === 'Escape') {
+            ev.stopPropagation();
+            closePicker();
+        }
+    };
+    pickerBtn?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const isClosed = pickerMenu?.classList.contains('hidden');
+        if (isClosed) {
+            pickerMenu.classList.remove('hidden');
+            pickerBtn.setAttribute('aria-expanded', 'true');
+            pickerArrow?.classList.add('rotate-180');
+            if (pickerSearch) pickerSearch.value = '';
+            if (pickerList) pickerList.innerHTML = renderPickerOptionsHtml('');
+            bindPickerRowClicks();
+            document.addEventListener('click', onDocClick);
+            document.addEventListener('keydown', onDocEsc);
+            setTimeout(() => pickerSearch?.focus(), 20);
+        } else {
+            closePicker();
+        }
     });
+    pickerSearch?.addEventListener('input', () => {
+        if (pickerList) pickerList.innerHTML = renderPickerOptionsHtml(pickerSearch.value);
+        bindPickerRowClicks();
+    });
+    bindPickerRowClicks();
 
     document.getElementById('sch-toggle-lock-btn')?.addEventListener('click', async () => {
         const nextSt = acc.locker?.status === 'LOCKED' ? 'UNLOCKED' : 'LOCKED';
