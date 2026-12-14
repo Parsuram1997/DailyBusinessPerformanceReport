@@ -534,6 +534,12 @@ function initGlobalSettings() {
             checkAndSet('daily_record_unlock_mode', data.daily_record_unlock_mode !== undefined ? String(data.daily_record_unlock_mode) : 'LOCKED');
             checkAndSet('daily_record_unlocked_date', data.daily_record_unlocked_date !== undefined ? String(data.daily_record_unlocked_date) : '');
             checkAndSet('daily_record_unlocked_by', data.daily_record_unlocked_by !== undefined ? String(data.daily_record_unlocked_by) : '');
+            checkAndSet('partner_wa_enabled', data.partner_wa_enabled !== undefined ? String(data.partner_wa_enabled) : 'true');
+            checkAndSet('partner_wa_campaign', data.partner_wa_campaign !== undefined ? String(data.partner_wa_campaign) : '');
+            checkAndSet('partner_wa_api_key', data.partner_wa_api_key !== undefined ? String(data.partner_wa_api_key) : '');
+            if (Array.isArray(data.partner_wa_partners)) {
+                checkAndSet('partner_wa_partners', JSON.stringify(data.partner_wa_partners));
+            }
             checkAndSet('biz_sidebar_mode', data.sidebar_mode);
             if (data.sidebar_mode && typeof window.applySidebarMode === 'function') {
                 window.applySidebarMode(data.sidebar_mode);
@@ -654,6 +660,168 @@ window.getDailyRecordLockState = function (dateVal) {
             ? `Today's record (${isoDate}) automatically locked after 10:00 PM and can no longer be edited. Unlock from Admin → App Settings.`
             : `The record for ${isoDate} is locked after the 10:00 PM cutoff and cannot be edited. Unlock from Admin → App Settings.`
     };
+};
+
+// Default Business Partners for Daily Entry WhatsApp Summary
+window.DEFAULT_DAILY_REPORT_PARTNERS = [
+    { name: 'Parsuram Naik', mobile: '8766910435' },
+    { name: 'Ramesh Kumar Dalai', mobile: '7008422103' }
+];
+
+window.getDailyReportPartners = function () {
+    try {
+        const raw = localStorage.getItem('partner_wa_partners');
+        if (raw) {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr) && arr.length > 0) {
+                return arr.map((p, idx) => ({
+                    name: String(p?.name || window.DEFAULT_DAILY_REPORT_PARTNERS[idx]?.name || `Partner ${idx + 1}`).trim(),
+                    mobile: String(p?.mobile || '').replace(/\D/g, '').slice(-10)
+                })).filter(p => p.mobile.length === 10);
+            }
+        }
+    } catch {}
+    return [...window.DEFAULT_DAILY_REPORT_PARTNERS];
+};
+
+/**
+ * Triggers AiSensy WhatsApp API Campaign for both Business Partners after Daily Record Save/Update.
+ * Template parameters:
+ *   {{1}} Partner Name
+ *   {{2}} Entry Date (DD-MM-YYYY)
+ *   {{3}} Today Income (formatted INR number without ₹)
+ *   {{4}} Today Expense (without ₹)
+ *   {{5}} Today Profit (without ₹)
+ *   {{6}} Total Number of Transactions
+ */
+window.sendDailyPartnerWhatsAppReport = async function (summary = {}, overrideConfig = null) {
+    try {
+        const isTest = Boolean(overrideConfig && overrideConfig.isTest);
+        const enabled = overrideConfig?.enabled !== undefined
+            ? Boolean(overrideConfig.enabled)
+            : (localStorage.getItem('partner_wa_enabled') !== 'false');
+
+        if (!isTest && !enabled) {
+            return { sentCount: 0, skipped: true, reason: 'Partner WhatsApp notification is disabled in App Settings.' };
+        }
+
+        const campaignName = String(
+            overrideConfig?.campaignName !== undefined
+                ? overrideConfig.campaignName
+                : (localStorage.getItem('partner_wa_campaign') || '')
+        ).trim();
+
+        let apiKey = String(
+            overrideConfig?.apiKey !== undefined
+                ? overrideConfig.apiKey
+                : (localStorage.getItem('partner_wa_api_key') || '')
+        ).trim();
+
+        // Fallback cleanly to AiSensy API Key already saved in Manage EMI -> Settings
+        if (!apiKey && db) {
+            try {
+                const emiSnap = await getDoc(doc(db, 'emi_finance_settings', 'config'));
+                if (emiSnap.exists()) {
+                    apiKey = String(emiSnap.data()?.aisensyApiKey || '').trim();
+                }
+            } catch {}
+        }
+
+        if (!campaignName || !apiKey) {
+            return {
+                sentCount: 0,
+                skipped: !isTest,
+                error: !campaignName
+                    ? 'Partner WhatsApp Campaign Name not set in App Settings.'
+                    : 'Missing AiSensy API Key (set in App Settings or EMI Settings).'
+            };
+        }
+
+        const partners = Array.isArray(overrideConfig?.partners) && overrideConfig.partners.length > 0
+            ? overrideConfig.partners
+            : window.getDailyReportPartners();
+
+        if (!partners || partners.length === 0) {
+            return { sentCount: 0, skipped: false, error: 'No valid 10-digit partner mobile numbers configured.' };
+        }
+
+        const rawDate = String(summary.date || '').trim();
+        let formattedDate = rawDate;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+            const [y, m, d] = rawDate.split('-');
+            formattedDate = `${d}-${m}-${y}`;
+        } else {
+            const now = new Date();
+            formattedDate = `${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}`;
+        }
+
+        const fmtAmt = (val) => {
+            const num = Math.round(Number(val) || 0);
+            return num < 0
+                ? `-${Math.abs(num).toLocaleString('en-IN')}`
+                : num.toLocaleString('en-IN');
+        };
+        const incStr = fmtAmt(summary.income);
+        const expStr = fmtAmt(summary.expense);
+        const profStr = fmtAmt(summary.profit);
+        const txnCountStr = String(Math.max(0, Math.round(Number(summary.totalTxns) || 0)));
+
+        let targetUrl = 'https://backend.aisensy.com/campaign/t1/api/v2';
+        if (typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+            try {
+                const h = await fetch('/api/emi/health', { method: 'GET' });
+                if (h.ok) targetUrl = '/api/aisensy/send-campaign';
+            } catch {}
+        }
+
+        const results = await Promise.all(partners.map(async (p) => {
+            const digits = String(p.mobile || '').replace(/\D/g, '');
+            const dest = digits.length === 10 ? `91${digits}` : (digits.length === 12 && digits.startsWith('91') ? digits : digits);
+            if (dest.length < 10) {
+                return { name: p.name, mobile: p.mobile, sent: false, error: 'Invalid mobile number' };
+            }
+            const cleanPartnerName = String(p.name || 'Partner').trim() || 'Partner';
+            const bodyPayload = {
+                apiKey,
+                campaignName,
+                destination: dest,
+                userName: cleanPartnerName,
+                source: 'BizPerform Daily Report',
+                templateParams: [cleanPartnerName, formattedDate, incStr, expStr, profStr, txnCountStr]
+            };
+            try {
+                const resp = await fetch(targetUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(bodyPayload)
+                });
+                let respJson = {};
+                try { respJson = await resp.json(); } catch {}
+                if (!resp.ok || respJson?.success === false || respJson?.success === 'false') {
+                    return {
+                        name: cleanPartnerName,
+                        mobile: dest,
+                        sent: false,
+                        error: respJson?.message || respJson?.error || `HTTP ${resp.status}`
+                    };
+                }
+                return { name: cleanPartnerName, mobile: dest, sent: true, templateParams: bodyPayload.templateParams };
+            } catch (err) {
+                return { name: cleanPartnerName, mobile: dest, sent: false, error: err?.message || 'Network error' };
+            }
+        }));
+
+        const sentCount = results.filter(r => r.sent).length;
+        return {
+            sentCount,
+            total: results.length,
+            results,
+            summary: { date: formattedDate, income: incStr, expense: expStr, profit: profStr, totalTxns: txnCountStr },
+            error: sentCount === 0 ? (results[0]?.error || 'Failed to deliver WhatsApp messages.') : ''
+        };
+    } catch (e) {
+        return { sentCount: 0, error: e?.message || 'Partner WhatsApp dispatch failed.' };
+    }
 };
 
 // Helper: get validation diff limit for a given type (cash/online/csp), defaulting to 2000
@@ -4302,6 +4470,64 @@ async function initAddEntry() {
             }
 
             await saveEntry(payload);
+
+            // Compute Daily Partner Summary (Income, Expense, Profit, Total Txns) and send WhatsApp alerts
+            let waPartnerBadgeHtml = '';
+            try {
+                const entryDateStr = String(payload.date || '');
+                const normTsSave = (dStr) => {
+                    if (!dStr) return 0;
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
+                        const [y, m, d] = dStr.split('-').map(Number);
+                        return new Date(y, m - 1, d).getTime();
+                    }
+                    const parsed = new Date(dStr);
+                    return isNaN(parsed) ? 0 : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()).getTime();
+                };
+                const targetTsSave = normTsSave(entryDateStr);
+                const allEntSave = await loadEntries();
+                allEntSave.sort((a, b) => normTsSave(a.date) - normTsSave(b.date));
+                let prevClosingBal = 0;
+                for (const ent of allEntSave) {
+                    if (normTsSave(ent.date) >= targetTsSave) break;
+                    const d = ent.details || {};
+                    const tcfPrev = (parseFloat(d.cash) || 0) + (parseFloat(d.online) || 0) + (parseFloat(d.roinet) || 0)
+                        + (parseFloat(d.jio) || 0) + (parseFloat(d.crgb_bc) || parseFloat(d.go2sms) || 0)
+                        + (parseFloat(d.credit) || 0) + (parseFloat(d.pending) || 0)
+                        + (parseFloat(d.damages) || 0) - (parseFloat(d.deposit) || 0);
+                    const wPrev = parseFloat(d.withdrawal) || parseFloat(ent.withdrawal) || 0;
+                    prevClosingBal = tcfPrev - wPrev;
+                }
+                const todayInc = Math.max(0, (Number(payload.totalCashFlow || 0) + Number(payload.expense || 0)) - (prevClosingBal + Number(payload.capital || 0)));
+                const todayExp = Number(payload.expense || 0);
+                const todayProf = todayInc - todayExp;
+
+                let totalTxnsCount = 0;
+                if (db && entryDateStr) {
+                    const dqSave = getPossibleDateFormats(entryDateStr);
+                    const tSnap = await getDocs(query(collection(db, 'daily_transactions'), where('date', 'in', dqSave)));
+                    totalTxnsCount = tSnap.size;
+                }
+
+                if (typeof window.sendDailyPartnerWhatsAppReport === 'function') {
+                    const waRes = await window.sendDailyPartnerWhatsAppReport({
+                        date: entryDateStr,
+                        income: todayInc,
+                        expense: todayExp,
+                        profit: todayProf,
+                        totalTxns: totalTxnsCount
+                    });
+                    if (waRes?.sentCount > 0) {
+                        const names = (waRes.results || []).filter(r => r.sent).map(r => r.name).join(' & ');
+                        waPartnerBadgeHtml = `<div class="mt-3 px-4 py-2 rounded-xl bg-white/15 border border-white/25 text-xs font-bold text-white">WhatsApp sent to ${names} (Income ₹${waRes.summary.income} · Profit ₹${waRes.summary.profit} · Txns ${waRes.summary.totalTxns})</div>`;
+                    } else if (waRes?.error && !waRes?.skipped) {
+                        waPartnerBadgeHtml = `<div class="mt-3 px-4 py-2 rounded-xl bg-rose-900/40 border border-rose-200/30 text-xs font-bold text-rose-100">Partner WhatsApp failed: ${waRes.error}</div>`;
+                    }
+                }
+            } catch (waErr) {
+                console.warn('[PartnerWA] Failed:', waErr);
+            }
+
             verifyStage = 'NONE';
             const reconSecAfter = document.getElementById('add-entry-recon-section');
             if (reconSecAfter) reconSecAfter.classList.add('hidden');
@@ -4323,6 +4549,7 @@ async function initAddEntry() {
                     <div class="flex flex-col text-center">
                         <span class="text-3xl font-black text-white tracking-wide mb-2">Entry Saved! 🎉</span>
                         <span class="text-lg font-semibold text-emerald-50 leading-snug">Your daily record has been saved<br>successfully to the ledger.</span>
+                        ${waPartnerBadgeHtml}
                     </div>
                 `;
                 container.appendChild(toast);

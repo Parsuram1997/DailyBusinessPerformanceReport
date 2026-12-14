@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v289'; // Require clicking Verified after Channel Reconciliation before enabling Save Entry
+const CACHE_NAME = 'biz-report-v290'; // Add Daily Business Report WhatsApp notification for both business partners on Save Entry
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

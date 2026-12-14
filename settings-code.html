@@ -658,6 +658,93 @@
         </div>
     </div>
 
+    <!-- Admin Only: Daily Business Report WhatsApp (Business Partners) -->
+    <div id="admin-partner-wa-card" class="hidden md:col-span-2 xl:col-span-3 bg-white dark:bg-slate-900 border border-emerald-500/25 rounded-xl px-4 py-3.5 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-emerald-500/15">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="size-9 rounded-xl bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-lg font-bold">chat</span>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h4 class="text-xs sm:text-sm font-black text-slate-800 dark:text-white tracking-tight">Daily Business Report WhatsApp (Partners)</h4>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-purple-500/15 text-purple-500 border border-purple-500/25">Admin Control</span>
+                        <span id="partner-wa-status-pill" class="px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/25">Enabled</span>
+                    </div>
+                    <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                        Auto-sends Today Income, Expense, Profit &amp; Total Txns via AiSensy when Daily Record is saved.
+                    </p>
+                </div>
+            </div>
+            <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 cursor-pointer select-none shrink-0">
+                <span class="text-[10.5px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">Auto-Send on Save</span>
+                <div class="relative inline-flex items-center">
+                    <input type="checkbox" id="toggle-partner-wa-enabled" class="sr-only peer" checked>
+                    <div class="w-8 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-500"></div>
+                </div>
+            </label>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <!-- Left: Campaign & Partner Recipients -->
+            <div class="lg:col-span-7 space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[9.5px] font-black uppercase tracking-wider text-slate-500 mb-1">AiSensy Campaign Name *</label>
+                        <input id="input-partner-wa-campaign" type="text" placeholder="e.g. daily_partner_report" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-[9.5px] font-black uppercase tracking-wider text-slate-500 mb-1">AiSensy API Key (Opt. uses EMI Settings)</label>
+                        <input id="input-partner-wa-apikey" type="password" autocomplete="off" placeholder="Auto-uses EMI Settings Key if blank" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-1">
+                        <span class="block text-[9px] font-black uppercase tracking-wider text-emerald-500">Business Partner 1</span>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <input id="input-partner1-name" type="text" value="Parsuram Naik" placeholder="Partner 1 Name" class="px-2 py-1 rounded text-[11px] font-bold border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none">
+                            <input id="input-partner1-mobile" type="tel" maxlength="10" value="8766910435" placeholder="10-digit Mobile" class="px-2 py-1 rounded text-[11px] font-mono font-bold border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none">
+                        </div>
+                    </div>
+                    <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-1">
+                        <span class="block text-[9px] font-black uppercase tracking-wider text-blue-500">Business Partner 2</span>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <input id="input-partner2-name" type="text" value="Ramesh Kumar Dalai" placeholder="Partner 2 Name" class="px-2 py-1 rounded text-[11px] font-bold border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none">
+                            <input id="input-partner2-mobile" type="tel" maxlength="10" value="7008422103" placeholder="10-digit Mobile" class="px-2 py-1 rounded text-[11px] font-mono font-bold border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                    <button type="button" id="btn-save-partner-wa" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black transition-all cursor-pointer inline-flex items-center gap-1 shadow-sm">
+                        <span class="material-symbols-outlined text-sm">save</span>Save Partner WA Settings
+                    </button>
+                    <button type="button" id="btn-test-partner-wa" class="px-3.5 py-1.5 rounded-lg bg-blue-600/15 hover:bg-blue-600 text-blue-500 hover:text-white border border-blue-500/30 text-[11px] font-black transition-all cursor-pointer inline-flex items-center gap-1">
+                        <span class="material-symbols-outlined text-sm">send</span>Send Test Report
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right: Ready AiSensy Template Guide -->
+            <div class="lg:col-span-5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-emerald-500/20 flex flex-col justify-between space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[9.5px] font-black uppercase tracking-wider text-emerald-500">AiSensy Template Format (6 Params)</span>
+                    <button type="button" id="btn-copy-partner-tpl" class="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500 text-emerald-500 hover:text-white text-[9.5px] font-black transition-colors cursor-pointer">Copy Format</button>
+                </div>
+                <pre id="partner-wa-template-preview" class="text-[10px] leading-relaxed font-sans text-slate-600 dark:text-slate-300 whitespace-pre-wrap bg-white dark:bg-slate-900/80 p-2 rounded-lg border border-slate-200 dark:border-white/10 overflow-x-auto">Dear Partner *{{1}}*,
+Daily Business Closing Report (*{{2}}*) has been saved.
+
+Today Income: *Rs.{{3}}*
+Today Expense: *Rs.{{4}}*
+Today Net Profit: *Rs.{{5}}*
+Total Transactions: *{{6}}*
+
+Great teamwork today! Let's review tomorrow's targets.</pre>
+            </div>
+        </div>
+    </div>
+
     <!-- Locked Compact Access Bar (Full Width Strip) -->
     <div id="compact-lock-card" class="md:col-span-2 xl:col-span-3 bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 dark:from-primary/10 dark:via-primary/20 dark:to-primary/10 border border-primary/20 rounded-xl px-4 py-2.5 shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer group flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
@@ -1475,7 +1562,7 @@
     </div>
 </div>
 
-<script type="module" src="app.js?v=286"></script>
+<script type="module" src="app.js?v=290"></script>
 
 <!-- Active Devices Real-Time Listener -->
 <script type="module">
@@ -1949,7 +2036,155 @@ async function persistDailyRecordLockSettings(patch, toastMsg) {
             daily_record_lock_updated_at: new Date().toISOString()
         });
     }
+    if (toggleDailyRecordAutolock) {
+        if (dailyLockStatusMsg) { /* refreshed in updateDailyLockAdminUI */ }
+    }
     if (toastMsg) showSettingsToast('success', toastMsg);
+}
+
+// Partner WhatsApp Settings Logic
+const adminPartnerWaCard = document.getElementById('admin-partner-wa-card');
+const togglePartnerWaEnabled = document.getElementById('toggle-partner-wa-enabled');
+const inputPartnerWaCampaign = document.getElementById('input-partner-wa-campaign');
+const inputPartnerWaApikey = document.getElementById('input-partner-wa-apikey');
+const inputPartner1Name = document.getElementById('input-partner1-name');
+const inputPartner1Mobile = document.getElementById('input-partner1-mobile');
+const inputPartner2Name = document.getElementById('input-partner2-name');
+const inputPartner2Mobile = document.getElementById('input-partner2-mobile');
+const btnSavePartnerWa = document.getElementById('btn-save-partner-wa');
+const btnTestPartnerWa = document.getElementById('btn-test-partner-wa');
+const btnCopyPartnerTpl = document.getElementById('btn-copy-partner-tpl');
+const partnerWaStatusPill = document.getElementById('partner-wa-status-pill');
+
+function updatePartnerWaAdminUI() {
+    if (!adminPartnerWaCard) return;
+    const isAdminUser = getSettingsUserRole() === 'admin';
+    adminPartnerWaCard.classList.toggle('hidden', !isAdminUser);
+    if (!isAdminUser) return;
+
+    const enabled = localStorage.getItem('partner_wa_enabled') !== 'false';
+    if (togglePartnerWaEnabled) togglePartnerWaEnabled.checked = enabled;
+    if (inputPartnerWaCampaign) inputPartnerWaCampaign.value = localStorage.getItem('partner_wa_campaign') || '';
+    if (inputPartnerWaApikey) inputPartnerWaApikey.value = localStorage.getItem('partner_wa_api_key') || '';
+    if (partnerWaStatusPill) {
+        partnerWaStatusPill.textContent = enabled ? 'Enabled' : 'Disabled';
+        partnerWaStatusPill.className = enabled
+            ? 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/25'
+            : 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-slate-500/15 text-slate-400 border border-slate-500/25';
+    }
+    try {
+        const rawP = localStorage.getItem('partner_wa_partners');
+        if (rawP) {
+            const parsed = JSON.parse(rawP);
+            if (Array.isArray(parsed)) {
+                if (parsed[0]) {
+                    if (inputPartner1Name) inputPartner1Name.value = parsed[0].name || 'Parsuram Naik';
+                    if (inputPartner1Mobile) inputPartner1Mobile.value = parsed[0].mobile || '8766910435';
+                }
+                if (parsed[1]) {
+                    if (inputPartner2Name) inputPartner2Name.value = parsed[1].name || 'Ramesh Kumar Dalai';
+                    if (inputPartner2Mobile) inputPartner2Mobile.value = parsed[1].mobile || '7008422103';
+                }
+            }
+        }
+    } catch {}
+}
+
+function collectPartnerWaFormValues() {
+    const partners = [
+        {
+            name: (inputPartner1Name?.value || 'Parsuram Naik').trim(),
+            mobile: (inputPartner1Mobile?.value || '8766910435').replace(/\D/g, '').slice(-10)
+        },
+        {
+            name: (inputPartner2Name?.value || 'Ramesh Kumar Dalai').trim(),
+            mobile: (inputPartner2Mobile?.value || '7008422103').replace(/\D/g, '').slice(-10)
+        }
+    ];
+    return {
+        partner_wa_enabled: togglePartnerWaEnabled ? togglePartnerWaEnabled.checked : true,
+        partner_wa_campaign: (inputPartnerWaCampaign?.value || '').trim(),
+        partner_wa_api_key: (inputPartnerWaApikey?.value || '').trim(),
+        partner_wa_partners: partners
+    };
+}
+
+async function savePartnerWaSettings(showToast = true) {
+    if (getSettingsUserRole() !== 'admin') return;
+    const vals = collectPartnerWaFormValues();
+    localStorage.setItem('partner_wa_enabled', String(vals.partner_wa_enabled));
+    localStorage.setItem('partner_wa_campaign', vals.partner_wa_campaign);
+    localStorage.setItem('partner_wa_api_key', vals.partner_wa_api_key);
+    localStorage.setItem('partner_wa_partners', JSON.stringify(vals.partner_wa_partners));
+    updatePartnerWaAdminUI();
+    window.dispatchEvent(new Event('appSettingsUpdated'));
+    if (window.saveAppSettings) {
+        await window.saveAppSettings(vals);
+    }
+    if (showToast) showSettingsToast('success', 'Partner WhatsApp settings saved');
+}
+
+if (togglePartnerWaEnabled) {
+    togglePartnerWaEnabled.addEventListener('change', () => savePartnerWaSettings(true));
+}
+if (btnSavePartnerWa) {
+    btnSavePartnerWa.addEventListener('click', () => savePartnerWaSettings(true));
+}
+if (btnCopyPartnerTpl) {
+    btnCopyPartnerTpl.addEventListener('click', async () => {
+        const pre = document.getElementById('partner-wa-template-preview');
+        if (!pre) return;
+        try {
+            await navigator.clipboard.writeText(pre.textContent || '');
+            showSettingsToast('success', 'WhatsApp template copied');
+        } catch {
+            showSettingsToast('info', 'Select & copy text from template box');
+        }
+    });
+}
+if (btnTestPartnerWa) {
+    btnTestPartnerWa.addEventListener('click', async () => {
+        await savePartnerWaSettings(false);
+        const vals = collectPartnerWaFormValues();
+        if (!vals.partner_wa_campaign) {
+            showSettingsToast('warning', 'Please enter AiSensy Campaign Name first');
+            return;
+        }
+        btnTestPartnerWa.disabled = true;
+        btnTestPartnerWa.innerHTML = '<span class="material-symbols-outlined text-sm animate-spin">sync</span>Sending...';
+        try {
+            if (typeof window.sendDailyPartnerWhatsAppReport !== 'function') {
+                throw new Error('WhatsApp dispatcher not loaded yet — reload page.');
+            }
+            const res = await window.sendDailyPartnerWhatsAppReport({
+                date: getLocalISODate(0),
+                income: 5450,
+                expense: 206,
+                profit: 5244,
+                totalTxns: 38
+            }, {
+                isTest: true,
+                enabled: true,
+                campaignName: vals.partner_wa_campaign,
+                apiKey: vals.partner_wa_api_key,
+                partners: vals.partner_wa_partners
+            });
+            if (res.sentCount > 0) {
+                showSettingsToast('success', `Test sent to ${res.sentCount}/${res.total} partners!`);
+            } else {
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ icon: 'error', title: 'Test Send Failed', text: res.error || 'Verify AiSensy API Key & Campaign Name.' });
+                } else {
+                    showSettingsToast('error', res.error || 'Test failed');
+                }
+            }
+        } catch (err) {
+            showSettingsToast('error', err.message || 'Test send error');
+        } finally {
+            btnTestPartnerWa.disabled = false;
+            btnTestPartnerWa.innerHTML = '<span class="material-symbols-outlined text-sm">send</span>Send Test Report';
+        }
+    });
 }
 
 function updateGoldSipUIState() {
@@ -2157,6 +2392,7 @@ function applySettingsToUI() {
     if (selectGoldSipAccount) selectGoldSipAccount.value = localStorage.getItem('gold_sip_account') || 'online(shop)';
     if (typeof updateGoldSipUIState === 'function') updateGoldSipUIState();
     if (typeof updateDailyLockAdminUI === 'function') updateDailyLockAdminUI();
+    if (typeof updatePartnerWaAdminUI === 'function') updatePartnerWaAdminUI();
 }
 
 // Initial load
@@ -2574,6 +2810,7 @@ function initCacheOptimizer() {
             'user_dtxn_showDelete', 'user_dtxn_showCharges',
             'gold_sip_enabled', 'gold_sip_amount', 'gold_sip_account',
             'daily_record_auto_lock_enabled', 'daily_record_unlock_mode', 'daily_record_unlocked_date',
+            'partner_wa_enabled', 'partner_wa_campaign', 'partner_wa_api_key', 'partner_wa_partners',
             'user_CREDIT_LEDGER_SHOW_ACTIONS', 'user_DEPOSIT_SHOW_ACTIONS', 'user_dtxn_openInNewTab',
         ]);
 
