@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v315'; // Equal-height cards in Section 6 AutoPay / Locker / Dealer Payout
+const CACHE_NAME = 'biz-report-v316'; // Auto-save Draft & Restore on refresh for New Customer Finance form
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

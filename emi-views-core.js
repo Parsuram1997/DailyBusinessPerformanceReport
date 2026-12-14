@@ -33,11 +33,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=315';
+} from './emi-db.js?v=316';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=315';
+} from './emi-agreement.js?v=316';
 
 let _dashboardChart = null;
 
@@ -459,6 +459,18 @@ export function renderAddCustomerView(container, ctx) {
 
     container.innerHTML = `
         <form id="emi-unified-form" class="w-full space-y-5">
+            ${!c ? `
+                <div id="emi-draft-bar" class="hidden flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs">
+                    <div class="flex items-center gap-2 text-amber-400 font-bold">
+                        <span class="material-symbols-outlined text-base shrink-0">drafts</span>
+                        <span id="emi-draft-status">Auto-Saved Draft Ready ✓</span>
+                    </div>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button type="button" id="emi-save-draft-now-btn" class="px-3 py-1 rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white text-[11px] font-black transition cursor-pointer">Save Draft Now</button>
+                        <button type="button" id="emi-clear-draft-btn" class="px-3 py-1 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500 hover:text-white text-[11px] font-black transition cursor-pointer">Clear Draft</button>
+                    </div>
+                </div>
+            ` : ''}
             <!-- SECTION 1: CUSTOMER BASIC & ADDRESS DETAILS -->
             <section id="sec-customer-card" class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
@@ -1131,8 +1143,9 @@ export function renderAddCustomerView(container, ctx) {
             <!-- UNIFIED ACTION BAR -->
             <div class="p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm flex flex-wrap items-center justify-between gap-3">
                 <p id="unified-flow-hint" class="text-xs font-semibold text-slate-500 dark:text-slate-400">All 6 sections save cleanly in one click: Customer → KYC → Parties → Product → EMI → Controls.</p>
-                <div class="flex items-center gap-3 ml-auto">
+                <div class="flex flex-wrap items-center gap-2.5 ml-auto">
                     <button type="button" id="unified-cancel-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer">Cancel</button>
+                    ${!c ? `<button type="button" id="unified-save-draft-btn" class="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all"><span class="material-symbols-outlined text-sm">bookmark_added</span><span>Save Draft</span></button>` : ''}
                     <button type="submit" id="unified-submit-btn" class="relative overflow-hidden px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-90 disabled:cursor-wait text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer transition-all">
                         <span id="unified-submit-progress" class="absolute inset-y-0 left-0 w-0 bg-white/25 transition-all duration-300 pointer-events-none"></span>
                         <span id="unified-submit-icon" class="material-symbols-outlined text-base relative z-10">check_circle</span>
@@ -1193,6 +1206,7 @@ export function renderAddCustomerView(container, ctx) {
             if (prev) prev.src = photoBase64;
             if (wrap) wrap.classList.remove('hidden');
             syncSectionVisibility();
+            document.getElementById('emi-unified-form')?.dispatchEvent(new Event('input', { bubbles: true }));
         }
     });
     const checkDuplicateAadhaarSides = () => {
@@ -1220,6 +1234,7 @@ export function renderAddCustomerView(container, ctx) {
                 }
             }
             checkDuplicateAadhaarSides();
+            document.getElementById('emi-unified-form')?.dispatchEvent(new Event('input', { bubbles: true }));
         });
     };
     bindKycDocUpload('cust-sig-file', 'cust-sig-status', 'cust-sig-preview-wrap', 'cust-sig-preview', (v) => { signatureBase64 = v; });
@@ -1239,6 +1254,7 @@ export function renderAddCustomerView(container, ctx) {
             const wrap = document.getElementById(`${prefix}-photo-wrap`);
             if (prev) prev.src = encoded;
             if (wrap) { wrap.classList.remove('hidden'); wrap.classList.add('flex'); }
+            document.getElementById('emi-unified-form')?.dispatchEvent(new Event('input', { bubbles: true }));
         });
     });
     document.querySelectorAll('button[data-party-photo-clear]').forEach((btn) => {
@@ -1690,6 +1706,7 @@ export function renderAddCustomerView(container, ctx) {
             });
             collectedUpfrontFeeInfo = res;
             syncSectionVisibility();
+            document.getElementById('emi-unified-form')?.dispatchEvent(new Event('input', { bubbles: true }));
             Swal.fire({
                 width: 400,
                 background: isDarkFee ? '#0f172a' : '#ffffff',
@@ -2229,6 +2246,219 @@ export function renderAddCustomerView(container, ctx) {
     syncSectionVisibility();
     if (prdMode === 'EXISTING') syncPriceFromProduct();
 
+    // ---------- Auto-Save Draft Engine (survives page refresh in New Entry mode) ----------
+    const DRAFT_STORAGE_KEY = 'bizperform_emi_new_finance_draft_v1';
+    let isRestoringDraft = false;
+    let draftSaveTimer = null;
+    const fmtDraftTime = (ts) => {
+        try { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+        catch { return ''; }
+    };
+    const showDraftBanner = (msg, visible = true) => {
+        const bar = document.getElementById('emi-draft-bar');
+        const st = document.getElementById('emi-draft-status');
+        if (st && msg) st.textContent = msg;
+        if (bar) {
+            bar.classList.toggle('hidden', !visible);
+            bar.classList.toggle('flex', visible);
+        }
+    };
+    const clearNewFinanceDraft = () => {
+        try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch {}
+        showDraftBanner('', false);
+    };
+    const collectDraftSnapshot = (includeMedia = true) => {
+        const form = document.getElementById('emi-unified-form');
+        const fields = {};
+        if (form) {
+            form.querySelectorAll('input[id], select[id], textarea[id]').forEach((el) => {
+                if (!el.id || el.type === 'file' || el.id === 'prd-search-inp') return;
+                fields[el.id] = el.type === 'checkbox' ? { chk: Boolean(el.checked) } : { val: String(el.value ?? '') };
+            });
+        }
+        return {
+            v: 1,
+            savedAt: Date.now(),
+            custMode,
+            prdMode,
+            includeProductEnabled,
+            createFinanceEnabled,
+            isVariableMode,
+            dpTouched,
+            dealerAmtTouched,
+            apHolderTouched,
+            lockerDevTouched,
+            customDueDates,
+            customAmounts,
+            collectedUpfrontFeeInfo,
+            fields,
+            media: includeMedia ? {
+                photoBase64,
+                signatureBase64,
+                idDocBase64,
+                addressDocBase64,
+                addressDocBackBase64,
+                passbookDocBase64,
+                partyPhotos: { ...partyPhotos }
+            } : null
+        };
+    };
+    const saveNewFinanceDraft = (isManual = false) => {
+        if (c || isRestoringDraft) return;
+        const form = document.getElementById('emi-unified-form');
+        if (!form || !document.contains(form)) return;
+        let savedTextOnly = false;
+        try {
+            localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(collectDraftSnapshot(true)));
+        } catch {
+            try {
+                localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(collectDraftSnapshot(false)));
+                savedTextOnly = true;
+            } catch {
+                return;
+            }
+        }
+        const tStr = fmtDraftTime(Date.now());
+        showDraftBanner(
+            savedTextOnly
+                ? `Text Draft Auto-Saved (${tStr} · Images too large for browser draft)`
+                : `Draft Auto-Saved ✓ (${tStr} · Refresh karne par data safe rahega)`,
+            true
+        );
+        if (isManual) {
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: 'success',
+                title: savedTextOnly ? 'Text Draft Saved (re-attach large files later)' : 'Draft Saved! Refresh karne par bhi safe rahega.',
+                timer: 2200,
+                showConfirmButton: false
+            });
+        }
+    };
+    const scheduleDraftSave = () => {
+        if (c || isRestoringDraft) return;
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = setTimeout(() => saveNewFinanceDraft(false), 250);
+    };
+    const restoreNewFinanceDraft = () => {
+        if (c || ctx.preselectCustomerId || ctx.preselectProductId) return;
+        let raw = '';
+        try { raw = localStorage.getItem(DRAFT_STORAGE_KEY) || ''; } catch {}
+        if (!raw) return;
+        let draft = null;
+        try { draft = JSON.parse(raw); } catch { return; }
+        if (!draft || !draft.fields) return;
+
+        isRestoringDraft = true;
+        try {
+            if (draft.custMode === 'NEW' || draft.custMode === 'EXISTING') custMode = draft.custMode;
+            if (draft.prdMode === 'NEW' || draft.prdMode === 'EXISTING') prdMode = draft.prdMode;
+            if (typeof draft.includeProductEnabled === 'boolean') includeProductEnabled = draft.includeProductEnabled;
+            if (typeof draft.createFinanceEnabled === 'boolean') createFinanceEnabled = draft.createFinanceEnabled;
+            if (typeof draft.isVariableMode === 'boolean') isVariableMode = draft.isVariableMode;
+            if (typeof draft.dpTouched === 'boolean') dpTouched = draft.dpTouched;
+            if (typeof draft.dealerAmtTouched === 'boolean') dealerAmtTouched = draft.dealerAmtTouched;
+            if (typeof draft.apHolderTouched === 'boolean') apHolderTouched = draft.apHolderTouched;
+            if (typeof draft.lockerDevTouched === 'boolean') lockerDevTouched = draft.lockerDevTouched;
+            if (Array.isArray(draft.customDueDates)) customDueDates = draft.customDueDates;
+            if (Array.isArray(draft.customAmounts)) customAmounts = draft.customAmounts;
+            if (draft.collectedUpfrontFeeInfo && typeof draft.collectedUpfrontFeeInfo === 'object') {
+                collectedUpfrontFeeInfo = draft.collectedUpfrontFeeInfo;
+            }
+            if (prdEnableChk) prdEnableChk.checked = includeProductEnabled;
+            if (finEnableChk) finEnableChk.checked = createFinanceEnabled;
+            if (varToggle) varToggle.checked = isVariableMode;
+
+            Object.entries(draft.fields).forEach(([id, entry]) => {
+                const el = document.getElementById(id);
+                if (!el || !entry) return;
+                if (el.type === 'checkbox') el.checked = Boolean(entry.chk);
+                else if (typeof entry.val === 'string') el.value = entry.val;
+            });
+
+            const m = draft.media || {};
+            const setMediaPreview = (dataUrl, wrapId, imgId, statusId, label, cb) => {
+                if (!dataUrl) return;
+                cb(dataUrl);
+                const wrap = document.getElementById(wrapId);
+                const img = document.getElementById(imgId);
+                const st = statusId ? document.getElementById(statusId) : null;
+                if (st) st.textContent = `${label} restored from draft ✓`;
+                if (wrap && img && String(dataUrl).startsWith('data:image/')) {
+                    img.src = dataUrl;
+                    wrap.classList.remove('hidden');
+                }
+            };
+            setMediaPreview(m.photoBase64, 'cust-photo-preview-wrap', 'cust-photo-preview', '', 'Customer Photo', (v) => { photoBase64 = v; });
+            setMediaPreview(m.signatureBase64, 'cust-sig-preview-wrap', 'cust-sig-preview', 'cust-sig-status', 'Borrower Signature', (v) => { signatureBase64 = v; });
+            setMediaPreview(m.idDocBase64, 'cust-id-preview-wrap', 'cust-id-preview', 'cust-id-status', 'PAN Card', (v) => { idDocBase64 = v; });
+            setMediaPreview(m.addressDocBase64, 'cust-addr-preview-wrap', 'cust-addr-preview', 'cust-addr-status', 'Aadhaar Front', (v) => { addressDocBase64 = v; });
+            setMediaPreview(m.addressDocBackBase64, 'cust-addr-back-preview-wrap', 'cust-addr-back-preview', 'cust-addr-back-status', 'Aadhaar Back', (v) => { addressDocBackBase64 = v; });
+            setMediaPreview(m.passbookDocBase64, 'cust-passbook-preview-wrap', 'cust-passbook-preview', 'cust-passbook-status', 'Bank Passbook', (v) => { passbookDocBase64 = v; });
+            if (m.partyPhotos && typeof m.partyPhotos === 'object') {
+                Object.entries(m.partyPhotos).forEach(([prefix, dataUrl]) => {
+                    if (!dataUrl) return;
+                    partyPhotos[prefix] = dataUrl;
+                    const wrap = document.getElementById(`${prefix}-photo-wrap`);
+                    const prev = document.getElementById(`${prefix}-photo-preview`);
+                    if (prev) prev.src = dataUrl;
+                    if (wrap) { wrap.classList.remove('hidden'); wrap.classList.add('flex'); }
+                });
+            }
+
+            syncSectionVisibility();
+            ['fin-dp', 'fin-dealer-pay-amt', 'fin-autopay-holder', 'fin-locker-device-id'].forEach((id) => {
+                const entry = draft.fields[id];
+                const el = document.getElementById(id);
+                if (el && entry && typeof entry.val === 'string' && entry.val !== '') {
+                    el.value = entry.val;
+                }
+            });
+            refreshPreview(false);
+            const tStr = draft.savedAt ? fmtDraftTime(draft.savedAt) : '';
+            showDraftBanner(`Draft Restored ✓${tStr ? ` (Saved ${tStr})` : ''} — Adha bhara form yahin se continue karein.`, true);
+        } finally {
+            isRestoringDraft = false;
+        }
+    };
+
+    if (!c) {
+        restoreNewFinanceDraft();
+        const unifiedFormEl = document.getElementById('emi-unified-form');
+        unifiedFormEl?.addEventListener('input', scheduleDraftSave);
+        unifiedFormEl?.addEventListener('change', () => setTimeout(() => saveNewFinanceDraft(false), 120));
+        [custModeNewBtn, custModeExistBtn, prdModeNewBtn, prdModeExistBtn].forEach(b => {
+            b?.addEventListener('click', () => setTimeout(() => saveNewFinanceDraft(false), 60));
+        });
+        document.querySelectorAll('button[data-party-photo-clear]').forEach(btn => {
+            btn.addEventListener('click', () => setTimeout(() => saveNewFinanceDraft(false), 60));
+        });
+        document.getElementById('emi-save-draft-now-btn')?.addEventListener('click', () => saveNewFinanceDraft(true));
+        document.getElementById('unified-save-draft-btn')?.addEventListener('click', () => saveNewFinanceDraft(true));
+        document.getElementById('emi-clear-draft-btn')?.addEventListener('click', async () => {
+            const conf = await Swal.fire({
+                icon: 'warning',
+                title: 'Clear Saved Draft?',
+                text: 'Adhe bhare hue form ka draft hata kar naya blank form khulega.',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, Clear Draft',
+                cancelButtonText: 'Keep Draft'
+            });
+            if (!conf.isConfirmed) return;
+            clearNewFinanceDraft();
+            renderAddCustomerView(container, ctx);
+        });
+        const onPageHideDraft = () => {
+            if (!document.getElementById('emi-unified-form')) {
+                window.removeEventListener('pagehide', onPageHideDraft);
+                return;
+            }
+            saveNewFinanceDraft(false);
+        };
+        window.addEventListener('pagehide', onPageHideDraft);
+    }
+
     if (ctx.focusSection === 'product') {
         document.getElementById('sec-product-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (ctx.focusSection === 'finance') {
@@ -2613,6 +2843,7 @@ export function renderAddCustomerView(container, ctx) {
             }
 
             const wasEditingFinance = Boolean(editingAcc);
+            if (!c) clearNewFinanceDraft();
             ctx.editingCustomer = null;
             ctx.editingAccountId = null;
             ctx.preselectCustomerId = null;
