@@ -27,7 +27,7 @@ import {
     triggerAisensyEmiPaidCampaign,
     triggerAisensyLoanApprovedCampaign,
     triggerAisensyLoanDisbursedCampaign
-} from './emi-db.js?v=313';
+} from './emi-db.js?v=314';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
@@ -35,7 +35,7 @@ import {
     setAgreementBrandCache,
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=313';
+} from './emi-agreement.js?v=314';
 
 function esc(str) {
     return String(str ?? '')

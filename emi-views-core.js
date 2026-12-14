@@ -33,11 +33,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=313';
+} from './emi-db.js?v=314';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=313';
+} from './emi-agreement.js?v=314';
 
 let _dashboardChart = null;
 
@@ -819,9 +819,11 @@ export function renderAddCustomerView(container, ctx) {
                                 <input id="fin-price" type="number" min="1" step="0.01" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Down Payment (₹ · Min ${MIN_DOWN_PAYMENT_PERCENT}%) *</label>
-                                <input id="fin-dp" type="number" min="0" step="0.01" value="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
-                                <span id="fin-dp-hint" class="block text-[10px] font-bold text-slate-400 mt-1">Min ${MIN_DOWN_PAYMENT_PERCENT}% required</span>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Down Payment (₹) *</label>
+                                <div class="relative">
+                                    <input id="fin-dp" type="number" min="0" step="0.01" value="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 pl-2.5 pr-16 py-2 font-mono font-bold">
+                                    <span id="fin-dp-hint" title="Minimum ${MIN_DOWN_PAYMENT_PERCENT}% of Product Price required" class="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-900/90 text-[9.5px] font-black text-slate-400 whitespace-nowrap">Min ${MIN_DOWN_PAYMENT_PERCENT}%</span>
+                                </div>
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Finance Principal</label>
@@ -1768,14 +1770,17 @@ export function renderAddCustomerView(container, ctx) {
         }
         if (dpHintEl) {
             if (price <= 0) {
-                dpHintEl.className = 'block text-[10px] font-bold text-slate-400 mt-1';
-                dpHintEl.textContent = `Min ${MIN_DOWN_PAYMENT_PERCENT}% of Product Price`;
+                dpHintEl.className = 'pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-900/90 text-[9.5px] font-black text-slate-400 whitespace-nowrap';
+                dpHintEl.textContent = `Min ${MIN_DOWN_PAYMENT_PERCENT}%`;
+                dpHintEl.title = `Min ${MIN_DOWN_PAYMENT_PERCENT}% of Product Price`;
             } else if (!dpCheck.valid) {
-                dpHintEl.className = 'block text-[10px] font-black text-rose-500 mt-1';
-                dpHintEl.textContent = `Min ${MIN_DOWN_PAYMENT_PERCENT}% = ${formatINR(minDp)} (now ${dpCheck.percent}%)`;
+                dpHintEl.className = 'pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-rose-500/15 text-[9.5px] font-black text-rose-500 whitespace-nowrap';
+                dpHintEl.textContent = `${dpCheck.percent}% (<${MIN_DOWN_PAYMENT_PERCENT}%)`;
+                dpHintEl.title = `Min ${MIN_DOWN_PAYMENT_PERCENT}% = ${formatINR(minDp)} (now ${dpCheck.percent}%)`;
             } else {
-                dpHintEl.className = 'block text-[10px] font-bold text-emerald-500 mt-1';
-                dpHintEl.textContent = `${dpCheck.percent}% (Min ${formatINR(minDp)} OK)`;
+                dpHintEl.className = 'pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-[9.5px] font-black text-emerald-500 whitespace-nowrap';
+                dpHintEl.textContent = `${dpCheck.percent}% OK`;
+                dpHintEl.title = `${dpCheck.percent}% (Min ${formatINR(minDp)} OK)`;
             }
         }
         const basePrincipal = round2(Math.max(0, price - dp));

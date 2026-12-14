@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v313'; // 6-section Unified Customer + KYC + Parties + Product + Finance + Controls layout
+const CACHE_NAME = 'biz-report-v314'; // Show min down payment % badge inside Down Payment input box
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
