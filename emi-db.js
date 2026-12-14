@@ -41,7 +41,7 @@ import {
     AGREEMENT_STATUSES,
     buildAgreementSnapshot,
     generateBothAgreementCopies
-} from './emi-agreement.js?v=295';
+} from './emi-agreement.js?v=296';
 
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',

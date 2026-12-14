@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v295'; // Sentence case & single-line layout across EMI agreement & receipt PDFs
+const CACHE_NAME = 'biz-report-v296'; // Remove duplicate Financier Contact row from Agreement Section 1 table
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

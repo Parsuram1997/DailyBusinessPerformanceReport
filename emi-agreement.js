@@ -1067,27 +1067,18 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     const hasBorrowerPhoto = Boolean(snap.customer.photoData && snap.customer.photoData.startsWith('data:image/'));
     const photoColW = hasBorrowerPhoto ? 34 : 0;
     const sec1Cols = hasBorrowerPhoto ? 5 : 4;
-    const finPhones = formatFinancierPhones(snap.financier.businessPhone, snap.financier.businessPhone2 ?? _brandCache.businessPhone2);
-    const finWeb = String(snap.financier.businessWebsite ?? _brandCache.businessWebsite ?? '').trim();
-    const finEmail = String(snap.financier.businessEmail ?? _brandCache.businessEmail ?? '').trim();
-    const finContactSummary = [
-        finPhones ? `Ph: ${finPhones}` : '',
-        snap.financier.businessAddress || '',
-        finWeb ? `Web: ${finWeb}` : '',
-        finEmail ? `Email: ${finEmail}` : ''
-    ].filter(Boolean).join(' | ') || 'N/A';
     const sec1Body = [
         [
-            'Financier Name',
+            'Financier name',
             snap.financier.businessName,
-            'Agreement Number',
+            'Agreement number',
             snap.agreementNumber,
             ...(hasBorrowerPhoto ? [{ content: '', rowSpan: 5, styles: { fillColor: [248, 250, 252], cellWidth: photoColW } }] : [])
         ],
-        ['Financier Contact', finContactSummary, 'Finance Account ID', `${snap.finance.accountCode} (${snap.agreementDate})`],
-        ['Borrower Name', `${snap.customer.name} (${snap.customer.customerCode})`, 'Mobile / Alt Mobile', `${snap.customer.mobile}${snap.customer.altMobile ? ' / ' + snap.customer.altMobile : ''}`],
-        ['Father / Guardian', snap.customer.guardianName || 'N/A', 'KYC Reference ID', snap.customer.kycRefId || 'On File'],
-        ['Masked PAN / Aadhaar', `PAN: ${snap.customer.maskedPan}  |  UID: ${snap.customer.maskedAadhaar}`, 'Full Address', snap.customer.address || 'N/A']
+        ['Finance account ID', snap.finance.accountCode, 'Agreement date', snap.agreementDate],
+        ['Borrower name', `${snap.customer.name} (${snap.customer.customerCode})`, 'Mobile / Alt mobile', `${snap.customer.mobile}${snap.customer.altMobile ? ' / ' + snap.customer.altMobile : ''}`],
+        ['Father / Guardian', snap.customer.guardianName || 'N/A', 'KYC reference ID', snap.customer.kycRefId || 'On file'],
+        ['Masked PAN / UID', `PAN: ${snap.customer.maskedPan} | UID: ${snap.customer.maskedAadhaar}`, 'Full address', snap.customer.address || 'N/A']
     ];
 
     doc.autoTable({
