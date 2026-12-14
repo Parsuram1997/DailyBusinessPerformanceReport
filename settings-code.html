@@ -610,6 +610,54 @@
         </div>
     </div>
 
+    <!-- Admin Only: Daily Record 10:00 PM Auto-Lock & Unlock Control -->
+    <div id="admin-daily-lock-card" class="hidden md:col-span-2 xl:col-span-3 bg-white dark:bg-slate-900 border border-rose-500/25 rounded-xl px-4 py-3 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-start sm:items-center gap-3 min-w-0">
+                <div id="daily-lock-icon-wrap" class="size-9 rounded-xl bg-rose-500/15 text-rose-500 border border-rose-500/25 flex items-center justify-center shrink-0">
+                    <span id="daily-lock-icon" class="material-symbols-outlined text-lg font-bold">lock_clock</span>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h4 class="text-xs sm:text-sm font-black text-slate-800 dark:text-white tracking-tight">
+                            Daily Record Auto-Lock (10:00 PM)
+                        </h4>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-purple-500/15 text-purple-500 border border-purple-500/25">Admin Control</span>
+                        <span id="daily-lock-status-pill" class="px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-rose-500/15 text-rose-500 border border-rose-500/25">Auto-Lock ON</span>
+                    </div>
+                    <p id="daily-lock-status-msg" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                        Raat 10:00 PM ke baad aaj aur pichle sabhi Daily Records edit ke liye lock ho jate hain.
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <!-- Toggle 10 PM Auto Lock -->
+                <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 cursor-pointer select-none">
+                    <span class="text-[10.5px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">10 PM Lock</span>
+                    <div class="relative inline-flex items-center">
+                        <input type="checkbox" id="toggle-daily-record-autolock" class="sr-only peer" checked>
+                        <div class="w-8 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-rose-500"></div>
+                    </div>
+                </label>
+
+                <!-- Unlock Specific Date -->
+                <div class="inline-flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 rounded-lg p-1">
+                    <input type="date" id="input-daily-unlock-date" class="px-2 py-1 text-[11px] font-mono font-bold rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-100 outline-none">
+                    <button type="button" id="btn-unlock-daily-date" class="px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white text-[10.5px] font-black transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1">
+                        <span class="material-symbols-outlined text-xs">lock_open</span>Unlock Date
+                    </button>
+                </div>
+
+                <!-- Unlock All / Re-Lock All Button -->
+                <button type="button" id="btn-toggle-daily-unlock-all" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1 shadow-sm">
+                    <span class="material-symbols-outlined text-sm">lock_open_right</span>
+                    <span id="btn-toggle-daily-unlock-all-lbl">Unlock All Dates</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Locked Compact Access Bar (Full Width Strip) -->
     <div id="compact-lock-card" class="md:col-span-2 xl:col-span-3 bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 dark:from-primary/10 dark:via-primary/20 dark:to-primary/10 border border-primary/20 rounded-xl px-4 py-2.5 shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer group flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
@@ -1427,7 +1475,7 @@
     </div>
 </div>
 
-<script type="module" src="app.js?v=265"></script>
+<script type="module" src="app.js?v=285"></script>
 
 <!-- Active Devices Real-Time Listener -->
 <script type="module">
@@ -1790,6 +1838,120 @@ const selectGoldSipAccount = document.getElementById('select-gold-sip-account');
 const goldSipStatusLabel = document.getElementById('gold-sip-status-label');
 const goldSipPreviewBadge = document.getElementById('gold-sip-preview-badge');
 
+// Admin Daily Record 10:00 PM Auto-Lock Elements
+const adminDailyLockCard = document.getElementById('admin-daily-lock-card');
+const toggleDailyRecordAutolock = document.getElementById('toggle-daily-record-autolock');
+const inputDailyUnlockDate = document.getElementById('input-daily-unlock-date');
+const btnUnlockDailyDate = document.getElementById('btn-unlock-daily-date');
+const btnToggleDailyUnlockAll = document.getElementById('btn-toggle-daily-unlock-all');
+const btnToggleDailyUnlockAllLbl = document.getElementById('btn-toggle-daily-unlock-all-lbl');
+const dailyLockStatusPill = document.getElementById('daily-lock-status-pill');
+const dailyLockStatusMsg = document.getElementById('daily-lock-status-msg');
+const dailyLockIconWrap = document.getElementById('daily-lock-icon-wrap');
+const dailyLockIcon = document.getElementById('daily-lock-icon');
+
+function getSettingsUserRole() {
+    return (localStorage.getItem('auth_userRole') || sessionStorage.getItem('userRole') || '').toLowerCase();
+}
+
+function getLocalISODate(offsetDays = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function showSettingsToast(icon, title) {
+    if (typeof Swal !== 'undefined' && Swal.mixin) {
+        Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2400, timerProgressBar: true }).fire({ icon, title });
+    }
+}
+
+function updateDailyLockAdminUI() {
+    if (!adminDailyLockCard) return;
+    const isAdminUser = getSettingsUserRole() === 'admin';
+    adminDailyLockCard.classList.toggle('hidden', !isAdminUser);
+    if (!isAdminUser) return;
+
+    const autoEnabled = localStorage.getItem('daily_record_auto_lock_enabled') !== 'false';
+    const unlockMode = localStorage.getItem('daily_record_unlock_mode') || 'LOCKED';
+    const unlockedDate = localStorage.getItem('daily_record_unlocked_date') || '';
+
+    if (toggleDailyRecordAutolock) toggleDailyRecordAutolock.checked = autoEnabled;
+    if (inputDailyUnlockDate && !inputDailyUnlockDate.value) {
+        inputDailyUnlockDate.value = unlockedDate || getLocalISODate(-1);
+    }
+
+    if (!autoEnabled) {
+        if (dailyLockStatusPill) {
+            dailyLockStatusPill.textContent = 'Auto-Lock Disabled';
+            dailyLockStatusPill.className = 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-slate-500/15 text-slate-400 border border-slate-500/25';
+        }
+        if (dailyLockStatusMsg) dailyLockStatusMsg.textContent = '10:00 PM Auto-Lock abhi OFF hai — sabhi dates editable hain.';
+        if (dailyLockIcon) dailyLockIcon.textContent = 'lock_open';
+        if (dailyLockIconWrap) dailyLockIconWrap.className = 'size-9 rounded-xl bg-slate-500/15 text-slate-400 border border-slate-500/25 flex items-center justify-center shrink-0';
+    } else if (unlockMode === 'UNLOCK_ALL') {
+        if (dailyLockStatusPill) {
+            dailyLockStatusPill.textContent = 'Unlocked (All Dates)';
+            dailyLockStatusPill.className = 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30';
+        }
+        if (dailyLockStatusMsg) dailyLockStatusMsg.textContent = 'Admin ne sabhi locked records edit ke liye UNLOCK kiye hain. Kaam hone par Lock Now dabaye.';
+        if (dailyLockIcon) dailyLockIcon.textContent = 'lock_open';
+        if (dailyLockIconWrap) dailyLockIconWrap.className = 'size-9 rounded-xl bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 flex items-center justify-center shrink-0';
+    } else if (unlockMode === 'UNLOCK_DATE' && unlockedDate) {
+        if (dailyLockStatusPill) {
+            dailyLockStatusPill.textContent = `Unlocked: ${unlockedDate}`;
+            dailyLockStatusPill.className = 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-500 border border-amber-500/30';
+        }
+        if (dailyLockStatusMsg) dailyLockStatusMsg.textContent = `Sirf ${unlockedDate} ka Daily Record edit ke liye UNLOCKED hai (baki sab locked).`;
+        if (dailyLockIcon) dailyLockIcon.textContent = 'lock_open_right';
+        if (dailyLockIconWrap) dailyLockIconWrap.className = 'size-9 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 flex items-center justify-center shrink-0';
+    } else {
+        if (dailyLockStatusPill) {
+            dailyLockStatusPill.textContent = 'Auto-Lock ON (10 PM)';
+            dailyLockStatusPill.className = 'px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-rose-500/15 text-rose-500 border border-rose-500/25';
+        }
+        if (dailyLockStatusMsg) dailyLockStatusMsg.textContent = 'Raat 10:00 PM ke baad aaj aur pichle sabhi Daily Records automatic LOCK ho jate hain.';
+        if (dailyLockIcon) dailyLockIcon.textContent = 'lock_clock';
+        if (dailyLockIconWrap) dailyLockIconWrap.className = 'size-9 rounded-xl bg-rose-500/15 text-rose-500 border border-rose-500/25 flex items-center justify-center shrink-0';
+    }
+
+    const isAnyUnlocked = unlockMode === 'UNLOCK_ALL' || (unlockMode === 'UNLOCK_DATE' && Boolean(unlockedDate));
+    if (btnToggleDailyUnlockAll && btnToggleDailyUnlockAllLbl) {
+        if (isAnyUnlocked) {
+            btnToggleDailyUnlockAll.className = 'px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1 shadow-sm';
+            btnToggleDailyUnlockAll.querySelector('.material-symbols-outlined').textContent = 'lock';
+            btnToggleDailyUnlockAllLbl.textContent = 'Lock Again Now';
+        } else {
+            btnToggleDailyUnlockAll.className = 'px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1 shadow-sm';
+            btnToggleDailyUnlockAll.querySelector('.material-symbols-outlined').textContent = 'lock_open_right';
+            btnToggleDailyUnlockAllLbl.textContent = 'Unlock All Dates';
+        }
+    }
+}
+
+async function persistDailyRecordLockSettings(patch, toastMsg) {
+    if (getSettingsUserRole() !== 'admin') return;
+    if (patch.daily_record_auto_lock_enabled !== undefined) {
+        localStorage.setItem('daily_record_auto_lock_enabled', String(patch.daily_record_auto_lock_enabled));
+    }
+    if (patch.daily_record_unlock_mode !== undefined) {
+        localStorage.setItem('daily_record_unlock_mode', String(patch.daily_record_unlock_mode));
+    }
+    if (patch.daily_record_unlocked_date !== undefined) {
+        localStorage.setItem('daily_record_unlocked_date', String(patch.daily_record_unlocked_date));
+    }
+    updateDailyLockAdminUI();
+    window.dispatchEvent(new Event('appSettingsUpdated'));
+    if (window.saveAppSettings) {
+        await window.saveAppSettings({
+            ...patch,
+            daily_record_unlocked_by: localStorage.getItem('auth_username') || sessionStorage.getItem('username') || 'admin',
+            daily_record_lock_updated_at: new Date().toISOString()
+        });
+    }
+    if (toastMsg) showSettingsToast('success', toastMsg);
+}
+
 function updateGoldSipUIState() {
     const isEnabled = toggleGoldSipEnabled ? toggleGoldSipEnabled.checked : true;
     const amt = inputGoldSipAmount ? (parseFloat(inputGoldSipAmount.value) || 206) : 206;
@@ -1994,6 +2156,7 @@ function applySettingsToUI() {
     if (inputGoldSipAmount) inputGoldSipAmount.value = localStorage.getItem('gold_sip_amount') || '206';
     if (selectGoldSipAccount) selectGoldSipAccount.value = localStorage.getItem('gold_sip_account') || 'online(shop)';
     if (typeof updateGoldSipUIState === 'function') updateGoldSipUIState();
+    if (typeof updateDailyLockAdminUI === 'function') updateDailyLockAdminUI();
 }
 
 // Initial load
@@ -2090,6 +2253,49 @@ if (inputGoldSipAmount) {
     inputGoldSipAmount.addEventListener('input', updateGoldSipUIState);
 }
 if (selectGoldSipAccount) selectGoldSipAccount.addEventListener('change', saveGoldSipSettings);
+if (toggleDailyRecordAutolock) {
+    toggleDailyRecordAutolock.addEventListener('change', () => {
+        const enabled = toggleDailyRecordAutolock.checked;
+        persistDailyRecordLockSettings(
+            {
+                daily_record_auto_lock_enabled: enabled,
+                ...(enabled ? {} : { daily_record_unlock_mode: 'LOCKED', daily_record_unlocked_date: '' })
+            },
+            enabled ? '10:00 PM Daily Auto-Lock Enabled' : '10:00 PM Auto-Lock Disabled'
+        );
+    });
+}
+if (btnUnlockDailyDate) {
+    btnUnlockDailyDate.addEventListener('click', () => {
+        const dt = inputDailyUnlockDate?.value;
+        if (!dt) { showSettingsToast('warning', 'Pehle date select karein'); return; }
+        persistDailyRecordLockSettings(
+            {
+                daily_record_auto_lock_enabled: true,
+                daily_record_unlock_mode: 'UNLOCK_DATE',
+                daily_record_unlocked_date: dt
+            },
+            `${dt} ka Daily Record edit ke liye UNLOCK ho gaya`
+        );
+    });
+}
+if (btnToggleDailyUnlockAll) {
+    btnToggleDailyUnlockAll.addEventListener('click', () => {
+        const curMode = localStorage.getItem('daily_record_unlock_mode') || 'LOCKED';
+        const isUnlockedNow = curMode === 'UNLOCK_ALL' || (curMode === 'UNLOCK_DATE' && Boolean(localStorage.getItem('daily_record_unlocked_date')));
+        if (isUnlockedNow) {
+            persistDailyRecordLockSettings(
+                { daily_record_auto_lock_enabled: true, daily_record_unlock_mode: 'LOCKED', daily_record_unlocked_date: '' },
+                'Daily Records wapas LOCK kar diye gaye'
+            );
+        } else {
+            persistDailyRecordLockSettings(
+                { daily_record_auto_lock_enabled: true, daily_record_unlock_mode: 'UNLOCK_ALL', daily_record_unlocked_date: '' },
+                'Sabhi locked Daily Records Admin dwara UNLOCK ho gaye'
+            );
+        }
+    });
+}
 if (hidePublicDtxnToggle) {
     hidePublicDtxnToggle.addEventListener('change', () => {
         // Always write directly to localStorage so login page picks it up instantly
@@ -2366,6 +2572,8 @@ function initCacheOptimizer() {
             'user_dtxn_showSummary', 'user_dtxn_showBalancesGrid',
             'user_dtxn_showBalance', 'user_dtxn_showBalanceDiff',
             'user_dtxn_showDelete', 'user_dtxn_showCharges',
+            'gold_sip_enabled', 'gold_sip_amount', 'gold_sip_account',
+            'daily_record_auto_lock_enabled', 'daily_record_unlock_mode', 'daily_record_unlocked_date',
             'user_CREDIT_LEDGER_SHOW_ACTIONS', 'user_DEPOSIT_SHOW_ACTIONS', 'user_dtxn_openInNewTab',
         ]);
 

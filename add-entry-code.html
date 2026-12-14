@@ -308,6 +308,7 @@
 </div>
 </div>
 </div>
+<div id="daily-record-lock-banner" class="hidden mb-4"></div>
 <form id="add-entry-form" class="space-y-4">
     <!-- Row 1: Capital & Personal Withdrawal Side-by-Side on Desktop -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -531,9 +532,9 @@
                 <span id="submit-text">Save Entry</span>
             </button>
         </div>
-        <div class="hidden lg:flex items-center gap-2.5 px-4 py-2.5 bg-primary/5 rounded-xl border border-primary/10 text-slate-600 dark:text-slate-400 text-xs font-medium">
-            <span class="material-symbols-outlined text-primary text-base flex-shrink-0">info</span>
-            <span>All fields are recorded in real-time. Please double check values before saving.</span>
+        <div id="entry-footer-note-box" class="flex items-center gap-2.5 px-4 py-2.5 bg-primary/5 rounded-xl border border-primary/10 text-slate-600 dark:text-slate-400 text-xs font-medium">
+            <span id="entry-footer-icon" class="material-symbols-outlined text-primary text-base flex-shrink-0">info</span>
+            <span id="entry-footer-note">All fields are recorded in real-time. Auto-locks nightly at 10:00 PM.</span>
         </div>
     </div>
 </form>

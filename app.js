@@ -530,6 +530,10 @@ function initGlobalSettings() {
             checkAndSet('gold_sip_enabled', data.gold_sip_enabled !== undefined ? String(data.gold_sip_enabled) : 'true');
             checkAndSet('gold_sip_amount', data.gold_sip_amount !== undefined ? String(data.gold_sip_amount) : '206');
             checkAndSet('gold_sip_account', data.gold_sip_account !== undefined ? String(data.gold_sip_account) : 'online(shop)');
+            checkAndSet('daily_record_auto_lock_enabled', data.daily_record_auto_lock_enabled !== undefined ? String(data.daily_record_auto_lock_enabled) : 'true');
+            checkAndSet('daily_record_unlock_mode', data.daily_record_unlock_mode !== undefined ? String(data.daily_record_unlock_mode) : 'LOCKED');
+            checkAndSet('daily_record_unlocked_date', data.daily_record_unlocked_date !== undefined ? String(data.daily_record_unlocked_date) : '');
+            checkAndSet('daily_record_unlocked_by', data.daily_record_unlocked_by !== undefined ? String(data.daily_record_unlocked_by) : '');
             checkAndSet('biz_sidebar_mode', data.sidebar_mode);
             if (data.sidebar_mode && typeof window.applySidebarMode === 'function') {
                 window.applySidebarMode(data.sidebar_mode);
@@ -573,6 +577,85 @@ window.saveAppSettings = async function (settings) {
 // Call right away to keep localStorage synced
 initGlobalSettings();
 
+// Global helper: Daily Record 10:00 PM Auto-Lock evaluator (with Admin App Settings override)
+window.getDailyRecordLockState = function (dateVal) {
+    const now = new Date();
+    const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    let isoDate = todayISO;
+    if (dateVal) {
+        const str = String(dateVal).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+            isoDate = str;
+        } else {
+            const parsed = new Date(str);
+            if (!isNaN(parsed.getTime())) {
+                isoDate = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+            }
+        }
+    }
+    const [yr, mo, dy] = isoDate.split('-').map(n => parseInt(n, 10));
+    const cutoff = new Date(yr, mo - 1, dy, 22, 0, 0, 0); // 10:00 PM local time of record date
+    const isPastCutoff = now.getTime() >= cutoff.getTime();
+    const isToday = isoDate === todayISO;
+
+    const autoLockEnabled = localStorage.getItem('daily_record_auto_lock_enabled') !== 'false';
+    const unlockMode = localStorage.getItem('daily_record_unlock_mode') || 'LOCKED';
+    const unlockedDate = localStorage.getItem('daily_record_unlocked_date') || '';
+
+    if (!autoLockEnabled) {
+        return {
+            locked: false,
+            mode: 'DISABLED',
+            date: isoDate,
+            isPastCutoff,
+            isToday,
+            title: 'Auto-Lock Disabled',
+            message: '10:00 PM Auto-Lock abhi App Settings me Admin dwara OFF hai — sabhi dates editable hain.'
+        };
+    }
+
+    if (!isPastCutoff) {
+        return {
+            locked: false,
+            mode: 'OPEN_BEFORE_CUTOFF',
+            date: isoDate,
+            isPastCutoff: false,
+            isToday,
+            title: 'Active Entry Window',
+            message: `Editable till 10:00 PM — ${isoDate} ka data raat 10:00 PM par apne aap lock ho jayega.`
+        };
+    }
+
+    const isUnlockedByAdmin = unlockMode === 'UNLOCK_ALL' || (unlockMode === 'UNLOCK_DATE' && unlockedDate === isoDate);
+    if (isUnlockedByAdmin) {
+        return {
+            locked: false,
+            mode: 'ADMIN_UNLOCKED',
+            date: isoDate,
+            isPastCutoff: true,
+            isToday,
+            unlockMode,
+            unlockedDate,
+            title: 'Unlocked by Admin',
+            message: unlockMode === 'UNLOCK_ALL'
+                ? `${isoDate} ka record Admin dwara unlock hai (All Dates Override). Edit ke baad App Settings se Lock kar dein.`
+                : `${isoDate} ka record Admin dwara temporarily unlock kiya gaya hai. Edit ke baad App Settings se Lock kar dein.`
+        };
+    }
+
+    return {
+        locked: true,
+        mode: 'AUTO_LOCKED',
+        date: isoDate,
+        isPastCutoff: true,
+        isToday,
+        title: isToday ? 'Daily Record Auto-Locked (10:00 PM Cutoff)' : `Record Locked (${isoDate} · 10:00 PM Cutoff)`,
+        message: isToday
+            ? `Raat 10:00 PM ke baad aaj (${isoDate}) ka data lock ho gaya hai — ab koi edit nahi ho sakta. Unlock karne ke liye Admin → App Settings me jayein.`
+            : `${isoDate} ka data raat 10:00 PM cutoff ke baad lock ho chuka hai — koi bhi edit allowed nahi hai. Unlock karne ke liye Admin → App Settings me jayein.`
+    };
+};
+
 // Helper: get validation diff limit for a given type (cash/online/csp), defaulting to 2000
 function getValidationLimit(type) {
     const key = `validate_${type}_diff_limit`;
@@ -594,6 +677,10 @@ async function loadEntries() {
 
 async function saveEntry(entry) {
     if (!db) return null;
+    const lockState = window.getDailyRecordLockState ? window.getDailyRecordLockState(entry?.date) : { locked: false };
+    if (lockState.locked) {
+        throw new Error(`${lockState.title}: ${lockState.message}`);
+    }
     try {
         const id = String(entry.id || Date.now());
         const docRef = doc(collection(db, "entries"), id);
@@ -1936,6 +2023,152 @@ async function initAddEntry() {
 
     let syncListenerUnsubscribe = null;
 
+    const applyDailyRecordLockState = () => {
+        const activeDate = datePicker?.value || '';
+        const lockState = window.getDailyRecordLockState
+            ? window.getDailyRecordLockState(activeDate)
+            : { locked: false, mode: 'DISABLED', date: activeDate, title: '', message: '' };
+        const isAdminUser = (localStorage.getItem('auth_userRole') || sessionStorage.getItem('userRole') || '').toLowerCase() === 'admin';
+
+        // 1. Top Banner Message
+        const bannerEl = document.getElementById('daily-record-lock-banner');
+        if (bannerEl) {
+            if (lockState.mode === 'AUTO_LOCKED') {
+                bannerEl.className = 'mb-4 rounded-2xl border border-rose-500/35 bg-rose-500/10 dark:bg-rose-950/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+                bannerEl.innerHTML = `
+                    <div class="flex items-start sm:items-center gap-3 min-w-0">
+                        <div class="size-9 rounded-xl bg-rose-500/20 text-rose-500 border border-rose-500/30 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+                            <span class="material-symbols-outlined text-lg font-bold">lock</span>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-xs sm:text-sm font-black text-rose-600 dark:text-rose-400">${lockState.title}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-rose-500/20 text-rose-500 border border-rose-500/30">Read Only</span>
+                            </div>
+                            <p class="text-[11px] sm:text-xs font-semibold text-rose-700/90 dark:text-rose-200/90 mt-0.5">${lockState.message}</p>
+                        </div>
+                    </div>
+                    ${isAdminUser ? `
+                        <a href="settings-code.html" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black tracking-wide shadow-sm inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap transition-all">
+                            <span class="material-symbols-outlined text-sm">lock_open</span>Unlock in App Settings
+                        </a>
+                    ` : `
+                        <span class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-500 border border-rose-500/25 text-[11px] font-black shrink-0 whitespace-nowrap">Locked · Ask Admin</span>
+                    `}
+                `;
+            } else if (lockState.mode === 'ADMIN_UNLOCKED') {
+                bannerEl.className = 'mb-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 dark:bg-amber-950/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+                bannerEl.innerHTML = `
+                    <div class="flex items-start sm:items-center gap-3 min-w-0">
+                        <div class="size-9 rounded-xl bg-amber-500/20 text-amber-500 border border-amber-500/30 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+                            <span class="material-symbols-outlined text-lg font-bold">lock_open</span>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-xs sm:text-sm font-black text-amber-600 dark:text-amber-400">${lockState.title}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">Editable Now</span>
+                            </div>
+                            <p class="text-[11px] sm:text-xs font-semibold text-amber-700/90 dark:text-amber-200/90 mt-0.5">${lockState.message}</p>
+                        </div>
+                    </div>
+                    ${isAdminUser ? `
+                        <a href="settings-code.html" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black tracking-wide shadow-sm inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap transition-all">
+                            <span class="material-symbols-outlined text-sm">settings</span>Manage Lock in Settings
+                        </a>
+                    ` : ''}
+                `;
+            } else {
+                const isOff = lockState.mode === 'DISABLED';
+                bannerEl.className = `mb-4 rounded-2xl border ${isOff ? 'border-slate-300 dark:border-white/10 bg-slate-100/70 dark:bg-slate-800/40' : 'border-blue-500/25 bg-blue-500/10 dark:bg-blue-950/25'} px-4 py-2.5 flex items-center gap-2.5`;
+                bannerEl.innerHTML = `
+                    <span class="material-symbols-outlined text-base ${isOff ? 'text-slate-400' : 'text-blue-500'} shrink-0">${isOff ? 'lock_open' : 'schedule'}</span>
+                    <span class="text-[11px] sm:text-xs font-semibold ${isOff ? 'text-slate-500 dark:text-slate-400' : 'text-blue-700 dark:text-blue-300'}">${lockState.message}</span>
+                `;
+            }
+        }
+
+        // 2. Subtitle & Footer Note
+        if (formSubtitle) {
+            formSubtitle.textContent = lockState.locked
+                ? `LOCKED (${lockState.date}) — 10:00 PM cutoff ke baad edit disabled hai (Admin App Settings se unlock karein).`
+                : (existingEntryId ? `Modifying the record for ${lockState.date}` : "Please fill in the performance metrics for today's business activity.");
+        }
+        const footerNoteEl = document.getElementById('entry-footer-note');
+        const footerIconEl = document.getElementById('entry-footer-icon');
+        if (footerNoteEl) footerNoteEl.textContent = lockState.message;
+        if (footerIconEl) {
+            footerIconEl.textContent = lockState.locked ? 'lock' : (lockState.mode === 'ADMIN_UNLOCKED' ? 'lock_open' : 'info');
+            footerIconEl.className = `material-symbols-outlined text-base flex-shrink-0 ${lockState.locked ? 'text-rose-500' : (lockState.mode === 'ADMIN_UNLOCKED' ? 'text-amber-500' : 'text-primary')}`;
+        }
+
+        // 3. Enforce ReadOnly on Manual Inputs inside Form + Breakdown Modals
+        const containerScopes = [
+            form,
+            document.getElementById('online-split-modal'),
+            document.getElementById('mab-closing-modal'),
+            document.getElementById('roinet-split-modal'),
+            document.getElementById('cgb-split-modal'),
+            document.getElementById('cash-calculator-modal'),
+            document.getElementById('expense-split-modal')
+        ].filter(Boolean);
+
+        containerScopes.forEach(scope => {
+            scope.querySelectorAll('input, textarea').forEach(el => {
+                if (el.id === 'entry-date-picker') return;
+                if (lockState.locked) {
+                    if (!el.readOnly && el.dataset.autoCutoffLocked !== 'true') {
+                        el.dataset.autoCutoffLocked = 'true';
+                        el.readOnly = true;
+                        el.classList.add('opacity-75', 'cursor-not-allowed');
+                    }
+                } else if (el.dataset.autoCutoffLocked === 'true') {
+                    delete el.dataset.autoCutoffLocked;
+                    el.readOnly = false;
+                    el.classList.remove('opacity-75', 'cursor-not-allowed');
+                }
+            });
+        });
+
+        // Disable modal apply/save/reset buttons when locked (still allow viewing modal breakdown)
+        [
+            'use-online-amount-btn', 'open-mab-closing-modal-btn', 'save-mab-closing-btn',
+            'use-roinet-amount-btn', 'use-cgb-amount-btn', 'modal-btn-use-cash',
+            'modal-btn-reset', 'modal-calc-date-picker', 'use-expense-amount-btn'
+        ].forEach(btnId => {
+            const b = document.getElementById(btnId);
+            if (!b) return;
+            b.disabled = lockState.locked;
+            b.classList.toggle('opacity-50', lockState.locked);
+            b.classList.toggle('cursor-not-allowed', lockState.locked);
+        });
+
+        // 4. Submit Button State
+        if (submitBtn) {
+            if (lockState.locked) {
+                submitBtn.disabled = true;
+                submitBtn.className = 'w-full sm:w-auto bg-slate-300 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-bold py-2.5 px-7 rounded-xl border border-slate-300 dark:border-white/10 cursor-not-allowed transition-all flex items-center justify-center gap-2 text-sm min-w-[170px]';
+                submitBtn.innerHTML = '<span id="submit-icon" class="material-symbols-outlined text-lg">lock</span><span id="submit-text">Locked (10:00 PM)</span>';
+            } else {
+                submitBtn.disabled = false;
+                submitBtn.className = 'w-full sm:w-auto bg-primary hover:bg-primary/90 text-white font-bold py-2.5 px-7 rounded-xl shadow-md shadow-primary/20 transition-all flex items-center justify-center gap-2 text-sm min-w-[140px] cursor-pointer';
+                const btnIcon = existingEntryId ? 'edit_note' : 'save';
+                const btnText = existingEntryId ? 'Update Entry' : 'Save Entry';
+                submitBtn.innerHTML = `<span id="submit-icon" class="material-symbols-outlined text-lg">${btnIcon}</span><span id="submit-text">${btnText}</span>`;
+            }
+        }
+    };
+
+    window.addEventListener('appSettingsUpdated', () => {
+        if (document.body.contains(form)) applyDailyRecordLockState();
+    });
+    const lockTickInterval = setInterval(() => {
+        if (!document.body.contains(form)) {
+            clearInterval(lockTickInterval);
+            return;
+        }
+        applyDailyRecordLockState();
+    }, 15000);
+
     const lockAutoSyncedFields = (isExisting = false) => {
         const autoSyncIds = [
             'go2sms', 'credit', 'pending', 'deposit', 'damages', 'jio', 'expense', 'capital', 'withdrawal',
@@ -2295,6 +2528,8 @@ async function initAddEntry() {
             localStorage.removeItem('selected_damages_transfer');
             localStorage.removeItem('temp_calculator_cash');
         }
+
+        applyDailyRecordLockState();
     }
 
     if (datePicker) {
@@ -2320,6 +2555,7 @@ async function initAddEntry() {
         }
 
         datePicker.addEventListener('change', checkExisting);
+        applyDailyRecordLockState();
 
         // Auto-save draft on input
         const saveDraft = () => {
@@ -3191,6 +3427,7 @@ async function initAddEntry() {
             cashCalcPanel.classList.remove('scale-95', 'opacity-0');
             cashCalcPanel.classList.add('scale-100', 'opacity-100');
             if (modalDatePicker) modalLoadForDate(modalDatePicker.value);
+            applyDailyRecordLockState();
         };
 
         const modalUpdateSystemComparison = (physicalTotal) => {
@@ -3378,6 +3615,21 @@ async function initAddEntry() {
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const lockState = window.getDailyRecordLockState ? window.getDailyRecordLockState(datePicker?.value) : { locked: false };
+        if (lockState.locked) {
+            applyDailyRecordLockState();
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'error',
+                    title: lockState.title,
+                    text: lockState.message,
+                    confirmButtonColor: '#e11d48'
+                });
+            } else {
+                alert(`${lockState.title}\n${lockState.message}`);
+            }
+            return;
+        }
         // Clear the draft on successful save
         localStorage.removeItem('add_entry_draft');
 
@@ -3749,10 +4001,7 @@ async function initAddEntry() {
             console.error('Error saving entry:', err);
             alert('Failed to save entry. Please try again.');
         } finally {
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = '<span class="material-symbols-outlined text-lg">add_circle</span> Save Entry';
-            }
+            applyDailyRecordLockState();
         }
     });
 }

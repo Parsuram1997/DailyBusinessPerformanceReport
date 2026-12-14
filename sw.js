@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v284'; // Fix status badge and action button horizontal overflow in Agreements table
+const CACHE_NAME = 'biz-report-v285'; // Daily Record 10:00 PM auto-lock and Admin App Settings unlock controls
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
