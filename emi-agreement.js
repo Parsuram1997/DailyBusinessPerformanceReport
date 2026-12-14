@@ -59,6 +59,36 @@ export function formatPdfINR(val) {
     });
 }
 
+function toCleanTitleCase(str = '') {
+    const raw = String(str || '').replace(/\s+/g, ' ').trim();
+    if (!raw) return '';
+    const keepUpper = new Set(['DN', 'EMI', 'GST', 'KYC', 'PAN', 'UID', 'UPI', 'OTP', 'IFSC', 'IMEI', 'PDF', 'OSV', 'MRP', 'CGST', 'SGST', 'HSN', 'ABC', 'CGB', 'CRGB']);
+    return raw.split(' ').map(w => {
+        const bare = w.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+        if (keepUpper.has(bare)) return w.toUpperCase();
+        if (/^[a-zA-Z]{1,2}\./.test(w)) return w.toUpperCase();
+        return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    }).join(' ');
+}
+
+function formatDedupAddress(addr, city, pin) {
+    const a = String(addr || '').trim();
+    const c = String(city || '').trim();
+    const p = String(pin || '').trim();
+    const parts = [];
+    if (a) parts.push(a);
+    if (c && (!a || !a.toLowerCase().includes(c.toLowerCase()))) parts.push(c);
+    if (p && (!a || !a.includes(p)) && (!c || !c.includes(p))) parts.push(p);
+    return parts.join(', ');
+}
+
+function dedupBrandModel(brand, model) {
+    const b = String(brand || '').trim();
+    const m = String(model || '').trim();
+    if (b && m && m.toLowerCase().startsWith(b.toLowerCase())) return m;
+    return `${b} ${m}`.trim();
+}
+
 async function getCompanyLogoDataUri() {
     if (_logoLoadAttempted) return _cachedLogoDataUri;
     _logoLoadAttempted = true;
@@ -193,12 +223,12 @@ export function buildAgreementSnapshot({
         customer: {
             customerDocId: customer.id,
             customerCode: customer.customerId,
-            name: String(customer.name || ''),
+            name: toCleanTitleCase(customer.name || ''),
             mobile: String(customer.mobile || ''),
             altMobile: String(customer.altMobile || ''),
-            guardianName: String(customer.guardianName || ''),
-            occupation: String(customer.occupation || ''),
-            address: addressParts.join(', '),
+            guardianName: toCleanTitleCase(customer.guardianName || ''),
+            occupation: toCleanTitleCase(customer.occupation || ''),
+            address: formatDedupAddress(customer.address, customer.city, customer.pincode),
             maskedPan: String(customer.maskedPan || 'Not Provided'),
             maskedAadhaar: String(customer.maskedAadhaar || 'Not Provided'),
             kycRefId: String(customer.kycRefId || ''),
@@ -207,9 +237,11 @@ export function buildAgreementSnapshot({
         product: {
             productDocId: product.id,
             productCode: product.productId,
-            category: String(product.category || ''),
-            brand: String(product.brand || ''),
-            model: String(product.model || ''),
+            category: toCleanTitleCase(product.category || ''),
+            brand: toCleanTitleCase(product.brand || ''),
+            model: dedupBrandModel(toCleanTitleCase(product.brand || ''), toCleanTitleCase(product.model || '')) === toCleanTitleCase(product.model || '')
+                ? toCleanTitleCase(product.model || '')
+                : String(product.model || ''),
             imei: String(product.imei || ''),
             serialNumber: String(product.serialNumber || ''),
             invoiceNumber: String(product.invoiceNumber || ''),
@@ -387,10 +419,11 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
         }
     }
 
+    const bannerDisplayName = toCleanTitleCase(snap.financier.businessName || 'DN Mobile Finance');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14.5);
-    doc.text(snap.financier.businessName.toUpperCase(), textStartX, 11.2);
+    doc.setFontSize(14);
+    doc.text(bannerDisplayName, textStartX, 11.2);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.8);
@@ -413,16 +446,16 @@ function drawInstitutionalBannerHeader(doc, snap, options = {}) {
     });
 
     doc.setFillColor(...badgeRgb);
-    doc.roundedRect(pageWidth - margin - 48, 4.5, 48, 8, 1.5, 1.5, 'F');
+    doc.roundedRect(pageWidth - margin - 52, 4.5, 52, 8, 1.5, 1.5, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.8);
-    doc.text(badgeLabel, pageWidth - margin - 24, 9.9, { align: 'center' });
+    doc.setFontSize(8.4);
+    doc.text(badgeLabel, pageWidth - margin - 26, 9.8, { align: 'center' });
 
-    doc.setFontSize(8.3);
+    doc.setFontSize(8.0);
     doc.setTextColor(226, 232, 240);
     metaLines.forEach((line, idx) => {
-        doc.text(line, pageWidth - margin, 17.8 + idx * 4.8, { align: 'right' });
+        doc.text(line, pageWidth - margin, 17.6 + idx * 4.8, { align: 'right' });
     });
 }
 
@@ -444,20 +477,20 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
         margin,
         logoDataUri,
         logoMedia: brand?.logo || null,
-        badgeLabel: 'TAX INVOICE · CUST COPY',
+        badgeLabel: 'Tax invoice · Customer copy',
         badgeRgb: [37, 99, 235],
         metaLines: [
-            `INVOICE NO: ${invNo}`,
-            `DATE: ${invDate}  |  FIN: ${snap.finance.accountCode}`,
-            `AGR NO: ${snap.agreementNumber}`
+            `Invoice no: ${invNo}`,
+            `Date: ${invDate}  |  Fin: ${snap.finance.accountCode}`,
+            `Agr no: ${snap.agreementNumber}`
         ]
     });
 
     let curY = 40.5;
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13.2);
-    doc.text('GST TAX INVOICE / RETAIL BILL OF SALE', pageWidth / 2, curY, { align: 'center' });
+    doc.setFontSize(12.6);
+    doc.text('GST tax invoice & retail bill of sale', pageWidth / 2, curY, { align: 'center' });
     curY += 4.3;
     doc.setDrawColor(37, 99, 235);
     doc.setLineWidth(0.6);
@@ -467,24 +500,24 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
     const billTableOpts = {
         margin: { top: 26, bottom: 30, left: margin, right: margin },
         theme: 'grid',
-        styles: { font: 'helvetica', fontSize: 9.2, cellPadding: 2.3, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
-        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.4 }
+        styles: { font: 'helvetica', fontSize: 8.6, cellPadding: 2.0, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.8 }
     };
 
     const supplierPhones = formatFinancierPhones(snap.financier.businessPhone, snap.financier.businessPhone2 ?? _brandCache.businessPhone2);
     const supplierWeb = String(snap.financier.businessWebsite ?? _brandCache.businessWebsite ?? '').trim();
     const supplierEmail = String(snap.financier.businessEmail ?? _brandCache.businessEmail ?? '').trim();
     const supplierDetails = [
-        snap.financier.businessName,
-        snap.financier.businessAddress || 'Principal Place of Business',
+        toCleanTitleCase(snap.financier.businessName),
+        snap.financier.businessAddress || 'Principal place of business',
         supplierPhones ? `Phone: ${supplierPhones}` : '',
         [supplierWeb ? `Web: ${supplierWeb}` : '', supplierEmail ? `Email: ${supplierEmail}` : ''].filter(Boolean).join('  |  '),
-        snap.financier.gstin ? `GSTIN: ${snap.financier.gstin}` : 'GSTIN: Not Set (Add in EMI Settings)'
+        snap.financier.gstin ? `GSTIN: ${snap.financier.gstin}` : 'GSTIN: Not set'
     ].filter(Boolean).join('\n');
 
     const buyerDetails = [
         `${snap.customer.name} (${snap.customer.customerCode})`,
-        snap.customer.address || 'Address on KYC Record',
+        snap.customer.address || 'Address on KYC record',
         `Mobile: ${snap.customer.mobile}${snap.customer.altMobile ? ' / ' + snap.customer.altMobile : ''}`,
         `PAN: ${snap.customer.maskedPan}  |  UID: ${snap.customer.maskedAadhaar}`
     ].filter(Boolean).join('\n');
@@ -492,12 +525,12 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
     doc.autoTable({
         ...billTableOpts,
         startY: curY,
-        head: [['1. SUPPLIER (SOLD BY)', '2. BUYER / CONSIGNEE (BILLED TO)']],
+        head: [['1. Supplier (Sold by)', '2. Buyer / Consignee (Billed to)']],
         body: [
             [supplierDetails, buyerDetails],
             [
-                `Invoice No: ${invNo}   |   Date: ${invDate}`,
-                `Supply Type: Intra-State (CGST + SGST)   |   Agreement: ${snap.agreementNumber}`
+                `Invoice no: ${invNo}   |   Date: ${invDate}`,
+                `Supply: Intra-state (CGST+SGST) | Agr: ${snap.agreementNumber}`
             ]
         ],
         columnStyles: {
@@ -508,13 +541,14 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
             if (data.section === 'body' && data.row.index === 1) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fillColor = [248, 250, 252];
-                data.cell.styles.fontSize = 8.6;
+                data.cell.styles.fontSize = 8.0;
             }
         }
     });
 
+    const cleanPrdName = dedupBrandModel(snap.product.brand, snap.product.model);
     const itemDesc = [
-        `${snap.product.brand} ${snap.product.model} (${snap.product.category || 'Electronics'})`,
+        `${cleanPrdName} (${snap.product.category || 'Electronics'})`,
         `Product ID: ${snap.product.productCode}`,
         snap.product.imei ? `IMEI No: ${snap.product.imei}` : '',
         snap.product.serialNumber ? `Serial No: ${snap.product.serialNumber}` : ''
@@ -524,9 +558,9 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
         ...billTableOpts,
         startY: doc.lastAutoTable.finalY + 4.5,
         head: [[
-            { content: '3. ITEMIZED PRODUCT & GST TAX SUMMARY', colSpan: 8, styles: { fillColor: [15, 23, 42] } }
+            { content: '3. Itemized product & GST tax summary', colSpan: 8, styles: { fillColor: [15, 23, 42] } }
         ], [
-            '#', 'Description of Goods & IMEI/Serial', 'HSN', 'Qty', 'Taxable Value', `CGST (${halfRate}%)`, `SGST (${halfRate}%)`, 'Total Incl. GST'
+            '#', 'Description of goods & IMEI', 'HSN', 'Qty', 'Taxable value', `CGST (${halfRate}%)`, `SGST (${halfRate}%)`, 'Total incl. GST'
         ]],
         body: [
             [
@@ -540,42 +574,47 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
                 formatPdfINR(grossTotal)
             ],
             [
-                { content: 'TOTAL TAXABLE & GST BREAKUP', colSpan: 4, styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                { content: 'Total taxable & GST breakup', colSpan: 4, styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
                 { content: formatPdfINR(taxableVal), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
                 { content: formatPdfINR(cgstAmt), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
                 { content: formatPdfINR(sgstAmt), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
                 { content: formatPdfINR(grossTotal), styles: { fontStyle: 'bold', halign: 'right', fillColor: [220, 252, 231], textColor: [5, 150, 105] } }
             ],
             [
-                { content: `Amount Chargeable (in Words): ${numberToIndianWords(grossTotal)}`, colSpan: 8, styles: { fontStyle: 'bold', fillColor: [248, 250, 252], textColor: [15, 23, 42] } }
+                { content: `Amount chargeable (in words): ${numberToIndianWords(grossTotal)}`, colSpan: 8, styles: { fontStyle: 'bold', fillColor: [248, 250, 252], textColor: [15, 23, 42] } }
             ]
         ],
         columnStyles: {
-            0: { halign: 'center', cellWidth: 8, fontStyle: 'bold' },
-            1: { cellWidth: 56 },
-            2: { halign: 'center', cellWidth: 14 },
-            3: { halign: 'center', cellWidth: 13 },
-            4: { halign: 'right', cellWidth: 24 },
-            5: { halign: 'right', cellWidth: 21 },
-            6: { halign: 'right', cellWidth: 21 },
-            7: { halign: 'right', cellWidth: 25, fontStyle: 'bold' }
+            0: { halign: 'center', cellWidth: 7, fontStyle: 'bold' },
+            1: { cellWidth: 47 },
+            2: { halign: 'center', cellWidth: 12 },
+            3: { halign: 'center', cellWidth: 12 },
+            4: { halign: 'right', cellWidth: 27 },
+            5: { halign: 'right', cellWidth: 24 },
+            6: { halign: 'right', cellWidth: 24 },
+            7: { halign: 'right', cellWidth: 29, fontStyle: 'bold' }
         }
     });
 
+    const feeTreatNice = snap.finance.fees.feeTreatment === 'UPFRONT' ? 'Upfront' : (snap.finance.fees.feeTreatment === 'FINANCE' ? 'Financed' : 'None');
+    const freqNice = snap.finance.frequency ? snap.finance.frequency.charAt(0).toUpperCase() + snap.finance.frequency.slice(1).toLowerCase() : 'Monthly';
     doc.autoTable({
         ...billTableOpts,
         startY: doc.lastAutoTable.finalY + 4.5,
-        head: [['4. BILL SETTLEMENT & EMI FINANCE MODE SUMMARY', '', '', '']],
+        head: [['4. Bill settlement & EMI finance mode summary', '', '', '']],
         body: [
-            ['Gross Invoice Value (MRP / Sale Price)', formatPdfINR(grossTotal), 'Down Payment Paid at Shop', formatPdfINR(snap.finance.downPayment)],
-            ['Net Financed Amount (Base)', formatPdfINR(snap.finance.basePrincipal), 'Processing / Setup Fees', `${formatPdfINR(snap.finance.totalFees)} (${snap.finance.fees.feeTreatment})`],
-            ['Total Finance Principal', formatPdfINR(snap.finance.financePrincipal), 'EMI Terms & Repayment Plan', `${snap.finance.tenure} x ${formatPdfINR(snap.finance.installmentAmount)} (${snap.finance.frequency})`]
+            ['Gross invoice value (MRP)', formatPdfINR(grossTotal), 'Down payment paid', formatPdfINR(snap.finance.downPayment)],
+            ['Net financed amount', formatPdfINR(snap.finance.basePrincipal), 'Processing & setup fees', `${formatPdfINR(snap.finance.totalFees)} (${feeTreatNice})`],
+            ['Total finance principal', formatPdfINR(snap.finance.financePrincipal), 'EMI repayment plan', `${snap.finance.tenure} x ${formatPdfINR(snap.finance.installmentAmount)} (${freqNice})`]
         ],
         didParseCell: (data) => {
             if (data.section === 'head' && data.column.index === 0) data.cell.colSpan = 4;
             if (data.section === 'body' && (data.column.index === 0 || data.column.index === 2)) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fillColor = [248, 250, 252];
+                data.cell.styles.cellWidth = 43;
+            }
+            if (data.section === 'body' && (data.column.index === 1 || data.column.index === 3)) {
                 data.cell.styles.cellWidth = 48;
             }
             if (data.section === 'body' && data.row.index === 2 && data.column.index === 3) {
@@ -600,15 +639,15 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.6);
     doc.setTextColor(30, 58, 138);
-    doc.text('TAX INVOICE DECLARATION & WARRANTY NOTE', margin + 3, declY + 5.5);
+    doc.text('Tax invoice declaration & warranty note', margin + 3, declY + 5.5);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
+    doc.setFontSize(7.6);
     doc.setTextColor(51, 65, 85);
     const declLines = [
-        '1. Certified that the particulars given above are true, correct & inclusive of applicable GST.',
-        '2. Goods sold are financed under EMI Agreement ' + snap.agreementNumber + ' (Page 2 onwards).',
-        '3. Warranty & service per OEM brand terms; physical/liquid damage is not covered.',
-        '4. Goods received in sealed/good working condition with accessories.'
+        '1. Certified that the particulars above are true, correct & inclusive of GST.',
+        '2. Goods are financed under EMI Agreement ' + snap.agreementNumber + ' (Page 2 onwards).',
+        '3. Brand warranty per OEM terms; physical or liquid damage is not covered.',
+        '4. Goods received in sealed, good working condition with all accessories.'
     ].join('\n');
     doc.text(doc.splitTextToSize(declLines, declLeftW - 6), margin + 3, declY + 10.5);
 
@@ -616,7 +655,7 @@ function renderCustomerGstBillPage(doc, snap, ctxDims) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.6);
     doc.setTextColor(30, 58, 138);
-    doc.text(`FOR ${snap.financier.businessName.toUpperCase()}`, sx + declRightW / 2, declY + 5.5, { align: 'center', maxWidth: declRightW - 4 });
+    doc.text(`For ${toCleanTitleCase(snap.financier.businessName)}`, sx + declRightW / 2, declY + 5.5, { align: 'center', maxWidth: declRightW - 4 });
     drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, sx + 3, declY + 7.5, declRightW - 6, declH - 17);
     doc.setDrawColor(100, 116, 139);
     doc.line(sx + 5, declY + declH - 8.5, sx + declRightW - 5, declY + declH - 8.5);
@@ -862,8 +901,8 @@ function drawKycDocumentFrame(doc, title, subLabel, mediaObj, x, y, w, h, accent
     doc.setFontSize(9.5);
     doc.setTextColor(100, 116, 139);
     const msgTitle = mediaObj?.kind === 'PDF_FILE'
-        ? 'PDF KYC DOCUMENT STORED ON FILE'
-        : 'KYC DOCUMENT SCAN NOT UPLOADED';
+        ? 'PDF KYC document stored on file'
+        : 'KYC document scan not uploaded';
     doc.text(msgTitle, x + w / 2, innerY + innerH / 2 - 2, { align: 'center' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
@@ -875,7 +914,7 @@ function renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, ctxDims) {
     const startY = drawKycAnnexureHeader(
         doc,
         snap,
-        'KYC ANNEXURE - I : AADHAAR CARD (BOTH SIDES)',
+        'KYC annexure I — Aadhaar card (Front & back)',
         `Borrower: ${snap.customer.name} (${snap.customer.customerCode})   |   Aadhaar UID: ${snap.customer.maskedAadhaar || 'On File'}   |   Mobile: ${snap.customer.mobile}`,
         ctxDims
     );
@@ -883,8 +922,8 @@ function renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, ctxDims) {
     const frameH = 105;
     drawKycDocumentFrame(
         doc,
-        '1. AADHAAR CARD — FRONT SIDE (PHOTO & IDENTITY)',
-        'Address & Identity Proof · Side 1 of 2',
+        '1. Aadhaar card — Front side (Photo & identity)',
+        'Address & identity proof · Side 1 of 2',
         preparedKyc?.aadhaarFront || null,
         margin,
         startY,
@@ -894,8 +933,8 @@ function renderKycAnnexureAadhaarPage(doc, snap, preparedKyc, ctxDims) {
     );
     drawKycDocumentFrame(
         doc,
-        '2. AADHAAR CARD — BACK SIDE (ADDRESS & QR CODE)',
-        'Address & Identity Proof · Side 2 of 2',
+        '2. Aadhaar card — Back side (Address & QR code)',
+        'Address & identity proof · Side 2 of 2',
         preparedKyc?.aadhaarBack || null,
         margin,
         startY + frameH + 5,
@@ -910,7 +949,7 @@ function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
     const startY = drawKycAnnexureHeader(
         doc,
         snap,
-        'KYC ANNEXURE - II : PAN CARD (IDENTITY PROOF)',
+        'KYC annexure II — PAN card (Identity proof)',
         `Borrower: ${snap.customer.name} (${snap.customer.customerCode})   |   PAN No: ${snap.customer.maskedPan || 'On File'}   |   Agreement: ${snap.agreementNumber}`,
         ctxDims
     );
@@ -918,7 +957,7 @@ function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
     const panFrameH = 148;
     drawKycDocumentFrame(
         doc,
-        'PERMANENT ACCOUNT NUMBER (PAN CARD) — OFFICIAL ID COPY',
+        'Permanent account number (PAN card) — Official ID copy',
         `KYC Ref: ${snap.customer.kycRefId || 'On File'}`,
         preparedKyc?.pan || null,
         margin,
@@ -939,7 +978,7 @@ function renderKycAnnexurePanPage(doc, snap, preparedKyc, ctxDims) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.8);
     doc.setTextColor(30, 58, 138);
-    doc.text('BORROWER KYC SELF-ATTESTATION & ORIGINAL SEEN VERIFICATION (OSV)', margin + 4, boxY + 6);
+    doc.text('Borrower KYC self-attestation & original seen verification (OSV)', margin + 4, boxY + 6);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.1);
@@ -969,8 +1008,8 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     if (typeof window === 'undefined' || !window.jspdf || !window.jspdf.jsPDF) {
         throw new Error('PDF Engine (jsPDF) is not loaded on this page.');
     }
-    const normalizedCopy = String(copyType).toUpperCase().includes('CUSTOMER') ? 'CUSTOMER COPY' : 'OFFICE COPY';
-    const isCustomerCopy = normalizedCopy === 'CUSTOMER COPY';
+    const normalizedCopy = String(copyType).toUpperCase().includes('CUSTOMER') ? 'Customer copy' : 'Office copy';
+    const isCustomerCopy = normalizedCopy === 'Customer copy';
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
 
@@ -997,9 +1036,9 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         badgeLabel: normalizedCopy,
         badgeRgb: isCustomerCopy ? [37, 99, 235] : [5, 150, 105],
         metaLines: [
-            `AGR NO: ${snap.agreementNumber}`,
-            `FIN A/C: ${snap.finance.accountCode}  |  v${snap.version}`,
-            `DATE: ${snap.agreementDate}`
+            `Agr no: ${snap.agreementNumber}`,
+            `Fin a/c: ${snap.finance.accountCode}  |  v${snap.version}`,
+            `Date: ${snap.agreementDate}`
         ]
     });
 
@@ -1007,8 +1046,8 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     let curY = 40.5;
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
-    doc.text('CONSUMER ELECTRONICS & MOBILE EMI FINANCE AGREEMENT', pageWidth / 2, curY, { align: 'center' });
+    doc.setFontSize(12.5);
+    doc.text('Consumer electronics & mobile EMI finance agreement', pageWidth / 2, curY, { align: 'center' });
     curY += 4.5;
     doc.setDrawColor(37, 99, 235);
     doc.setLineWidth(0.6);
@@ -1018,8 +1057,8 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     const tableCommonOpts = {
         margin: { top: 26, bottom: 30, left: margin, right: margin },
         theme: 'grid',
-        styles: { font: 'helvetica', fontSize: 9.4, cellPadding: 2.3, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
-        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.5 }
+        styles: { font: 'helvetica', fontSize: 8.6, cellPadding: 2.0, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.8 }
     };
 
     const detectPdfImgFmt = (dataUri) => String(dataUri || '').toLowerCase().includes('image/png') ? 'PNG' : 'JPEG';
@@ -1055,7 +1094,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         ...tableCommonOpts,
         startY: curY,
         head: [[
-            '1. FINANCIER & BORROWER (CUSTOMER KYC) DETAILS',
+            '1. Financier & borrower (Customer KYC) details',
             '',
             '',
             '',
@@ -1102,9 +1141,9 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
                     // Skip invalid image data safely
                 }
                 doc.setFont('helvetica', 'bold');
-                doc.setFontSize(7.2);
+                doc.setFontSize(6.8);
                 doc.setTextColor(30, 58, 138);
-                doc.text('BORROWER PHOTO', fx + frameW / 2, fy + frameH - 2.1, { align: 'center' });
+                doc.text('Borrower photo', fx + frameW / 2, fy + frameH - 2.1, { align: 'center' });
             }
         }
     });
@@ -1112,20 +1151,21 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     const afterSec1Y = doc.lastAutoTable.finalY;
 
     // ---------- 2. PRODUCT & SECURITY LOCKER DETAILS ----------
+    const cleanSec2Prd = dedupBrandModel(snap.product.brand, snap.product.model);
     doc.autoTable({
         ...tableCommonOpts,
         startY: afterSec1Y + 4,
-        head: [['2. FINANCED PRODUCT & DEVICE SECURITY DETAILS', '', '', '']],
+        head: [['2. Financed product & device security details', '', '', '']],
         body: [
-            ['Product ID & Category', `${snap.product.productCode} — ${snap.product.category}`, 'Brand & Model', `${snap.product.brand} ${snap.product.model}`],
-            ['IMEI Number', snap.product.imei || 'N/A', 'Serial Number', snap.product.serialNumber || 'N/A'],
-            ['Invoice Number', snap.product.invoiceNumber || 'N/A', 'Invoice / Purchase Date', snap.product.purchaseDate || snap.finance.startDate],
+            ['Product ID & category', `${snap.product.productCode} — ${snap.product.category}`, 'Brand & model', cleanSec2Prd],
+            ['IMEI number', snap.product.imei || 'N/A', 'Serial number', snap.product.serialNumber || 'N/A'],
+            ['Invoice number', snap.product.invoiceNumber || 'N/A', 'Invoice / purchase date', snap.product.purchaseDate || snap.finance.startDate],
             [
-                'Device Locker Policy',
+                'Device locker policy',
                 snap.finance.locker.enabled
-                    ? `${snap.finance.locker.provider} (${snap.finance.locker.status})`
-                    : 'Not Enabled',
-                'Locker Device / Key ID',
+                    ? `${snap.finance.locker.provider} (${toCleanTitleCase(snap.finance.locker.status)})`
+                    : 'Not enabled',
+                'Locker device / key ID',
                 snap.finance.locker.enabled ? (snap.finance.locker.deviceId || snap.product.imei || 'Registered') : 'N/A'
             ]
         ],
@@ -1134,32 +1174,36 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             if (data.section === 'body' && (data.column.index === 0 || data.column.index === 2)) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fillColor = [248, 250, 252];
-                data.cell.styles.cellWidth = 39;
+                data.cell.styles.cellWidth = 40;
             }
         }
     });
 
     // ---------- 3. FINANCIAL BREAKDOWN & AUTOPAY ----------
     const apSummary = snap.finance.autoPay.enabled
-        ? `${snap.finance.autoPay.mandateType === 'ENACH' ? 'eNACH' : 'UPI AutoPay'} | ${snap.finance.autoPay.accountHolderName} | A/C: ${snap.finance.autoPay.maskedAccountNumber}${snap.finance.autoPay.upiId ? ` | VPA: ${snap.finance.autoPay.upiId}` : ''}`
-        : 'Not Configured (Manual Cash / Online EMI Collection)';
+        ? `${snap.finance.autoPay.mandateType === 'ENACH' ? 'eNACH' : 'UPI AutoPay'} | ${toCleanTitleCase(snap.finance.autoPay.accountHolderName)} | A/C: ${snap.finance.autoPay.maskedAccountNumber}${snap.finance.autoPay.upiId ? ` | VPA: ${snap.finance.autoPay.upiId}` : ''}`
+        : 'Not configured (Manual cash / online EMI collection)';
 
     const feeLine = snap.finance.totalFees > 0
-        ? `${formatPdfINR(snap.finance.totalFees)} [${snap.finance.fees.feeTreatment}] (Doc: ${formatPdfINR(snap.finance.fees.documentationFee)}, Lock: ${formatPdfINR(snap.finance.fees.deviceLockFee)}, AutoPay: ${formatPdfINR(snap.finance.fees.autoCollectionFee)}, Proc: ${formatPdfINR(snap.finance.fees.financeProcessingFee)})`
-        : `${formatPdfINR(0)} (None Charged)`;
+        ? `${formatPdfINR(snap.finance.totalFees)} [${toCleanTitleCase(snap.finance.fees.feeTreatment)}] (Doc: ${formatPdfINR(snap.finance.fees.documentationFee)}, Lock: ${formatPdfINR(snap.finance.fees.deviceLockFee)}, AutoPay: ${formatPdfINR(snap.finance.fees.autoCollectionFee)}, Proc: ${formatPdfINR(snap.finance.fees.financeProcessingFee)})`
+        : `${formatPdfINR(0)} (None charged)`;
+
+    const intTypeDisp = snap.finance.interestType === 'REDUCING' ? 'Reducing' : 'Flat';
+    const rateModeDisp = snap.finance.rateMode === 'MONTHLY' ? 'Monthly' : 'Annual';
+    const freqDisp = toCleanTitleCase(snap.finance.frequency || 'Monthly');
 
     doc.autoTable({
         ...tableCommonOpts,
         startY: doc.lastAutoTable.finalY + 4,
-        head: [['3. COMPLETE FINANCIAL BREAKDOWN & MANDATE SUMMARY', '', '', '']],
+        head: [['3. Complete financial breakdown & mandate summary', '', '', '']],
         body: [
-            ['Product Price', formatPdfINR(snap.finance.productPrice), 'Down Payment', formatPdfINR(snap.finance.downPayment)],
-            ['Net Financed (Base)', formatPdfINR(snap.finance.basePrincipal), 'Total Processing Fees', feeLine],
-            ['Finance Principal', formatPdfINR(snap.finance.financePrincipal), 'Interest Method & Rate', `${snap.finance.interestType} @ ${snap.finance.interestRate}% (${snap.finance.rateMode})`],
-            ['Total Interest Payable', formatPdfINR(snap.finance.totalInterest), 'Total Payable Amount', formatPdfINR(snap.finance.totalPayable)],
-            ['Number of Installments', `${snap.finance.tenure} (${snap.finance.frequency})`, 'Standard EMI Amount', `${formatPdfINR(snap.finance.installmentAmount)}${snap.finance.isVariable ? ' (Variable)' : ''}`],
-            ['First EMI Due Date', snap.finance.firstDueDate, 'Foreclosure / Late Rule', `Foreclosure: ${snap.policy.foreclosureFeePercent}% | Grace: ${snap.policy.graceDays}d`],
-            ['AutoPay Mandate', apSummary, '', '']
+            ['Product price', formatPdfINR(snap.finance.productPrice), 'Down payment', formatPdfINR(snap.finance.downPayment)],
+            ['Net financed (base)', formatPdfINR(snap.finance.basePrincipal), 'Total processing fees', feeLine],
+            ['Finance principal', formatPdfINR(snap.finance.financePrincipal), 'Interest method & rate', `${intTypeDisp} @ ${snap.finance.interestRate}% (${rateModeDisp})`],
+            ['Total interest payable', formatPdfINR(snap.finance.totalInterest), 'Total payable amount', formatPdfINR(snap.finance.totalPayable)],
+            ['No. of installments', `${snap.finance.tenure} (${freqDisp})`, 'Standard EMI amount', `${formatPdfINR(snap.finance.installmentAmount)}${snap.finance.isVariable ? ' (Variable)' : ''}`],
+            ['First EMI due date', snap.finance.firstDueDate, 'Foreclosure / late rule', `Foreclosure: ${snap.policy.foreclosureFeePercent}% | Grace: ${snap.policy.graceDays}d`],
+            ['AutoPay mandate', apSummary, '', '']
         ],
         didParseCell: (data) => {
             if (data.section === 'head' && data.column.index === 0) data.cell.colSpan = 4;
@@ -1167,10 +1211,10 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             if (data.section === 'body' && (data.column.index === 0 || data.column.index === 2)) {
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fillColor = [248, 250, 252];
-                data.cell.styles.cellWidth = 37;
+                data.cell.styles.cellWidth = 40;
             }
             if (data.section === 'body' && data.column.index === 1 && data.row.index !== 6) {
-                data.cell.styles.cellWidth = 33;
+                data.cell.styles.cellWidth = 44;
             }
             if (data.section === 'body' && data.row.index === 3 && data.column.index === 3) {
                 data.cell.styles.fontStyle = 'bold';
@@ -1185,8 +1229,8 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         startY: doc.lastAutoTable.finalY + 5,
         showHead: 'everyPage',
         head: [
-            [{ content: `4. COMPLETE EMI REPAYMENT SCHEDULE (${snap.schedule.length} INSTALLMENTS)`, colSpan: 6, styles: { fillColor: [15, 23, 42] } }],
-            ['EMI #', 'Due Date', 'Opening Principal', 'Principal Component', 'Interest Component', 'Total Installment']
+            [{ content: `4. Complete EMI repayment schedule (${snap.schedule.length} installments)`, colSpan: 6, styles: { fillColor: [15, 23, 42] } }],
+            ['EMI #', 'Due date', 'Opening principal', 'Principal part', 'Interest part', 'Total installment']
         ],
         body: [
             ...snap.schedule.map(r => [
@@ -1198,19 +1242,19 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
                 formatPdfINR(r.totalInstallment)
             ]),
             [
-                { content: 'TOTAL', colSpan: 3, styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                { content: 'Total', colSpan: 3, styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
                 { content: formatPdfINR(snap.finance.financePrincipal), styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
                 { content: formatPdfINR(snap.finance.totalInterest), styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
                 { content: formatPdfINR(snap.finance.totalPayable), styles: { fontStyle: 'bold', fillColor: [236, 253, 245], textColor: [5, 150, 105] } }
             ]
         ],
         columnStyles: {
-            0: { halign: 'center', cellWidth: 18, fontStyle: 'bold' },
-            1: { halign: 'center', cellWidth: 27 },
-            2: { halign: 'right' },
-            3: { halign: 'right' },
-            4: { halign: 'right' },
-            5: { halign: 'right', fontStyle: 'bold' }
+            0: { halign: 'center', cellWidth: 15, fontStyle: 'bold' },
+            1: { halign: 'center', cellWidth: 26 },
+            2: { halign: 'right', cellWidth: 36 },
+            3: { halign: 'right', cellWidth: 34 },
+            4: { halign: 'right', cellWidth: 33 },
+            5: { halign: 'right', cellWidth: 38, fontStyle: 'bold' }
         }
     });
 
@@ -1221,12 +1265,12 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         startY: doc.lastAutoTable.finalY + 5,
         showHead: 'everyPage',
         rowPageBreak: 'avoid',
-        styles: { ...tableCommonOpts.styles, fontSize: 9.0, cellPadding: 2.3 },
-        head: [['5. AGREEMENT TERMS & CONDITIONS (CLAUSES 1 TO 16)', '']],
+        styles: { ...tableCommonOpts.styles, fontSize: 8.5, cellPadding: 2.0 },
+        head: [['5. Agreement terms & conditions (Clauses 1 to 16)', '']],
         body: clauses.map(([title, body]) => [title, body]),
         columnStyles: {
-            0: { cellWidth: 50, fontStyle: 'bold', fillColor: [248, 250, 252] },
-            1: { cellWidth: contentWidth - 50 }
+            0: { cellWidth: 54, fontStyle: 'bold', fillColor: [248, 250, 252] },
+            1: { cellWidth: contentWidth - 54 }
         },
         didParseCell: (data) => {
             if (data.section === 'head' && data.column.index === 0) data.cell.colSpan = 2;
@@ -1237,28 +1281,28 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     doc.addPage();
     let sigY = 26;
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12.5);
+    doc.setFontSize(12);
     doc.setTextColor(15, 23, 42);
-    doc.text(`6. EXECUTION & SIGNATURE PAGE — ${normalizedCopy}`, pageWidth / 2, sigY, { align: 'center' });
+    doc.text(`6. Execution & signature page — ${normalizedCopy}`, pageWidth / 2, sigY, { align: 'center' });
     sigY += 4.2;
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.8);
+    doc.setFontSize(8.4);
     doc.setTextColor(71, 85, 105);
-    doc.text(`Agreement No: ${snap.agreementNumber}  |  Account: ${snap.finance.accountCode}  |  Total Payable: ${formatPdfINR(snap.finance.totalPayable)}  |  Date: ${snap.agreementDate}`, pageWidth / 2, sigY, { align: 'center' });
+    doc.text(`Agreement no: ${snap.agreementNumber}  |  Account: ${snap.finance.accountCode}  |  Total payable: ${formatPdfINR(snap.finance.totalPayable)}  |  Date: ${snap.agreementDate}`, pageWidth / 2, sigY, { align: 'center' });
     sigY += 5.5;
 
     // A. CUSTOMER / BORROWER SIGNATURES (4 separate blocks in 2x2 grid)
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.8);
+    doc.setFontSize(9.4);
     doc.setTextColor(30, 58, 138);
-    doc.text('A. CUSTOMER / BORROWER, CO-BORROWERS & GUARANTOR SIGNATURES', margin, sigY);
+    doc.text('A. Customer / borrower, co-borrowers & guarantor signatures', margin, sigY);
     sigY += 3;
 
     const halfW = (contentWidth - 4) / 2;
     const custBoxH = 38;
-    drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '1. BORROWER / CUSTOMER', [
-        `Full Name: ${snap.customer.name}`,
-        `Mobile No: ${snap.customer.mobile} | ID: ${snap.customer.customerCode}`
+    drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '1. Borrower / customer', [
+        `Full name: ${snap.customer.name}`,
+        `Mobile no: ${snap.customer.mobile} | ID: ${snap.customer.customerCode}`
     ], snap.agreementDate || '');
     if (hasBorrowerPhoto) {
         try {
@@ -1272,28 +1316,28 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
     }
     const parties = snap.parties || {};
     const fmtPartyLines = (p = {}) => [
-        `Full Name: ${String(p?.name || '').trim() || '_____________________________'}`,
-        `Mobile No (Opt.): ${String(p?.mobile || '').trim() || '_______________________'}`
+        `Full name: ${toCleanTitleCase(String(p?.name || '').trim()) || '_____________________________'}`,
+        `Mobile no (Opt.): ${String(p?.mobile || '').trim() || '_______________________'}`
     ];
-    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '2. CO-BORROWER 1', fmtPartyLines(parties.coBorrower1), snap.agreementDate || '');
+    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '2. Co-borrower 1', fmtPartyLines(parties.coBorrower1), snap.agreementDate || '');
     sigY += custBoxH + 3.5;
-    drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '3. CO-BORROWER 2', fmtPartyLines(parties.coBorrower2), snap.agreementDate || '');
-    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '4. GUARANTOR / ADDITIONAL SIGNATORY', fmtPartyLines(parties.guarantor), snap.agreementDate || '');
+    drawSignatureBox(doc, margin, sigY, halfW, custBoxH, '3. Co-borrower 2', fmtPartyLines(parties.coBorrower2), snap.agreementDate || '');
+    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, custBoxH, '4. Guarantor / additional signatory', fmtPartyLines(parties.guarantor), snap.agreementDate || '');
     sigY += custBoxH + 6;
 
     // B. FINANCIER / AUTHORIZED SIGNATORY + BUSINESS STAMP
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.8);
+    doc.setFontSize(9.4);
     doc.setTextColor(30, 58, 138);
-    doc.text('B. FINANCIER AUTHORIZATION & OFFICIAL SEAL / STAMP', margin, sigY);
+    doc.text('B. Financier authorization & official seal / stamp', margin, sigY);
     sigY += 3;
 
     const finBoxH = 40;
     const finLeftW = contentWidth * 0.63;
     const sealW = contentWidth - finLeftW - 4;
-    drawSignatureBox(doc, margin, sigY, finLeftW, finBoxH, `FOR ${snap.financier.businessName.toUpperCase()}`, [
-        `Authorized Person Name: ${snap.financier.authorizedPerson}`,
-        `Finance Account: ${snap.finance.accountCode}   |   Agreement: ${snap.agreementNumber}`
+    drawSignatureBox(doc, margin, sigY, finLeftW, finBoxH, `For ${toCleanTitleCase(snap.financier.businessName)}`, [
+        `Authorized person: ${toCleanTitleCase(snap.financier.authorizedPerson)}`,
+        `Finance account: ${snap.finance.accountCode}   |   Agreement: ${snap.agreementNumber}`
     ], snap.agreementDate || '');
     if (brand?.signature?.kind === 'IMAGE') {
         try {
@@ -1320,7 +1364,7 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.6);
         doc.setTextColor(100, 116, 139);
-        doc.text('BUSINESS STAMP / SEAL', sealX + sealW / 2, sigY + finBoxH - 3.5, { align: 'center' });
+        doc.text('Business stamp / seal', sealX + sealW / 2, sigY + finBoxH - 3.5, { align: 'center' });
     } else {
         if (brand?.signature?.kind === 'IMAGE') {
             try {
@@ -1328,33 +1372,33 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             } catch {}
         }
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8.8);
+        doc.setFontSize(8.4);
         doc.setTextColor(100, 116, 139);
-        doc.text('BUSINESS STAMP / SEAL', sealX + sealW / 2, brand?.signature?.kind === 'IMAGE' ? sigY + finBoxH - 3.5 : sigY + finBoxH / 2 + 1, { align: 'center' });
+        doc.text('Business stamp / seal', sealX + sealW / 2, brand?.signature?.kind === 'IMAGE' ? sigY + finBoxH - 3.5 : sigY + finBoxH / 2 + 1, { align: 'center' });
     }
     sigY += finBoxH + 6;
 
     // C. WITNESS SIGNATURES (2 separate large blocks side-by-side / stacked)
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.8);
+    doc.setFontSize(9.4);
     doc.setTextColor(30, 58, 138);
-    doc.text('C. INDEPENDENT WITNESS SIGNATURES (TWO WITNESSES MANDATORY)', margin, sigY);
+    doc.text('C. Independent witness signatures (Two witnesses mandatory)', margin, sigY);
     sigY += 3;
 
     const witBoxH = 48;
     const fmtWitnessLines = (w = {}) => {
         const wAddr = String(w?.address || '').trim();
-        const addrWrapped = wAddr ? doc.splitTextToSize(`Full Address: ${wAddr}`, halfW - 6) : [];
+        const addrWrapped = wAddr ? doc.splitTextToSize(`Full address: ${wAddr}`, halfW - 6) : [];
         return [
-            `Full Name: ${String(w?.name || '').trim() || '_____________________________'}`,
-            `Father's Name (Opt.): ${String(w?.fatherName || '').trim() || '___________________'}`,
+            `Full name: ${toCleanTitleCase(String(w?.name || '').trim()) || '_____________________________'}`,
+            `Father's name (Opt.): ${toCleanTitleCase(String(w?.fatherName || '').trim()) || '___________________'}`,
             `Mobile: ${String(w?.mobile || '').trim() || '_______________'}  PIN: ${String(w?.pin || '').trim() || '___________'}`,
-            addrWrapped[0] || 'Full Address: ___________________________',
+            addrWrapped[0] || 'Full address: ___________________________',
             addrWrapped[1] || (wAddr ? '' : '_______________________________________')
         ].filter(Boolean);
     };
-    drawSignatureBox(doc, margin, sigY, halfW, witBoxH, 'WITNESS 1 DETAILS & SIGNATURE', fmtWitnessLines(parties.witness1), snap.agreementDate || '');
-    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, witBoxH, 'WITNESS 2 DETAILS & SIGNATURE', fmtWitnessLines(parties.witness2), snap.agreementDate || '');
+    drawSignatureBox(doc, margin, sigY, halfW, witBoxH, 'Witness 1 details & signature', fmtWitnessLines(parties.witness1), snap.agreementDate || '');
+    drawSignatureBox(doc, margin + halfW + 4, sigY, halfW, witBoxH, 'Witness 2 details & signature', fmtWitnessLines(parties.witness2), snap.agreementDate || '');
 
     // ---------- LAST 2 PAGES: KYC ANNEXURES (PAGE N-1: AADHAAR 2 SIDES, PAGE N: PAN CARD) ----------
     doc.addPage();
@@ -1375,23 +1419,23 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
             doc.line(margin, 20, pageWidth - margin, 20);
 
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(9.2);
+            doc.setFontSize(9.0);
             doc.setTextColor(15, 23, 42);
-            doc.text(`${snap.financier.businessName} — EMI FINANCE AGREEMENT`, margin, 8.8);
+            doc.text(`${toCleanTitleCase(snap.financier.businessName)} — EMI finance agreement`, margin, 8.8);
 
             doc.setFont('helvetica', 'bold');
             doc.setTextColor(isCustomerCopy ? 37 : 5, isCustomerCopy ? 99 : 150, isCustomerCopy ? 235 : 105);
             doc.text(normalizedCopy, pageWidth - margin, 8.8, { align: 'right' });
 
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.4);
+            doc.setFontSize(8.2);
             doc.setTextColor(71, 85, 105);
-            doc.text(`Agreement No: ${snap.agreementNumber}   |   Borrower: ${snap.customer.name} (${snap.finance.accountCode})`, margin, 15.2);
+            doc.text(`Agreement no: ${snap.agreementNumber}   |   Borrower: ${snap.customer.name} (${snap.finance.accountCode})`, margin, 15.2);
         }
 
         // Mandatory Per-Page Borrower Signature & Acknowledgment Strip above Footer (Pages 1..N)
         const sigStripY = pageHeight - 28;
-        const sigBoxW = 54;
+        const sigBoxW = 52;
         const ackTextW = contentWidth - sigBoxW - 3;
 
         doc.setDrawColor(203, 213, 225);
@@ -1402,13 +1446,13 @@ export async function generateAgreementPdfCopy(snap, copyType = 'OFFICE COPY', o
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.6);
         doc.setTextColor(30, 58, 138);
-        doc.text(`BORROWER PAGE ACKNOWLEDGMENT (PAGE ${i} OF ${totalPages})`, margin + 2.5, sigStripY + 4.3);
+        doc.text(`Borrower page acknowledgment (Page ${i} of ${totalPages})`, margin + 2.5, sigStripY + 4.3);
 
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.4);
+        doc.setFontSize(7.2);
         doc.setTextColor(51, 65, 85);
-        const ackTxt = `I, ${snap.customer.name}, confirm that I have read, understood & accepted all details/clauses on this page.`;
-        doc.text(doc.splitTextToSize(ackTxt, ackTextW - 3), margin + 2.5, sigStripY + 8.3);
+        const ackTxt = `I, ${snap.customer.name}, confirm that I have read, understood & accepted all clauses on this page.`;
+        doc.text(ackTxt, margin + 2.5, sigStripY + 8.6, { maxWidth: ackTextW - 3 });
 
         const sigX = margin + contentWidth - sigBoxW;
         doc.setDrawColor(148, 163, 184);
@@ -1524,11 +1568,11 @@ export async function generateReceiptPdf(receipt, settings = null) {
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14.5);
-    doc.text(bizName.toUpperCase(), titleX, 11.0, { maxWidth: contentWidth - 74 });
+    doc.text(bizName, titleX, 11.0, { maxWidth: contentWidth - 74 });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.8);
     doc.setTextColor(203, 213, 225);
-    const rLine1 = bizAddress;
+    const rLine1 = formatDedupAddress(bizAddress);
     const rLine2 = bizPhone ? `Ph: ${bizPhone}` : '';
     const rLine3 = [bizWeb ? `Web: ${bizWeb}` : '', bizEmail ? `Email: ${bizEmail}` : ''].filter(Boolean).join('  |  ');
     let rSubY = 16.0;
@@ -1543,19 +1587,19 @@ export async function generateReceiptPdf(receipt, settings = null) {
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.8);
-    doc.text(isForeclosure ? 'FORECLOSURE RECEIPT' : 'PAYMENT RECEIPT', pageWidth - margin - 24, 10.2, { align: 'center' });
+    doc.text(isForeclosure ? 'Foreclosure receipt' : 'Payment receipt', pageWidth - margin - 24, 10.2, { align: 'center' });
 
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.4);
     doc.setTextColor(226, 232, 240);
-    doc.text(`RCPT: ${rcptNo}`, pageWidth - margin, 17.6, { align: 'right' });
-    doc.text(`DATE: ${receipt.paymentDate || '-'}`, pageWidth - margin, 22.4, { align: 'right' });
+    doc.text(`Rcpt: ${rcptNo}`, pageWidth - margin, 17.6, { align: 'right' });
+    doc.text(`Date: ${receipt.paymentDate || '-'}`, pageWidth - margin, 22.4, { align: 'right' });
     doc.text(`A/C: ${receipt.accountCode || '-'}`, pageWidth - margin, 27.2, { align: 'right' });
 
     // Document Title
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
-    doc.text(isForeclosure ? 'OFFICIAL FORECLOSURE & SETTLEMENT RECEIPT' : 'OFFICIAL EMI PAYMENT RECEIPT', pageWidth / 2, 39.5, { align: 'center' });
+    doc.setFontSize(12.5);
+    doc.text(isForeclosure ? 'Official foreclosure & settlement receipt' : 'Official EMI payment receipt', pageWidth / 2, 39.5, { align: 'center' });
     doc.setDrawColor(203, 213, 225);
     doc.setLineWidth(0.35);
     doc.line(margin, 42.5, pageWidth - margin, 42.5);
@@ -1577,24 +1621,26 @@ export async function generateReceiptPdf(receipt, settings = null) {
     ].filter(Boolean).join(' ');
 
     // Section 1: Customer & Transaction Details
-    const s1Y = drawBanner('1. RECEIPT, CUSTOMER & PAYMENT DETAILS', 45.5);
+    const s1Y = drawBanner('1. Receipt, customer & payment details', 45.5);
+    const cleanRcptCustomer = toCleanTitleCase(receipt.customerName || '-') || '-';
+    const cleanRcptProduct = dedupBrandModel('', receipt.productName || '-') || String(receipt.productName || '-');
     doc.autoTable({
         startY: s1Y,
         margin: { left: margin, right: margin },
         theme: 'grid',
-        styles: { font: 'helvetica', fontSize: 9.4, cellPadding: 2.5, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        styles: { font: 'helvetica', fontSize: 8.8, cellPadding: 2.4, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
         columnStyles: {
-            0: { fontStyle: 'bold', cellWidth: 36, fillColor: [248, 250, 252] },
-            1: { cellWidth: contentWidth / 2 - 36 },
-            2: { fontStyle: 'bold', cellWidth: 36, fillColor: [248, 250, 252] },
-            3: { cellWidth: contentWidth / 2 - 36 }
+            0: { fontStyle: 'bold', cellWidth: 33, fillColor: [248, 250, 252] },
+            1: { cellWidth: contentWidth / 2 - 33 },
+            2: { fontStyle: 'bold', cellWidth: 33, fillColor: [248, 250, 252] },
+            3: { cellWidth: contentWidth / 2 - 33 }
         },
         body: [
-            ['Receipt Number', rcptNo, 'Payment Date', String(receipt.paymentDate || '-')],
-            ['Customer Name', `${receipt.customerName || '-'}${receipt.customerCode ? ` (${receipt.customerCode})` : ''}`, 'Mobile Number', String(receipt.customerMobile || '-')],
-            ['Finance Account', String(receipt.accountCode || '-'), 'Financed Product', String(receipt.productName || '-')],
-            ['Payment Mode', modeDisplay, 'Ref / UTR No.', String(receipt.referenceNo || 'N/A')],
-            ['Transaction ID', String(receipt.paymentId || '-'), 'Issued By', String(receipt.issuedBy || 'Staff')]
+            ['Receipt number', rcptNo, 'Payment date', String(receipt.paymentDate || '-')],
+            ['Customer name', `${cleanRcptCustomer}${receipt.customerCode ? ` (${receipt.customerCode})` : ''}`, 'Mobile number', String(receipt.customerMobile || '-')],
+            ['Finance account', String(receipt.accountCode || '-'), 'Financed product', cleanRcptProduct],
+            ['Payment mode', modeDisplay, 'Ref / UTR no.', String(receipt.referenceNo || 'N/A')],
+            ['Transaction ID', String(receipt.paymentId || '-'), 'Issued by', toCleanTitleCase(receipt.issuedBy || 'Staff') || 'Staff']
         ]
     });
 
@@ -1602,7 +1648,7 @@ export async function generateReceiptPdf(receipt, settings = null) {
 
     // Section 2: Installment Allocation Breakdown
     const allocs = Array.isArray(receipt.allocations) ? receipt.allocations : [];
-    const s2Y = drawBanner(`2. INSTALLMENT ALLOCATION BREAKDOWN (${allocs.length} ${allocs.length === 1 ? 'ENTRY' : 'ENTRIES'})`, curY);
+    const s2Y = drawBanner(`2. Installment allocation breakdown (${allocs.length} ${allocs.length === 1 ? 'entry' : 'entries'})`, curY);
     const allocRows = allocs.length > 0
         ? allocs.map(a => [
             `EMI #${a.installmentNo}`,
@@ -1613,7 +1659,7 @@ export async function generateReceiptPdf(receipt, settings = null) {
         : [[isForeclosure ? 'Full Foreclosure Settlement' : 'Account Payment', formatPdfINR(receipt.allocatedPrincipal || receipt.amount || 0), formatPdfINR(receipt.allocatedInterest || 0), formatPdfINR(receipt.amount || 0)]];
 
     allocRows.push([
-        { content: 'TOTAL RECEIVED', styles: { fontStyle: 'bold', fillColor: [241, 245, 249], halign: 'right' } },
+        { content: 'Total received', styles: { fontStyle: 'bold', fillColor: [241, 245, 249], halign: 'right' } },
         { content: formatPdfINR(receipt.allocatedPrincipal ?? allocs.reduce((s, a) => s + Number(a.allocatedPrincipal || 0), 0)), styles: { fontStyle: 'bold', fillColor: [241, 245, 249], halign: 'right' } },
         { content: formatPdfINR(receipt.allocatedInterest ?? allocs.reduce((s, a) => s + Number(a.allocatedInterest || 0), 0)), styles: { fontStyle: 'bold', fillColor: [241, 245, 249], halign: 'right' } },
         { content: formatPdfINR(receipt.amount || 0), styles: { fontStyle: 'bold', fillColor: [220, 252, 231], textColor: [5, 150, 105], halign: 'right' } }
@@ -1623,39 +1669,39 @@ export async function generateReceiptPdf(receipt, settings = null) {
         startY: s2Y,
         margin: { left: margin, right: margin },
         theme: 'grid',
-        styles: { font: 'helvetica', fontSize: 9.4, cellPadding: 2.5, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
-        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.4 },
+        styles: { font: 'helvetica', fontSize: 9.0, cellPadding: 2.4, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        headStyles: { fillColor: [30, 58, 138], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.0 },
         columnStyles: {
-            0: { fontStyle: 'bold', cellWidth: 46 },
+            0: { fontStyle: 'bold', cellWidth: 48 },
             1: { halign: 'right' },
             2: { halign: 'right' },
             3: { halign: 'right', fontStyle: 'bold' }
         },
-        head: [['Installment / Particulars', 'Principal Paid', 'Interest Paid', 'Total Allocated']],
+        head: [['Installment / particulars', 'Principal paid', 'Interest paid', 'Total allocated']],
         body: allocRows
     });
 
     curY = doc.lastAutoTable.finalY + 5;
 
     // Section 3: Payment Highlight & Outstanding Summary
-    const s3Y = drawBanner('3. PAYMENT SUMMARY & REMAINING LOAN BALANCE', curY);
+    const s3Y = drawBanner('3. Payment summary & remaining loan balance', curY);
     const outAfter = round2(receipt.outstandingAfter || 0);
     doc.autoTable({
         startY: s3Y,
         margin: { left: margin, right: margin },
         theme: 'grid',
-        styles: { font: 'helvetica', fontSize: 9.6, cellPadding: 3, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+        styles: { font: 'helvetica', fontSize: 9.2, cellPadding: 2.8, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
         columnStyles: {
-            0: { fontStyle: 'bold', cellWidth: 52, fillColor: [248, 250, 252] },
+            0: { fontStyle: 'bold', cellWidth: 48, fillColor: [248, 250, 252] },
             1: { halign: 'right', fontStyle: 'bold' },
-            2: { fontStyle: 'bold', cellWidth: 54, fillColor: [248, 250, 252] },
+            2: { fontStyle: 'bold', cellWidth: 52, fillColor: [248, 250, 252] },
             3: { halign: 'right', fontStyle: 'bold' }
         },
         body: [[
-            'TOTAL AMOUNT PAID',
-            { content: formatPdfINR(receipt.amount || 0), styles: { fillColor: [220, 252, 231], textColor: [5, 150, 105], fontSize: 10.8 } },
-            'BALANCE AFTER PAYMENT',
-            { content: outAfter <= 0 ? `${formatPdfINR(0)} (CLOSED)` : formatPdfINR(outAfter), styles: { fillColor: [239, 246, 255], textColor: [37, 99, 235], fontSize: 10.4 } }
+            'Total amount paid',
+            { content: formatPdfINR(receipt.amount || 0), styles: { fillColor: [220, 252, 231], textColor: [5, 150, 105], fontSize: 10.4 } },
+            'Balance after payment',
+            { content: outAfter <= 0 ? `${formatPdfINR(0)} (Closed)` : formatPdfINR(outAfter), styles: { fillColor: [239, 246, 255], textColor: [37, 99, 235], fontSize: 10.0 } }
         ]]
     });
 
@@ -1673,7 +1719,7 @@ export async function generateReceiptPdf(receipt, settings = null) {
     doc.setTextColor(30, 58, 138);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
-    doc.text('RECEIPT DECLARATION & NOTE', margin + 3, curY + 5.5);
+    doc.text('Receipt declaration & note', margin + 3, curY + 5.5);
     doc.setTextColor(71, 85, 105);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.8);
@@ -1684,11 +1730,11 @@ export async function generateReceiptPdf(receipt, settings = null) {
     doc.setTextColor(30, 58, 138);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
-    doc.text('AUTHORIZED RECEIVER / CASHIER', rx + 3, curY + 5.5);
+    doc.text('Authorized receiver / cashier', rx + 3, curY + 5.5);
     doc.setTextColor(30, 41, 59);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.8);
-    doc.text(`Issued By: ${String(receipt.issuedBy || 'Staff')}`, rx + 3, curY + 11);
+    doc.text(`Issued By: ${toCleanTitleCase(receipt.issuedBy || 'Staff') || 'Staff'}`, rx + 3, curY + 11);
     drawSealAndSignaturePair(doc, brand?.seal, brand?.signature, rx + 3, curY + 12.2, rightW - 6, 8.8);
     doc.setDrawColor(148, 163, 184);
     doc.line(rx + 3, curY + 21.5, rx + rightW - 3, curY + 21.5);

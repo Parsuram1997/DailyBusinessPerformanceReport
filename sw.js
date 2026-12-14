@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v294'; // Redesign Collect Upfront Fees confirm and success modals with photo & breakdown
+const CACHE_NAME = 'biz-report-v295'; // Sentence case & single-line layout across EMI agreement & receipt PDFs
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
