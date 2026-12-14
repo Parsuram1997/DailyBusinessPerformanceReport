@@ -18,7 +18,7 @@ import {
     renderAddCustomerView,
     renderAllCustomersView,
     renderScheduleView
-} from './emi-views-core.js?v=269';
+} from './emi-views-core.js?v=270';
 
 export const EMI_TABS = [
     { id: 'dashboard', label: 'EMI Dashboard', icon: 'dashboard' },

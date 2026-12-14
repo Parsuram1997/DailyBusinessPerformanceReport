@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v269'; // Structure KYC Vault decrypted modal cleanly on mobile & desktop
+const CACHE_NAME = 'biz-report-v270'; // Compact single-line formatting for EMI schedule tables
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

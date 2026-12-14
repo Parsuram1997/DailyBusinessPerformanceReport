@@ -1441,55 +1441,54 @@ export function renderAddCustomerView(container, ctx) {
             }
 
             sumEl.innerHTML = `
-                <span class="px-3 py-1.5 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 font-black">EMI: ${formatINR(calc.installmentAmount)}</span>
-                <span class="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 font-black">Interest: ${formatINR(calc.totalInterest)}</span>
-                ${fees.totalFees > 0 ? `<span class="px-3 py-1.5 rounded-lg bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 font-black">Fees (${fees.feeTreatment}): ${formatINR(fees.totalFees)}</span>` : ''}
-                <span class="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-black">Total Payable: ${formatINR(calc.totalPayable)}</span>
+                <span class="px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 text-[11px] sm:text-xs font-black whitespace-nowrap">EMI: ${formatINR(calc.installmentAmount)}</span>
+                <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[11px] sm:text-xs font-black whitespace-nowrap">Interest: ${formatINR(calc.totalInterest)}</span>
+                ${fees.totalFees > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 text-[11px] sm:text-xs font-black whitespace-nowrap">Fees (${fees.feeTreatment}): ${formatINR(fees.totalFees)}</span>` : ''}
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[11px] sm:text-xs font-black whitespace-nowrap">Total Payable: ${formatINR(calc.totalPayable)}</span>
             `;
 
             wrap.innerHTML = `
-                <table class="w-full text-left text-sm sm:text-[15px] border-collapse">
-                    <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                <table class="w-full text-left text-[11px] sm:text-xs border-collapse whitespace-nowrap">
+                    <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                         <tr>
-                            <th class="py-2.5 px-3">#</th>
-                            <th class="py-2.5 px-3">Due Date</th>
-                            <th class="py-2.5 px-3 text-right">Principal</th>
-                            <th class="py-2.5 px-3 text-right">Interest</th>
-                            <th class="py-2.5 px-3 text-right">Installment</th>
-                            <th class="py-2.5 px-3 text-right">Bal. Principal</th>
+                            <th class="py-1.5 px-2">#</th>
+                            <th class="py-1.5 px-2">Due Date</th>
+                            <th class="py-1.5 px-2 text-right">Principal</th>
+                            <th class="py-1.5 px-2 text-right">Interest</th>
+                            <th class="py-1.5 px-2 text-right">Installment</th>
+                            <th class="py-1.5 px-2 text-right">Bal. Prin</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-white/5 font-mono">
                         <tr class="bg-blue-500/5 hover:bg-blue-500/10" data-start-row="0">
-                            <td class="py-2.5 px-3 font-black text-blue-600 dark:text-blue-400">0</td>
-                            <td class="py-2.5 px-3 font-semibold">
+                            <td class="py-1.5 px-2 font-black text-blue-600 dark:text-blue-400">0</td>
+                            <td class="py-1.5 px-2 font-semibold">
                                 ${esc(startInp.value || formatDateISO(new Date()))}
-                                <span class="ml-1.5 px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 font-sans text-[10px] font-black uppercase">Start</span>
+                                <span class="ml-1 px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 font-sans text-[9px] font-black uppercase">Start</span>
                             </td>
-                            <td class="py-2.5 px-3 text-right text-slate-400">₹0.00</td>
-                            <td class="py-2.5 px-3 text-right text-slate-400">₹0.00</td>
-                            <td class="py-2.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400">
-                                DP: ${formatINR(dp)}
-                                ${fees.feeTreatment === 'UPFRONT' && fees.totalFees > 0 ? `<span class="block text-[10px] font-semibold text-cyan-500">+ Fees ${formatINR(fees.totalFees)}</span>` : ''}
+                            <td class="py-1.5 px-2 text-right text-slate-400">₹0.00</td>
+                            <td class="py-1.5 px-2 text-right text-slate-400">₹0.00</td>
+                            <td class="py-1.5 px-2 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                                DP: ${formatINR(dp)}${fees.feeTreatment === 'UPFRONT' && fees.totalFees > 0 ? ` <span class="text-[10px] font-semibold text-cyan-500">(+Fees ${formatINR(fees.totalFees)})</span>` : ''}
                             </td>
-                            <td class="py-2.5 px-3 text-right font-black text-blue-600 dark:text-blue-400">${formatINR(calc.financePrincipal)}</td>
+                            <td class="py-1.5 px-2 text-right font-black text-blue-600 dark:text-blue-400">${formatINR(calc.financePrincipal)}</td>
                         </tr>
                         ${calc.schedule.map((row, idx) => `
                             <tr class="hover:bg-blue-500/5">
-                                <td class="py-2.5 px-3 font-black">${row.installmentNo}</td>
-                                <td class="py-2.5 px-3">
+                                <td class="py-1.5 px-2 font-black">${row.installmentNo}</td>
+                                <td class="py-1.5 px-2">
                                     ${isVariableMode
-                                        ? `<input type="date" data-var-date="${idx}" value="${row.dueDate}" class="rounded border border-slate-300 dark:border-white/15 bg-transparent px-2 py-1 text-sm">`
+                                        ? `<input type="date" data-var-date="${idx}" value="${row.dueDate}" class="rounded border border-slate-300 dark:border-white/15 bg-transparent px-1.5 py-0.5 text-[11px]">`
                                         : esc(row.dueDate)}
                                 </td>
-                                <td class="py-2.5 px-3 text-right font-semibold">${formatINR(row.principalComponent)}</td>
-                                <td class="py-2.5 px-3 text-right font-semibold text-amber-600 dark:text-amber-400">${formatINR(row.interestComponent)}</td>
-                                <td class="py-2.5 px-3 text-right font-black">
+                                <td class="py-1.5 px-2 text-right font-semibold">${formatINR(row.principalComponent)}</td>
+                                <td class="py-1.5 px-2 text-right font-semibold text-amber-600 dark:text-amber-400">${formatINR(row.interestComponent)}</td>
+                                <td class="py-1.5 px-2 text-right font-black">
                                     ${isVariableMode
-                                        ? `<input type="number" step="0.01" data-var-amt="${idx}" value="${row.totalInstallment}" class="w-28 text-right rounded border border-slate-300 dark:border-white/15 bg-transparent px-2 py-1 text-sm font-black">`
+                                        ? `<input type="number" step="0.01" data-var-amt="${idx}" value="${row.totalInstallment}" class="w-24 text-right rounded border border-slate-300 dark:border-white/15 bg-transparent px-1.5 py-0.5 text-[11px] font-black">`
                                         : formatINR(row.totalInstallment)}
                                 </td>
-                                <td class="py-2.5 px-3 text-right font-semibold text-slate-600 dark:text-slate-300">${formatINR(row.closingPrincipal)}</td>
+                                <td class="py-1.5 px-2 text-right font-semibold text-slate-600 dark:text-slate-300">${formatINR(row.closingPrincipal)}</td>
                             </tr>
                         `).join('')}
                     </tbody>
@@ -2730,34 +2729,34 @@ export function renderScheduleView(container, ctx) {
             ` : ''}
 
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs border-collapse">
+                <table class="w-full text-left text-[11px] sm:text-xs border-collapse whitespace-nowrap">
                     <thead>
                         <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
-                            <th class="py-2 px-2.5">#</th>
-                            <th class="py-2 px-2.5">Due Date</th>
-                            <th class="py-2 px-2.5 text-right">Principal</th>
-                            <th class="py-2 px-2.5 text-right">Interest</th>
-                            <th class="py-2 px-2.5 text-right">Total EMI</th>
-                            <th class="py-2 px-2.5 text-right">Paid</th>
-                            <th class="py-2 px-2.5 text-right">Remaining</th>
-                            <th class="py-2 px-2.5 text-center">Status</th>
-                            ${isAdmin && acc.status === 'ACTIVE' ? '<th class="py-2 px-2.5 text-right">Adjust</th>' : ''}
+                            <th class="py-1.5 px-2">#</th>
+                            <th class="py-1.5 px-2">Due Date</th>
+                            <th class="py-1.5 px-2 text-right">Principal</th>
+                            <th class="py-1.5 px-2 text-right">Interest</th>
+                            <th class="py-1.5 px-2 text-right">Total EMI</th>
+                            <th class="py-1.5 px-2 text-right">Paid</th>
+                            <th class="py-1.5 px-2 text-right">Remaining</th>
+                            <th class="py-1.5 px-2 text-center">Status</th>
+                            ${isAdmin && acc.status === 'ACTIVE' ? '<th class="py-1.5 px-2 text-right">Adjust</th>' : ''}
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-white/5 font-mono">
                         <tr class="bg-blue-500/5 hover:bg-blue-500/10" data-start-row="0">
-                            <td class="py-2 px-2.5 font-black text-blue-600 dark:text-blue-400">0</td>
-                            <td class="py-2 px-2.5 font-semibold">
+                            <td class="py-1.5 px-2 font-black text-blue-600 dark:text-blue-400">0</td>
+                            <td class="py-1.5 px-2 font-semibold">
                                 ${esc(acc.startDate || formatDateISO(new Date()))}
-                                <span class="ml-1.5 px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 font-sans text-[9px] font-black uppercase">Start</span>
+                                <span class="ml-1 px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 font-sans text-[9px] font-black uppercase">Start</span>
                             </td>
-                            <td class="py-2 px-2.5 text-right text-slate-400">₹0.00</td>
-                            <td class="py-2 px-2.5 text-right text-slate-400">₹0.00</td>
-                            <td class="py-2 px-2.5 text-right font-bold text-emerald-500">DP: ${formatINR(acc.downPayment || 0)}</td>
-                            <td class="py-2 px-2.5 text-right text-emerald-500">${formatINR(acc.downPayment || 0)}</td>
-                            <td class="py-2 px-2.5 text-right font-black text-blue-500">${formatINR(acc.financePrincipal || 0)}</td>
-                            <td class="py-2 px-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-500/15 text-blue-500">START / DP</span></td>
-                            ${isAdmin && acc.status === 'ACTIVE' ? '<td class="py-2 px-2.5 text-right"></td>' : ''}
+                            <td class="py-1.5 px-2 text-right text-slate-400">₹0.00</td>
+                            <td class="py-1.5 px-2 text-right text-slate-400">₹0.00</td>
+                            <td class="py-1.5 px-2 text-right font-bold text-emerald-500">DP: ${formatINR(acc.downPayment || 0)}</td>
+                            <td class="py-1.5 px-2 text-right text-emerald-500">${formatINR(acc.downPayment || 0)}</td>
+                            <td class="py-1.5 px-2 text-right font-black text-blue-500">${formatINR(acc.financePrincipal || 0)}</td>
+                            <td class="py-1.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-500/15 text-blue-500">START / DP</span></td>
+                            ${isAdmin && acc.status === 'ACTIVE' ? '<td class="py-1.5 px-2 text-right"></td>' : ''}
                         </tr>
                         ${rows.map(r => {
                             const isLate = Number(r.remainingAmount || 0) > 0.01 && r.dueDate < today;
@@ -2769,15 +2768,15 @@ export function renderScheduleView(container, ctx) {
                                 : 'bg-slate-500/15 text-slate-400';
                             return `
                                 <tr class="hover:bg-blue-500/5">
-                                    <td class="py-2 px-2.5 font-black">${r.installmentNo}${r.adjusted ? ' <span class="text-[9px] text-amber-500" title="Adjusted">*</span>' : ''}</td>
-                                    <td class="py-2 px-2.5">${esc(r.dueDate)}</td>
-                                    <td class="py-2 px-2.5 text-right">${formatINR(r.principalComponent)}</td>
-                                    <td class="py-2 px-2.5 text-right text-amber-500">${formatINR(r.interestComponent)}</td>
-                                    <td class="py-2 px-2.5 text-right font-black">${formatINR(r.totalInstallment)}</td>
-                                    <td class="py-2 px-2.5 text-right text-emerald-500">${formatINR(r.paidAmount)}</td>
-                                    <td class="py-2 px-2.5 text-right font-black">${formatINR(r.remainingAmount)}</td>
-                                    <td class="py-2 px-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${badge}">${esc(st)}</span></td>
-                                    ${isAdmin && acc.status === 'ACTIVE' ? `<td class="py-2 px-2.5 text-right"><button data-adj-inst="${esc(r.id)}" class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-amber-500 hover:text-white text-[10px] font-sans font-bold cursor-pointer">Edit</button></td>` : ''}
+                                    <td class="py-1.5 px-2 font-black">${r.installmentNo}${r.adjusted ? ' <span class="text-[9px] text-amber-500" title="Adjusted">*</span>' : ''}</td>
+                                    <td class="py-1.5 px-2">${esc(r.dueDate)}</td>
+                                    <td class="py-1.5 px-2 text-right">${formatINR(r.principalComponent)}</td>
+                                    <td class="py-1.5 px-2 text-right text-amber-500">${formatINR(r.interestComponent)}</td>
+                                    <td class="py-1.5 px-2 text-right font-black">${formatINR(r.totalInstallment)}</td>
+                                    <td class="py-1.5 px-2 text-right text-emerald-500">${formatINR(r.paidAmount)}</td>
+                                    <td class="py-1.5 px-2 text-right font-black">${formatINR(r.remainingAmount)}</td>
+                                    <td class="py-1.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${badge}">${esc(st)}</span></td>
+                                    ${isAdmin && acc.status === 'ACTIVE' ? `<td class="py-1.5 px-2 text-right"><button data-adj-inst="${esc(r.id)}" class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-amber-500 hover:text-white text-[10px] font-sans font-bold cursor-pointer">Edit</button></td>` : ''}
                                 </tr>
                             `;
                         }).join('')}
