@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v273'; // Put Collect EMI amount/date & 3 quick presets on single lines on mobile
+const CACHE_NAME = 'biz-report-v274'; // Compact EMI Schedule 6-card KPI grid and AutoPay/Locker/Dealer strips
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

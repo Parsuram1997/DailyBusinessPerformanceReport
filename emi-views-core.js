@@ -2669,60 +2669,60 @@ export function renderScheduleView(container, ctx) {
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 text-xs">
-                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">PRINCIPAL</div><div class="font-black font-mono text-sm">${formatINR(acc.financePrincipal)}</div></div>
-                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">TOTAL INTEREST</div><div class="font-black font-mono text-sm text-amber-500">${formatINR(acc.totalInterest)}</div></div>
-                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">PROCESSING FEES</div><div class="font-black font-mono text-sm text-cyan-400">${formatINR(acc.totalFees || 0)}</div><div class="text-[9px] text-slate-400">${esc(acc.fees?.feeTreatment || 'NONE')}</div></div>
-                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">TOTAL PAYABLE</div><div class="font-black font-mono text-sm">${formatINR(acc.totalPayable)}</div></div>
-                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">PAID SO FAR</div><div class="font-black font-mono text-sm text-emerald-500">${formatINR(acc.paidTotal)}</div></div>
-                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5"><div class="text-[10px] text-slate-500 font-bold">OUTSTANDING</div><div class="font-black font-mono text-sm text-rose-500">${formatINR(acc.outstandingTotal)}</div></div>
+            <div class="grid grid-cols-3 lg:grid-cols-6 gap-1.5 sm:gap-2 text-xs">
+                <div class="px-2 py-1.5 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5 min-w-0"><div class="text-[8.5px] sm:text-[9.5px] text-slate-500 font-bold truncate">PRINCIPAL</div><div class="font-black font-mono text-xs sm:text-sm truncate">${formatINR(acc.financePrincipal)}</div></div>
+                <div class="px-2 py-1.5 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5 min-w-0"><div class="text-[8.5px] sm:text-[9.5px] text-slate-500 font-bold truncate">INTEREST</div><div class="font-black font-mono text-xs sm:text-sm text-amber-500 truncate">${formatINR(acc.totalInterest)}</div></div>
+                <div class="px-2 py-1.5 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5 min-w-0"><div class="text-[8.5px] sm:text-[9.5px] text-slate-500 font-bold truncate">FEES (${esc(acc.fees?.feeTreatment || 'NONE')})</div><div class="font-black font-mono text-xs sm:text-sm text-cyan-400 truncate">${formatINR(acc.totalFees || 0)}</div></div>
+                <div class="px-2 py-1.5 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5 min-w-0"><div class="text-[8.5px] sm:text-[9.5px] text-slate-500 font-bold truncate">PAYABLE</div><div class="font-black font-mono text-xs sm:text-sm truncate">${formatINR(acc.totalPayable)}</div></div>
+                <div class="px-2 py-1.5 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5 min-w-0"><div class="text-[8.5px] sm:text-[9.5px] text-slate-500 font-bold truncate">PAID</div><div class="font-black font-mono text-xs sm:text-sm text-emerald-500 truncate">${formatINR(acc.paidTotal)}</div></div>
+                <div class="px-2 py-1.5 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/5 min-w-0"><div class="text-[8.5px] sm:text-[9.5px] text-slate-500 font-bold truncate">OUTSTANDING</div><div class="font-black font-mono text-xs sm:text-sm text-rose-500 truncate">${formatINR(acc.outstandingTotal)}</div></div>
             </div>
 
             ${(acc.autoPay?.enabled || acc.locker?.enabled || acc.dealerPayout?.enabled) ? `
-                <div class="w-full grid grid-cols-1 ${((acc.autoPay?.enabled ? 1 : 0) + (acc.locker?.enabled ? 1 : 0) + (acc.dealerPayout?.enabled ? 1 : 0)) === 1 ? 'md:grid-cols-1' : (((acc.autoPay?.enabled ? 1 : 0) + (acc.locker?.enabled ? 1 : 0) + (acc.dealerPayout?.enabled ? 1 : 0)) === 2 ? 'md:grid-cols-2' : 'lg:grid-cols-3')} gap-3 text-xs">
+                <div class="w-full grid grid-cols-1 ${((acc.autoPay?.enabled ? 1 : 0) + (acc.locker?.enabled ? 1 : 0) + (acc.dealerPayout?.enabled ? 1 : 0)) === 1 ? 'md:grid-cols-1' : (((acc.autoPay?.enabled ? 1 : 0) + (acc.locker?.enabled ? 1 : 0) + (acc.dealerPayout?.enabled ? 1 : 0)) === 2 ? 'md:grid-cols-2' : 'lg:grid-cols-3')} gap-1.5 sm:gap-2 text-xs">
                     ${acc.autoPay?.enabled ? `
-                        <div class="w-full p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-indigo-400 flex items-center justify-between gap-2.5">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="size-8 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
-                                    <span class="material-symbols-outlined text-base">autorenew</span>
+                        <div class="w-full px-2.5 py-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/25 text-indigo-400 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="size-7 rounded-md bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-sm">autorenew</span>
                                 </span>
-                                <div class="min-w-0">
-                                    <div class="text-[10px] font-black uppercase tracking-wider text-indigo-300">${esc(acc.autoPay.mandateType === 'ENACH' ? 'eNACH AutoPay' : 'UPI AutoPay')}</div>
+                                <div class="min-w-0 leading-tight">
+                                    <div class="text-[9px] font-black uppercase tracking-wider text-indigo-300 truncate">${esc(acc.autoPay.mandateType === 'ENACH' ? 'eNACH AutoPay' : 'UPI AutoPay')}</div>
                                     <div class="font-bold text-[11px] text-slate-800 dark:text-slate-100 truncate">${esc(acc.autoPay.accountHolderName)} · ${esc(acc.autoPay.maskedAccountNumber)}${acc.autoPay.upiId ? ` (${esc(acc.autoPay.upiId)})` : ''}</div>
                                 </div>
                             </div>
-                            <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-[10px] font-black shrink-0">${esc(acc.autoPay.status)}</span>
+                            <span class="px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-[9px] font-black shrink-0">${esc(acc.autoPay.status)}</span>
                         </div>
                     ` : ''}
                     ${acc.locker?.enabled ? `
-                        <div class="w-full p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-400 flex items-center justify-between gap-2.5">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="size-8 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
-                                    <span class="material-symbols-outlined text-base">phonelink_lock</span>
+                        <div class="w-full px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-400 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="size-7 rounded-md bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-sm">phonelink_lock</span>
                                 </span>
-                                <div class="min-w-0">
-                                    <div class="text-[10px] font-black uppercase tracking-wider text-amber-400">${esc(acc.locker.provider || 'Safe EMI Locker')} · <b>${esc(acc.locker.status)}</b></div>
+                                <div class="min-w-0 leading-tight">
+                                    <div class="text-[9px] font-black uppercase tracking-wider text-amber-400 truncate">${esc(acc.locker.provider || 'Safe EMI Locker')} · <b>${esc(acc.locker.status)}</b></div>
                                     <div class="font-bold font-mono text-[11px] text-slate-800 dark:text-slate-100 truncate">${acc.locker.deviceId ? `Device ID: ${esc(acc.locker.deviceId)}` : 'Locker Active'}</div>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                                ${isAdmin ? `<button type="button" id="sch-toggle-lock-btn" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black cursor-pointer transition-colors">${acc.locker.status === 'LOCKED' ? 'Unlock Device' : 'Lock Device'}</button>` : ''}
-                                ${settings.lockerPortalUrl ? `<a href="${esc(settings.lockerPortalUrl)}" target="_blank" rel="noopener" class="underline text-[10px] font-bold hover:text-amber-300">Portal</a>` : ''}
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${isAdmin ? `<button type="button" id="sch-toggle-lock-btn" class="px-2 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white text-[9.5px] font-black cursor-pointer transition-colors">${acc.locker.status === 'LOCKED' ? 'Unlock Device' : 'Lock Device'}</button>` : ''}
+                                ${settings.lockerPortalUrl ? `<a href="${esc(settings.lockerPortalUrl)}" target="_blank" rel="noopener" class="underline text-[9.5px] font-bold hover:text-amber-300">Portal</a>` : ''}
                             </div>
                         </div>
                     ` : ''}
                     ${acc.dealerPayout?.enabled ? `
-                        <div class="w-full p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-400 flex items-center justify-between gap-2.5">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="size-8 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
-                                    <span class="material-symbols-outlined text-base">storefront</span>
+                        <div class="w-full px-2.5 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-400 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="size-7 rounded-md bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-sm">storefront</span>
                                 </span>
-                                <div class="min-w-0">
-                                    <div class="text-[10px] font-black uppercase tracking-wider text-rose-400">Shop / Dealer Paid</div>
-                                    <div class="font-black font-mono text-xs text-slate-800 dark:text-slate-100 truncate">${formatINR(acc.dealerPayout.amount)} via ${esc(acc.dealerPayout.mode === 'ONLINE' ? acc.dealerPayout.onlineAccount : 'Cash')}${acc.dealerPayout.dealerName ? ` (${esc(acc.dealerPayout.dealerName)})` : ''}</div>
+                                <div class="min-w-0 leading-tight">
+                                    <div class="text-[9px] font-black uppercase tracking-wider text-rose-400 truncate">Shop / Dealer Paid</div>
+                                    <div class="font-black font-mono text-[11px] text-slate-800 dark:text-slate-100 truncate">${formatINR(acc.dealerPayout.amount)} via ${esc(acc.dealerPayout.mode === 'ONLINE' ? acc.dealerPayout.onlineAccount : 'Cash')}${acc.dealerPayout.dealerName ? ` (${esc(acc.dealerPayout.dealerName)})` : ''}</div>
                                 </div>
                             </div>
-                            <span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-black uppercase shrink-0">${esc(acc.dealerPayout.mode || 'CASH')}</span>
+                            <span class="px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[9px] font-black uppercase shrink-0">${esc(acc.dealerPayout.mode || 'CASH')}</span>
                         </div>
                     ` : ''}
                 </div>
