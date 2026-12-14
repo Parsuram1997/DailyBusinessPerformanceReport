@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v306'; // 7-color Theme Accent palette with Auto Daily rotation
+const CACHE_NAME = 'biz-report-v307'; // Remove manual user/admin login accounts, Google Sign-In only
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

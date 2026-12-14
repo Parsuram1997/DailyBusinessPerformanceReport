@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
     <title>BizPerform - Login</title>
     <!-- Keep auth.js at the very top to redirect immediately if already logged in -->
-    <script src="auth.js"></script>
+    <script src="auth.js?v=307"></script>
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&display=swap" rel="stylesheet"/>
@@ -211,50 +211,6 @@
                     </button>
                 </div>
             </div>
-
-            <!-- Divider with OR -->
-            <div class="relative flex items-center justify-center my-6">
-                <div class="border-t border-slate-200 dark:border-slate-800 w-full"></div>
-                <span class="bg-background-light dark:bg-background-dark px-3 text-[11px] font-bold text-slate-400 uppercase tracking-widest">or</span>
-            </div>
-
-            <!-- Collapsible Backup Password Login -->
-            <div class="text-center">
-                <button type="button" id="toggle-password-btn" onclick="window.togglePasswordLogin()" class="text-xs font-bold text-slate-500 hover:text-primary transition-colors inline-flex items-center gap-1.5 cursor-pointer py-1 px-3 rounded-lg hover:bg-primary/5">
-                    <span class="material-symbols-outlined text-sm">key</span>
-                    <span>Sign in with Password (Backup)</span>
-                    <span id="toggle-password-icon" class="material-symbols-outlined text-sm transition-transform">expand_more</span>
-                </button>
-            </div>
-
-            <div id="password-login-section" class="hidden mt-4 pt-4 border-t border-slate-200/60 dark:border-slate-800/80 transition-all">
-                <form id="login-form" class="space-y-4">
-                    <div class="space-y-1">
-                        <label for="username" class="text-[11px] font-bold text-slate-500 uppercase tracking-widest pl-1">Username</label>
-                        <div class="relative group">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 group-focus-within:text-primary transition-colors">
-                                <span class="material-symbols-outlined text-[18px]">person</span>
-                            </span>
-                            <input type="text" id="username" placeholder="Enter username" class="w-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs font-semibold focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm outline-none" autocomplete="username">
-                        </div>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label for="password" class="text-[11px] font-bold text-slate-500 uppercase tracking-widest pl-1">Password</label>
-                        <div class="relative group">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 group-focus-within:text-primary transition-colors">
-                                <span class="material-symbols-outlined text-[18px]">lock</span>
-                            </span>
-                            <input type="password" id="password" placeholder="Enter password" class="w-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm outline-none" autocomplete="current-password">
-                        </div>
-                    </div>
-
-                    <button type="submit" class="w-full bg-primary hover:bg-primary/90 text-white font-bold rounded-xl py-3 shadow-md shadow-primary/20 hover:-translate-y-0.5 active:translate-y-0 transition-all text-xs flex items-center justify-center gap-1.5 cursor-pointer">
-                        <span>Sign In with Password</span>
-                        <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
-                    </button>
-                </form>
-            </div>
         </div>
 
         <p class="lg:hidden text-[10px] text-slate-400 font-bold uppercase tracking-widest absolute bottom-12 text-center w-full">
@@ -334,17 +290,6 @@
                 console.error('Redirect sign-in error:', err);
                 if (btn) btn.disabled = false;
                 if (btnText) btnText.textContent = 'Continue with Google';
-            }
-        };
-
-        // Toggle password section
-        window.togglePasswordLogin = function() {
-            const sec = document.getElementById('password-login-section');
-            const icon = document.getElementById('toggle-password-icon');
-            if (!sec) return;
-            const isHidden = sec.classList.toggle('hidden');
-            if (icon) {
-                icon.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
             }
         };
 

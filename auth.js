@@ -200,10 +200,7 @@ window.handleGoogleLoginSuccess = function(user) {
     }, 400);
 };
 
-const USERS = [
-    { username: 'DNONLINECENTER', password: 'Tongpal@123', role: 'user' },
-    { username: 'Mybusiness',     password: 'Mamta@123',   role: 'admin' }
-];
+// Google-only authentication (manual username/password accounts removed)
 
 // ─── Auth Helpers (localStorage-backed) ──────────────────────────────────────
 window.authGet = function(key) {
@@ -222,6 +219,8 @@ window.authRemove = function(key) {
 (function() {
     const isLoggedIn = window.authGet('isLoggedIn') === 'true';
     const role       = window.authGet('userRole') || 'user';
+    const currentUser = String(window.authGet('username') || '').trim().toLowerCase();
+    const currentEmail = String(window.authGet('userEmail') || '').trim();
 
     const path = window.location.pathname;
     const isIndexPage    = path.endsWith('/') || path.endsWith('index.html');
@@ -230,6 +229,15 @@ window.authRemove = function(key) {
                            path.endsWith('image-compressor.html') ||
                            path.endsWith('pdf-compressor.html');
     const isSettingsPage = path.endsWith('settings-code.html');
+
+    // Invalidate legacy manual password-based sessions so only Google login is permitted
+    if (isLoggedIn && !currentEmail && (currentUser === 'dnonlinecenter' || currentUser === 'mybusiness' || currentUser)) {
+        ['isLoggedIn', 'userRole', 'username', 'userEmail', 'userPhoto', 'loginTimeMs', 'sessionId'].forEach(k => window.authRemove(k));
+        if (!isIndexPage && !isPublicTool) {
+            window.location.replace('index.html');
+            return;
+        }
+    }
 
     // Not logged in → redirect to login (except public tools)
     if (!isLoggedIn && !isIndexPage && !isPublicTool) {
@@ -270,64 +278,7 @@ window.authRemove = function(key) {
     window.__bizAuthNavCtx = { isLoggedIn, role, isIndexPage, isPublicTool };
 })();
 
-function handleLogin(event) {
-    if (event) event.preventDefault();
-    const u = document.getElementById('username').value.trim();
-    const p = document.getElementById('password').value;
-
-    // Clear previous error
-    const err = document.getElementById('login-error');
-    if (err) err.classList.add('hidden');
-
-    const btn = document.querySelector('#login-form button[type="submit"]');
-    const originalBtnContent = btn ? btn.innerHTML : '';
-
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-5 w-5 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-        </svg> <span>Signing In...</span>`;
-    }
-
-    const matched = USERS.find(user => user.username === u && user.password === p);
-
-    if (matched) {
-        // Use authSet so both localStorage and sessionStorage are set
-        window.authSet('isLoggedIn', 'true');
-        window.authSet('userRole', matched.role);
-        window.authSet('username', matched.username);
-        window.authSet('loginTimeMs', String(Date.now()));
-        window.authSet('sessionId', 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
-
-        // Generate a stable device ID tied to this device (not per-tab)
-        // This persists across page loads and PWA restarts
-        if (!localStorage.getItem('auth_deviceId')) {
-            const stableId = 'dev_' + (
-                typeof crypto !== 'undefined' && crypto.randomUUID
-                    ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
-                    : Math.random().toString(36).slice(2, 14)
-            );
-            localStorage.setItem('auth_deviceId', stableId);
-        }
-
-        setTimeout(() => {
-            window.location.href = 'daily-txn.html';
-        }, 800);
-    } else {
-        setTimeout(() => {
-            if (btn) {
-                btn.disabled = false;
-                btn.innerHTML = originalBtnContent;
-            }
-            if (err) {
-                err.classList.remove('hidden');
-            } else {
-                alert('Invalid credentials. Please try again.');
-            }
-        }, 600);
-    }
-}
+// Password-based manual login disabled; Google Sign-In only
 
 function handleLogout(event) {
     if (event) event.preventDefault();
@@ -778,12 +729,6 @@ function bootstrapAuthUI() {
     logoutTriggers.forEach(btn => {
         btn.addEventListener('click', handleLogout);
     });
-
-    // Bind login form if it exists
-    const form = document.getElementById('login-form');
-    if (form) {
-        form.addEventListener('submit', handleLogin);
-    }
 }
 
 if (document.readyState === 'loading') {
