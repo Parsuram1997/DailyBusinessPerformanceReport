@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v300'; // Fix duplicate PROCESSING_FEE on finance edit & Phase 2 disbursement
+const CACHE_NAME = 'biz-report-v301'; // Add Partner Signatory selector & dual partner PDF signatures (Tarika 2)
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

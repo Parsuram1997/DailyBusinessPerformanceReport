@@ -41,7 +41,7 @@ import {
     AGREEMENT_STATUSES,
     buildAgreementSnapshot,
     generateBothAgreementCopies
-} from './emi-agreement.js?v=300';
+} from './emi-agreement.js?v=301';
 
 export const EMI_COLLECTIONS = {
     customers: 'emi_customers',
@@ -99,6 +99,9 @@ export const DEFAULT_EMI_SETTINGS = {
     financeLogoData: '',
     financeSealData: '',
     financeSignatureData: '',
+    financeSignatureDataPartner2: '',
+    partner1Name: 'Parsuram Naik',
+    partner2Name: 'Ramesh Kumar Dalai',
     aisensyEnabled: false,
     aisensyApiKey: '',
     aisensyCampaignName: '',
@@ -1133,6 +1136,7 @@ export async function createFinanceAccount(params) {
             customDueDay: params.customDueDay || null,
             isVariable: calc.isVariable || false,
             notes: String(params.notes || '').trim(),
+            authorizedPerson: String(params.authorizedPerson || actor.username || settings?.partner1Name || 'Parsuram Naik').trim(),
             branch: localStorage.getItem('selected_branch') || 'Branch-1',
             status: 'APPROVED',
             disbursed: false,
@@ -1462,6 +1466,7 @@ export async function updateFinanceAccount(accountDocId, params) {
                 'dealerPayout.dealerName': dealerEnabled ? dealerName : '',
                 'dealerPayout.referenceNo': dealerEnabled ? dealerRef : '',
                 notes: String(params.notes ?? prevAcc.notes ?? '').trim(),
+                ...(params.authorizedPerson ? { authorizedPerson: String(params.authorizedPerson).trim() } : {}),
                 updatedBy: actor.username,
                 updatedAt: nowIso
             });
@@ -1588,6 +1593,7 @@ export async function updateFinanceAccount(accountDocId, params) {
             customDueDay: params.customDueDay || null,
             isVariable: calc.isVariable || false,
             notes: String(params.notes ?? prevAcc.notes ?? '').trim(),
+            ...(params.authorizedPerson ? { authorizedPerson: String(params.authorizedPerson).trim() } : {}),
             updatedBy: actor.username,
             updatedAt: nowIso
         });
@@ -2242,7 +2248,7 @@ export async function recordEmiPayment(payload) {
             businessPhone: settings.businessPhone,
             businessAddress: settings.businessAddress,
             receiptFooter: settings.receiptFooter,
-            issuedBy: actor.username,
+            issuedBy: String(payload.issuedBy || actor.username || settings?.partner1Name || 'Staff').trim(),
             issuedAt: nowIso
         };
         tx.set(doc(db, EMI_COLLECTIONS.receipts, receiptNo), receiptData);
@@ -2657,7 +2663,7 @@ export async function generateAndSaveAgreementForAccount(accountDocId, options =
         agreementNumber,
         agreementDate,
         version,
-        actorName: actor.username
+        actorName: account.authorizedPerson || actor.username
     });
 
     const kycDocs = await getCustomerKycDocsForAgreement(customer.id, options?.kycDocs || null);
@@ -2790,11 +2796,19 @@ export async function regenerateAgreementCopy(agreementId, options = {}) {
     const latestSettings = await getEmiSettings().catch(() => ({}));
     const prevFinancier = agr.snapshot?.financier || {};
     const freshGstin = String(latestSettings?.gstin || latestSettings?.regNumber || prevFinancier.gstin || prevFinancier.regNumber || '').trim();
+    const resolvedAuthPerson = String(prevFinancier.authorizedPerson || actor.username || latestSettings?.partner1Name || 'Authorized Signatory').trim();
+    const p2Lower = String(latestSettings?.partner2Name || 'Ramesh Kumar Dalai').trim().toLowerCase();
+    const isPartner2 = resolvedAuthPerson.toLowerCase().includes(p2Lower) || resolvedAuthPerson.toLowerCase().includes('ramesh') || resolvedAuthPerson.toLowerCase().includes('dalai');
+    const resolvedRegenSig = isPartner2
+        ? String(latestSettings?.financeSignatureDataPartner2 || prevFinancier.signatureDataPartner2 || '').trim()
+        : String(latestSettings?.financeSignatureData || prevFinancier.signatureData || '').trim();
     const versionedSnapshot = {
         ...agr.snapshot,
         version: nextVersion,
         financier: {
             ...prevFinancier,
+            authorizedPerson: resolvedAuthPerson,
+            partner2Name: String(latestSettings?.partner2Name || prevFinancier.partner2Name || 'Ramesh Kumar Dalai').trim(),
             businessName: String(latestSettings?.businessName || prevFinancier.businessName || 'BizPerform Electronics & Finance').trim(),
             businessAddress: String(latestSettings?.businessAddress || prevFinancier.businessAddress || '').trim(),
             businessPhone: String(latestSettings?.businessPhone || prevFinancier.businessPhone || '').trim(),
@@ -2806,15 +2820,28 @@ export async function regenerateAgreementCopy(agreementId, options = {}) {
             gstRate: Number(latestSettings?.gstRate ?? prevFinancier.gstRate ?? 18),
             logoData: String(latestSettings?.financeLogoData || prevFinancier.logoData || '').trim(),
             sealData: String(latestSettings?.financeSealData || prevFinancier.sealData || '').trim(),
-            signatureData: String(latestSettings?.financeSignatureData || prevFinancier.signatureData || '').trim()
+            signatureData: resolvedRegenSig,
+            signatureDataPartner2: String(latestSettings?.financeSignatureDataPartner2 || prevFinancier.signatureDataPartner2 || '').trim()
         }
     };
 
     const custId = agr.customerId || versionedSnapshot?.customer?.id || '';
-    const [kycDocs, latestCustSnap] = await Promise.all([
+    const [kycDocs, latestCustSnap, latestAccSnap] = await Promise.all([
         getCustomerKycDocsForAgreement(custId, options?.kycDocs || null),
-        custId ? getDoc(doc(db, EMI_COLLECTIONS.customers, custId)).catch(() => null) : Promise.resolve(null)
+        custId ? getDoc(doc(db, EMI_COLLECTIONS.customers, custId)).catch(() => null) : Promise.resolve(null),
+        agr.accountId ? getDoc(doc(db, EMI_COLLECTIONS.accounts, agr.accountId)).catch(() => null) : Promise.resolve(null)
     ]);
+    if (latestAccSnap && latestAccSnap.exists()) {
+        const la = latestAccSnap.data();
+        if (la.authorizedPerson) {
+            const p2Now = String(latestSettings?.partner2Name || 'Ramesh Kumar Dalai').trim().toLowerCase();
+            const isP2Now = la.authorizedPerson.toLowerCase().includes(p2Now) || la.authorizedPerson.toLowerCase().includes('ramesh') || la.authorizedPerson.toLowerCase().includes('dalai');
+            versionedSnapshot.financier.authorizedPerson = String(la.authorizedPerson).trim();
+            versionedSnapshot.financier.signatureData = isP2Now
+                ? String(latestSettings?.financeSignatureDataPartner2 || versionedSnapshot.financier.signatureDataPartner2 || '').trim()
+                : String(latestSettings?.financeSignatureData || versionedSnapshot.financier.signatureData || '').trim();
+        }
+    }
     if (latestCustSnap && latestCustSnap.exists()) {
         const lc = latestCustSnap.data();
         versionedSnapshot.parties = {

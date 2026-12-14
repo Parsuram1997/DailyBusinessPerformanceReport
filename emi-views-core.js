@@ -33,11 +33,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=300';
+} from './emi-db.js?v=301';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=300';
+} from './emi-agreement.js?v=301';
 
 let _dashboardChart = null;
 
@@ -314,7 +314,20 @@ export function renderDashboardView(container, ctx) {
 // ==================== 2. UNIFIED ADD CUSTOMER + PRODUCT + FINANCE ====================
 export function renderAddCustomerView(container, ctx) {
     const { state, settings, editingCustomer, navigate, reloadAll } = ctx;
-    const isAdmin = getCurrentUserContext().isAdmin;
+    const userCtxNow = getCurrentUserContext();
+    const isAdmin = userCtxNow.isAdmin;
+    const partner1Label = String(settings?.partner1Name || 'Parsuram Naik').trim();
+    const partner2Label = String(settings?.partner2Name || 'Ramesh Kumar Dalai').trim();
+    const partnerChoices = [partner1Label, partner2Label].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+    const defaultAuthPerson = (() => {
+        const savedAuth = String(c ? (custAccounts[0]?.authorizedPerson || '') : '').trim();
+        if (savedAuth) return savedAuth;
+        const uLow = String(userCtxNow.username || '').toLowerCase();
+        if (partner2Label && (uLow.includes(partner2Label.toLowerCase()) || uLow.includes('ramesh') || uLow.includes('dalai'))) {
+            return partner2Label;
+        }
+        return partner1Label;
+    })();
     const c = editingCustomer || null;
     const nextCustCode = c ? c.customerId : `EMI-C-${String(state.customers.length + 1).padStart(4, '0')}`;
     const availableProducts = state.products.filter(p => p.status === 'AVAILABLE');
@@ -870,14 +883,20 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Agreement Date</label>
-                                <input id="fin-start-date" type="date" value="${today}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                                <input id="fin-start-date" type="date" value="${today}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">First EMI Due Date *</label>
-                                <input id="fin-first-due" type="date" value="${defaultFirstDue}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                                <input id="fin-first-due" type="date" value="${defaultFirstDue}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Authorized Signatory *</label>
+                                <select id="fin-authorized-person" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-semibold">
+                                    ${partnerChoices.map(pName => `<option value="${esc(pName)}" ${defaultAuthPerson === pName ? 'selected' : ''}>${esc(pName)}</option>`).join('')}
+                                </select>
                             </div>
                         </div>
 
@@ -1949,6 +1968,16 @@ export function renderAddCustomerView(container, ctx) {
         if (startInp && editingAcc.startDate) startInp.value = editingAcc.startDate;
         if (firstDueInp && editingAcc.firstDueDate) firstDueInp.value = editingAcc.firstDueDate;
         if (dueDayInp) dueDayInp.value = editingAcc.customDueDay || '';
+        const authPersonSelEdit = document.getElementById('fin-authorized-person');
+        if (authPersonSelEdit && editingAcc.authorizedPerson) {
+            if (![...authPersonSelEdit.options].some(o => o.value === editingAcc.authorizedPerson)) {
+                const opt = document.createElement('option');
+                opt.value = editingAcc.authorizedPerson;
+                opt.textContent = editingAcc.authorizedPerson;
+                authPersonSelEdit.appendChild(opt);
+            }
+            authPersonSelEdit.value = editingAcc.authorizedPerson;
+        }
 
         // Fees
         const f = editingAcc.fees || {};
@@ -2392,12 +2421,14 @@ export function renderAddCustomerView(container, ctx) {
             let agrGenError = null;
             if (createFinanceEnabled) {
                 if (!createdAcc) {
+                    const selectedAuthPerson = document.getElementById('fin-authorized-person')?.value || partner1Label;
                     const finPayload = {
                         customerId: resolvedCustId,
                         productId: resolvedPrdId,
                         productPrice: priceInp.value,
                         downPayment: dpInp.value,
                         financePrincipal: prinInp.value,
+                        authorizedPerson: selectedAuthPerson,
                         fees: financeFees,
                         autoPay: autoPayPayload,
                         locker: lockerPayload,

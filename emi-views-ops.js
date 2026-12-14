@@ -27,7 +27,7 @@ import {
     triggerAisensyEmiPaidCampaign,
     triggerAisensyLoanApprovedCampaign,
     triggerAisensyLoanDisbursedCampaign
-} from './emi-db.js?v=300';
+} from './emi-db.js?v=301';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
@@ -35,7 +35,7 @@ import {
     setAgreementBrandCache,
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=300';
+} from './emi-agreement.js?v=301';
 
 function esc(str) {
     return String(str ?? '')
@@ -275,9 +275,25 @@ export function renderCollectionView(container, ctx) {
                         <span class="font-bold text-amber-600 dark:text-amber-400">Early Settlement / Foreclosure Closure</span>
                     </label>
 
-                    <div>
-                        <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Notes / Remarks</label>
-                        <input id="col-notes" type="text" placeholder="Optional collection note" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Issued By / Receiver *</label>
+                            <select id="col-issued-by" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                                ${[settings?.partner1Name || 'Parsuram Naik', settings?.partner2Name || 'Ramesh Kumar Dalai']
+                                    .filter((v, i, a) => v && a.indexOf(v) === i)
+                                    .map(pName => {
+                                        const uLow = String(getCurrentUserContext().username || '').toLowerCase();
+                                        const p2Low = String(settings?.partner2Name || 'Ramesh Kumar Dalai').toLowerCase();
+                                        const isP2User = uLow.includes(p2Low) || uLow.includes('ramesh') || uLow.includes('dalai');
+                                        const sel = (isP2User ? pName === (settings?.partner2Name || 'Ramesh Kumar Dalai') : pName === (settings?.partner1Name || 'Parsuram Naik')) ? 'selected' : '';
+                                        return `<option value="${esc(pName)}" ${sel}>${esc(pName)}</option>`;
+                                    }).join('')}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Notes / Remarks</label>
+                            <input id="col-notes" type="text" placeholder="Optional collection note" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                        </div>
                     </div>
 
                     <button type="submit" id="col-submit-btn" class="relative overflow-hidden w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-95 disabled:cursor-wait text-white font-black shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer transition-all">
@@ -664,6 +680,7 @@ export function renderCollectionView(container, ctx) {
                 referenceNo: document.getElementById('col-ref')?.value || '',
                 bankOrUpiName: onlineAccount,
                 notes: document.getElementById('col-notes')?.value || '',
+                issuedBy: document.getElementById('col-issued-by')?.value || '',
                 isForeclosure: foreChk.checked,
                 foreclosureFeePercent: settings.foreclosureFeePercent || 0,
                 allowDuplicateSameDay
@@ -1204,7 +1221,8 @@ export function renderSettingsView(container, ctx) {
     const brandState = {
         financeLogoData: String(settings.financeLogoData || ''),
         financeSealData: String(settings.financeSealData || ''),
-        financeSignatureData: String(settings.financeSignatureData || '')
+        financeSignatureData: String(settings.financeSignatureData || ''),
+        financeSignatureDataPartner2: String(settings.financeSignatureDataPartner2 || '')
     };
     const renderBrandCard = (key, title, hint, fileId, prevId, clearBtnId) => {
         const currentVal = brandState[key];
@@ -1267,19 +1285,30 @@ export function renderSettingsView(container, ctx) {
                     <label class="flex items-center gap-2 font-bold"><input id="set-staff-col" type="checkbox" ${settings.allowStaffCollection !== false ? 'checked' : ''} class="rounded text-blue-600"> Allow Staff users to record EMI collections</label>
                 </div>
 
-                <!-- Finance Branding: Custom Logo, Official Seal & Authorized Signature -->
+                <!-- Finance Branding: Custom Logo, Official Seal & Partner Signatures -->
                 <div class="p-3.5 rounded-xl bg-blue-500/5 border border-blue-500/20 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-1">
                         <span class="text-[11px] font-black uppercase tracking-wider text-blue-500 flex items-center gap-1.5">
                             <span class="material-symbols-outlined text-base">verified</span>
-                            Finance PDF Branding (Logo, Seal & Signature)
+                            Finance PDF Branding (Logo, Seal & Partner Signatures)
                         </span>
-                        <span class="text-[10px] text-slate-400 font-semibold">Printed directly on Agreements, GST Bills & Receipts</span>
+                        <span class="text-[10px] text-slate-400 font-semibold">Signature matches selected Authorized Signatory on Agreements & Receipts</span>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Partner 1 Name (Authorized Signatory)</label>
+                            <input id="set-partner1-name" type="text" value="${esc(settings.partner1Name || 'Parsuram Naik')}" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Partner 2 Name (Authorized Signatory)</label>
+                            <input id="set-partner2-name" type="text" value="${esc(settings.partner2Name || 'Ramesh Kumar Dalai')}" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-semibold">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                         ${renderBrandCard('financeLogoData', 'Finance Logo', 'Replaces DN', 'set-brand-logo-inp', 'set-brand-logo-prev', 'set-brand-logo-clr')}
                         ${renderBrandCard('financeSealData', 'Official Seal', 'Stamp PNG', 'set-brand-seal-inp', 'set-brand-seal-prev', 'set-brand-seal-clr')}
-                        ${renderBrandCard('financeSignatureData', 'My Signature', 'Auth Sign', 'set-brand-sig-inp', 'set-brand-sig-prev', 'set-brand-sig-clr')}
+                        ${renderBrandCard('financeSignatureData', 'Partner 1 Sign', esc(settings.partner1Name || 'Parsuram Naik'), 'set-brand-sig-inp', 'set-brand-sig-prev', 'set-brand-sig-clr')}
+                        ${renderBrandCard('financeSignatureDataPartner2', 'Partner 2 Sign', esc(settings.partner2Name || 'Ramesh Kumar Dalai'), 'set-brand-sig2-inp', 'set-brand-sig2-prev', 'set-brand-sig2-clr')}
                     </div>
                 </div>
 
@@ -1443,7 +1472,8 @@ export function renderSettingsView(container, ctx) {
     };
     wireBrandPicker('financeLogoData', 'Finance Logo', 'set-brand-logo-inp', 'set-brand-logo-prev', 'set-brand-logo-clr');
     wireBrandPicker('financeSealData', 'Business Seal / Stamp', 'set-brand-seal-inp', 'set-brand-seal-prev', 'set-brand-seal-clr');
-    wireBrandPicker('financeSignatureData', 'Your Signature', 'set-brand-sig-inp', 'set-brand-sig-prev', 'set-brand-sig-clr');
+    wireBrandPicker('financeSignatureData', 'Partner 1 Signature', 'set-brand-sig-inp', 'set-brand-sig-prev', 'set-brand-sig-clr');
+    wireBrandPicker('financeSignatureDataPartner2', 'Partner 2 Signature', 'set-brand-sig2-inp', 'set-brand-sig2-prev', 'set-brand-sig2-clr');
 
     document.getElementById('emi-settings-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1484,9 +1514,12 @@ export function renderSettingsView(container, ctx) {
                     aisensyApprovedCampaignName: (document.getElementById('set-aisensy-approved-campaign')?.value || '').trim(),
                     aisensyDisbursedCampaignName: (document.getElementById('set-aisensy-disbursed-campaign')?.value || '').trim()
                 } : {}),
+                partner1Name: (document.getElementById('set-partner1-name')?.value || 'Parsuram Naik').trim(),
+                partner2Name: (document.getElementById('set-partner2-name')?.value || 'Ramesh Kumar Dalai').trim(),
                 financeLogoData: brandState.financeLogoData,
                 financeSealData: brandState.financeSealData,
-                financeSignatureData: brandState.financeSignatureData
+                financeSignatureData: brandState.financeSignatureData,
+                financeSignatureDataPartner2: brandState.financeSignatureDataPartner2
             });
             setAgreementBrandCache(savedSettings);
             await reloadAll();

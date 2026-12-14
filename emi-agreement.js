@@ -23,6 +23,9 @@ let _brandCache = {
     financeLogoData: '',
     financeSealData: '',
     financeSignatureData: '',
+    financeSignatureDataPartner2: '',
+    partner1Name: 'Parsuram Naik',
+    partner2Name: 'Ramesh Kumar Dalai',
     businessPhone2: '7008422103',
     businessWebsite: 'www.dnmobile.com',
     businessEmail: 'business@dnmobilefinance.com'
@@ -34,10 +37,21 @@ export function setAgreementBrandCache(settings = null) {
         financeLogoData: String(settings.financeLogoData || '').trim(),
         financeSealData: String(settings.financeSealData || '').trim(),
         financeSignatureData: String(settings.financeSignatureData || '').trim(),
+        financeSignatureDataPartner2: String(settings.financeSignatureDataPartner2 || '').trim(),
+        partner1Name: String(settings.partner1Name || 'Parsuram Naik').trim(),
+        partner2Name: String(settings.partner2Name || 'Ramesh Kumar Dalai').trim(),
         businessPhone2: String(settings.businessPhone2 ?? '7008422103').trim(),
         businessWebsite: String(settings.businessWebsite ?? 'www.dnmobile.com').trim(),
         businessEmail: String(settings.businessEmail ?? 'business@dnmobilefinance.com').trim()
     };
+}
+
+function isPartner2PersonName(personName = '', p2Name = '') {
+    const val = String(personName || '').trim().toLowerCase();
+    if (!val) return false;
+    const p2 = String(p2Name || _brandCache.partner2Name || 'Ramesh Kumar Dalai').trim().toLowerCase();
+    if (p2 && (val === p2 || val.includes(p2) || p2.includes(val))) return true;
+    return val.includes('ramesh') || val.includes('dalai');
 }
 
 function formatFinancierPhones(primary = '', secondary = '') {
@@ -169,6 +183,12 @@ export function buildAgreementSnapshot({
     const locker = account.locker || {};
     const addressParts = [customer.address, customer.city, customer.pincode].filter(Boolean);
 
+    const resolvedAuthPerson = String(account.authorizedPerson || actorName || account.createdBy || settings?.partner1Name || 'Authorized Signatory').trim();
+    const usePartner2Sig = isPartner2PersonName(resolvedAuthPerson, settings?.partner2Name);
+    const resolvedSigData = usePartner2Sig
+        ? String(settings?.financeSignatureDataPartner2 || _brandCache.financeSignatureDataPartner2 || '').trim()
+        : String(settings?.financeSignatureData || _brandCache.financeSignatureData || '').trim();
+
     return {
         agreementNumber: String(agreementNumber),
         agreementDate: String(agreementDate || account.startDate || ''),
@@ -183,10 +203,12 @@ export function buildAgreementSnapshot({
             regNumber: String(settings?.regNumber || '').trim(),
             gstin: String(settings?.gstin || settings?.regNumber || '').trim(),
             gstRate: Number(settings?.gstRate ?? 18),
-            authorizedPerson: String(actorName || account.createdBy || 'Authorized Signatory').trim(),
+            authorizedPerson: resolvedAuthPerson,
+            partner2Name: String(settings?.partner2Name || _brandCache.partner2Name || 'Ramesh Kumar Dalai').trim(),
             logoData: String(settings?.financeLogoData || _brandCache.financeLogoData || '').trim(),
             sealData: String(settings?.financeSealData || _brandCache.financeSealData || '').trim(),
-            signatureData: String(settings?.financeSignatureData || _brandCache.financeSignatureData || '').trim()
+            signatureData: resolvedSigData,
+            signatureDataPartner2: String(settings?.financeSignatureDataPartner2 || _brandCache.financeSignatureDataPartner2 || '').trim()
         },
         finance: {
             accountDocId: account.id,
@@ -806,13 +828,22 @@ async function resolvePreparedBrandBundle(snapOrReceipt = null, options = {}) {
         _brandCache.financeSealData ||
         ''
     ).trim();
-    const rawSig = String(
-        options.financeSignatureData ||
-        snapOrReceipt?.financier?.signatureData ||
-        snapOrReceipt?.financeSignatureData ||
-        _brandCache.financeSignatureData ||
-        ''
-    ).trim();
+    const authPersonForSig = snapOrReceipt?.financier?.authorizedPerson || snapOrReceipt?.issuedBy || '';
+    const wantsPartner2 = isPartner2PersonName(authPersonForSig, snapOrReceipt?.financier?.partner2Name);
+    const rawSig = wantsPartner2
+        ? String(
+            options.financeSignatureDataPartner2 ||
+            _brandCache.financeSignatureDataPartner2 ||
+            snapOrReceipt?.financier?.signatureDataPartner2 ||
+            ''
+        ).trim()
+        : String(
+            options.financeSignatureData ||
+            snapOrReceipt?.financier?.signatureData ||
+            snapOrReceipt?.financeSignatureData ||
+            _brandCache.financeSignatureData ||
+            ''
+        ).trim();
 
     const fallbackLogoUri = (!rawLogo && options.logoDataUri === undefined)
         ? await getCompanyLogoDataUri()
@@ -1624,7 +1655,8 @@ export async function generateReceiptPdf(receipt, settings = null) {
     const brand = await resolvePreparedBrandBundle(receipt, {
         financeLogoData: settings?.financeLogoData,
         financeSealData: settings?.financeSealData,
-        financeSignatureData: settings?.financeSignatureData
+        financeSignatureData: settings?.financeSignatureData,
+        financeSignatureDataPartner2: settings?.financeSignatureDataPartner2
     });
 
     const bizName = String(receipt.businessName || 'BizPerform Electronics & Finance').trim();
