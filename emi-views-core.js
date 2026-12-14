@@ -2021,80 +2021,110 @@ export function renderAddCustomerView(container, ctx) {
             const isDark = document.documentElement.classList.contains('dark');
             const selectedCustObj = custMode === 'EXISTING' ? state.customers.find(x => x.id === resolvedCustId) : custPayload;
             const selectedPrdObj = includeProductEnabled ? (prdMode === 'EXISTING' ? state.products.find(x => x.id === resolvedPrdId) : prdPayload) : null;
-            const custLabel = selectedCustObj ? `${selectedCustObj.name || 'Customer'}${selectedCustObj.mobile ? ` · ${selectedCustObj.mobile}` : ''}` : 'Customer';
-            const prdLabel = selectedPrdObj ? `${selectedPrdObj.brand || ''} ${selectedPrdObj.model || ''}`.trim() : 'No Product Linked';
+            const confBrand = (selectedPrdObj?.brand || '').trim();
+            const confModel = (selectedPrdObj?.model || '').trim();
+            const cleanPrdLabel = selectedPrdObj
+                ? (confBrand && confModel && confModel.toLowerCase().startsWith(confBrand.toLowerCase()) ? confModel : `${confBrand} ${confModel}`.trim())
+                : 'No Product Linked';
+            const confCustName = selectedCustObj?.name || 'Customer';
+            const confCustMob = selectedCustObj?.mobile || '';
+            const confCustPic = selectedCustObj?.photoData || '';
+            const confCustInit = confCustName.trim()[0]?.toUpperCase() || 'C';
+            const confCustTag = c ? 'Edit Record' : (custMode === 'NEW' ? 'New + KYC' : 'Existing');
             const dealerChannel = dealerPayload?.enabled
                 ? (dealerPayload.mode === 'ONLINE' ? dealerPayload.onlineAccount : 'Daily Cash')
                 : 'Not Disbursed';
 
             const confSave = await Swal.fire({
-                width: 560,
+                width: 540,
                 background: isDark ? '#0f172a' : '#ffffff',
                 color: isDark ? '#f8fafc' : '#0f172a',
                 buttonsStyling: false,
                 customClass: {
-                    popup: 'rounded-2xl border border-emerald-500/30 shadow-2xl',
-                    actions: 'flex flex-wrap justify-center gap-3 w-full pt-3',
-                    confirmButton: 'px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black tracking-wide shadow-lg shadow-emerald-600/25 transition-all cursor-pointer focus:outline-none',
-                    cancelButton: 'px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none'
+                    popup: '!p-4 sm:!p-5 rounded-2xl border border-emerald-500/30 shadow-2xl',
+                    htmlContainer: '!m-0 !p-0 !text-left',
+                    actions: 'grid grid-cols-2 sm:flex sm:justify-end gap-2 w-full !mt-3 !pt-0',
+                    cancelButton: 'w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black tracking-wide border border-slate-300 dark:border-white/10 transition-all cursor-pointer focus:outline-none order-1',
+                    confirmButton: 'w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black tracking-wide shadow-lg shadow-emerald-600/25 transition-all cursor-pointer focus:outline-none order-2'
                 },
-                title: `
-                    <div class="flex flex-col items-center gap-1 pt-1">
-                        <div class="flex items-center gap-2">
-                            <span class="size-9 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center border border-emerald-500/30">
-                                <span class="material-symbols-outlined text-xl">task_alt</span>
-                            </span>
-                            <span class="text-xl font-black tracking-tight">${editingAcc ? 'Confirm Update (Customer, Product & Finance)' : (createFinanceEnabled ? 'Confirm Finance Creation' : 'Confirm Save')}</span>
-                        </div>
-                        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Please verify details before saving permanently</p>
-                    </div>
-                `,
                 html: `
-                    <div class="text-left space-y-3 mt-1">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                                <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Customer (${c ? 'Edit' : (custMode === 'NEW' ? 'New + KYC' : 'Existing')})</span>
-                                <span class="block text-sm font-black text-slate-900 dark:text-white mt-0.5 truncate">${esc(custLabel)}</span>
+                    <div class="text-left space-y-2.5">
+                        <!-- Compact Top Title Strip -->
+                        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-white/10">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="size-8 rounded-xl bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-lg">task_alt</span>
+                                </span>
+                                <div class="min-w-0">
+                                    <h3 class="text-sm sm:text-base font-black tracking-tight text-slate-900 dark:text-white truncate">
+                                        ${editingAcc ? 'Confirm Finance Update' : (createFinanceEnabled ? 'Confirm Finance Creation' : 'Confirm Save')}
+                                    </h3>
+                                    <p class="text-[10.5px] font-medium text-slate-400 truncate">Verify customer, product &amp; Phase 1 approval summary</p>
+                                </div>
                             </div>
-                            <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                                <span class="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Product</span>
-                                <span class="block text-sm font-black text-slate-900 dark:text-white mt-0.5 truncate">${esc(prdLabel)}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 shrink-0">${esc(confCustTag)}</span>
+                        </div>
+
+                        <!-- Unified Customer + Product Profile Strip -->
+                        <div class="p-2.5 rounded-xl bg-gradient-to-r from-emerald-500/8 via-slate-100/80 to-blue-500/8 dark:from-emerald-500/12 dark:via-slate-800/80 dark:to-blue-500/12 border border-slate-200 dark:border-white/10 flex items-center gap-3">
+                            ${confCustPic
+                                ? `<img src="${esc(confCustPic)}" class="size-11 rounded-xl object-cover border-2 border-emerald-500/45 shrink-0">`
+                                : `<div class="size-11 rounded-xl bg-emerald-500/20 text-emerald-500 border-2 border-emerald-500/40 flex items-center justify-center font-black text-base shrink-0">${esc(confCustInit)}</div>`}
+                            <div class="min-w-0 flex-1 space-y-0.5">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">${esc(confCustName)}</span>
+                                    ${confCustMob ? `<span class="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-900/80 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">Ph: ${esc(confCustMob)}</span>` : ''}
+                                </div>
+                                <div class="flex items-center gap-1.5 text-[11px] font-bold text-blue-500 truncate">
+                                    <span class="material-symbols-outlined text-xs shrink-0">smartphone</span>
+                                    <span class="truncate">${esc(cleanPrdLabel)}</span>
+                                </div>
                             </div>
                         </div>
+
                         ${previewCalc ? `
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                                <div class="p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-                                    <span class="block text-[10px] font-black uppercase text-slate-500">Product Price</span>
-                                    <span class="block text-sm font-mono font-black mt-0.5">${formatINR(previewCalc.productPrice)}</span>
-                                    <span class="block text-[10px] text-emerald-500">DP: ${formatINR(previewCalc.downPayment)}</span>
+                            <!-- Structured 3-Metric Strip -->
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <div class="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10 min-w-0">
+                                    <span class="block text-[9px] font-black uppercase text-slate-400">Price</span>
+                                    <span class="block text-xs sm:text-sm font-mono font-black text-slate-900 dark:text-white truncate mt-0.5">${formatINR(previewCalc.productPrice)}</span>
+                                    <span class="block text-[9.5px] font-semibold text-emerald-500 truncate">DP: ${formatINR(previewCalc.downPayment)}</span>
                                 </div>
-                                <div class="p-3 rounded-xl bg-blue-500/10 border border-blue-500/25">
-                                    <span class="block text-[10px] font-black uppercase text-blue-500">Principal / Pending</span>
-                                    <span class="block text-sm font-mono font-black text-blue-600 dark:text-blue-400 mt-0.5">${formatINR(dealerPayload?.enabled ? dealerPayload.amount : previewCalc.financePrincipal)}</span>
-                                    <span class="block text-[10px] text-slate-400">${esc(dealerChannel)}</span>
+                                <div class="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/25 min-w-0">
+                                    <span class="block text-[9px] font-black uppercase text-blue-500">Principal</span>
+                                    <span class="block text-xs sm:text-sm font-mono font-black text-blue-500 truncate mt-0.5">${formatINR(dealerPayload?.enabled ? dealerPayload.amount : previewCalc.financePrincipal)}</span>
+                                    <span class="block text-[9.5px] text-slate-400 truncate">${esc(dealerChannel)}</span>
                                 </div>
-                                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 col-span-2 sm:col-span-1">
-                                    <span class="block text-[10px] font-black uppercase text-amber-500">EMI Schedule</span>
-                                    <span class="block text-sm font-mono font-black text-amber-600 dark:text-amber-400 mt-0.5">${formatINR(previewCalc.installmentAmount)} × ${previewCalc.tenure}</span>
-                                    <span class="block text-[10px] text-slate-400">Int: ${formatINR(previewCalc.totalInterest)}</span>
+                                <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 min-w-0">
+                                    <span class="block text-[9px] font-black uppercase text-amber-500">EMI Plan</span>
+                                    <span class="block text-xs sm:text-sm font-mono font-black text-amber-500 truncate mt-0.5">${formatINR(previewCalc.installmentAmount)}×${previewCalc.tenure}</span>
+                                    <span class="block text-[9.5px] text-slate-400 truncate">Int: ${formatINR(previewCalc.totalInterest)}</span>
                                 </div>
                             </div>
-                            <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between gap-2 text-xs">
-                                <span class="font-bold text-emerald-600 dark:text-emerald-400">
-                                    ${editingAcc
-                                        ? `Updates ${esc(editingAcc.accountId)} (${esc(dealerChannel)}) & syncs Mobile Finance Pending`
-                                        : (dealerPayload?.enabled && dealerPayload.amount > 0
-                                            ? `Phase 1: Approves Loan & creates Agreements. Debits ${formatINR(dealerPayload.amount)} (${esc(dealerChannel)}) in Phase 2 once Fully Signed.`
-                                            : 'Phase 1: Marks Loan APPROVED & generates A4 Agreements. Disburses in Phase 2 once Fully Signed.')}
-                                </span>
-                                <span class="font-mono font-black text-emerald-600 dark:text-emerald-400 shrink-0">${formatINR(previewCalc.totalPayable)} Total</span>
-                            </div>
-                            ${financeFees?.feeTreatment === 'UPFRONT' && financeFees?.totalFees > 0 ? `
-                                <div class="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-between gap-2 text-xs">
-                                    <span class="font-bold text-cyan-500">Upfront Processing Fee Income (${esc(financeFees.feePaymentMode === 'ONLINE' ? financeFees.feeOnlineAccount : 'Daily Cash')})</span>
-                                    <span class="font-mono font-black text-cyan-400">+${formatINR(financeFees.totalFees)}</span>
+
+                            <!-- Structured Summary Ledger Box -->
+                            <div class="rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-emerald-500/25 divide-y divide-slate-200 dark:divide-white/10 text-[11px]">
+                                <div class="px-3 py-2 flex items-center justify-between gap-2">
+                                    <span class="font-bold text-slate-600 dark:text-slate-300">Total Payable (${previewCalc.tenure} EMIs)</span>
+                                    <span class="font-mono font-black text-emerald-500 text-xs sm:text-sm">${formatINR(previewCalc.totalPayable)}</span>
                                 </div>
-                            ` : ''}
+                                ${financeFees?.feeTreatment === 'UPFRONT' && financeFees?.totalFees > 0 ? `
+                                    <div class="px-3 py-1.5 flex items-center justify-between gap-2">
+                                        <span class="font-semibold text-cyan-500">Upfront Processing Fee (${esc(financeFees.feePaymentMode === 'ONLINE' ? financeFees.feeOnlineAccount : 'Daily Cash')})</span>
+                                        <span class="font-mono font-black text-cyan-400">+${formatINR(financeFees.totalFees)}</span>
+                                    </div>
+                                ` : ''}
+                                <div class="px-3 py-2 flex items-start gap-2 bg-emerald-500/8 text-emerald-600 dark:text-emerald-400">
+                                    <span class="material-symbols-outlined text-sm shrink-0 mt-0.5">verified_user</span>
+                                    <span class="text-[10.5px] font-semibold leading-snug">
+                                        ${editingAcc
+                                            ? `Updates ${esc(editingAcc.accountId)} (${esc(dealerChannel)}) &amp; syncs Mobile Finance Pending.`
+                                            : (dealerPayload?.enabled && dealerPayload.amount > 0
+                                                ? `<b>Phase 1:</b> Approves Loan &amp; creates A4 Agreements. Debits ${formatINR(dealerPayload.amount)} (${esc(dealerChannel)}) in <b>Phase 2</b> after Fully Signed.`
+                                                : '<b>Phase 1:</b> Marks Loan APPROVED &amp; creates A4 Agreements. Disburses in <b>Phase 2</b> after Fully Signed.')}
+                                    </span>
+                                </div>
+                            </div>
                         ` : ''}
                     </div>
                 `,

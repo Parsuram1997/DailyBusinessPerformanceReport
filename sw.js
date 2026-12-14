@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v291'; // Include Manual Income, System Income & Difference in Partner WhatsApp report
+const CACHE_NAME = 'biz-report-v292'; // Structured compact Confirm Finance Creation modal with customer photo and metrics grid
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
