@@ -610,7 +610,7 @@ window.getDailyRecordLockState = function (dateVal) {
             isPastCutoff,
             isToday,
             title: 'Auto-Lock Disabled',
-            message: '10:00 PM Auto-Lock abhi App Settings me Admin dwara OFF hai — sabhi dates editable hain.'
+            message: '10:00 PM auto-lock is currently disabled in App Settings — all dates are editable.'
         };
     }
 
@@ -622,7 +622,7 @@ window.getDailyRecordLockState = function (dateVal) {
             isPastCutoff: false,
             isToday,
             title: 'Active Entry Window',
-            message: `Editable till 10:00 PM — ${isoDate} ka data raat 10:00 PM par apne aap lock ho jayega.`
+            message: `Editable until 10:00 PM — the record for ${isoDate} will automatically lock at 10:00 PM.`
         };
     }
 
@@ -638,8 +638,8 @@ window.getDailyRecordLockState = function (dateVal) {
             unlockedDate,
             title: 'Unlocked by Admin',
             message: unlockMode === 'UNLOCK_ALL'
-                ? `${isoDate} ka record Admin dwara unlock hai (All Dates Override). Edit ke baad App Settings se Lock kar dein.`
-                : `${isoDate} ka record Admin dwara temporarily unlock kiya gaya hai. Edit ke baad App Settings se Lock kar dein.`
+                ? `Unlocked by Admin (All Dates Override). Please lock records back in App Settings after editing.`
+                : `The record for ${isoDate} is temporarily unlocked by Admin. Please lock it back in App Settings after editing.`
         };
     }
 
@@ -651,8 +651,8 @@ window.getDailyRecordLockState = function (dateVal) {
         isToday,
         title: isToday ? 'Daily Record Auto-Locked (10:00 PM Cutoff)' : `Record Locked (${isoDate} · 10:00 PM Cutoff)`,
         message: isToday
-            ? `Raat 10:00 PM ke baad aaj (${isoDate}) ka data lock ho gaya hai — ab koi edit nahi ho sakta. Unlock karne ke liye Admin → App Settings me jayein.`
-            : `${isoDate} ka data raat 10:00 PM cutoff ke baad lock ho chuka hai — koi bhi edit allowed nahi hai. Unlock karne ke liye Admin → App Settings me jayein.`
+            ? `Today's record (${isoDate}) automatically locked after 10:00 PM and can no longer be edited. Unlock from Admin → App Settings.`
+            : `The record for ${isoDate} is locked after the 10:00 PM cutoff and cannot be edited. Unlock from Admin → App Settings.`
     };
 };
 
@@ -2078,19 +2078,15 @@ async function initAddEntry() {
                     ` : ''}
                 `;
             } else {
-                const isOff = lockState.mode === 'DISABLED';
-                bannerEl.className = `mb-4 rounded-2xl border ${isOff ? 'border-slate-300 dark:border-white/10 bg-slate-100/70 dark:bg-slate-800/40' : 'border-blue-500/25 bg-blue-500/10 dark:bg-blue-950/25'} px-4 py-2.5 flex items-center gap-2.5`;
-                bannerEl.innerHTML = `
-                    <span class="material-symbols-outlined text-base ${isOff ? 'text-slate-400' : 'text-blue-500'} shrink-0">${isOff ? 'lock_open' : 'schedule'}</span>
-                    <span class="text-[11px] sm:text-xs font-semibold ${isOff ? 'text-slate-500 dark:text-slate-400' : 'text-blue-700 dark:text-blue-300'}">${lockState.message}</span>
-                `;
+                bannerEl.className = 'hidden mb-4';
+                bannerEl.innerHTML = '';
             }
         }
 
         // 2. Subtitle & Footer Note
         if (formSubtitle) {
             formSubtitle.textContent = lockState.locked
-                ? `LOCKED (${lockState.date}) — 10:00 PM cutoff ke baad edit disabled hai (Admin App Settings se unlock karein).`
+                ? `LOCKED (${lockState.date}) — Editing is disabled after the 10:00 PM cutoff (unlock in Admin App Settings).`
                 : (existingEntryId ? `Modifying the record for ${lockState.date}` : "Please fill in the performance metrics for today's business activity.");
         }
         const footerNoteEl = document.getElementById('entry-footer-note');

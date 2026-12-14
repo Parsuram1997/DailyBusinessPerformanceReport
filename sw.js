@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v285'; // Daily Record 10:00 PM auto-lock and Admin App Settings unlock controls
+const CACHE_NAME = 'biz-report-v286'; // Hide top banner when unlocked/before 10 PM and localize all lock messages to English
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
