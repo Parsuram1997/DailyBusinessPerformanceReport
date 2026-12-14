@@ -2728,15 +2728,17 @@ export async function updateAgreementStatusAndSignedDoc(agreementId, payload = {
     }
     if (nextStatus === 'CANCELLED') {
         requireAdminPermission('cancel an EMI agreement');
-        if (agr.signedDocId) {
-            throw new Error('Protected Record: Agreements with an uploaded signed copy cannot be cancelled.');
+        if (agr.signedDocId || agr.physicalCopyKept) {
+            throw new Error('Protected Record: Agreements with an archived digital or physical signed copy cannot be cancelled.');
         }
         if (!payload.reason || String(payload.reason).trim().length < 4) {
             throw new Error('Cancellation reason (min 4 characters) is mandatory.');
         }
     }
-    if (nextStatus === 'FULLY_SIGNED' && !payload.signedFileDataUri && !agr.signedDocId) {
-        throw new Error('Please upload the signed agreement PDF or scan before marking as Fully Signed.');
+    const physicalCopyKept = Boolean(payload.physicalCopyKept || agr.physicalCopyKept);
+    const physicalStorageNote = String(payload.physicalStorageNote ?? agr.physicalStorageNote ?? '').trim();
+    if (nextStatus === 'FULLY_SIGNED' && !payload.signedFileDataUri && !agr.signedDocId && !physicalCopyKept) {
+        throw new Error('Please either Upload Signed Agreement Scan or select "Keep Physical Copy" before marking as Fully Signed.');
     }
 
     const nowIso = new Date().toISOString();
@@ -2818,6 +2820,8 @@ export async function updateAgreementStatusAndSignedDoc(agreementId, payload = {
             tx.update(ref, {
                 status: nextStatus,
                 signedDocId,
+                physicalCopyKept,
+                physicalStorageNote,
                 signedByUser: actor.username,
                 signedAt: nowIso,
                 updatedAt: nowIso
@@ -2980,6 +2984,8 @@ export async function updateAgreementStatusAndSignedDoc(agreementId, payload = {
         batch.update(ref, {
             status: nextStatus,
             signedDocId,
+            physicalCopyKept,
+            physicalStorageNote,
             ...(nextStatus === 'FULLY_SIGNED' ? { signedByUser: actor.username, signedAt: nowIso } : {}),
             ...(nextStatus === 'CANCELLED' ? { cancelledReason: String(payload.reason || '').trim(), cancelledBy: actor.username, cancelledAt: nowIso } : {}),
             updatedAt: nowIso
@@ -2995,15 +3001,17 @@ export async function updateAgreementStatusAndSignedDoc(agreementId, payload = {
         'UPDATE_AGREEMENT_STATUS',
         'emi_agreements',
         agreementId,
-        `${agr.agreementNumber} status: ${agr.status} → ${nextStatus}${signedDocRecord ? ` (Signed file: ${signedDocRecord.filename})` : ''}`,
-        { status: agr.status, signedDocId: agr.signedDocId || '' },
-        { status: nextStatus, signedDocId }
+        `${agr.agreementNumber} status: ${agr.status} → ${nextStatus}${signedDocRecord ? ` (Signed file: ${signedDocRecord.filename})` : (physicalCopyKept ? ' (Physical Signed Original Kept)' : '')}`,
+        { status: agr.status, signedDocId: agr.signedDocId || '', physicalCopyKept: Boolean(agr.physicalCopyKept) },
+        { status: nextStatus, signedDocId, physicalCopyKept, physicalStorageNote }
     );
 
     await syncAgreementToExpressBackend(`/api/emi/agreements/${agreementId}/status`, {
         status: nextStatus,
         actor: actor.username,
         reason: payload.reason || '',
+        physicalCopyKept,
+        physicalStorageNote,
         signedDoc: signedDocRecord
     });
 

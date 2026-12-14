@@ -32,7 +32,7 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=280';
+} from './emi-db.js?v=283';
 import {
     triggerDataUriDownload,
     printPdfDataUri

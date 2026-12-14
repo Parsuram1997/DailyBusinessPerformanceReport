@@ -27,7 +27,7 @@ import {
     triggerAisensyEmiPaidCampaign,
     triggerAisensyLoanApprovedCampaign,
     triggerAisensyLoanDisbursedCampaign
-} from './emi-db.js?v=280';
+} from './emi-db.js?v=283';
 import {
     AGREEMENT_STATUSES,
     AGREEMENT_STATUS_LABELS,
@@ -1832,6 +1832,11 @@ export function renderAgreementsView(container, ctx) {
                             ${a.signedDocId ? `
                                 <button type="button" data-agr-dl-signed="${esc(a.id)}" class="w-[216px] h-[24px] inline-flex items-center justify-center rounded-[4px] bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] font-black transition-colors cursor-pointer">Signed Original Scan ↓</button>
                             ` : ''}
+                            ${a.physicalCopyKept ? `
+                                <span class="w-[216px] h-[22px] inline-flex items-center justify-center gap-1 rounded-[4px] bg-teal-500/15 text-teal-400 border border-teal-500/30 text-[9px] font-black" title="${esc(a.physicalStorageNote || 'Physical Signed Original Kept in Office File')}">
+                                    <span class="material-symbols-outlined text-[11px]">folder_check</span>Physical File Kept${a.physicalStorageNote ? ` · ${esc(a.physicalStorageNote)}` : ''}
+                                </span>
+                            ` : ''}
                         </div>
                     </td>
                     <td class="py-2.5 px-2 text-right whitespace-nowrap">
@@ -1940,8 +1945,8 @@ export function renderAgreementsView(container, ctx) {
                         icon: 'verified',
                         color: 'emerald',
                         desc: needsPhase2Disb
-                            ? 'Signed scan zaroori: Loan DISBURSE, Daily Txn, WhatsApp & permanent Lock!'
-                            : 'Signed scan upload karke agreement ko permanently lock karein.'
+                            ? 'Upload Scan ya Keep Physical confirm → Loan DISBURSE, Daily Txn & WhatsApp!'
+                            : 'Upload Scan ya Keep Physical confirm karke agreement lock karein.'
                     },
                     CANCELLED: {
                         icon: 'cancel',
@@ -2012,7 +2017,7 @@ export function renderAgreementsView(container, ctx) {
                                 <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Select Agreement Stage</div>
                                 <div class="space-y-1.5 max-h-[34vh] overflow-y-auto pr-0.5">
                                     ${AGREEMENT_STATUSES.map(st => {
-                                        if (st === 'CANCELLED' && (!isAdmin || a.signedDocId)) return '';
+                                        if (st === 'CANCELLED' && (!isAdmin || a.signedDocId || a.physicalCopyKept)) return '';
                                         const meta = statusMeta[st] || { icon: 'info', color: 'blue', desc: '' };
                                         const isSel = a.status === st;
                                         return `
@@ -2036,22 +2041,42 @@ export function renderAgreementsView(container, ctx) {
                                 </div>
                             </div>
 
-                            <!-- Styled File Upload Box -->
-                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-dashed border-blue-500/35 space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <label for="agr-signed-file" class="text-[10.5px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                                        <span class="material-symbols-outlined text-sm text-blue-500">upload_file</span>
-                                        Signed Agreement Scan (PDF / Photo)
-                                    </label>
+                            <!-- 2-Option Proof Box: Upload Scan OR Keep Physical Document -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <!-- Option 1: Upload Signed Scan -->
+                                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-dashed border-blue-500/35 space-y-1.5 flex flex-col justify-between">
+                                    <div class="space-y-1">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <label for="agr-signed-file" class="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-200 flex items-center gap-1">
+                                                <span class="material-symbols-outlined text-sm text-blue-500">upload_file</span>
+                                                Upload Agreement Scan
+                                            </label>
+                                        </div>
+                                        <div id="agr-signed-file-st" class="text-[10.5px] font-semibold leading-snug ${a.signedDocId ? 'text-emerald-500' : 'text-slate-400'}">
+                                            ${a.signedDocId ? 'Signed scan already archived safely.' : 'PDF ya Photo upload karein (optional agar physical file rakhi ho).'}
+                                        </div>
+                                    </div>
+                                    <input id="agr-signed-file" type="file" accept=".pdf,image/*" ${isLocked ? 'disabled' : ''} class="hidden">
                                     ${!isLocked ? `
-                                        <label for="agr-signed-file" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10.5px] font-bold cursor-pointer transition-colors">
-                                            Choose Scan / PDF
+                                        <label for="agr-signed-file" class="w-full py-1.5 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10.5px] font-bold cursor-pointer transition-colors inline-flex items-center justify-center gap-1">
+                                            <span class="material-symbols-outlined text-sm">attach_file</span>Choose Scan / PDF
                                         </label>
                                     ` : ''}
                                 </div>
-                                <input id="agr-signed-file" type="file" accept=".pdf,image/*" ${isLocked ? 'disabled' : ''} class="hidden">
-                                <div id="agr-signed-file-st" class="text-[11px] font-bold ${a.signedDocId ? 'text-emerald-500' : 'text-slate-400'}">
-                                    ${a.signedDocId ? 'Signed document already archived safely.' : 'No file selected yet (upload karte hi Fully Signed select ho jayega).'}
+
+                                <!-- Option 2: Keep Physical Document -->
+                                <div id="agr-physical-card" class="p-3 rounded-xl border transition-all flex flex-col justify-between space-y-1.5 ${a.physicalCopyKept ? 'bg-emerald-500/12 border-emerald-500/45' : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-white/15'}">
+                                    <label class="flex items-start gap-2 ${isLocked ? 'cursor-default' : 'cursor-pointer'} select-none">
+                                        <input id="agr-keep-physical" type="checkbox" ${a.physicalCopyKept ? 'checked' : ''} ${isLocked ? 'disabled' : ''} class="mt-0.5 size-4 rounded accent-emerald-600 shrink-0">
+                                        <div class="min-w-0">
+                                            <div class="text-[10px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-100 flex items-center gap-1">
+                                                <span class="material-symbols-outlined text-sm text-emerald-500">folder_special</span>
+                                                Keep Physical Copy
+                                            </div>
+                                            <p class="text-[10px] text-slate-400 leading-snug mt-0.5">Signed paper office file me safely rakha hai (no scan needed).</p>
+                                        </div>
+                                    </label>
+                                    <input id="agr-physical-note" type="text" value="${esc(a.physicalStorageNote || '')}" ${isLocked ? 'disabled' : ''} placeholder="File / Shelf Ref (Opt. e.g. Box-1)" class="w-full rounded-lg border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1 text-[10.5px] font-semibold text-slate-800 dark:text-slate-100 focus:outline-none">
                                 </div>
                             </div>
 
@@ -2104,6 +2129,19 @@ export function renderAgreementsView(container, ctx) {
                             card.addEventListener('click', () => applySelection(card.dataset.agrOpt));
                         });
                         if (!isLocked) applySelection(stInput?.value || a.status);
+                        document.getElementById('agr-keep-physical')?.addEventListener('change', (ev) => {
+                            const physCard = document.getElementById('agr-physical-card');
+                            const checked = Boolean(ev.target?.checked);
+                            if (physCard) {
+                                physCard.classList.toggle('bg-emerald-500/12', checked);
+                                physCard.classList.toggle('border-emerald-500/45', checked);
+                                physCard.classList.toggle('bg-slate-50', !checked);
+                                physCard.classList.toggle('dark:bg-slate-800/70', !checked);
+                                physCard.classList.toggle('border-slate-200', !checked);
+                                physCard.classList.toggle('dark:border-white/15', !checked);
+                            }
+                            if (checked) applySelection('FULLY_SIGNED');
+                        });
                         document.getElementById('agr-signed-file')?.addEventListener('change', (ev) => {
                             const f = ev.target.files?.[0];
                             if (!f) return;
@@ -2126,6 +2164,8 @@ export function renderAgreementsView(container, ctx) {
                     preConfirm: () => ({
                         status: document.getElementById('agr-st-sel')?.value || a.status,
                         reason: document.getElementById('agr-cancel-reason')?.value || '',
+                        physicalCopyKept: Boolean(document.getElementById('agr-keep-physical')?.checked),
+                        physicalStorageNote: document.getElementById('agr-physical-note')?.value || '',
                         signedFileDataUri: uploadedDataUri,
                         signedFilename: uploadedName,
                         signedMimeType: uploadedMime,
