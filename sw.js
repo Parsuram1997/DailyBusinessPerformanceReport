@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v301'; // Add Partner Signatory selector & dual partner PDF signatures (Tarika 2)
+const CACHE_NAME = 'biz-report-v302'; // Fix ReferenceError TDZ on Edit / + Finance button in renderAddCustomerView
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -33,11 +33,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=301';
+} from './emi-db.js?v=302';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=301';
+} from './emi-agreement.js?v=302';
 
 let _dashboardChart = null;
 
@@ -319,15 +319,6 @@ export function renderAddCustomerView(container, ctx) {
     const partner1Label = String(settings?.partner1Name || 'Parsuram Naik').trim();
     const partner2Label = String(settings?.partner2Name || 'Ramesh Kumar Dalai').trim();
     const partnerChoices = [partner1Label, partner2Label].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
-    const defaultAuthPerson = (() => {
-        const savedAuth = String(c ? (custAccounts[0]?.authorizedPerson || '') : '').trim();
-        if (savedAuth) return savedAuth;
-        const uLow = String(userCtxNow.username || '').toLowerCase();
-        if (partner2Label && (uLow.includes(partner2Label.toLowerCase()) || uLow.includes('ramesh') || uLow.includes('dalai'))) {
-            return partner2Label;
-        }
-        return partner1Label;
-    })();
     const c = editingCustomer || null;
     const nextCustCode = c ? c.customerId : `EMI-C-${String(state.customers.length + 1).padStart(4, '0')}`;
     const availableProducts = state.products.filter(p => p.status === 'AVAILABLE');
@@ -349,6 +340,15 @@ export function renderAddCustomerView(container, ctx) {
     const editingAcc = c
         ? (custAccounts.find(a => a.id === ctx.editingAccountId) || custAccounts.find(a => a.status === 'ACTIVE') || custAccounts[0] || null)
         : null;
+    const defaultAuthPerson = (() => {
+        const savedAuth = String(editingAcc?.authorizedPerson || '').trim();
+        if (savedAuth) return savedAuth;
+        const uLow = String(userCtxNow.username || '').toLowerCase();
+        if (partner2Label && (uLow.includes(partner2Label.toLowerCase()) || uLow.includes('ramesh') || uLow.includes('dalai'))) {
+            return partner2Label;
+        }
+        return partner1Label;
+    })();
     const editingAccPaidTotal = editingAcc ? Number(editingAcc.paidTotal || 0) : 0;
     const editingAccHasPayments = editingAccPaidTotal > 0.009;
     let custMode = (!c && ctx.preselectCustomerId) ? 'EXISTING' : 'NEW';

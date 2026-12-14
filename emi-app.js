@@ -10,15 +10,15 @@ import {
     listLedgerEntries,
     listAgreements,
     listAuditLogs
-} from './emi-db.js?v=301';
+} from './emi-db.js?v=302';
 import { getCurrentUserContext } from './emi-security.js';
-import { setAgreementBrandCache } from './emi-agreement.js?v=301';
+import { setAgreementBrandCache } from './emi-agreement.js?v=302';
 import {
     renderDashboardView,
     renderAddCustomerView,
     renderAllCustomersView,
     renderScheduleView
-} from './emi-views-core.js?v=301';
+} from './emi-views-core.js?v=302';
 
 export const EMI_TABS = [
     { id: 'dashboard', label: 'EMI Dashboard', icon: 'dashboard' },
@@ -127,25 +127,26 @@ async function renderActiveView() {
     if (!container) return;
     renderSubnav();
 
-    switch (ctx.activeView) {
-        case 'dashboard': return renderDashboardView(container, ctx);
-        case 'add-customer': return renderAddCustomerView(container, ctx);
-        case 'customers': return renderAllCustomersView(container, ctx);
-        case 'schedule': return renderScheduleView(container, ctx);
-        default: {
-            try {
-                const ops = await import('./emi-views-ops.js?v=301');
-                if (ctx.activeView === 'agreements') return ops.renderAgreementsView(container, ctx);
-                if (ctx.activeView === 'collection') return ops.renderCollectionView(container, ctx);
-                if (ctx.activeView === 'overdue') return ops.renderOverdueView(container, ctx);
-                if (ctx.activeView === 'ledger') return ops.renderLedgerView(container, ctx);
-                if (ctx.activeView === 'receipts') return ops.renderReceiptsView(container, ctx);
-                if (ctx.activeView === 'reports') return ops.renderReportsView(container, ctx);
-                if (ctx.activeView === 'settings') return ops.renderSettingsView(container, ctx);
-            } catch (e) {
-                container.innerHTML = `<div class="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-blue-500/20 text-center text-xs text-slate-400 font-bold">Loading module ${ctx.activeView}...</div>`;
+    try {
+        switch (ctx.activeView) {
+            case 'dashboard': return await renderDashboardView(container, ctx);
+            case 'add-customer': return await renderAddCustomerView(container, ctx);
+            case 'customers': return await renderAllCustomersView(container, ctx);
+            case 'schedule': return await renderScheduleView(container, ctx);
+            default: {
+                const ops = await import('./emi-views-ops.js?v=302');
+                if (ctx.activeView === 'agreements') return await ops.renderAgreementsView(container, ctx);
+                if (ctx.activeView === 'collection') return await ops.renderCollectionView(container, ctx);
+                if (ctx.activeView === 'overdue') return await ops.renderOverdueView(container, ctx);
+                if (ctx.activeView === 'ledger') return await ops.renderLedgerView(container, ctx);
+                if (ctx.activeView === 'receipts') return await ops.renderReceiptsView(container, ctx);
+                if (ctx.activeView === 'reports') return await ops.renderReportsView(container, ctx);
+                if (ctx.activeView === 'settings') return await ops.renderSettingsView(container, ctx);
             }
         }
+    } catch (e) {
+        console.error('[ManageEMI] View render error:', ctx.activeView, e);
+        container.innerHTML = `<div class="p-6 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-bold">Error rendering view "${ctx.activeView}": ${e?.message || e}</div>`;
     }
 }
 
