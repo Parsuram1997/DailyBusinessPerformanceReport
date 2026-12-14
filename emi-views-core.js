@@ -33,11 +33,11 @@ import {
     generateAndSaveAgreementForAccount,
     adminDeleteCustomer,
     adminDeleteFinanceAccount
-} from './emi-db.js?v=312';
+} from './emi-db.js?v=313';
 import {
     triggerDataUriDownload,
     printPdfDataUri
-} from './emi-agreement.js?v=312';
+} from './emi-agreement.js?v=313';
 
 let _dashboardChart = null;
 
@@ -459,7 +459,7 @@ export function renderAddCustomerView(container, ctx) {
 
     container.innerHTML = `
         <form id="emi-unified-form" class="w-full space-y-5">
-            <!-- SECTION 1: CUSTOMER & KYC DETAILS -->
+            <!-- SECTION 1: CUSTOMER BASIC & ADDRESS DETAILS -->
             <section id="sec-customer-card" class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
                     <div class="flex items-start gap-2.5 min-w-0">
@@ -468,11 +468,11 @@ export function renderAddCustomerView(container, ctx) {
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <span class="material-symbols-outlined text-blue-500 text-lg shrink-0">person_add</span>
                                 <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-tight">
-                                    ${c ? (editingAcc ? 'Edit Customer, Product &amp; Finance' : 'Edit Customer') : 'Customer &amp; KYC Details'}
+                                    ${c ? (editingAcc ? 'Edit Customer, Product &amp; Finance' : 'Edit Customer') : 'Customer &amp; Address Details'}
                                 </h2>
                                 <span class="px-2 py-0.5 rounded-lg bg-blue-600/15 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-[10px] font-black font-mono whitespace-nowrap">ID: ${esc(nextCustCode)}${editingAcc ? ` · ${esc(editingAcc.accountId)}` : ''}</span>
                             </div>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">PAN, Aadhaar &amp; KYC docs are AES-GCM encrypted in vault.</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Customer profile, mobile numbers &amp; residential address.</p>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -554,13 +554,25 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                         </div>
                     </div>
+                </div>
+            </section>
 
-                    <!-- Encrypted KYC Vault Section -->
-                    <div class="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20 space-y-4">
-                        <div class="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                            <span class="material-symbols-outlined text-base">enhanced_encryption</span>
-                            Secure KYC Vault (Encrypted & Masked)
+            <!-- SECTION 2: SECURE KYC VAULT, PHOTO, SIGNATURE & PASSBOOK -->
+            <section id="sec-kyc-card" class="${custMode === 'NEW' ? '' : 'hidden'} p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-cyan-500/25 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <span class="size-7 shrink-0 rounded-lg bg-cyan-600 text-white text-xs font-black flex items-center justify-center mt-0.5">2</span>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5 leading-tight">
+                                <span class="material-symbols-outlined text-cyan-500 text-lg shrink-0">enhanced_encryption</span>
+                                <span class="truncate">Secure KYC Vault, Photo, Sign &amp; Passbook</span>
+                            </h2>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">PAN, Aadhaar, Borrower photo, signature &amp; passbook (AES-GCM encrypted).</p>
                         </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/25 text-cyan-500 text-[10px] font-black uppercase tracking-wider shrink-0 self-start sm:self-center">Encrypted Vault</span>
+                </div>
+                <div class="space-y-4">
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
                                 <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">PAN Number ${c?.maskedPan ? `(Current: ${esc(c.maskedPan)})` : ''}</label>
@@ -632,38 +644,42 @@ export function renderAddCustomerView(container, ctx) {
                                 </div>
                             </div>
                         </div>
-                    </div>
+                </div>
+            </section>
 
-                    <!-- Optional Co-Borrowers, Guarantor & Independent Witnesses (Always expanded, optional) -->
-                    <div id="cust-parties-details" class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-black uppercase tracking-wider text-indigo-400">
-                            <span class="flex items-center gap-1.5">
-                                <span class="material-symbols-outlined text-base">groups</span>
-                                Co-Borrowers, Guarantor &amp; Witnesses
-                                <span class="px-2 py-0.5 rounded-[4px] bg-amber-500/15 text-amber-400 border border-amber-500/25 text-[10px] font-black">Optional</span>
-                            </span>
-                            <span class="text-[10px] font-semibold text-slate-400 normal-case">Filled details auto-print on Agreement PDF</span>
-                        </div>
-                        <div class="space-y-3">
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                ${renderMiniPartyCard('cust-cb1', 'Co-Borrower 1 (Opt.)', c?.coBorrower1)}
-                                ${renderMiniPartyCard('cust-cb2', 'Co-Borrower 2 (Opt.)', c?.coBorrower2)}
-                                ${renderMiniPartyCard('cust-guar', 'Guarantor / Signatory (Opt.)', c?.guarantor)}
+            <!-- SECTION 3: CO-BORROWERS, GUARANTOR & WITNESSES -->
+            <section id="sec-parties-card" class="${custMode === 'NEW' ? '' : 'hidden'} p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-purple-500/25 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <span class="size-7 shrink-0 rounded-lg bg-purple-600 text-white text-xs font-black flex items-center justify-center mt-0.5">3</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="material-symbols-outlined text-purple-500 text-lg shrink-0">groups</span>
+                                <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-tight">Co-Borrowers, Guarantor &amp; Witnesses</h2>
+                                <span class="px-2 py-0.5 rounded-[4px] bg-amber-500/15 text-amber-400 border border-amber-500/25 text-[10px] font-black uppercase">Optional</span>
                             </div>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                ${renderWitnessCard('cust-wit1', 'Witness 1 Details (Opt.)', c?.witness1)}
-                                ${renderWitnessCard('cust-wit2', 'Witness 2 Details (Opt.)', c?.witness2)}
-                            </div>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Filled details &amp; optional photos auto-print on Agreement PDF.</p>
                         </div>
+                    </div>
+                </div>
+                <div id="cust-parties-details" class="space-y-3">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        ${renderMiniPartyCard('cust-cb1', 'Co-Borrower 1 (Opt.)', c?.coBorrower1)}
+                        ${renderMiniPartyCard('cust-cb2', 'Co-Borrower 2 (Opt.)', c?.coBorrower2)}
+                        ${renderMiniPartyCard('cust-guar', 'Guarantor / Signatory (Opt.)', c?.guarantor)}
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        ${renderWitnessCard('cust-wit1', 'Witness 1 Details (Opt.)', c?.witness1)}
+                        ${renderWitnessCard('cust-wit2', 'Witness 2 Details (Opt.)', c?.witness2)}
                     </div>
                 </div>
             </section>
 
-            <!-- SECTION 2: PRODUCT DETAILS -->
-            <section id="sec-product-card" class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4">
+            <!-- SECTION 4: PRODUCT DETAILS -->
+            <section id="sec-product-card" class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-indigo-500/25 shadow-sm space-y-4">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
                     <div class="flex items-start gap-2.5 min-w-0">
-                        <span class="size-7 shrink-0 rounded-lg bg-indigo-600 text-white text-xs font-black flex items-center justify-center mt-0.5">2</span>
+                        <span class="size-7 shrink-0 rounded-lg bg-indigo-600 text-white text-xs font-black flex items-center justify-center mt-0.5">4</span>
                         <div class="min-w-0 flex-1">
                             <h2 id="prd-sec-title" class="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5 leading-tight">
                                 <span class="material-symbols-outlined text-indigo-400 text-lg shrink-0">devices</span>
@@ -776,11 +792,11 @@ export function renderAddCustomerView(container, ctx) {
                 </div>
             </section>
 
-            <!-- SECTION 3: FINANCE ACCOUNT & EMI SCHEDULE -->
-            <section id="sec-finance-card" class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm space-y-4">
+            <!-- SECTION 5: FINANCE ACCOUNT & EMI SCHEDULE -->
+            <section id="sec-finance-card" class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-emerald-500/25 shadow-sm space-y-4">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
                     <div class="flex items-start gap-2.5 min-w-0">
-                        <span class="size-7 shrink-0 rounded-lg bg-emerald-600 text-white text-xs font-black flex items-center justify-center mt-0.5">3</span>
+                        <span class="size-7 shrink-0 rounded-lg bg-emerald-600 text-white text-xs font-black flex items-center justify-center mt-0.5">5</span>
                         <div class="min-w-0 flex-1">
                             <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5 leading-tight">
                                 <span class="material-symbols-outlined text-emerald-500 text-lg shrink-0">calculate</span>
@@ -953,16 +969,46 @@ export function renderAddCustomerView(container, ctx) {
                             <input id="fin-variable-toggle" type="checkbox" class="rounded text-blue-600">
                             <span class="font-bold text-slate-700 dark:text-slate-200">Enable Custom Due Dates & Variable Installment Amounts</span>
                         </label>
+                    </div>
 
+                    <!-- Live Schedule Preview -->
+                    <div class="xl:col-span-7 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-blue-500/15 flex flex-col space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
+                            <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                                <span class="material-symbols-outlined text-emerald-500">preview</span>
+                                Live Schedule Preview
+                            </h3>
+                            <div id="fin-preview-summary" class="flex flex-wrap gap-2 text-xs sm:text-sm font-mono"></div>
+                        </div>
+                        <div id="fin-preview-table-wrap" class="overflow-x-auto flex-1 max-h-[580px] overflow-y-auto"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 6: AUTOPAY MANDATE, SECURITY LOCKER & DEALER PAYOUT -->
+            <section id="sec-controls-card" class="${createFinanceEnabled ? '' : 'hidden'} p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-amber-500/25 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <span class="size-7 shrink-0 rounded-lg bg-amber-600 text-white text-xs font-black flex items-center justify-center mt-0.5">6</span>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5 leading-tight">
+                                <span class="material-symbols-outlined text-amber-500 text-lg shrink-0">verified_user</span>
+                                <span class="truncate">AutoPay Mandate, Security Locker &amp; Dealer Payout</span>
+                            </h2>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">UPI AutoPay / eNACH bank mandate, Safe EMI Locker key &amp; Shop disbursement.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start text-xs">
                         <!-- Customer AutoPay Mandate (UPI AutoPay / eNACH) -->
-                        <div class="p-3 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-2.5">
+                        <div class="p-3.5 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <label class="flex items-center gap-2 font-black text-indigo-400 cursor-pointer">
                                     <input id="fin-autopay-enabled" type="checkbox" checked class="rounded text-indigo-600">
                                     <span class="material-symbols-outlined text-sm">autorenew</span>
-                                    <span class="text-[11px] uppercase tracking-wider">AutoPay Mandate (UPI AutoPay / eNACH)</span>
+                                    <span class="text-[11px] uppercase tracking-wider">AutoPay Mandate (UPI / eNACH)</span>
                                 </label>
-                                <span class="text-[10px] font-bold text-slate-400">Account & Holder Setup</span>
                             </div>
                             <div id="fin-autopay-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                                 <div>
@@ -1004,16 +1050,16 @@ export function renderAddCustomerView(container, ctx) {
                         </div>
 
                         <!-- Safe EMI Locker Registration -->
-                        <div class="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2.5">
+                        <div class="p-3.5 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <label class="flex items-center gap-2 font-black text-amber-500 cursor-pointer">
                                     <input id="fin-locker-enabled" type="checkbox" ${(settings.lockerEnabled !== false && settings.lockerWarnBeforeDisburse !== false) ? 'checked' : ''} class="rounded text-amber-500">
                                     <span class="material-symbols-outlined text-sm">phonelink_lock</span>
                                     <span class="text-[11px] uppercase tracking-wider">${esc(settings.lockerProvider || 'Safe EMI Locker')}</span>
                                 </label>
-                                ${settings.lockerPortalUrl ? `<a href="${esc(settings.lockerPortalUrl)}" target="_blank" rel="noopener" class="text-[10px] font-bold text-amber-400 hover:underline">Open Locker Panel →</a>` : `<button type="button" onclick="window.emiNavigate('settings')" class="text-[10px] font-bold text-slate-400 hover:text-amber-400 cursor-pointer">Locker Settings ⚙</button>`}
+                                ${settings.lockerPortalUrl ? `<a href="${esc(settings.lockerPortalUrl)}" target="_blank" rel="noopener" class="text-[10px] font-bold text-amber-400 hover:underline">Open Locker →</a>` : `<button type="button" onclick="window.emiNavigate('settings')" class="text-[10px] font-bold text-slate-400 hover:text-amber-400 cursor-pointer">Settings ⚙</button>`}
                             </div>
-                            <div id="fin-locker-fields" class="${(settings.lockerEnabled !== false && settings.lockerWarnBeforeDisburse !== false) ? '' : 'hidden'} grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                            <div id="fin-locker-fields" class="${(settings.lockerEnabled !== false && settings.lockerWarnBeforeDisburse !== false) ? '' : 'hidden'} grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 pt-1">
                                 <div>
                                     <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Locker Device / Key ID</label>
                                     <input id="fin-locker-device-id" type="text" placeholder="Auto-fills IMEI or enter Locker ID" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono font-bold">
@@ -1030,14 +1076,14 @@ export function renderAddCustomerView(container, ctx) {
                         </div>
 
                         <!-- Shop / Dealer Payout (Debit Finance Amount to Daily Txn) -->
-                        <div class="p-3 rounded-xl bg-rose-500/5 border border-rose-500/20 space-y-2.5">
+                        <div class="p-3.5 rounded-xl bg-rose-500/5 border border-rose-500/20 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <label class="flex items-center gap-2 font-black text-rose-400 cursor-pointer">
                                     <input id="fin-dealer-pay-chk" type="checkbox" checked class="rounded text-rose-500">
                                     <span class="material-symbols-outlined text-sm">storefront</span>
-                                    <span class="text-[11px] uppercase tracking-wider">Shop / Dealer Payout (Debit Daily Txn)</span>
+                                    <span class="text-[11px] uppercase tracking-wider">Shop / Dealer Payout</span>
                                 </label>
-                                <span class="text-[10px] font-bold text-slate-400">Finance Amount Only</span>
+                                <span class="text-[10px] font-bold text-slate-400">Daily Txn Debit</span>
                             </div>
                             <div id="fin-dealer-pay-fields" class="space-y-2.5 pt-1">
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1072,25 +1118,12 @@ export function renderAddCustomerView(container, ctx) {
                                 </div>
                             </div>
                         </div>
-                    </div>
-
-                    <!-- Live Schedule Preview -->
-                    <div class="xl:col-span-7 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-blue-500/15 flex flex-col space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
-                            <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                                <span class="material-symbols-outlined text-emerald-500">preview</span>
-                                Live Schedule Preview
-                            </h3>
-                            <div id="fin-preview-summary" class="flex flex-wrap gap-2 text-xs sm:text-sm font-mono"></div>
-                        </div>
-                        <div id="fin-preview-table-wrap" class="overflow-x-auto flex-1 max-h-[1160px] overflow-y-auto"></div>
-                    </div>
                 </div>
             </section>
 
             <!-- UNIFIED ACTION BAR -->
             <div class="p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                <p id="unified-flow-hint" class="text-xs font-semibold text-slate-500 dark:text-slate-400">All 3 sections save cleanly in one click: Customer KYC → Product → EMI Schedule.</p>
+                <p id="unified-flow-hint" class="text-xs font-semibold text-slate-500 dark:text-slate-400">All 6 sections save cleanly in one click: Customer → KYC → Parties → Product → EMI → Controls.</p>
                 <div class="flex items-center gap-3 ml-auto">
                     <button type="button" id="unified-cancel-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer">Cancel</button>
                     <button type="submit" id="unified-submit-btn" class="relative overflow-hidden px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-90 disabled:cursor-wait text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer transition-all">
@@ -1760,7 +1793,7 @@ export function renderAddCustomerView(container, ctx) {
         if (principal <= 0) {
             lastPreview = null;
             sumEl.innerHTML = '';
-            wrap.innerHTML = `<div class="py-12 text-center text-sm text-slate-400 font-bold">Enter Product Price in Finance Section 3 to preview complete EMI schedule.</div>`;
+            wrap.innerHTML = `<div class="py-12 text-center text-sm text-slate-400 font-bold">Enter Product Price in Finance Section 5 to preview complete EMI schedule.</div>`;
             return;
         }
 
@@ -1874,9 +1907,11 @@ export function renderAddCustomerView(container, ctx) {
     }
 
     function syncSectionVisibility() {
-        // Section 1: Customer
+        // Sections 1, 2 & 3: Customer, KYC Vault & Parties
         custNewWrap?.classList.toggle('hidden', custMode !== 'NEW');
         custExistWrap?.classList.toggle('hidden', custMode !== 'EXISTING');
+        document.getElementById('sec-kyc-card')?.classList.toggle('hidden', custMode !== 'NEW');
+        document.getElementById('sec-parties-card')?.classList.toggle('hidden', custMode !== 'NEW');
         setBtnToggle(custModeNewBtn, custMode === 'NEW');
         setBtnToggle(custModeExistBtn, custMode === 'EXISTING');
         const setReq = (id, req) => { const el = document.getElementById(id); if (el) el.required = Boolean(req); };
@@ -1887,7 +1922,7 @@ export function renderAddCustomerView(container, ctx) {
         setReq('cust-existing-select', custMode === 'EXISTING');
         if (custMode === 'EXISTING') renderExistingCustSummary();
 
-        // Section 2: Product (Finance requires a product)
+        // Section 4: Product (Finance requires a product)
         if (createFinanceEnabled && !includeProductEnabled) {
             includeProductEnabled = true;
             if (prdEnableChk) prdEnableChk.checked = true;
@@ -1905,8 +1940,9 @@ export function renderAddCustomerView(container, ctx) {
         setReq('prd-date', newPrdReq);
         setReq('prd-existing-select', includeProductEnabled && prdMode === 'EXISTING');
 
-        // Section 3: Finance
+        // Sections 5 & 6: Finance Calculator & AutoPay / Locker / Payout Controls
         finBody?.classList.toggle('hidden', !createFinanceEnabled);
+        document.getElementById('sec-controls-card')?.classList.toggle('hidden', !createFinanceEnabled);
         setReq('fin-price', createFinanceEnabled);
         setReq('fin-dp', createFinanceEnabled);
         setReq('fin-first-due', createFinanceEnabled);
@@ -1934,7 +1970,7 @@ export function renderAddCustomerView(container, ctx) {
                 : 'Updates Customer KYC, Product details, and Finance Schedule in one click.';
         } else if (createFinanceEnabled && custMode === 'NEW' && prdMode === 'NEW') {
             if (submitLbl) submitLbl.textContent = 'Save Customer, Product & Create Finance Account';
-            if (hintEl) hintEl.textContent = 'All 3 sections save together in one click: Customer KYC → Product → EMI Schedule.';
+            if (hintEl) hintEl.textContent = 'All 6 sections save together in one click: Customer → KYC → Parties → Product → EMI → Controls.';
         } else if (createFinanceEnabled) {
             if (submitLbl) submitLbl.textContent = `${prdMode === 'NEW' ? 'Save Product & ' : ''}Create Finance Account`;
             if (hintEl) hintEl.textContent = 'Links selected Customer & Product directly into the EMI Finance Schedule.';
@@ -2296,7 +2332,7 @@ export function renderAddCustomerView(container, ctx) {
             if (includeProductEnabled) {
                 if (prdMode === 'EXISTING') {
                     resolvedPrdId = prdExistSel?.value || '';
-                    if (!resolvedPrdId) throw new Error('Please select an available product in Section 2.');
+                    if (!resolvedPrdId) throw new Error('Please select an available product in Section 4.');
                 } else {
                     const category = document.getElementById('prd-category').value;
                     const brand = document.getElementById('prd-brand').value.trim();
@@ -2339,7 +2375,7 @@ export function renderAddCustomerView(container, ctx) {
                     throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for upfront fees.');
                 }
                 if (!editingAcc && financeFees.feeTreatment === 'UPFRONT' && financeFees.totalFees > 0 && !collectedUpfrontFeeInfo?.upfrontFeeTxnId) {
-                    throw new Error(`Please collect ${formatINR(financeFees.totalFees)} Upfront Fees using the "Collect Fees" button in Section 3 before proceeding.`);
+                    throw new Error(`Please collect ${formatINR(financeFees.totalFees)} Upfront Fees using the "Collect Fees" button in Section 5 before proceeding.`);
                 }
                 if (autoPayPayload.enabled) {
                     const hasExistingApAcct = Boolean(editingAcc?.autoPay?.accountNumberEncrypted || editingAcc?.autoPay?.maskedAccountNumber);

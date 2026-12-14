@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v312'; // Party photos, borrower signature (Customer copy only), passbook annexure, dual copy GST invoice
+const CACHE_NAME = 'biz-report-v313'; // 6-section Unified Customer + KYC + Parties + Product + Finance + Controls layout
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
