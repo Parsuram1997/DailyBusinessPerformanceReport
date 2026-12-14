@@ -2661,12 +2661,12 @@ export function renderScheduleView(container, ctx) {
                         ? `<button type="button" onclick="window.emiOpenAgreement('${esc(linkedAgr.id)}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/25 text-indigo-400 text-[10px] font-black cursor-pointer hover:bg-indigo-600 hover:text-white">Agreement: ${esc(linkedAgr.agreementNumber)} (${esc(linkedAgr.status)})</button>`
                         : `<button type="button" id="sch-gen-agr-btn" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/25 text-emerald-500 text-[10px] font-black cursor-pointer hover:bg-emerald-600 hover:text-white">+ Generate Agreement PDF</button>`}
                 </div>
-                <div class="flex flex-wrap gap-2">
+                <div class="flex flex-nowrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
                     ${acc.status === 'ACTIVE' ? `
-                        <button id="sch-foreclose-btn" class="px-3 py-2 rounded-xl bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-xs font-black cursor-pointer">Early Settlement Quote</button>
-                        <button onclick="window.emiQuickCollect('${esc(acc.id)}')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black cursor-pointer">Collect Payment</button>
+                        <button id="sch-foreclose-btn" class="flex-1 sm:flex-initial px-2 sm:px-3 py-2 rounded-xl bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[10px] sm:text-xs font-black cursor-pointer whitespace-nowrap text-center"><span class="sm:hidden">Settle Quote</span><span class="hidden sm:inline">Early Settlement Quote</span></button>
+                        <button onclick="window.emiQuickCollect('${esc(acc.id)}')" class="flex-1 sm:flex-initial px-2 sm:px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[10px] sm:text-xs font-black cursor-pointer whitespace-nowrap text-center"><span class="sm:hidden">Collect Pay</span><span class="hidden sm:inline">Collect Payment</span></button>
                     ` : ''}
-                    ${isAdmin ? `<button id="sch-delete-acc-btn" class="px-3 py-2 rounded-xl bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-xs font-black cursor-pointer">Delete Account</button>` : ''}
+                    ${isAdmin ? `<button id="sch-delete-acc-btn" class="flex-1 sm:flex-initial px-2 sm:px-3 py-2 rounded-xl bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[10px] sm:text-xs font-black cursor-pointer whitespace-nowrap text-center"><span class="sm:hidden">Delete</span><span class="hidden sm:inline">Delete Account</span></button>` : ''}
                 </div>
             </div>
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v267'; // Show Auto System badge below Gold Sip in Daily Txn table
+const CACHE_NAME = 'biz-report-v268'; // Keep 3 EMI Schedule action buttons in a single row on mobile
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
