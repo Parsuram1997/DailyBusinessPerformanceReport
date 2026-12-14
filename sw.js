@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v271'; // Structure Confirm EMI Collection modal compactly on mobile
+const CACHE_NAME = 'biz-report-v272'; // Structured 1-2 line rows for EMI Collection History & Receipts tables
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

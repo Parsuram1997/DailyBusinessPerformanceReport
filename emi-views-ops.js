@@ -300,16 +300,16 @@ export function renderCollectionView(container, ctx) {
                     </div>
                 </div>
                 <div class="overflow-x-auto max-h-[540px] overflow-y-auto">
-                    <table class="w-full text-left text-xs border-collapse">
+                    <table class="w-full text-left text-[11px] sm:text-xs border-collapse whitespace-nowrap">
                         <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] uppercase text-slate-500">
                             <tr>
-                                <th class="py-2 px-2.5 w-9 text-center">#</th>
-                                <th class="py-2 px-2.5">Date / Receipt</th>
-                                <th class="py-2 px-2.5">Customer / Loan</th>
-                                <th class="py-2 px-2.5">Mode / Link</th>
-                                <th class="py-2 px-2.5 text-right">Amount</th>
-                                <th class="py-2 px-2.5 text-center">Status</th>
-                                <th class="py-2 px-2.5 text-right">Actions</th>
+                                <th class="py-1.5 px-2 w-8 text-center">#</th>
+                                <th class="py-1.5 px-2">Date / Receipt</th>
+                                <th class="py-1.5 px-2">Customer / Loan</th>
+                                <th class="py-1.5 px-2">Mode / Link</th>
+                                <th class="py-1.5 px-2 text-right">Amount</th>
+                                <th class="py-1.5 px-2 text-center">Status</th>
+                                <th class="py-1.5 px-2 text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="col-history-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
@@ -412,31 +412,31 @@ export function renderCollectionView(container, ctx) {
             const custObj = payCustomerMap.get(p.customerId);
             return `
                 <tr class="${isRev ? 'opacity-60 hover:opacity-100' : ''} hover:bg-blue-500/5 transition-opacity">
-                    <td class="py-2 px-2.5 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
-                    <td class="py-2 px-2.5">
-                        <div class="font-bold">${esc(p.paymentDate)}</div>
+                    <td class="py-1.5 px-2 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
+                    <td class="py-1.5 px-2 leading-tight">
+                        <div class="font-bold text-slate-900 dark:text-white">${esc(p.paymentDate)}</div>
                         <div class="text-[10px] font-mono text-blue-500">${esc(p.receiptNo || p.paymentId)}</div>
-                        ${p.isReversal && p.notes ? `<div class="text-[9px] text-rose-400 truncate max-w-[175px]">${esc(p.notes)}</div>` : ''}
                     </td>
-                    <td class="py-2 px-2.5">
+                    <td class="py-1.5 px-2 leading-tight">
                         <div class="flex items-center gap-2">
-                            ${renderCustomerAvatar(custObj, p.customerName, '', 'size-8')}
+                            ${renderCustomerAvatar(custObj, p.customerName, '', 'size-7')}
                             <div class="min-w-0">
                                 <div class="font-black text-slate-900 dark:text-white truncate">${esc(p.customerName)}</div>
-                                <div class="text-[10px] text-slate-500 truncate">${esc(p.accountCode)}</div>
+                                <div class="text-[10px] text-slate-500 truncate">${esc(p.accountCode)}${p.isReversal && p.notes ? ` · <span class="text-rose-400">${esc(p.notes)}</span>` : ''}</div>
                             </div>
                         </div>
                     </td>
-                    <td class="py-2 px-2.5">
-                        <span class="px-2 py-0.5 rounded text-[10px] font-black ${p.mode === 'CASH' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-blue-500/15 text-blue-500'}">${esc(p.mode)}${p.onlineAccount ? ` · ${esc(p.onlineAccount)}` : ''}</span>
-                        ${p.dailyCashLinkId ? `<div class="text-[9px] ${p.mode === 'CASH' ? 'text-emerald-500' : 'text-blue-400'} font-bold mt-0.5">${p.mode === 'CASH' ? 'Daily Cash Linked' : 'Daily Online Linked'}</div>` : ''}
-                        ${p.referenceNo ? `<div class="text-[9px] text-slate-400 font-mono">${esc(p.referenceNo)}</div>` : ''}
+                    <td class="py-1.5 px-2 leading-tight">
+                        <div>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${p.mode === 'CASH' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-blue-500/15 text-blue-500'}">${esc(p.mode)}${p.onlineAccount ? ` · ${esc(p.onlineAccount)}` : ''}</span>
+                        </div>
+                        ${(p.dailyCashLinkId || p.referenceNo) ? `<div class="text-[9px] ${p.mode === 'CASH' ? 'text-emerald-500' : 'text-blue-400'} font-bold mt-0.5">${p.dailyCashLinkId ? (p.mode === 'CASH' ? 'Daily Cash Linked' : 'Daily Online Linked') : ''}${p.dailyCashLinkId && p.referenceNo ? ' · ' : ''}${p.referenceNo ? esc(p.referenceNo) : ''}</div>` : ''}
                     </td>
-                    <td class="py-2 px-2.5 text-right font-mono font-black ${p.amount < 0 ? 'text-rose-500' : 'text-emerald-500'}">${formatINR(p.amount)}</td>
-                    <td class="py-2 px-2.5 text-center">
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isRev ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'}">${p.isReversal ? 'REV ENTRY' : esc(p.status)}</span>
+                    <td class="py-1.5 px-2 text-right font-mono font-black ${p.amount < 0 ? 'text-rose-500' : 'text-emerald-500'}">${formatINR(p.amount)}</td>
+                    <td class="py-1.5 px-2 text-center">
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black ${isRev ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'}">${p.isReversal ? 'REV ENTRY' : esc(p.status)}</span>
                     </td>
-                    <td class="py-2 px-2.5 text-right space-x-1 whitespace-nowrap">
+                    <td class="py-1.5 px-2 text-right space-x-1 whitespace-nowrap">
                         ${p.receiptNo ? `<button data-view-rcpt="${esc(p.receiptNo)}" class="px-2 py-1 rounded bg-blue-600/15 text-blue-500 text-[10px] font-bold cursor-pointer">Receipt</button>` : ''}
                         ${isAdmin && p.status === 'POSTED' && !p.isReversal ? `<button data-rev-pay="${esc(p.id)}" class="px-2 py-1 rounded bg-amber-500/15 text-amber-500 hover:bg-amber-500 hover:text-white text-[10px] font-bold cursor-pointer">Reverse</button>` : ''}
                         ${isAdmin ? `<button data-del-pay="${esc(p.id)}" class="px-2 py-1 rounded bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[10px] font-bold cursor-pointer">Delete</button>` : ''}
@@ -933,16 +933,15 @@ export function renderReceiptsView(container, ctx) {
                 <input id="rcpt-search" type="search" placeholder="Search receipt #, customer, loan..." class="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold w-full sm:w-60">
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs border-collapse">
+                <table class="w-full text-left text-[11px] sm:text-xs border-collapse whitespace-nowrap">
                     <thead>
                         <tr class="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-500">
-                            <th class="py-2 px-3 w-10 text-center">#</th>
-                            <th class="py-2 px-3">Receipt No</th>
-                            <th class="py-2 px-3">Date</th>
-                            <th class="py-2 px-3">Customer / Account</th>
-                            <th class="py-2 px-3">Mode</th>
-                            <th class="py-2 px-3 text-right">Amount Paid</th>
-                            <th class="py-2 px-3 text-right">Actions</th>
+                            <th class="py-1.5 px-2 w-8 text-center">#</th>
+                            <th class="py-1.5 px-2">Receipt / Date</th>
+                            <th class="py-1.5 px-2">Customer / Account</th>
+                            <th class="py-1.5 px-2">Mode</th>
+                            <th class="py-1.5 px-2 text-right">Amount Paid</th>
+                            <th class="py-1.5 px-2 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="rcpt-tbody" class="divide-y divide-slate-100 dark:divide-white/5"></tbody>
@@ -957,31 +956,33 @@ export function renderReceiptsView(container, ctx) {
         const rows = state.receipts.filter(r => !term || `${r.receiptNo} ${r.customerName} ${r.accountCode} ${r.mode}`.toLowerCase().includes(term));
         const tbody = document.getElementById('rcpt-tbody');
         if (rows.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 font-bold">No receipts issued yet.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 font-bold">No receipts issued yet.</td></tr>`;
             return;
         }
         tbody.innerHTML = rows.map((r, idx) => {
             const custObj = rcptCustomerMap.get(r.customerId);
             return `
             <tr class="hover:bg-blue-500/5">
-                <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
-                <td class="py-2.5 px-3 font-mono font-black text-blue-500">${esc(r.receiptNo)}</td>
-                <td class="py-2.5 px-3 font-mono whitespace-nowrap">${esc(r.paymentDate)}</td>
-                <td class="py-2.5 px-3">
-                    <div class="flex items-center gap-2.5">
-                        ${renderCustomerAvatar(custObj, r.customerName)}
+                <td class="py-1.5 px-2 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
+                <td class="py-1.5 px-2 leading-tight">
+                    <div class="font-mono font-black text-blue-500">${esc(r.receiptNo)}</div>
+                    <div class="text-[10px] font-mono text-slate-500">${esc(r.paymentDate)}</div>
+                </td>
+                <td class="py-1.5 px-2 leading-tight">
+                    <div class="flex items-center gap-2">
+                        ${renderCustomerAvatar(custObj, r.customerName, '', 'size-7')}
                         <div class="min-w-0">
                             <div class="font-bold truncate">${esc(r.customerName)}</div>
                             <div class="text-[10px] text-slate-500 truncate">${esc(r.accountCode)} · ${esc(r.productName)}</div>
                         </div>
                     </div>
                 </td>
-                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-800">${esc(r.mode)}${r.onlineAccount ? ` · ${esc(r.onlineAccount)}` : ''}</span></td>
-                <td class="py-2.5 px-3 text-right font-mono font-black text-emerald-500">${formatINR(r.amount)}</td>
-                <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
-                    <button data-open-rcpt="${esc(r.receiptNo)}" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold cursor-pointer">View / Print</button>
-                    <button data-dl-rcpt="${esc(r.receiptNo)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">PDF</button>
-                    ${isAdmin && r.paymentId ? `<button data-del-rcpt-pay="${esc(r.paymentId)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[11px] font-bold cursor-pointer">Delete</button>` : ''}
+                <td class="py-1.5 px-2"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 dark:bg-slate-800">${esc(r.mode)}${r.onlineAccount ? ` · ${esc(r.onlineAccount)}` : ''}</span></td>
+                <td class="py-1.5 px-2 text-right font-mono font-black text-emerald-500">${formatINR(r.amount)}</td>
+                <td class="py-1.5 px-2 text-right space-x-1 whitespace-nowrap">
+                    <button data-open-rcpt="${esc(r.receiptNo)}" class="px-2 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold cursor-pointer">View / Print</button>
+                    <button data-dl-rcpt="${esc(r.receiptNo)}" class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold cursor-pointer">PDF</button>
+                    ${isAdmin && r.paymentId ? `<button data-del-rcpt-pay="${esc(r.paymentId)}" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white text-[10px] font-bold cursor-pointer">Delete</button>` : ''}
                 </td>
             </tr>
         `;
