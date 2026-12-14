@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v307'; // Remove manual user/admin login accounts, Google Sign-In only
+const CACHE_NAME = 'biz-report-v308'; // Default District=Sukma and PIN=494115 in Village Master and Customer City/PIN
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

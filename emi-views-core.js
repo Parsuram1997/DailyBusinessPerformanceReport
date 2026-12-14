@@ -515,11 +515,11 @@ export function renderAddCustomerView(container, ctx) {
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">City / Town</label>
-                                <input id="cust-city" type="text" value="${esc(c?.city || '')}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                                <input id="cust-city" type="text" value="${esc(c ? (c.city || 'Sukma') : 'Sukma')}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">PIN Code</label>
-                                <input id="cust-pincode" type="text" maxlength="6" value="${esc(c?.pincode || '')}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                                <input id="cust-pincode" type="text" maxlength="6" value="${esc(c ? (c.pincode || '494115') : '494115')}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
                             </div>
                         </div>
                     </div>

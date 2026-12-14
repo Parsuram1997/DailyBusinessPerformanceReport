@@ -567,8 +567,8 @@ export function openVillageModal({ mode = 'add', initialName = '', village = nul
         editIdEl.value = village.id || '';
         nameEl.value = village.name || '';
         gpEl.value = village.gramPanchayat || '';
-        distEl.value = village.district || '';
-        pinEl.value = village.pinCode || '';
+        distEl.value = village.district || 'Sukma';
+        pinEl.value = village.pinCode || '494115';
     } else {
         titleEl.textContent = 'Add New Village';
         subEl.textContent = 'Immediately available to all employees (no approval needed)';
@@ -576,8 +576,8 @@ export function openVillageModal({ mode = 'add', initialName = '', village = nul
         editIdEl.value = '';
         nameEl.value = formatVillageTitleCase(initialName);
         gpEl.value = '';
-        distEl.value = '';
-        pinEl.value = '';
+        distEl.value = 'Sukma';
+        pinEl.value = '494115';
     }
 
     if (errEl) {
