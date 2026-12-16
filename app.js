@@ -493,7 +493,7 @@ const getTxnTypeColorClass = (type) => {
 
 function initGlobalSettings() {
 
-    if (!db) return;
+    if (!db || globalSettingsUnsubscribe) return;
     const settingsRef = doc(db, "app_settings", "global");
     globalSettingsUnsubscribe = onSnapshot(settingsRef, (docSnap) => {
         if (docSnap.exists()) {
@@ -14930,16 +14930,21 @@ if (submitBtn) {
     };
 
     // Setup Firestore Listener and Load initial data
+    let loadTxnSeq = 0;
+    let hasRenderedInitialTxns = false;
     const loadTransactions = (date) => {
         try {
             if (unsubscribe) unsubscribe();
+            loadTxnSeq++;
             currentSelectedDate = date;
 
             const displayDate = new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
             if (txnDateText) txnDateText.innerText = displayDate;
 
-            // Initial placeholder load of opening balances before transactions arrive (never check low-cash alert on empty pre-fetch)
-            updateDailyBalances(date, [], { skipLowCashCheck: true });
+            // Only reset balances when switching dates after initial load (avoids initial ₹0 flash)
+            if (hasRenderedInitialTxns) {
+                updateDailyBalances(date, [], { skipLowCashCheck: true });
+            }
 
             const dateQueries = getPossibleDateFormats(date);
             console.log("Querying transactions for formats:", dateQueries);
@@ -14968,11 +14973,11 @@ if (submitBtn) {
             const q = query(txnCollection, where('date', 'in', dateQueries));
 
             unsubscribe = onSnapshot(q, async (snapshot) => {
+                const mySeq = ++loadTxnSeq;
                 console.log('Snapshot received for ' + date + ', docs:', snapshot.size);
                 if (!tableBody) return;
 
                 let txns = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                allTxnsForDate = txns;
 
                 // AUTO GOLD SIP LOGIC - Safe, Deduplicated, Single Execution
                 const nowObj = new Date();
@@ -14980,15 +14985,15 @@ if (submitBtn) {
 
                 // 1. Auto cleanup: If this date already has multiple Gold SIPs, keep the first and delete duplicates
                 const goldSipTxns = txns.filter(t => t.type === 'GOLD_SIP');
-                if (goldSipTxns.length > 1) {
+                if (!snapshot.metadata?.fromCache && goldSipTxns.length > 1) {
                     console.warn(`[AutoGoldSIP] Found ${goldSipTxns.length} duplicate Gold SIPs for date ${date}. Removing extras...`);
                     for (let i = 1; i < goldSipTxns.length; i++) {
                         deleteDoc(doc(db, 'daily_transactions', goldSipTxns[i].id)).catch(err => console.warn('Failed to delete duplicate gold sip:', err));
                     }
                 }
 
-                // 2. Creation logic: Only for today's date
-                if (date === todayStr) {
+                // 2. Creation logic: Only for today's date after server confirmation
+                if (date === todayStr && !snapshot.metadata?.fromCache) {
                     const isGoldSipEnabled = localStorage.getItem('gold_sip_enabled') !== 'false';
                     const hasGoldSip = goldSipTxns.length > 0;
                     const goldSipDocId = `auto_gold_sip_${todayStr}`;
@@ -15031,6 +15036,15 @@ if (submitBtn) {
                     }
                 }
 
+                // Wait briefly for initial _entriesCache load before running opening-balance lookback
+                if ((!window._entriesCache || window._entriesCache.length === 0) && window._entriesFirstLoadPromise) {
+                    await Promise.race([
+                        window._entriesFirstLoadPromise,
+                        new Promise(r => setTimeout(r, 1500))
+                    ]);
+                    if (mySeq !== loadTxnSeq) return;
+                }
+
                 let startCash = 0;
                 let startOnline = 0;
                 let entryData = {};
@@ -15066,6 +15080,7 @@ if (submitBtn) {
                         const lbStr = lookBackDate.getFullYear() + '-' + String(lookBackDate.getMonth() + 1).padStart(2, '0') + '-' + String(lookBackDate.getDate()).padStart(2, '0');
                         const lbQueries = getPossibleDateFormats(lbStr);
                         const lbSnap = await getDocs(query(collection(db, "entries"), where("date", "in", lbQueries)));
+                        if (mySeq !== loadTxnSeq) return;
                         if (!lbSnap.empty) {
                             entryData = lbSnap.docs[0].data();
                             console.log("Table Start Balances: Auto-carried from " + lbStr);
@@ -15620,10 +15635,12 @@ if (submitBtn) {
                 currentSelectedDate = date;
                 currentStartCash = startCash;
                 currentStartOnline = startOnline;
+                if (mySeq !== loadTxnSeq) return;
                 renderBadgesAndTable();
 
                 // Update daily summary badges
                 updateDailyBalances(date, txns);
+                hasRenderedInitialTxns = true;
                 if (typeof window.setTxnCenterLoading === 'function') window.setTxnCenterLoading(false);
             }, (error) => {
                 if (typeof window.setTxnCenterLoading === 'function') window.setTxnCenterLoading(false);

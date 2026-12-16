@@ -1502,7 +1502,7 @@
 
             async function initApp() {
                 try {
-                    const v = Date.now();
+                    const v = '319';
                     if (isLocalFile) {
                         console.log('%c[LOADER] Using File Fallback (Compat SDK)', 'color: #f59e0b; font-weight: bold;');
                         await loadScript('https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js');
@@ -1533,57 +1533,44 @@
         })();
     </script>
     <script>
-    // Apply Daily Txn Display Preferences from Settings
+    // Apply Daily Txn Display Preferences from Settings dynamically (no full page reload)
     (function() {
-        const getSetting = window.getAppSetting || ((k, d) => localStorage.getItem(k) !== 'false');
-        const showSummary = getSetting('dtxn_showSummary', true);
-        const showBalancesGrid = getSetting('dtxn_showBalancesGrid', true);
-        const showBalance = getSetting('dtxn_showBalance', true);
+        function applyDailyTxnDisplaySettings() {
+            const getSetting = window.getAppSetting || ((k, d) => localStorage.getItem(k) !== 'false');
+            const showSummary = getSetting('dtxn_showSummary', true);
+            const showBalancesGrid = getSetting('dtxn_showBalancesGrid', true);
+            const showBalance = getSetting('dtxn_showBalance', true);
+            const showCharges = getSetting('dtxn_showCharges', true);
+            const showDelete = getSetting('dtxn_showDelete', true);
 
-        // Volume Badges area
-        const summaryArea = document.getElementById('summary-badges-area');
-        if (!showSummary && summaryArea) {
-            summaryArea.style.display = 'none';
+            const summaryArea = document.getElementById('summary-badges-area');
+            if (summaryArea) summaryArea.style.display = showSummary ? '' : 'none';
+
+            const balancesGrid = document.getElementById('summary-balances-grid');
+            if (balancesGrid) balancesGrid.style.display = showBalancesGrid ? '' : 'none';
+
+            const balanceHeader = document.getElementById('balance-col-header');
+            if (balanceHeader) balanceHeader.style.display = showBalance ? '' : 'none';
+
+            const chargesHeader = document.getElementById('charges-col-header');
+            if (chargesHeader) chargesHeader.style.display = showCharges ? '' : 'none';
+
+            let prefStyle = document.getElementById('dtxn-pref-styles');
+            if (!prefStyle) {
+                prefStyle = document.createElement('style');
+                prefStyle.id = 'dtxn-pref-styles';
+                document.head.appendChild(prefStyle);
+            }
+            const cssRules = [];
+            if (!showBalance) cssRules.push('.balance-col-cell { display: none !important; }');
+            if (!showCharges) cssRules.push('.charges-col-cell { display: none !important; }');
+            if (!showDelete) cssRules.push('.delete-txn-btn { display: none !important; }');
+            prefStyle.textContent = cssRules.join('\n');
         }
 
-        // Balances Grid area
-        const balancesGrid = document.getElementById('summary-balances-grid');
-        if (!showBalancesGrid && balancesGrid) {
-            balancesGrid.style.display = 'none';
-        }
-
-        // Balance column: hide header + inject CSS to hide all balance-col cells in rows
-        const balanceHeader = document.getElementById('balance-col-header');
-        if (!showBalance) {
-            if (balanceHeader) balanceHeader.style.display = 'none';
-            // Inject style to hide balance column cells rendered by app.js
-            const style = document.createElement('style');
-            style.textContent = '.balance-col-cell { display: none !important; }';
-            document.head.appendChild(style);
-        }
-
-        // Charges Column
-        const showCharges = getSetting('dtxn_showCharges', true);
-        const chargesHeader = document.getElementById('charges-col-header');
-        if (!showCharges) {
-            if (chargesHeader) chargesHeader.style.display = 'none';
-            const style = document.createElement('style');
-            style.textContent = '.charges-col-cell { display: none !important; }';
-            document.head.appendChild(style);
-        }
-
-        // Table Delete Button
-        const showDelete = getSetting('dtxn_showDelete', true);
-        if (!showDelete) {
-            const style = document.createElement('style');
-            style.textContent = '.delete-txn-btn { display: none !important; }';
-            document.head.appendChild(style);
-        }
-
-        // Listen for global settings update to dynamically refresh page UI
-        window.addEventListener('appSettingsUpdated', () => {
-            window.location.reload();
-        });
+        window.applyDailyTxnDisplaySettings = applyDailyTxnDisplaySettings;
+        applyDailyTxnDisplaySettings();
+        window.addEventListener('appSettingsUpdated', applyDailyTxnDisplaySettings);
     })();
     </script>
 

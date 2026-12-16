@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v318'; // Rename finance submit button to Approve
+const CACHE_NAME = 'biz-report-v319'; // Eliminate multi-reload loop & stabilize Daily Transactions load
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
