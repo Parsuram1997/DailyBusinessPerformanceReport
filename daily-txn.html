@@ -389,7 +389,7 @@
                     <div id="dtxn-entry-locked-banner" class="hidden mb-4 px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
                         <div class="flex items-center gap-2">
                             <span class="material-symbols-outlined text-base text-rose-500 shrink-0">lock</span>
-                            <span id="dtxn-entry-locked-text">Is date ka Add Entry already save ho chuka hai — Naya transaction entry block hai.</span>
+                            <span id="dtxn-entry-locked-text">Daily entry for this date has already been saved on the Add Entry page — new transaction entry is blocked.</span>
                         </div>
                         <span class="px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/25 text-[10px] font-black uppercase tracking-wider text-rose-400 shrink-0">Add Entry Finalized</span>
                     </div>
@@ -1510,7 +1510,7 @@
 
             async function initApp() {
                 try {
-                    const v = '321';
+                    const v = '322';
                     if (isLocalFile) {
                         console.log('%c[LOADER] Using File Fallback (Compat SDK)', 'color: #f59e0b; font-weight: bold;');
                         await loadScript('https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js');

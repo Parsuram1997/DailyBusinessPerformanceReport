@@ -12330,7 +12330,7 @@ async function initDailyTxn() {
         if (bannerTxt && shouldBlockNew && targetDate) {
             const parts = String(targetDate).split('-');
             const niceDate = parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : targetDate;
-            bannerTxt.textContent = `Is date (${niceDate}) ka Add Entry page par record already save ho chuka hai — isliye naya transaction entry block kar diya gaya hai.`;
+            bannerTxt.textContent = `Daily entry for ${niceDate} has already been saved on the Add Entry page — new transaction entry is blocked.`;
         }
         if (form) {
             const wasBlocked = form.dataset.entryBlocked === '1';
@@ -12396,11 +12396,11 @@ async function initDailyTxn() {
                     Swal.fire({
                         icon: 'warning',
                         title: 'New Entry Blocked',
-                        text: `Date ${niceDate} ka Add Entry page par daily entry already save ho chuka hai. Is date par naya transaction entry allowed nahi hai.`,
+                        text: `Daily entry for ${niceDate} has already been saved on the Add Entry page. Adding new transactions for this date is not allowed.`,
                         confirmButtonColor: '#e11d48'
                     });
                 } else {
-                    alert(`Date ${niceDate} ka Add Entry already save hai. Naya transaction block hai.`);
+                    alert(`Daily entry for ${niceDate} is already saved on Add Entry. New transactions are blocked.`);
                 }
                 return;
             }

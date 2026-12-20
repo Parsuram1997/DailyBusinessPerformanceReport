@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v321'; // Block new Daily Transactions when Add Entry exists for viewing date
+const CACHE_NAME = 'biz-report-v322'; // English wording for Add Entry lock banner & alert
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
