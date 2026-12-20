@@ -14538,7 +14538,7 @@ async function initDailyTxn() {
                     </div>
                 </td>
                 <td class="px-1 py-1 text-center">
-                    <div class="flex flex-col gap-0.5 w-full min-w-[96px] max-w-[118px] mx-auto">
+                    <div class="flex flex-col gap-0.5 w-full min-w-[98px] max-w-[126px] mx-auto">
                         ${isAccFilter ? (() => {
                             const delta = (txn.subAccountDeltas && txn.subAccountDeltas[currentAccountFilter]) || 0;
                             const isAmtNA = ['CSP_COMMISSION', 'PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION'].includes(safeType);
@@ -14589,23 +14589,63 @@ async function initDailyTxn() {
                             }
 
                             return line1Html + line2Html;
-                        })() : ((['CSP_COMMISSION', 'PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION'].includes(txn.type)) ? `
-                            <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
-                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
-                            </div>
-                        ` : `
-                            <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${txn.type === 'DAILY_EXPENSE' ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400' : 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400'} border w-full h-[22px]">
-                                <span class="text-[11px] font-black tracking-wide">₹${parseFloat(txn.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                            </div>
-                        `) + (txn.remainingAmount ? `
-                            <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 w-full h-[22px]">
-                                <span class="text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-wide">Rem: ₹${parseFloat(txn.remainingAmount).toLocaleString('en-IN')}</span>
-                            </div>
-                        ` : `
-                            <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
-                                <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
-                            </div>
-                        `)}
+                        })() : (() => {
+                            const isAmtOnlyNA = ['CSP_COMMISSION', 'PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION', 'OTHER_INCOME'].includes(txn.type);
+                            const topPill = isAmtOnlyNA ? `
+                                <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
+                                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
+                                </div>
+                            ` : `
+                                <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${txn.type === 'DAILY_EXPENSE' ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400' : 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400'} border w-full h-[22px]">
+                                    <span class="text-[11px] font-black tracking-wide">₹${parseFloat(txn.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                                </div>
+                            `;
+                            if (txn.remainingAmount) {
+                                return topPill + `
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 w-full h-[22px]">
+                                        <span class="text-[9px] font-bold text-amber-700 dark:text-amber-400 tracking-wide">Rem: ₹${parseFloat(txn.remainingAmount).toLocaleString('en-IN')}</span>
+                                    </div>
+                                `;
+                            }
+                            let amtAccRaw = '';
+                            if (!isAmtOnlyNA) {
+                                if (txn.type === 'ONLINE_WORK' || txn.type === 'GOLD_SIP') {
+                                    amtAccRaw = txn.depositBy || txn.provider || '';
+                                } else if (txn.type === 'QR_WITHDRAWAL' || txn.type === 'CSP_WALLET_LOAD') {
+                                    amtAccRaw = txn.paymentApp || txn.depositBy || txn.provider || '';
+                                } else if (['MOBILE_RECHARGE', 'DISHTV_RECHARGE', 'ELECTRICITY_BILL', 'PAN_CARD', 'LOAN_REPAYMENT', 'JIO_RECHARGE', 'SETTLEMENT', 'OPEN_ACCOUNT', 'CSP_SUBSCRIPTION'].includes(txn.type)) {
+                                    amtAccRaw = txn.provider || txn.depositBy || '';
+                                } else if (['AEPS', 'MATM', 'AADHAAR_PAY', 'WITHDRAWAL', 'FREE_WITHDRAWAL', 'ADMIN_WITHDRAWAL', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'FREE_DEPOSIT', 'ADMIN_DEPOSIT'].includes(txn.type)) {
+                                    amtAccRaw = txn.depositBy || txn.provider || '';
+                                } else {
+                                    const pLow = String(txn.provider || '').trim().toLowerCase();
+                                    const dLow = String(txn.depositBy || '').trim().toLowerCase();
+                                    amtAccRaw = (pLow === 'cash' || dLow === 'cash') ? 'Cash' : (txn.depositBy || txn.provider || '');
+                                }
+                            }
+                            const amtAccClean = String(amtAccRaw || '').trim();
+                            if (!amtAccClean) {
+                                return topPill + `
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
+                                    </div>
+                                `;
+                            }
+                            const amtAccDisplay = amtAccClean.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase());
+                            const isCashAcc = amtAccClean.toLowerCase() === 'cash';
+                            const isDebitAccent = ['ONLINE_WORK', 'DAILY_EXPENSE', 'GOLD_SIP', 'CREDIT_GIVEN', 'CUST_MONEY_OUT', 'SHARE_WITHDRAWN', 'JIO_TOPUP', 'EMI_DISBURSEMENT', 'EMI_REVERSAL', 'PENDING_ADD', 'CASH_WITHDRAWAL'].includes(txn.type);
+                            const pillCls = isCashAcc
+                                ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
+                                : (isDebitAccent
+                                    ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400'
+                                    : 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400');
+                            const titleTxt = (isDebitAccent ? 'Debited From: ' : 'Account: ') + amtAccDisplay;
+                            return topPill + `
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md border w-full h-[22px] ${pillCls}" title="${titleTxt.replace(/"/g, '&quot;')}">
+                                    <span class="text-[9px] font-black tracking-wide truncate max-w-full">${amtAccDisplay}</span>
+                                </div>
+                            `;
+                        })()}
                     </div>
                 </td>
                 <td class="px-1 py-1 text-center charges-col-cell">

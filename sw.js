@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v322'; // English wording for Add Entry lock banner & alert
+const CACHE_NAME = 'biz-report-v323'; // Show debited/source account pill below Txn Amount in table
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
