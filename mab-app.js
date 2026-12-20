@@ -642,8 +642,9 @@ function renderAccountCards(calculated) {
 
                 <!-- Progress Bar -->
                 <div>
-                    <div class="h-2 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-                        <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width:${barWidth}%"></div>
+                    <div class="relative h-5 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden flex items-center justify-center">
+                        <div class="absolute left-0 top-0 bottom-0 ${barColor} rounded-full transition-all duration-500" style="width:${barWidth}%"></div>
+                        <span class="relative z-10 px-2 py-0.5 rounded-full text-[10px] font-black tracking-wide leading-none ${barWidth >= 60 ? 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.65)]' : 'bg-slate-900/65 text-white'}">${metrics.achievementPct.toFixed(1)}%${metrics.achievementPct >= 100 ? ' · Achieved' : ''}</span>
                     </div>
                 </div>
 

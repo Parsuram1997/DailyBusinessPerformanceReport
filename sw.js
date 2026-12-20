@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v325'; // Display Wallet under Jio Topup charges in table and exports
+const CACHE_NAME = 'biz-report-v326'; // Show percentage label directly inside MAB progress bar
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
