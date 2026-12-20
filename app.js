@@ -11047,16 +11047,15 @@ async function initDailyTxn() {
             // 2. Hide delete modal instantly (zero waiting for network)
             hideDeleteModal();
 
-            // 3. Optimistic UI: smoothly fade and remove the row immediately from the table
-            const targetRow = document.querySelector(`tr[data-id="${targetTxnId}"]`);
-            if (targetRow) {
+            // 3. Optimistic UI: smoothly fade and remove matching row(s) immediately from the table
+            document.querySelectorAll(`tr[data-id="${targetTxnId}"]`).forEach(targetRow => {
                 targetRow.style.transition = 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)';
                 targetRow.style.opacity = '0';
                 targetRow.style.transform = 'translateX(-20px) scale(0.98)';
                 setTimeout(() => {
                     if (targetRow.parentNode) targetRow.remove();
                 }, 250);
-            }
+            });
 
             // 4. Optimistically update in-memory lists
             if (window.allTxnsForDate) {
@@ -14350,10 +14349,6 @@ async function initDailyTxn() {
 
         txnsToRender.forEach((txn, index) => {
             try {
-            const tr = document.createElement('tr');
-            tr.dataset.id = txn.id;
-            tr.className = `hover:bg-primary/5 transition-colors group ${window.isCheckingMode && txn.checked ? 'bg-emerald-50/50 dark:bg-emerald-500/5 border-l-2 border-emerald-500' : ''}`;
-
             const safeType = String(txn.type || 'UNKNOWN');
             const tsSec = getTsSec(txn.timestamp);
             const time = tsSec ? new Date(tsSec * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--';
@@ -14362,6 +14357,186 @@ async function initDailyTxn() {
 
             const { accName, accNumber, bankDisplay, typeDisplay } = parseBankUrn(txn);
             const isAdvance = txn.date && txn.date > todayStr;
+
+            // Split 2-account Online Work (Online debit -> Online receive) into separate Debit & Credit rows when viewing All Accounts
+            const isSplitOnlineWork = !isAccFilter
+                && safeType === 'ONLINE_WORK'
+                && String(txn.provider || '').trim().toLowerCase() === 'online'
+                && Boolean(String(txn.depositBy || '').trim())
+                && Boolean(String(txn.receivedIn || '').trim());
+
+            if (isSplitOnlineWork) {
+                const amtVal = parseFloat(txn.amount || 0);
+                const chgVal = parseFloat(txn.charges || 0);
+                const debitAccFmt = String(txn.depositBy || '').trim().replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+                const recvAccFmt = String(txn.receivedIn || '').trim().replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+                const workTitleRaw = txn.remark || txn.note || txn.customerName || 'Online Work';
+                const workTitleFmt = String(workTitleRaw).replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+
+                const leg1Cash = (txn.runningCash || 0) - (txn.cashDiff || 0);
+                const leg1CashDiff = 0;
+                const leg1Online = (txn.runningOnline || 0) - (txn.onlineDiff || 0) - amtVal;
+                const leg1OnlineDiff = -amtVal;
+
+                const leg2Cash = txn.runningCash || 0;
+                const leg2CashDiff = txn.cashDiff || 0;
+                const leg2Online = txn.runningOnline || 0;
+                const leg2OnlineDiff = (txn.onlineDiff || 0) + amtVal;
+
+                const chgAccRaw = txn.chargesType === 'Online'
+                    ? (txn.chargesAccount || txn.receivedIn || txn.depositBy || 'Online')
+                    : (txn.chargesType || 'Cash');
+                const chgAccFmt = String(chgAccRaw).replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+
+                const rawUser = txn.enteredBy || 'NA';
+                const rawRole = String(txn.enteredRole || '').toLowerCase();
+                const roleDisplay = rawRole === 'admin' ? 'Admin' : (rawRole === 'user' ? 'User' : (rawRole === 'system' ? 'System' : 'NA'));
+                const roleClasses = rawRole === 'admin'
+                    ? 'bg-purple-50 dark:bg-purple-500/15 border-purple-200 dark:border-purple-500/30 text-purple-700 dark:text-purple-300'
+                    : (rawRole === 'user'
+                        ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300'
+                        : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/50 text-slate-400');
+                const userDisplay = rawUser === 'NA' ? 'NA' : String(rawUser).replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+                const safeUserTitle = String(userDisplay).replace(/"/g, '&quot;');
+
+                const buildSplitLegRow = (legType) => {
+                    const isRecvLeg = legType === 'RECV';
+                    const isLegChecked = isRecvLeg ? Boolean(txn.checkedLeg2) : Boolean(txn.checked);
+                    const checkField = isRecvLeg ? 'checkedLeg2' : 'checked';
+                    const rowTr = document.createElement('tr');
+                    rowTr.dataset.id = txn.id;
+                    rowTr.dataset.splitLeg = legType;
+                    rowTr.className = `hover:bg-primary/5 transition-colors group ${window.isCheckingMode && isLegChecked ? 'bg-emerald-50/50 dark:bg-emerald-500/5 border-l-2 border-emerald-500' : ''}`;
+
+                    const rowCash = isRecvLeg ? leg2Cash : leg1Cash;
+                    const rowCashDiff = isRecvLeg ? leg2CashDiff : leg1CashDiff;
+                    const rowOnline = isRecvLeg ? leg2Online : leg1Online;
+                    const rowOnlineDiff = isRecvLeg ? leg2OnlineDiff : leg1OnlineDiff;
+                    const accChipTxt = isRecvLeg ? recvAccFmt : debitAccFmt;
+
+                    rowTr.innerHTML = `
+                        <td class="checking-col-cell ${window.isCheckingMode ? '' : 'hidden'} px-1 py-1 text-center align-middle" data-txn-id="${txn.id}">
+                            <div class="flex justify-center">
+                                <button class="check-toggle-btn size-6 rounded border flex items-center justify-center transition-all ${isLegChecked ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm shadow-emerald-500/20' : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-transparent hover:border-emerald-500 hover:text-emerald-500/30'}" data-checked="${isLegChecked ? 'true' : 'false'}" data-id="${txn.id}" data-check-field="${checkField}">
+                                    <span class="material-symbols-outlined text-[16px]">check</span>
+                                </button>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1 serial-cell" data-original="${serialPos}" data-excluded="${isRecvLeg ? 'true' : (isExcluded ? 'true' : 'false')}">
+                            <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 min-w-[28px] h-[22px] mx-auto">
+                                <span class="serial-text text-[10px] font-bold text-slate-500 dark:text-slate-400">#${serialPos}</span>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1 whitespace-nowrap">
+                            <div class="flex flex-col gap-0.5 w-[76px] mx-auto">
+                                <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
+                                    <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 tracking-wide">${time || 'NA'}</span>
+                                </div>
+                                <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${isAdvance ? 'bg-amber-100 dark:bg-amber-500/20 border-amber-300 dark:border-amber-500/30' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/50'} border w-full h-[22px]">
+                                    <span class="text-[9px] font-bold ${isAdvance ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'} tracking-wide">${txn.date || 'NA'}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <div class="flex flex-col items-center gap-0.5 mx-auto w-full max-w-[130px]">
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide flex items-center justify-center gap-1 w-full h-[22px] whitespace-nowrap ${getTxnTypeColorClass(safeType)}">${isRecvLeg ? 'Online Work (In)' : 'Online Work (Out)'}</span>
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-black tracking-wide w-full h-[22px] flex items-center justify-center text-center whitespace-nowrap ${isRecvLeg ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30'}">${isRecvLeg ? '2/2 · Credit (+)' : '1/2 · Debit (-)'}${txn.branch ? ` · ${txn.branch === 'Branch-2' ? 'B2' : 'B1'}` : ''}</span>
+                            </div>
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <div class="flex flex-col gap-0.5 w-full min-w-[125px] max-w-[170px] mx-auto">
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                    <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 truncate w-full text-center">Online</span>
+                                </div>
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                    <span class="text-[9px] font-bold text-slate-500 dark:text-slate-400 truncate w-full text-center" title="${isRecvLeg ? 'Recv: ' + recvAccFmt : 'Debit: ' + debitAccFmt}">${isRecvLeg ? 'Recv: ' + recvAccFmt : 'Debit: ' + debitAccFmt}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <div class="flex flex-col gap-0.5 w-full min-w-[135px] max-w-[210px] mx-auto">
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                    <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 truncate w-full text-center" title="${workTitleFmt.replace(/"/g, '&quot;')}">${workTitleFmt}</span>
+                                </div>
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                    <span class="text-[9px] font-bold text-slate-500 dark:text-slate-400 truncate w-full text-center">${isRecvLeg ? `Received in ${recvAccFmt}` : `Paid from ${debitAccFmt}`}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1 text-center">
+                            <div class="flex flex-col gap-0.5 w-full min-w-[98px] max-w-[126px] mx-auto">
+                                <div class="flex items-center justify-center px-1 py-0.5 rounded-md border w-full h-[22px] ${isRecvLeg ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400'}">
+                                    <span class="text-[11px] font-black tracking-wide">${isRecvLeg ? '+' : '-'}₹${amtVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                                </div>
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md border w-full h-[22px] ${isRecvLeg ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400'}" title="${isRecvLeg ? 'Received In: ' + recvAccFmt : 'Debited From: ' + debitAccFmt}">
+                                    <span class="text-[9px] font-black tracking-wide truncate max-w-full">${accChipTxt}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1 text-center charges-col-cell">
+                            <div class="flex flex-col gap-0.5 w-full min-w-[65px] max-w-[85px] mx-auto">
+                                ${isRecvLeg && chgVal > 0 ? `
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 w-full h-[22px]">
+                                        <span class="text-[11px] font-black text-indigo-700 dark:text-indigo-400 tracking-wide">₹${chgVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                                    </div>
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${txn.chargesType === 'Online' ? 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400' : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400'} border w-full h-[22px]">
+                                        <span class="text-[9px] font-black capitalize tracking-widest truncate max-w-full" title="${chgAccFmt}">${chgAccFmt}</span>
+                                    </div>
+                                ` : `
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
+                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
+                                    </div>
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
+                                    </div>
+                                `}
+                            </div>
+                        </td>
+                        <td class="px-1.5 py-1 balance-col-cell whitespace-nowrap">
+                            <div class="flex flex-col items-center justify-center gap-0.5 w-full min-w-[145px] max-w-[165px] mx-auto">
+                                <span class="text-xs font-black text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-100 dark:border-emerald-500/20 w-full flex justify-between items-center h-[22px]">
+                                    <span>C: ${window.isAllTimeSearchMode ? '—' : '₹' + rowCash.toLocaleString('en-IN')}</span>
+                                    ${!window.isAllTimeSearchMode && showBalanceDiff && rowCashDiff !== 0 ? `<span class="text-[9px] font-bold ${rowCashDiff > 0 ? 'text-emerald-500' : 'text-rose-500'}">(${rowCashDiff > 0 ? '+' : ''}${rowCashDiff.toLocaleString('en-IN')})</span>` : '<span></span>'}
+                                </span>
+                                <span onclick="${window.isAllTimeSearchMode ? '' : `window.showOnlineBreakdown(${JSON.stringify(txn.breakdown || {}).replace(/"/g, '&quot;')})`}" class="text-xs font-black text-blue-600 bg-blue-50 dark:bg-blue-500/10 px-2 py-0.5 rounded border border-blue-100 dark:border-blue-500/20 w-full flex justify-between items-center h-[22px] ${window.isAllTimeSearchMode ? '' : 'cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-500/20 transition-colors'}" title="${window.isAllTimeSearchMode ? '' : 'Click to view breakdown'}">
+                                    <span>O: ${window.isAllTimeSearchMode ? '—' : '₹' + rowOnline.toLocaleString('en-IN')}</span>
+                                    ${!window.isAllTimeSearchMode && showBalanceDiff && rowOnlineDiff !== 0 ? `<span class="text-[9px] font-bold ${rowOnlineDiff > 0 ? 'text-blue-500' : 'text-rose-500'}">(${rowOnlineDiff > 0 ? '+' : ''}${rowOnlineDiff.toLocaleString('en-IN')})</span>` : '<span></span>'}
+                                </span>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1">
+                            <div class="flex flex-col gap-0.5 w-full min-w-[92px] max-w-[115px] mx-auto">
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]" title="${safeUserTitle}">
+                                    <span class="text-[10px] font-bold ${rawUser === 'NA' ? 'text-slate-400' : 'text-slate-700 dark:text-slate-200'} truncate w-full text-center">${userDisplay}</span>
+                                </div>
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md border w-full h-[22px] ${roleClasses}">
+                                    <span class="text-[9px] font-black uppercase tracking-wider truncate w-full text-center">${roleDisplay}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1">
+                            <div class="flex flex-col gap-0.5 w-[66px] mx-auto opacity-100 lg:opacity-20 lg:group-hover:opacity-100 transition-opacity">
+                                <button class="edit-txn-btn flex items-center justify-center px-1 py-0.5 rounded-md bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400 w-full h-[22px] hover:bg-blue-500 hover:text-white dark:hover:bg-blue-500 dark:hover:text-white transition-colors" data-id="${txn.id}">
+                                    <span class="text-[9px] font-black uppercase tracking-widest flex items-center gap-1"><span class="material-symbols-outlined text-[10px]">edit</span> Edit</span>
+                                </button>
+                                <button class="delete-txn-btn flex items-center justify-center px-1 py-0.5 rounded-md bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400 w-full h-[22px] hover:bg-rose-500 hover:text-white dark:hover:bg-rose-500 dark:hover:text-white transition-colors" data-id="${txn.id}">
+                                    <span class="text-[9px] font-black uppercase tracking-widest flex items-center gap-1"><span class="material-symbols-outlined text-[10px]">delete</span> Delete</span>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    return rowTr;
+                };
+
+                // In newest-first table: Recv (+500 / +395) is newer/closing leg on top, Debit (-395) is below it
+                rowsFrag.appendChild(buildSplitLegRow('RECV'));
+                rowsFrag.appendChild(buildSplitLegRow('DEBIT'));
+                return;
+            }
+
+            const tr = document.createElement('tr');
+            tr.dataset.id = txn.id;
+            tr.className = `hover:bg-primary/5 transition-colors group ${window.isCheckingMode && txn.checked ? 'bg-emerald-50/50 dark:bg-emerald-500/5 border-l-2 border-emerald-500' : ''}`;
 
             tr.innerHTML = `
                 <td class="checking-col-cell ${window.isCheckingMode ? '' : 'hidden'} px-1 py-1 text-center align-middle" data-txn-id="${txn.id}">
@@ -15050,8 +15225,10 @@ async function initDailyTxn() {
             if (!btn) return;
             const isCh = Boolean(checked);
             const txnId = btn.dataset.id;
+            const checkField = btn.dataset.checkField === 'checkedLeg2' ? 'checkedLeg2' : 'checked';
+            const atField = checkField === 'checkedLeg2' ? 'checkedLeg2At' : 'checkedAt';
             if (markPendingLock && txnId) {
-                window._pendingCheckLocks.set(String(txnId), { checked: isCh, expiresAt: Date.now() + 2000 });
+                window._pendingCheckLocks.set(`${txnId}::${checkField}`, { checked: isCh, expiresAt: Date.now() + 2000 });
             }
             btn.dataset.checked = isCh ? 'true' : 'false';
             btn.className = isCh ? CHECKBOX_ON_CLS : CHECKBOX_OFF_CLS;
@@ -15066,8 +15243,8 @@ async function initDailyTxn() {
             [allTxnsForDate, window.allTxnsForDate].forEach(arr => {
                 const item = Array.isArray(arr) ? arr.find(t => String(t.id) === String(txnId)) : null;
                 if (item) {
-                    item.checked = isCh;
-                    item.checkedAt = isCh ? (checkedAtVal || item.checkedAt || new Date().toISOString()) : null;
+                    item[checkField] = isCh;
+                    item[atField] = isCh ? (checkedAtVal || item[atField] || new Date().toISOString()) : null;
                 }
             });
         };
@@ -15076,6 +15253,8 @@ async function initDailyTxn() {
         document.querySelectorAll('.check-toggle-btn').forEach(btn => {
             btn.onclick = async () => {
                 const txnId = btn.dataset.id;
+                const checkField = btn.dataset.checkField === 'checkedLeg2' ? 'checkedLeg2' : 'checked';
+                const atField = checkField === 'checkedLeg2' ? 'checkedLeg2At' : 'checkedAt';
                 const isChecked = btn.dataset.checked === 'true';
                 const nextChecked = !isChecked;
                 const nextCheckedAt = nextChecked ? new Date().toISOString() : null;
@@ -15088,12 +15267,12 @@ async function initDailyTxn() {
 
                 try {
                     await updateDoc(doc(db, 'daily_transactions', txnId), {
-                        checked: nextChecked,
-                        checkedAt: nextCheckedAt
+                        [checkField]: nextChecked,
+                        [atField]: nextCheckedAt
                     });
                 } catch (err) {
                     console.error("Error updating checking mode:", err);
-                    window._pendingCheckLocks?.delete(String(txnId));
+                    window._pendingCheckLocks?.delete(`${txnId}::${checkField}`);
                     setCheckBtnState(btn, isChecked, null, false);
                     if (typeof window.applyDailyTxnFilters === 'function') {
                         window.applyDailyTxnFilters();
@@ -15117,6 +15296,8 @@ async function initDailyTxn() {
             const copy = { ...t };
             delete copy.checked;
             delete copy.checkedAt;
+            delete copy.checkedLeg2;
+            delete copy.checkedLeg2At;
             return copy;
         }).sort((a, b) => String(a.id || '').localeCompare(String(b.id || '')));
         return `${scopeKey}::${JSON.stringify(normalized)}`;
@@ -15127,12 +15308,15 @@ async function initDailyTxn() {
         const byId = new Map();
         txns.forEach(t => {
             const idStr = String(t.id);
-            const lock = locks ? locks.get(idStr) : null;
-            if (lock && lock.expiresAt > now) {
-                t.checked = lock.checked;
-            } else if (lock) {
-                locks.delete(idStr);
-            }
+            ['checked', 'checkedLeg2'].forEach(field => {
+                const lockKey = `${idStr}::${field}`;
+                const lock = locks ? locks.get(lockKey) : null;
+                if (lock && lock.expiresAt > now) {
+                    t[field] = lock.checked;
+                } else if (lock) {
+                    locks.delete(lockKey);
+                }
+            });
             byId.set(idStr, t);
         });
         allTxnsForDate = txns;
@@ -15140,7 +15324,9 @@ async function initDailyTxn() {
         document.querySelectorAll('.check-toggle-btn').forEach(btn => {
             const txn = byId.get(String(btn.dataset.id));
             if (txn && typeof window._setCheckBtnState === 'function') {
-                window._setCheckBtnState(btn, Boolean(txn.checked), txn.checkedAt || null, false);
+                const field = btn.dataset.checkField === 'checkedLeg2' ? 'checkedLeg2' : 'checked';
+                const atField = field === 'checkedLeg2' ? 'checkedLeg2At' : 'checkedAt';
+                window._setCheckBtnState(btn, Boolean(txn[field]), txn[atField] || null, false);
             }
         });
         if (typeof window.applyDailyTxnFilters === 'function') {
@@ -16368,13 +16554,16 @@ async function initDailyTxn() {
 
         const isSearchActive = keywords.length > 0;
         if (filterTfoot && isSearchActive) {
-            // Calculate total from visible rows using data-id to look up allTxnsForDate
+            // Calculate total from visible rows using data-id to look up allTxnsForDate (deduped across 2-leg split rows)
             let searchTotal = 0;
             let searchCharges = 0;
             let searchRowCount = 0;
+            const seenSearchTxnIds = new Set();
             rows.forEach(row => {
                 if (row.style.display !== 'none') {
                     const txnId = row.dataset.id;
+                    if (!txnId || seenSearchTxnIds.has(txnId)) return;
+                    seenSearchTxnIds.add(txnId);
                     const txn = (window.allTxnsForDate || []).find(t => t.id === txnId);
                     if (txn) {
                         searchTotal += parseFloat(txn.amount || 0);
@@ -16481,7 +16670,9 @@ async function initDailyTxn() {
                 for (let i = 0; i < targetBtns.length; i += 400) {
                     const batch = writeBatch(db);
                     targetBtns.slice(i, i + 400).forEach(btn => {
-                        batch.update(doc(db, 'daily_transactions', btn.dataset.id), { checked: true, checkedAt: nowIso });
+                        const field = btn.dataset.checkField === 'checkedLeg2' ? 'checkedLeg2' : 'checked';
+                        const atField = field === 'checkedLeg2' ? 'checkedLeg2At' : 'checkedAt';
+                        batch.update(doc(db, 'daily_transactions', btn.dataset.id), { [field]: true, [atField]: nowIso });
                     });
                     await batch.commit();
                 }
@@ -16516,7 +16707,9 @@ async function initDailyTxn() {
                 for (let i = 0; i < targetBtns.length; i += 400) {
                     const batch = writeBatch(db);
                     targetBtns.slice(i, i + 400).forEach(btn => {
-                        batch.update(doc(db, 'daily_transactions', btn.dataset.id), { checked: false, checkedAt: null });
+                        const field = btn.dataset.checkField === 'checkedLeg2' ? 'checkedLeg2' : 'checked';
+                        const atField = field === 'checkedLeg2' ? 'checkedLeg2At' : 'checkedAt';
+                        batch.update(doc(db, 'daily_transactions', btn.dataset.id), { [field]: false, [atField]: null });
                     });
                     await batch.commit();
                 }
