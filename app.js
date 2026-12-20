@@ -14836,8 +14836,8 @@ async function initDailyTxn() {
                             <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 w-full h-[22px]">
                                 <span class="text-[11px] font-black text-indigo-700 dark:text-indigo-400 tracking-wide">₹${parseFloat(txn.charges || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                             </div>
-                            <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${(['SETTLEMENT', 'CSP_COMMISSION'].includes(txn.type)) ? 'bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-400' : (txn.chargesType === 'Online' ? 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400' : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400')} border w-full h-[22px]">
-                                <span class="text-[9px] font-black capitalize tracking-widest truncate max-w-full" title="${(['SETTLEMENT', 'CSP_COMMISSION'].includes(txn.type)) ? 'Wallet' : (txn.chargesType === 'Online' && (txn.chargesAccount || txn.depositBy) ? (txn.chargesAccount || txn.depositBy) : (txn.chargesType || 'Cash'))}">${(['SETTLEMENT', 'CSP_COMMISSION'].includes(txn.type)) ? 'Wallet' : (txn.chargesType === 'Online' && (txn.chargesAccount || txn.depositBy) ? (txn.chargesAccount || txn.depositBy) : (txn.chargesType || 'Cash'))}</span>
+                            <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${(['SETTLEMENT', 'CSP_COMMISSION', 'JIO_TOPUP'].includes(txn.type)) ? 'bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-400' : (txn.chargesType === 'Online' ? 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400' : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400')} border w-full h-[22px]">
+                                <span class="text-[9px] font-black capitalize tracking-widest truncate max-w-full" title="${(['SETTLEMENT', 'CSP_COMMISSION', 'JIO_TOPUP'].includes(txn.type)) ? 'Wallet' : (txn.chargesType === 'Online' && (txn.chargesAccount || txn.depositBy) ? (txn.chargesAccount || txn.depositBy) : (txn.chargesType || 'Cash'))}">${(['SETTLEMENT', 'CSP_COMMISSION', 'JIO_TOPUP'].includes(txn.type)) ? 'Wallet' : (txn.chargesType === 'Online' && (txn.chargesAccount || txn.depositBy) ? (txn.chargesAccount || txn.depositBy) : (txn.chargesType || 'Cash'))}</span>
                             </div>
                         `}
                     </div>
@@ -17004,7 +17004,7 @@ async function initDailyTxn() {
         }
 
         const chgVal = parseFloat(txn.charges || 0);
-        const chgMode = (['SETTLEMENT', 'CSP_COMMISSION'].includes(txn.type)) ? 'Wallet' : 
+        const chgMode = (['SETTLEMENT', 'CSP_COMMISSION', 'JIO_TOPUP'].includes(txn.type)) ? 'Wallet' : 
                         (txn.chargesType === 'Online' && (txn.chargesAccount || txn.depositBy) ? (txn.chargesAccount || txn.depositBy) : (txn.chargesType || 'Cash'));
         
         return {
