@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v320'; // Checking Mode instant checkbox toggle without table/card refresh
+const CACHE_NAME = 'biz-report-v321'; // Block new Daily Transactions when Add Entry exists for viewing date
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

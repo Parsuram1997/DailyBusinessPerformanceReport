@@ -79,6 +79,7 @@ window._startGlobalEntriesListener = function() {
             _resolveEntriesFirstLoad(window._entriesCache);
             _resolveEntriesFirstLoad = null;
         }
+        window.dispatchEvent(new Event('entriesCacheUpdated'));
     }, (error) => {
         console.error("[Cache] Failed to listen to entries:", error);
         if (_resolveEntriesFirstLoad) {
@@ -11228,13 +11229,16 @@ async function initDailyTxn() {
         const accTyp = document.getElementById('txn-acc-type'); if (accTyp) accTyp.value = 'Savings';
         const accNom = document.getElementById('txn-acc-nominee'); if (accNom) accNom.value = '';
         const accRef = document.getElementById('txn-acc-ref'); if (accRef) accRef.value = '';
-if (submitBtn) {
+        if (submitBtn) {
             submitBtn.innerHTML = '<span class="material-symbols-outlined">add_circle</span> Save Transaction';
             submitBtn.classList.remove('bg-amber-500');
             submitBtn.classList.add('bg-primary');
         }
         updateConditionalField();
-        if (txnType) txnType.focus();
+        if (typeof applyDailyTxnAddEntryLock === 'function') {
+            applyDailyTxnAddEntryLock(currentSelectedDate);
+        }
+        if (txnType && !txnType.disabled) txnType.focus();
     };
 
     console.log('DailyTxn elements found, attaching listeners...');
@@ -12308,12 +12312,99 @@ if (submitBtn) {
         return { valid: true };
     }
 
+    const hasAddEntryForDate = (dateStr) => {
+        if (!dateStr) return false;
+        const formats = typeof getPossibleDateFormats === 'function' ? getPossibleDateFormats(dateStr) : [dateStr];
+        return (window._entriesCache || []).some(entry => entry && formats.includes(entry.date));
+    };
+
+    const applyDailyTxnAddEntryLock = (dateStr) => {
+        const targetDate = dateStr || (txnViewDate ? txnViewDate.value : currentSelectedDate);
+        const hasEntry = hasAddEntryForDate(targetDate);
+        const shouldBlockNew = Boolean(hasEntry && !editingTxnId);
+        const banner = document.getElementById('dtxn-entry-locked-banner');
+        const bannerTxt = document.getElementById('dtxn-entry-locked-text');
+        if (banner) {
+            banner.classList.toggle('hidden', !shouldBlockNew);
+        }
+        if (bannerTxt && shouldBlockNew && targetDate) {
+            const parts = String(targetDate).split('-');
+            const niceDate = parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : targetDate;
+            bannerTxt.textContent = `Is date (${niceDate}) ka Add Entry page par record already save ho chuka hai — isliye naya transaction entry block kar diya gaya hai.`;
+        }
+        if (form) {
+            const wasBlocked = form.dataset.entryBlocked === '1';
+            if (shouldBlockNew && !wasBlocked) {
+                form.querySelectorAll('input, select, textarea').forEach(el => {
+                    el.dataset.preBlockDisabled = el.disabled ? '1' : '0';
+                    el.disabled = true;
+                });
+                form.dataset.entryBlocked = '1';
+            } else if (!shouldBlockNew && wasBlocked) {
+                form.querySelectorAll('input, select, textarea').forEach(el => {
+                    if (el.dataset.preBlockDisabled === '0') {
+                        el.disabled = false;
+                    }
+                    delete el.dataset.preBlockDisabled;
+                });
+                form.dataset.entryBlocked = '0';
+            }
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = shouldBlockNew;
+                submitBtn.classList.toggle('opacity-50', shouldBlockNew);
+                submitBtn.classList.toggle('cursor-not-allowed', shouldBlockNew);
+                if (shouldBlockNew) {
+                    submitBtn.innerHTML = '<span class="material-symbols-outlined">lock</span> Entry Blocked';
+                } else if (!editingTxnId && wasBlocked) {
+                    submitBtn.innerHTML = '<span class="material-symbols-outlined">add_circle</span> Save Transaction';
+                }
+            }
+        }
+        return shouldBlockNew;
+    };
+    window.addEventListener('entriesCacheUpdated', () => {
+        if (document.body.contains(form)) {
+            applyDailyTxnAddEntryLock(currentSelectedDate);
+        }
+    });
+
     // Attach Submit Listener EARLY
     form.onsubmit = async (e) => {
         e.preventDefault();
         console.log('Save Button Clicked - Starting process');
         
         const submitBtn = form.querySelector('button[type="submit"]');
+        const activeTxnDate = (txnViewDate ? txnViewDate.value : currentSelectedDate) || currentSelectedDate;
+
+        if (!editingTxnId) {
+            let entryExists = hasAddEntryForDate(activeTxnDate);
+            if (!entryExists && db) {
+                try {
+                    const formats = typeof getPossibleDateFormats === 'function' ? getPossibleDateFormats(activeTxnDate) : [activeTxnDate];
+                    const snap = await getDocs(query(collection(db, 'entries'), where('date', 'in', formats)));
+                    entryExists = !snap.empty;
+                } catch (chkErr) {
+                    console.warn('[DailyTxn] Entry existence check skipped:', chkErr);
+                }
+            }
+            if (entryExists) {
+                applyDailyTxnAddEntryLock(activeTxnDate);
+                const parts = String(activeTxnDate).split('-');
+                const niceDate = parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : activeTxnDate;
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'New Entry Blocked',
+                        text: `Date ${niceDate} ka Add Entry page par daily entry already save ho chuka hai. Is date par naya transaction entry allowed nahi hai.`,
+                        confirmButtonColor: '#e11d48'
+                    });
+                } else {
+                    alert(`Date ${niceDate} ka Add Entry already save hai. Naya transaction block hai.`);
+                }
+                return;
+            }
+        }
         
         const validation = validateDailyTxnForm();
         if (!validation.valid) {
@@ -14890,6 +14981,9 @@ if (submitBtn) {
                     if (typeof updateConditionalField === 'function') updateConditionalField();
 
                     if (form) {
+                        if (typeof applyDailyTxnAddEntryLock === 'function') {
+                            applyDailyTxnAddEntryLock(currentSelectedDate);
+                        }
                         const submitBtn = form.querySelector('button[type="submit"]');
                         if (submitBtn) {
                             submitBtn.innerHTML = '<span class="material-symbols-outlined">edit</span> Update Transaction';
@@ -15019,6 +15113,9 @@ if (submitBtn) {
             loadTxnSeq++;
             lastRenderedCoreSig = null;
             currentSelectedDate = date;
+            if (typeof applyDailyTxnAddEntryLock === 'function') {
+                applyDailyTxnAddEntryLock(date);
+            }
 
             const displayDate = new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
             if (txnDateText) txnDateText.innerText = displayDate;
