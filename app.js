@@ -14908,17 +14908,62 @@ if (submitBtn) {
             };
         });
 
+        const CHECKBOX_ON_CLS = 'check-toggle-btn size-6 rounded border flex items-center justify-center transition-all bg-emerald-500 border-emerald-500 text-white shadow-sm shadow-emerald-500/20';
+        const CHECKBOX_OFF_CLS = 'check-toggle-btn size-6 rounded border flex items-center justify-center transition-all bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-transparent hover:border-emerald-500 hover:text-emerald-500/30';
+        if (!window._pendingCheckLocks) window._pendingCheckLocks = new Map();
+
+        const setCheckBtnState = (btn, checked, checkedAtVal = null, markPendingLock = false) => {
+            if (!btn) return;
+            const isCh = Boolean(checked);
+            const txnId = btn.dataset.id;
+            if (markPendingLock && txnId) {
+                window._pendingCheckLocks.set(String(txnId), { checked: isCh, expiresAt: Date.now() + 2000 });
+            }
+            btn.dataset.checked = isCh ? 'true' : 'false';
+            btn.className = isCh ? CHECKBOX_ON_CLS : CHECKBOX_OFF_CLS;
+            const tr = btn.closest('tr');
+            if (tr) {
+                if (isCh && window.isCheckingMode) {
+                    tr.classList.add('bg-emerald-50/50', 'dark:bg-emerald-500/5', 'border-l-2', 'border-emerald-500');
+                } else {
+                    tr.classList.remove('bg-emerald-50/50', 'dark:bg-emerald-500/5', 'border-l-2', 'border-emerald-500');
+                }
+            }
+            [allTxnsForDate, window.allTxnsForDate].forEach(arr => {
+                const item = Array.isArray(arr) ? arr.find(t => String(t.id) === String(txnId)) : null;
+                if (item) {
+                    item.checked = isCh;
+                    item.checkedAt = isCh ? (checkedAtVal || item.checkedAt || new Date().toISOString()) : null;
+                }
+            });
+        };
+        window._setCheckBtnState = setCheckBtnState;
+
         document.querySelectorAll('.check-toggle-btn').forEach(btn => {
-            btn.onclick = async (e) => {
+            btn.onclick = async () => {
                 const txnId = btn.dataset.id;
                 const isChecked = btn.dataset.checked === 'true';
+                const nextChecked = !isChecked;
+                const nextCheckedAt = nextChecked ? new Date().toISOString() : null;
+
+                // Instant optimistic UI update without waiting for full table rebuild
+                setCheckBtnState(btn, nextChecked, nextCheckedAt, true);
+                if (typeof window.applyDailyTxnFilters === 'function') {
+                    window.applyDailyTxnFilters();
+                }
+
                 try {
                     await updateDoc(doc(db, 'daily_transactions', txnId), {
-                        checked: !isChecked,
-                        checkedAt: !isChecked ? new Date().toISOString() : null
+                        checked: nextChecked,
+                        checkedAt: nextCheckedAt
                     });
                 } catch (err) {
                     console.error("Error updating checking mode:", err);
+                    window._pendingCheckLocks?.delete(String(txnId));
+                    setCheckBtnState(btn, isChecked, null, false);
+                    if (typeof window.applyDailyTxnFilters === 'function') {
+                        window.applyDailyTxnFilters();
+                    }
                 }
             };
         });
@@ -14932,10 +14977,47 @@ if (submitBtn) {
     // Setup Firestore Listener and Load initial data
     let loadTxnSeq = 0;
     let hasRenderedInitialTxns = false;
+    let lastRenderedCoreSig = null;
+    const buildTxnCoreSig = (scopeKey, list) => {
+        const normalized = (Array.isArray(list) ? list : []).map(t => {
+            const copy = { ...t };
+            delete copy.checked;
+            delete copy.checkedAt;
+            return copy;
+        }).sort((a, b) => String(a.id || '').localeCompare(String(b.id || '')));
+        return `${scopeKey}::${JSON.stringify(normalized)}`;
+    };
+    const syncCheckboxStatesOnly = (txns) => {
+        const locks = window._pendingCheckLocks;
+        const now = Date.now();
+        const byId = new Map();
+        txns.forEach(t => {
+            const idStr = String(t.id);
+            const lock = locks ? locks.get(idStr) : null;
+            if (lock && lock.expiresAt > now) {
+                t.checked = lock.checked;
+            } else if (lock) {
+                locks.delete(idStr);
+            }
+            byId.set(idStr, t);
+        });
+        allTxnsForDate = txns;
+        window.allTxnsForDate = txns;
+        document.querySelectorAll('.check-toggle-btn').forEach(btn => {
+            const txn = byId.get(String(btn.dataset.id));
+            if (txn && typeof window._setCheckBtnState === 'function') {
+                window._setCheckBtnState(btn, Boolean(txn.checked), txn.checkedAt || null, false);
+            }
+        });
+        if (typeof window.applyDailyTxnFilters === 'function') {
+            window.applyDailyTxnFilters();
+        }
+    };
     const loadTransactions = (date) => {
         try {
             if (unsubscribe) unsubscribe();
             loadTxnSeq++;
+            lastRenderedCoreSig = null;
             currentSelectedDate = date;
 
             const displayDate = new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
@@ -14978,6 +15060,14 @@ if (submitBtn) {
                 if (!tableBody) return;
 
                 let txns = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+                // Fast path: if only Checking Mode checkbox fields (checked/checkedAt) changed, update buttons in place with zero table/card refresh
+                const coreSig = buildTxnCoreSig(`DAY:${date}`, txns);
+                if (hasRenderedInitialTxns && lastRenderedCoreSig === coreSig) {
+                    syncCheckboxStatesOnly(txns);
+                    if (typeof window.setTxnCenterLoading === 'function') window.setTxnCenterLoading(false);
+                    return;
+                }
 
                 // AUTO GOLD SIP LOGIC - Safe, Deduplicated, Single Execution
                 const nowObj = new Date();
@@ -15636,6 +15726,7 @@ if (submitBtn) {
                 currentStartCash = startCash;
                 currentStartOnline = startOnline;
                 if (mySeq !== loadTxnSeq) return;
+                lastRenderedCoreSig = coreSig;
                 renderBadgesAndTable();
 
                 // Update daily summary badges
@@ -15811,6 +15902,8 @@ if (submitBtn) {
     const loadAllTimeTransactions = (fromDate, toDate, customerSearch = '') => {
         try {
             if (unsubscribe) unsubscribe();
+            loadTxnSeq++;
+            lastRenderedCoreSig = null;
             window._dateRangeRenderLimit = 300;
 
             const term = customerSearch ? customerSearch.toLowerCase().trim() : '';
@@ -15850,6 +15943,14 @@ if (submitBtn) {
             
             unsubscribe = onSnapshot(q, async (snapshot) => {
                 let txns = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+                // Fast path: if only Checking Mode checkbox fields (checked/checkedAt) changed, update buttons in place with zero table/card refresh
+                const coreSig = buildTxnCoreSig(`DAY:${date}`, txns);
+                if (hasRenderedInitialTxns && lastRenderedCoreSig === coreSig) {
+                    syncCheckboxStatesOnly(txns);
+                    if (typeof window.setTxnCenterLoading === 'function') window.setTxnCenterLoading(false);
+                    return;
+                }
                 
                 // Client side filtering for name and partial aadhaar
                 if (customerSearch) {
@@ -15885,6 +15986,15 @@ if (submitBtn) {
                     return (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0);
                 });
 
+                const rangeCoreSig = buildTxnCoreSig(`RANGE:${fromDate || ''}:${toDate || ''}:${customerSearch || ''}`, txns);
+                if (hasRenderedInitialTxns && lastRenderedCoreSig === rangeCoreSig) {
+                    syncCheckboxStatesOnly(txns);
+                    if (typeof window.setDateRangeLoadingState === 'function') window.setDateRangeLoadingState(false);
+                    if (typeof window.setTxnCenterLoading === 'function') window.setTxnCenterLoading(false);
+                    return;
+                }
+
+                lastRenderedCoreSig = rangeCoreSig;
                 allTxnsForDate = txns;
                 window.allTxnsForDate = txns;
                 
@@ -15895,6 +16005,7 @@ if (submitBtn) {
                 // Compute opening + subAccountDeltas/subAccountBalances across the entire range so account filters (CGB BC, Online, Roinet) work accurately!
                 const rangeStartDate = fromDate || (txns.length > 0 ? txns[txns.length - 1].date : currentSelectedDate) || currentSelectedDate;
                 await updateDailyBalances(rangeStartDate, txns, { skipLowCashCheck: true, isDateRange: true });
+                hasRenderedInitialTxns = true;
                 if (typeof window.setDateRangeLoadingState === 'function') {
                     window.setDateRangeLoadingState(false);
                 }
@@ -16210,7 +16321,7 @@ if (submitBtn) {
     
     if (markAllBtn) {
         markAllBtn.onclick = async () => {
-                        const result = await window.Swal.fire({
+            const result = await window.Swal.fire({
                 title: 'Mark all visible rows?',
                 text: 'All currently visible rows will be marked as checked.',
                 icon: 'question',
@@ -16221,27 +16332,32 @@ if (submitBtn) {
             });
             if (!result.isConfirmed) return;
             const rows = Array.from(tableBody.querySelectorAll('tr.group')).filter(r => r.style.display !== 'none');
-            const updates = [];
-            rows.forEach(row => {
-                const btn = row.querySelector('.check-toggle-btn');
-                if (btn && btn.dataset.checked !== 'true') {
-                    updates.push(updateDoc(doc(db, 'daily_transactions', btn.dataset.id), {
-                        checked: true,
-                        checkedAt: new Date().toISOString()
-                    }));
+            const targetBtns = rows.map(r => r.querySelector('.check-toggle-btn')).filter(b => b && b.dataset.checked !== 'true');
+            if (targetBtns.length === 0) return;
+
+            const nowIso = new Date().toISOString();
+            targetBtns.forEach(btn => window._setCheckBtnState?.(btn, true, nowIso, true));
+            if (typeof window.applyDailyTxnFilters === 'function') window.applyDailyTxnFilters();
+
+            markAllBtn.innerHTML = '<div class="size-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> Updating...';
+            try {
+                for (let i = 0; i < targetBtns.length; i += 400) {
+                    const batch = writeBatch(db);
+                    targetBtns.slice(i, i + 400).forEach(btn => {
+                        batch.update(doc(db, 'daily_transactions', btn.dataset.id), { checked: true, checkedAt: nowIso });
+                    });
+                    await batch.commit();
                 }
-            });
-            if (updates.length > 0) {
-                markAllBtn.innerHTML = '<div class="size-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> Updating...';
-                await Promise.allSettled(updates);
-                markAllBtn.innerHTML = '<span class="material-symbols-outlined text-[14px]">done_all</span> Mark All';
+            } catch (err) {
+                console.error('Mark All failed:', err);
             }
+            markAllBtn.innerHTML = '<span class="material-symbols-outlined text-[14px]">done_all</span> Mark All';
         };
     }
     
     if (uncheckAllBtn) {
         uncheckAllBtn.onclick = async () => {
-                        const result = await window.Swal.fire({
+            const result = await window.Swal.fire({
                 title: 'Uncheck all visible rows?',
                 text: 'All currently visible rows will be unmarked.',
                 icon: 'question',
@@ -16252,21 +16368,25 @@ if (submitBtn) {
             });
             if (!result.isConfirmed) return;
             const rows = Array.from(tableBody.querySelectorAll('tr.group')).filter(r => r.style.display !== 'none');
-            const updates = [];
-            rows.forEach(row => {
-                const btn = row.querySelector('.check-toggle-btn');
-                if (btn && btn.dataset.checked === 'true') {
-                    updates.push(updateDoc(doc(db, 'daily_transactions', btn.dataset.id), {
-                        checked: false,
-                        checkedAt: null
-                    }));
+            const targetBtns = rows.map(r => r.querySelector('.check-toggle-btn')).filter(b => b && b.dataset.checked === 'true');
+            if (targetBtns.length === 0) return;
+
+            targetBtns.forEach(btn => window._setCheckBtnState?.(btn, false, null, true));
+            if (typeof window.applyDailyTxnFilters === 'function') window.applyDailyTxnFilters();
+
+            uncheckAllBtn.innerHTML = '<div class="size-4 border-2 border-rose-600/30 border-t-rose-600 rounded-full animate-spin"></div> Updating...';
+            try {
+                for (let i = 0; i < targetBtns.length; i += 400) {
+                    const batch = writeBatch(db);
+                    targetBtns.slice(i, i + 400).forEach(btn => {
+                        batch.update(doc(db, 'daily_transactions', btn.dataset.id), { checked: false, checkedAt: null });
+                    });
+                    await batch.commit();
                 }
-            });
-            if (updates.length > 0) {
-                uncheckAllBtn.innerHTML = '<div class="size-4 border-2 border-rose-600/30 border-t-rose-600 rounded-full animate-spin"></div> Updating...';
-                await Promise.allSettled(updates);
-                uncheckAllBtn.innerHTML = '<span class="material-symbols-outlined text-[14px]">remove_done</span> Uncheck';
+            } catch (err) {
+                console.error('Uncheck All failed:', err);
             }
+            uncheckAllBtn.innerHTML = '<span class="material-symbols-outlined text-[14px]">remove_done</span> Uncheck';
         };
     }
 

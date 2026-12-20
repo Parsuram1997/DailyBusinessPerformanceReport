@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v319'; // Eliminate multi-reload loop & stabilize Daily Transactions load
+const CACHE_NAME = 'biz-report-v320'; // Checking Mode instant checkbox toggle without table/card refresh
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
