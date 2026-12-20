@@ -891,6 +891,7 @@ function renderHistoryTab(calculated) {
         ? rows.filter(r =>
             r.cell.date.includes(search) ||
             r.account.bankName.toLowerCase().includes(search) ||
+            String(r.account.accountNumberMasked || '').toLowerCase().includes(search) ||
             r.account.accountHolder.toLowerCase().includes(search) ||
             String(r.cell.entry?.remarks || '').toLowerCase().includes(search))
         : rows;
@@ -922,7 +923,7 @@ function renderHistoryTab(calculated) {
     const totalRows = visibleRows.length;
 
     if (totalRows === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 font-bold">No daily balance records match this view.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 font-bold">No daily balance records match this view.</td></tr>`;
         if (pageInfoEl) pageInfoEl.textContent = 'Showing 0 entries';
         if (pageCtrlEl) pageCtrlEl.innerHTML = '';
         return;
@@ -957,8 +958,13 @@ function renderHistoryTab(calculated) {
                     <div class="flex items-center gap-2 whitespace-nowrap">
                         ${renderBankLogoHtml(account.bankId || account.bankName, 'size-5', 'rounded-md')}
                         <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(account.bankName)}</span>
-                        <span class="text-[10.5px] text-slate-400 font-mono">${escapeHtml(account.accountNumberMasked)} · ${escapeHtml(account.accountHolder)}</span>
                     </div>
+                </td>
+                <td class="px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-300">
+                    ${escapeHtml(account.accountNumberMasked || '—')}
+                </td>
+                <td class="px-2.5 py-1.5 font-semibold text-slate-700 dark:text-slate-200">
+                    ${escapeHtml(account.accountHolder || '—')}
                 </td>
                 <td class="px-2.5 py-1.5 text-right font-mono font-black ${cell.hasEntry ? 'text-slate-900 dark:text-white' : 'text-rose-500'}">
                     ${formatINR(cell.closingBalance)}

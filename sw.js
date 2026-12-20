@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v326'; // Show percentage label directly inside MAB progress bar
+const CACHE_NAME = 'biz-report-v327'; // Split MAB History table Account column into Bank Name, Account Number, and Name
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
