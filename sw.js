@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v344'; // Match exact portal hover/expand/contract #sidebar + Settings sync + full page width
+const CACHE_NAME = 'biz-report-v345'; // Add Total Mobiles KPI count and Delete Mobile Number action
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

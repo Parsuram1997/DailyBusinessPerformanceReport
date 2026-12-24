@@ -857,6 +857,12 @@ function initApp() {
 
         const todayLogs = allLogs.filter((l) => isSameCalendarDay(Number(l.timestampMs), nowMs));
         const todayVol = todayLogs.reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
+        const totalBanks = groups.reduce((s, g) => s + g.accounts.length, 0);
+
+        const totMobEl = document.getElementById("kpi-total-mobiles");
+        const totBankSubEl = document.getElementById("kpi-total-banks-sub");
+        if (totMobEl) totMobEl.textContent = String(groups.length);
+        if (totBankSubEl) totBankSubEl.textContent = `${totalBanks} banks saved`;
 
         document.getElementById("kpi-ready-count").textContent = String(readyMobs.length);
         document.getElementById("kpi-ready-sub").textContent = `${readyBankTotal} bank options ready`;
@@ -1139,9 +1145,14 @@ function initApp() {
                         </div>
 
                         <div class="flex flex-col items-end gap-1 shrink-0">
-                            <button type="button" class="filter-history-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-bold text-indigo-300 bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 transition-colors whitespace-nowrap" data-mobile="${group.mobile}">
-                                Logs (${group.totalCount})
-                            </button>
+                            <div class="flex items-center gap-1">
+                                <button type="button" class="filter-history-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-bold text-indigo-300 bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 transition-colors whitespace-nowrap" data-mobile="${group.mobile}">
+                                    Logs (${group.totalCount})
+                                </button>
+                                <button type="button" class="delete-mobile-btn p-1 rounded-lg text-rose-400 bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 transition-colors flex items-center justify-center" data-mobile="${group.mobile}" data-holder="${escapeHtml(group.holderName || "")}" title="Delete this mobile number">
+                                    <span class="material-symbols-outlined text-[13px] sm:text-[14px]">delete</span>
+                                </button>
+                            </div>
                             <span class="font-mono font-bold text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
                                 ${formatINR(group.todayTotal)}
                             </span>
@@ -1603,6 +1614,34 @@ function initApp() {
             logsFilterMobile = histBtn.dataset.mobile || "";
             renderLogsTable();
             document.getElementById("logs-table-body")?.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+        }
+
+        const delMobBtn = e.target.closest(".delete-mobile-btn");
+        if (delMobBtn) {
+            const mob = normalizeMobile(delMobBtn.dataset.mobile);
+            const holder = delMobBtn.dataset.holder || "";
+            if (mob.length !== 10) return;
+            const matchingAccs = savedAccounts.filter((a) => normalizeMobile(a.mobile) === mob);
+            const matchingLogs = allLogs.filter((l) => normalizeMobile(l.mobile) === mob);
+            const label = holder ? `${mob} (${holder})` : mob;
+            if (!confirm(`Delete mobile ${label}?\nThis will remove ${matchingAccs.length} saved bank(s) and ${matchingLogs.length} payment log(s).`)) {
+                return;
+            }
+            try {
+                await Promise.all([
+                    ...matchingAccs.map((a) => deleteDoc(doc(db, ACCOUNTS_COLLECTION, a.id))),
+                    ...matchingLogs.map((l) => deleteDoc(doc(db, LOGS_COLLECTION, l.id)))
+                ]);
+                if (logsFilterMobile === mob) {
+                    logsFilterMobile = "";
+                    renderLogsTable();
+                }
+                showToast("Mobile Deleted", `${mob} (${matchingAccs.length} banks, ${matchingLogs.length} logs) removed`, "amber");
+            } catch (err) {
+                console.error(err);
+                showToast("Delete Failed", err.message || "Could not delete mobile", "rose");
+            }
             return;
         }
 
