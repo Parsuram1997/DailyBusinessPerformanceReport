@@ -612,7 +612,8 @@ function initApp() {
     const DEFAULT_AMT_KEY = "upi_cash_default_amt";
     const defaultQuickAmtInput = document.getElementById("default-quick-amt");
     const manualSection = document.getElementById("quick-log-section");
-    let defaultQuickAmt = Math.max(0, Number(localStorage.getItem(DEFAULT_AMT_KEY) || 0));
+    const savedAmtRaw = localStorage.getItem(DEFAULT_AMT_KEY);
+    let defaultQuickAmt = savedAmtRaw === null ? 4000 : Math.max(0, Number(savedAmtRaw));
 
     function syncDefaultAmtUI() {
         if (defaultQuickAmtInput) {

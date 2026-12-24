@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v331'; // True 1-click auto-log on Pay #1/#2 buttons & collapse manual form by default
+const CACHE_NAME = 'biz-report-v332'; // Set default 1-click amount to 4000 in UPI Cash Limit Tracker
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
