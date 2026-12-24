@@ -258,8 +258,8 @@
         <main class="max-w-7xl w-full mx-auto px-2.5 sm:px-6 pt-3 sm:py-5 pb-24 md:pb-8 space-y-3 sm:space-y-5">
             <div id="toast-container" class="fixed top-16 right-4 z-50 space-y-2 max-w-sm pointer-events-none"></div>
 
-            <!-- 4 KPI Summary Cards (Single Line on ALL Devices!) -->
-            <section class="grid grid-cols-4 gap-1.5 sm:gap-3">
+            <!-- 4 KPI Summary Cards (Single Line on ALL Devices, wider Today box so full ₹ fits!) -->
+            <section class="grid grid-cols-[0.85fr_0.95fr_0.95fr_1.4fr] sm:grid-cols-4 gap-1.5 sm:gap-3">
                 <div class="glass-card rounded-xl sm:rounded-2xl p-2 sm:p-4 border-l-2 sm:border-l-4 border-l-emerald-500">
                     <div class="flex items-center justify-between gap-1">
                         <span class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Ready</span>
@@ -307,7 +307,7 @@
                         </span>
                     </div>
                     <div class="mt-0.5 sm:mt-1.5 flex items-baseline gap-2">
-                        <span id="kpi-today-volume" class="text-sm sm:text-2xl font-display font-extrabold text-indigo-400 tabular-nums truncate">&#8377;0</span>
+                        <span id="kpi-today-volume" class="text-[11px] sm:text-2xl font-display font-extrabold text-indigo-400 tabular-nums whitespace-nowrap tracking-tight">&#8377;0</span>
                         <span class="hidden sm:inline text-[11px] text-slate-500 dark:text-slate-400 truncate" id="kpi-today-txns">0 txns</span>
                     </div>
                 </div>
