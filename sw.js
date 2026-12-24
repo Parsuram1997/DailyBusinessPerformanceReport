@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v334'; // Remove top 1-tap strip & default card click payout to ₹4,000
+const CACHE_NAME = 'biz-report-v335'; // Keep mobile cards & bank rows in fixed non-jumping positions + in-place timer updates
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -304,14 +304,8 @@ export function buildMobileGroupsWithAccounts(savedAccounts, logs, mode = "AFTER
             });
         }
 
-        // Ready banks first, then waiting 30m, then locked 24h
-        accounts.sort((a, b) => {
-            const prio = (st) => (st.status === "READY_FIRST" ? 0 : st.status === "READY_SECOND" ? 1 : st.status === "WAIT_30M" ? 2 : 3);
-            const pa = prio(a.state);
-            const pb = prio(b.state);
-            if (pa !== pb) return pa - pb;
-            return a.accountName.localeCompare(b.accountName);
-        });
+        // Keep banks inside a mobile card in stable alphabetical order so positions never jump
+        accounts.sort((a, b) => a.accountName.localeCompare(b.accountName));
 
         const readyAccounts = accounts.filter((a) => a.state.isReady).length;
         const wait30Accounts = accounts.filter((a) => a.state.status === "WAIT_30M").length;
@@ -436,7 +430,8 @@ function initApp() {
     let savedAccounts = [];
     let activeFilter = "ALL";
     let searchQuery = "";
-    let sortMode = "READY_THEN_UNLOCK";
+    let sortMode = "FIXED";
+    let lastGridSignature = "";
     let logsFilterMobile = "";
     let cooldownMode = localStorage.getItem(MODE_STORAGE_KEY) === "ROLLING_24H" ? "ROLLING_24H" : "AFTER_SECOND";
     let alertSoundEnabled = localStorage.getItem(SOUND_STORAGE_KEY) !== "false";
@@ -876,12 +871,15 @@ function initApp() {
         });
 
         filtered.sort((a, b) => {
+            if (sortMode === "FIXED") {
+                return a.mobile.localeCompare(b.mobile);
+            }
             if (sortMode === "RECENT_TXN") return b.latestTimestampMs - a.latestTimestampMs;
             if (sortMode === "UNLOCK_SOONEST") {
                 const ua = a.readyAccounts > 0 ? 0 : (a.nextUnlockMs || Number.MAX_SAFE_INTEGER);
                 const ub = b.readyAccounts > 0 ? 0 : (b.nextUnlockMs || Number.MAX_SAFE_INTEGER);
                 if (ua !== ub) return ua - ub;
-                return b.latestTimestampMs - a.latestTimestampMs;
+                return a.mobile.localeCompare(b.mobile);
             }
             if ((b.readyAccounts > 0) !== (a.readyAccounts > 0)) {
                 return b.readyAccounts > 0 ? 1 : -1;
@@ -892,8 +890,31 @@ function initApp() {
             const ua = a.nextUnlockMs || 0;
             const ub = b.nextUnlockMs || 0;
             if (ua !== ub) return ua - ub;
-            return b.latestTimestampMs - a.latestTimestampMs;
+            return a.mobile.localeCompare(b.mobile);
         });
+
+        // Build structure+status signature so 1s timer ticks update countdowns in-place without rebuilding cards
+        const nextSignature = filtered.map((g) =>
+            `${g.mobile}:${g.mobileState.status}:${g.mobileState.usedCount}:${g.totalCount}:${g.todayTotal}:${g.holderName}|`
+            + g.accounts.map((a) => `${a.key}:${a.savedId || ""}:${a.state.status}:${a.app}`).join(",")
+        ).join("||");
+
+        if (filtered.length > 0 && nextSignature === lastGridSignature) {
+            trackerGrid.querySelectorAll("[data-unlock-at]").forEach((el) => {
+                const unlockAt = Number(el.dataset.unlockAt || 0);
+                if (unlockAt > 0) el.textContent = formatCountdown(Math.max(0, unlockAt - nowMs));
+            });
+            trackerGrid.querySelectorAll("[data-bar-start][data-bar-end]").forEach((bar) => {
+                const startMs = Number(bar.dataset.barStart || 0);
+                const endMs = Number(bar.dataset.barEnd || 0);
+                if (endMs > startMs) {
+                    const pct = Math.min(100, Math.max(4, Math.round(((nowMs - startMs) / (endMs - startMs)) * 100)));
+                    bar.style.width = `${pct}%`;
+                }
+            });
+            return;
+        }
+        lastGridSignature = nextSignature;
 
         if (filtered.length === 0) {
             trackerGrid.innerHTML = `
@@ -922,7 +943,7 @@ function initApp() {
                             <span class="material-symbols-outlined text-[16px]">lock_clock</span>
                             Mobile 2/2 limit done &bull; Unlocks ${formatUnlockLabel(ms.unlockAtMs, nowMs)}
                         </span>
-                        <span class="font-mono font-extrabold text-sm text-rose-500 tabular-nums">${formatCountdown(ms.remainingMs)}</span>
+                        <span class="font-mono font-extrabold text-sm text-rose-500 tabular-nums" data-unlock-at="${ms.unlockAtMs}">${formatCountdown(ms.remainingMs)}</span>
                     </div>
                 `;
             } else if (ms.usedCount === 1) {
@@ -970,7 +991,7 @@ function initApp() {
                     payBtnClass = "bg-slate-200 dark:bg-slate-800 hover:bg-amber-500/20 text-slate-700 dark:text-amber-300";
                     payLabel = "Wait 30m";
                     pillHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-500">Same Bank Wait</span>`;
-                    timerHtml = `<span class="font-mono font-extrabold text-sm text-amber-500 tabular-nums">${formatCountdown(st.remainingMs)}</span> <span class="text-[10px] text-slate-400">&rarr; ${formatUnlockLabel(st.unlockAtMs, nowMs)}</span>`;
+                    timerHtml = `<span class="font-mono font-extrabold text-sm text-amber-500 tabular-nums" data-unlock-at="${st.unlockAtMs}">${formatCountdown(st.remainingMs)}</span> <span class="text-[10px] text-slate-400">&rarr; ${formatUnlockLabel(st.unlockAtMs, nowMs)}</span>`;
                 } else {
                     rowBorder = "border-rose-500/30 opacity-80";
                     barColor = "bg-rose-500";
@@ -992,21 +1013,25 @@ function initApp() {
                     : `<button type="button" class="pin-saved-acc-btn px-1.5 py-0.5 rounded text-[10px] font-semibold text-indigo-400 hover:bg-indigo-500/10" data-mobile="${group.mobile}" data-bank-id="${escapeHtml(acc.bankId || "")}" data-account-name="${escapeHtml(acc.accountName)}" data-holder="${escapeHtml(acc.holderName || group.holderName || "")}" data-app="${escapeHtml(acc.app || "PhonePe")}">Pin Save</button>`;
 
                 const bankLogo = renderBankLogoHtml(acc.bankId || acc.accountName, "w-9 h-9", "rounded-xl");
+                const lastCycleTs = st.cyclePayments?.length ? Number(st.cyclePayments[st.cyclePayments.length - 1].timestampMs) : 0;
+                const barWindowAttrs = !st.isReady && st.unlockAtMs && lastCycleTs
+                    ? `data-bar-start="${lastCycleTs}" data-bar-end="${st.unlockAtMs}"`
+                    : "";
 
                 return `
                     <div class="rounded-xl p-2.5 bg-slate-100/80 dark:bg-slate-950/75 border ${rowBorder} space-y-2">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="min-w-0 flex items-center gap-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="min-w-0 flex-1 flex items-center gap-2.5 overflow-hidden">
                                 ${bankLogo}
-                                <div class="min-w-0">
-                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-1.5">
                                         <span class="text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtml(acc.accountName)}</span>
-                                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-300 font-medium">${escapeHtml(acc.app || "UPI")}</span>
+                                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-300 font-medium shrink-0">${escapeHtml(acc.app || "UPI")}</span>
                                     </div>
                                     <div class="mt-0.5">${timerHtml}</div>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
                                 ${pillHtml}
                                 ${manageBtns}
                                 <button type="button" class="quick-prefill-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${payBtnClass}"
@@ -1021,7 +1046,7 @@ function initApp() {
                             </div>
                         </div>
                         <div class="h-1 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                            <div class="h-full ${barColor} transition-all duration-500" style="width: ${Math.max(4, Math.round(st.progressPct))}%"></div>
+                            <div class="h-full ${barColor} transition-all duration-500" ${barWindowAttrs} style="width: ${Math.max(4, Math.round(st.progressPct))}%"></div>
                         </div>
                     </div>
                 `;
