@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v340'; // Remove +Bank from card headers and fix mobile badge overlap & cutoffs
+const CACHE_NAME = 'biz-report-v341'; // Fix header toolbar button clipping on desktop width
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
