@@ -7,6 +7,7 @@ import {
     onSnapshot
 } from "./firebase-config.js";
 import { deleteDoc } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+import { BANK_CATALOG, findBankMeta, renderBankLogoHtml } from "./mab-banks.js";
 
 export const WAIT_30M_MS = 30 * 60 * 1000;
 export const LOCK_24H_MS = 24 * 60 * 60 * 1000;
@@ -16,8 +17,28 @@ const MODE_STORAGE_KEY = "upi_cash_cooldown_mode";
 const SOUND_STORAGE_KEY = "upi_cash_alert_sound";
 
 /**
- * Pure cooldown state evaluator for a SINGLE Bank/UPI Account under a mobile number.
- * Expects paymentsAsc sorted chronologically (oldest -> newest) for THAT account.
+ * Resolve canonical bank metadata (id, full name, short name) without requiring account numbers.
+ */
+export function resolveBankInfo(bankIdOrName) {
+    const raw = String(bankIdOrName || "").trim();
+    const meta = findBankMeta(raw);
+    if (meta && meta.id !== "other") {
+        return { bankId: meta.id, bankName: meta.name, short: meta.short };
+    }
+    const clean = toTitleCase(raw || "State Bank of India (SBI)");
+    const fallbackMeta = findBankMeta("sbi");
+    if (!raw && fallbackMeta) {
+        return { bankId: fallbackMeta.id, bankName: fallbackMeta.name, short: fallbackMeta.short };
+    }
+    return {
+        bankId: meta?.id || "",
+        bankName: clean,
+        short: clean.slice(0, 10)
+    };
+}
+
+/**
+ * Pure cooldown state evaluator for a SINGLE Bank under a mobile number.
  */
 export function computeMobileCycleState(paymentsAsc, mode = "AFTER_SECOND", nowMs = Date.now()) {
     const valid = (Array.isArray(paymentsAsc) ? paymentsAsc : [])
@@ -129,8 +150,8 @@ export function computeMobileCycleState(paymentsAsc, mode = "AFTER_SECOND", nowM
 }
 
 /**
- * Pure helper: group saved accounts + withdrawal logs by mobile number and compute
- * independent per-account cooldown states so 2 accounts under 1 mobile don't block each other.
+ * Group saved banks + withdrawal logs by mobile number and compute
+ * independent per-bank cooldown states so 2 banks on 1 mobile never block each other.
  */
 export function buildMobileGroupsWithAccounts(savedAccounts, logs, mode = "AFTER_SECOND", nowMs = Date.now()) {
     const mobileMap = new Map();
@@ -147,21 +168,28 @@ export function buildMobileGroupsWithAccounts(savedAccounts, logs, mode = "AFTER
         return mobileMap.get(mobile);
     };
 
-    const normalizeKey = (accName) => String(accName || "Primary UPI").trim().toLowerCase().replace(/\s+/g, " ");
+    const normalizeKey = (bankId, bankName) => {
+        const info = resolveBankInfo(bankId || bankName);
+        return info.bankId ? `bank::${info.bankId}` : `name::${info.bankName.toLowerCase().replace(/\s+/g, " ")}`;
+    };
 
-    // 1. Seed saved accounts first so every saved account always appears even with 0 payments
     for (const acc of savedAccounts || []) {
         const mob = normalizeMobile(acc?.mobile);
         if (mob.length !== 10) continue;
         const mGroup = ensureMobile(mob);
         if (acc.holderName && !mGroup.holderName) mGroup.holderName = acc.holderName.trim();
-        const key = acc.id || normalizeKey(acc.accountName);
+
+        const rawBank = acc.bankId || acc.bankName || acc.accountName;
+        const info = resolveBankInfo(rawBank);
+        const key = acc.id || normalizeKey(info.bankId, info.bankName);
         if (!mGroup.accountsByKey.has(key)) {
             mGroup.accountsByKey.set(key, {
                 key,
                 savedId: acc.id || null,
                 mobile: mob,
-                accountName: toTitleCase(acc.accountName || "Primary UPI"),
+                bankId: info.bankId,
+                bankShort: info.short,
+                accountName: info.bankName,
                 holderName: toTitleCase(acc.holderName || ""),
                 app: acc.app || "PhonePe",
                 logs: []
@@ -169,7 +197,6 @@ export function buildMobileGroupsWithAccounts(savedAccounts, logs, mode = "AFTER
         }
     }
 
-    // 2. Attach logs to their matching saved account (or auto-create ad-hoc account node)
     for (const log of logs || []) {
         const mob = normalizeMobile(log?.mobile);
         if (mob.length !== 10 || !Number.isFinite(Number(log?.timestampMs))) continue;
@@ -177,15 +204,16 @@ export function buildMobileGroupsWithAccounts(savedAccounts, logs, mode = "AFTER
         mGroup.allMobileLogs.push(log);
         if (log.name && !mGroup.holderName) mGroup.holderName = toTitleCase(log.name);
 
-        const accLabel = toTitleCase(log.accountName || "Primary UPI");
-        const normName = normalizeKey(accLabel);
+        const rawBank = log.bankId || log.bankName || log.accountName || "State Bank of India (SBI)";
+        const info = resolveBankInfo(rawBank);
+        const canonicalKey = normalizeKey(info.bankId, info.bankName);
 
         let matchedAccount = null;
         if (log.accountId && mGroup.accountsByKey.has(log.accountId)) {
             matchedAccount = mGroup.accountsByKey.get(log.accountId);
         } else {
             for (const cand of mGroup.accountsByKey.values()) {
-                if (normalizeKey(cand.accountName) === normName) {
+                if (normalizeKey(cand.bankId, cand.accountName) === canonicalKey) {
                     matchedAccount = cand;
                     break;
                 }
@@ -193,13 +221,15 @@ export function buildMobileGroupsWithAccounts(savedAccounts, logs, mode = "AFTER
         }
 
         if (!matchedAccount) {
-            const adHocKey = `adhoc::${normName}`;
+            const adHocKey = `adhoc::${canonicalKey}`;
             if (!mGroup.accountsByKey.has(adHocKey)) {
                 mGroup.accountsByKey.set(adHocKey, {
                     key: adHocKey,
                     savedId: null,
                     mobile: mob,
-                    accountName: accLabel,
+                    bankId: info.bankId,
+                    bankShort: info.short,
+                    accountName: info.bankName,
                     holderName: toTitleCase(log.name || ""),
                     app: log.app || "PhonePe",
                     logs: []
@@ -211,7 +241,6 @@ export function buildMobileGroupsWithAccounts(savedAccounts, logs, mode = "AFTER
         matchedAccount.logs.push(log);
     }
 
-    // 3. Finalize stats and cooldown state per account & per mobile
     const groups = [];
     for (const mGroup of mobileMap.values()) {
         const accounts = [];
@@ -231,7 +260,6 @@ export function buildMobileGroupsWithAccounts(savedAccounts, logs, mode = "AFTER
             });
         }
 
-        // Sort accounts inside a mobile: Ready now first, then Wait 30m soonest, then Locked soonest
         accounts.sort((a, b) => {
             const prio = (st) => (st.status === "READY_FIRST" ? 0 : st.status === "READY_SECOND" ? 1 : st.status === "WAIT_30M" ? 2 : 3);
             const pa = prio(a.state);
@@ -372,8 +400,16 @@ function initApp() {
 
     // Form Elements
     const mobileInput = document.getElementById("input-mobile");
+    const bankIdInput = document.getElementById("input-bank-id");
     const accountNameInput = document.getElementById("input-account-name");
     const accountIdInput = document.getElementById("input-account-id");
+    const bankTriggerBtn = document.getElementById("bank-picker-trigger");
+    const bankPopover = document.getElementById("bank-picker-popover");
+    const bankSearchInput = document.getElementById("bank-picker-search");
+    const bankListEl = document.getElementById("bank-picker-list");
+    const formBankLogoSlot = document.getElementById("form-bank-logo-slot");
+    const formBankLabel = document.getElementById("form-bank-label");
+
     const nameInput = document.getElementById("input-name");
     const amountInput = document.getElementById("input-amount");
     const appSelect = document.getElementById("input-app");
@@ -384,7 +420,6 @@ function initApp() {
     const liveBanner = document.getElementById("live-eligibility-banner");
     const savedAccountPills = document.getElementById("saved-account-pills");
     const knownMobilesList = document.getElementById("known-mobiles-list");
-    const knownAccountsList = document.getElementById("known-accounts-list");
 
     const trackerGrid = document.getElementById("mobile-tracker-grid");
     const logsTableBody = document.getElementById("logs-table-body");
@@ -396,7 +431,11 @@ function initApp() {
     const sortSelect = document.getElementById("sort-select");
 
     const accountModal = document.getElementById("account-modal");
+    const accBankSelect = document.getElementById("acc-bank-select");
+    const accBankLogoPreview = document.getElementById("acc-bank-logo-preview");
     const editModal = document.getElementById("edit-modal");
+    const editBankSelect = document.getElementById("edit-bank-select");
+    const editBankLogoPreview = document.getElementById("edit-bank-logo-preview");
     const overrideModal = document.getElementById("override-modal");
     const overrideMsg = document.getElementById("override-message");
 
@@ -411,6 +450,100 @@ function initApp() {
     if (logoutBtn && window.handleLogout) {
         logoutBtn.addEventListener("click", window.handleLogout);
     }
+
+    // Populate Modal <select> dropdowns with real BANK_CATALOG banks + live logo preview
+    const selectableBanks = BANK_CATALOG.filter((b) => b.id !== "other");
+    function populateBankSelect(selectEl) {
+        if (!selectEl) return;
+        selectEl.innerHTML = selectableBanks
+            .map((b) => `<option value="${b.id}">${escapeHtml(b.name)}</option>`)
+            .join("");
+    }
+    populateBankSelect(accBankSelect);
+    populateBankSelect(editBankSelect);
+
+    function syncSelectBankLogo(selectEl, previewEl) {
+        if (!selectEl || !previewEl) return;
+        previewEl.innerHTML = renderBankLogoHtml(selectEl.value || "sbi", "w-9 h-9", "rounded-xl");
+    }
+    accBankSelect?.addEventListener("change", () => syncSelectBankLogo(accBankSelect, accBankLogoPreview));
+    editBankSelect?.addEventListener("change", () => syncSelectBankLogo(editBankSelect, editBankLogoPreview));
+
+    // Form Visual Bank Picker (with Search & Logos)
+    function setFormSelectedBank(bankIdOrName) {
+        const info = resolveBankInfo(bankIdOrName || "sbi");
+        if (bankIdInput) bankIdInput.value = info.bankId || "";
+        if (accountNameInput) accountNameInput.value = info.bankName;
+        if (formBankLabel) formBankLabel.textContent = info.bankName;
+        if (formBankLogoSlot) {
+            formBankLogoSlot.innerHTML = renderBankLogoHtml(info.bankId || info.bankName, "w-6 h-6", "rounded-lg");
+        }
+    }
+    setFormSelectedBank("sbi");
+
+    function renderBankPopoverList(query = "") {
+        if (!bankListEl) return;
+        const q = query.trim().toLowerCase();
+        const items = selectableBanks.filter((b) => {
+            if (!q) return true;
+            return b.name.toLowerCase().includes(q)
+                || b.short.toLowerCase().includes(q)
+                || (Array.isArray(b.aliases) && b.aliases.some((a) => a.includes(q)));
+        });
+        if (items.length === 0) {
+            bankListEl.innerHTML = `<div class="p-3 text-center text-xs text-slate-400">No bank matched</div>`;
+            return;
+        }
+        const currentId = bankIdInput?.value || "";
+        bankListEl.innerHTML = items.map((b) => {
+            const active = b.id === currentId;
+            return `
+                <button type="button" class="bank-opt-btn w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-left text-xs transition-colors ${
+                    active
+                        ? "bg-emerald-500/15 text-emerald-400 font-bold border border-emerald-500/30"
+                        : "hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-200 font-medium"
+                }" data-bank-id="${b.id}">
+                    ${renderBankLogoHtml(b.id, "w-7 h-7", "rounded-lg")}
+                    <span class="flex-1 truncate">${escapeHtml(b.name)}</span>
+                    <span class="text-[10px] font-mono text-slate-400">${escapeHtml(b.short)}</span>
+                </button>
+            `;
+        }).join("");
+    }
+
+    bankTriggerBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = bankPopover?.classList.contains("hidden");
+        if (willOpen) {
+            if (bankSearchInput) bankSearchInput.value = "";
+            renderBankPopoverList("");
+            bankPopover.classList.remove("hidden");
+            setTimeout(() => bankSearchInput?.focus(), 30);
+        } else {
+            bankPopover?.classList.add("hidden");
+        }
+    });
+
+    bankSearchInput?.addEventListener("input", () => {
+        renderBankPopoverList(bankSearchInput.value || "");
+    });
+
+    bankListEl?.addEventListener("click", (e) => {
+        const btn = e.target.closest(".bank-opt-btn");
+        if (!btn) return;
+        if (accountIdInput) accountIdInput.value = "";
+        setFormSelectedBank(btn.dataset.bankId);
+        bankPopover?.classList.add("hidden");
+        renderDynamicTimers();
+    });
+
+    document.addEventListener("click", (e) => {
+        if (bankPopover && !bankPopover.classList.contains("hidden")) {
+            if (!bankPopover.contains(e.target) && !bankTriggerBtn?.contains(e.target)) {
+                bankPopover.classList.add("hidden");
+            }
+        }
+    });
 
     const setDateTimeNow = () => {
         if (datetimeInput) datetimeInput.value = toDatetimeLocalValue(Date.now());
@@ -514,7 +647,7 @@ function initApp() {
                     const slotText = a.state.status === "READY_SECOND"
                         ? "2nd Payment Ready (30m wait done!)"
                         : "24h Cooldown Complete (0/2 Ready!)";
-                    showToast(`Unlocked: ${a.accountName} (${g.mobile})`, slotText, "emerald");
+                    showToast(`Unlocked: ${a.bankShort || a.accountName} (${g.mobile})`, slotText, "emerald");
                 }
             }
         }
@@ -533,53 +666,40 @@ function initApp() {
             }
         }
         if (flatAccounts.length === 0) {
-            savedAccountPills.innerHTML = `<span class="text-xs text-slate-400">No saved accounts yet &mdash; type Mobile &amp; Account once below or click &ldquo;+ Save Account&rdquo;.</span>`;
+            savedAccountPills.innerHTML = `<span class="text-xs text-slate-400">No saved banks yet &mdash; select Mobile + Bank below or click &ldquo;+ Save Bank&rdquo;.</span>`;
             return;
         }
         savedAccountPills.innerHTML = flatAccounts.map(({ group, account }) => {
             const st = account.state;
-            const dotClass = st.status === "READY_FIRST"
-                ? "bg-emerald-400"
-                : st.status === "READY_SECOND"
-                    ? "bg-teal-400"
-                    : st.status === "WAIT_30M"
-                        ? "bg-amber-400"
-                        : "bg-rose-500";
             const timerHint = st.isReady ? "Ready" : formatCountdown(st.remainingMs);
+            const bankLogo = renderBankLogoHtml(account.bankId || account.accountName, "w-5 h-5", "rounded-md");
             return `
-                <button type="button" class="pill-select-account inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 hover:border-emerald-500/60 transition-colors"
+                <button type="button" class="pill-select-account inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 hover:border-emerald-500/60 transition-colors"
                     data-mobile="${group.mobile}"
                     data-account-id="${escapeHtml(account.savedId || "")}"
+                    data-bank-id="${escapeHtml(account.bankId || "")}"
                     data-account-name="${escapeHtml(account.accountName)}"
                     data-holder="${escapeHtml(account.holderName || group.holderName || "")}"
                     data-app="${escapeHtml(account.app || "PhonePe")}">
-                    <span class="w-2 h-2 rounded-full ${dotClass}"></span>
-                    <span class="text-slate-900 dark:text-white font-bold">${escapeHtml(account.accountName)}</span>
+                    ${bankLogo}
+                    <span class="text-slate-900 dark:text-white font-bold">${escapeHtml(account.bankShort || account.accountName)}</span>
                     <span class="font-mono text-slate-400">${group.mobile.slice(-4)}</span>
                     <span class="font-mono text-[10px] ${st.isReady ? "text-emerald-500" : "text-amber-400"}">${timerHint}</span>
                 </button>
             `;
         }).join("");
 
-        // Refresh datalists
         if (knownMobilesList) {
             knownMobilesList.innerHTML = groups
-                .map((g) => `<option value="${g.mobile}">${escapeHtml(g.holderName || `${g.accounts.length} account(s)`)}</option>`)
+                .map((g) => `<option value="${g.mobile}">${escapeHtml(g.holderName || `${g.accounts.length} bank(s)`)}</option>`)
                 .join("");
-        }
-        if (knownAccountsList) {
-            const currentMob = normalizeMobile(mobileInput?.value);
-            const matchedGroup = groups.find((g) => g.mobile === currentMob);
-            const sourceAccs = matchedGroup ? matchedGroup.accounts : flatAccounts.map((x) => x.account);
-            const uniqueNames = [...new Set(sourceAccs.map((a) => a.accountName))];
-            knownAccountsList.innerHTML = uniqueNames.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
         }
     }
 
     function renderLiveEligibility(groups) {
         if (!liveBanner || !mobileInput) return;
         const mob = normalizeMobile(mobileInput.value);
-        const accName = toTitleCase(accountNameInput?.value || "");
+        const info = resolveBankInfo(bankIdInput?.value || accountNameInput?.value);
         if (mob.length !== 10) {
             liveBanner.classList.add("hidden");
             return;
@@ -593,67 +713,67 @@ function initApp() {
 
         liveBanner.classList.remove("hidden");
 
-        // If user entered/selected an account, show THAT account's status + other ready accounts on same mobile
         const targetAcc = group?.accounts.find((a) =>
             (accountIdInput?.value && a.savedId === accountIdInput.value)
-            || (accName && a.accountName.toLowerCase() === accName.toLowerCase())
+            || (info.bankId && a.bankId === info.bankId)
+            || a.accountName.toLowerCase() === info.bankName.toLowerCase()
         );
 
         const state = targetAcc
             ? targetAcc.state
             : computeMobileCycleState([], cooldownMode, nowMs);
 
-        const altReadyAccounts = (group?.accounts || []).filter((a) => a !== targetAcc && a.state.isReady);
-        const altHtml = altReadyAccounts.length > 0
-            ? `<div class="text-[11px] text-emerald-400 font-semibold mt-0.5">Instant Ready on same mobile: ${altReadyAccounts.map((a) => `<button type="button" class="underline hover:text-emerald-300 banner-switch-acc" data-mobile="${mob}" data-account-id="${escapeHtml(a.savedId || "")}" data-account-name="${escapeHtml(a.accountName)}" data-holder="${escapeHtml(a.holderName || group?.holderName || "")}" data-app="${escapeHtml(a.app || "PhonePe")}">${escapeHtml(a.accountName)}</button>`).join(", ")}</div>`
+        const altReady = (group?.accounts || []).filter((a) => a !== targetAcc && a.state.isReady);
+        const altHtml = altReady.length > 0
+            ? `<div class="text-[11px] text-emerald-400 font-semibold mt-0.5">Instant Ready on same mobile: ${altReady.map((a) => `<button type="button" class="underline hover:text-emerald-300 banner-switch-acc inline-flex items-center gap-1" data-mobile="${mob}" data-account-id="${escapeHtml(a.savedId || "")}" data-bank-id="${escapeHtml(a.bankId || "")}" data-account-name="${escapeHtml(a.accountName)}" data-holder="${escapeHtml(a.holderName || group?.holderName || "")}" data-app="${escapeHtml(a.app || "PhonePe")}">${escapeHtml(a.bankShort || a.accountName)}</button>`).join(", ")}</div>`
             : "";
 
-        const displayAccLabel = accName || "Selected Account";
+        const bankBadge = renderBankLogoHtml(info.bankId || info.bankName, "w-6 h-6", "rounded-lg");
         if (state.status === "READY_FIRST") {
             liveBanner.className = "rounded-xl p-3 border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 text-xs flex flex-wrap items-center justify-between gap-2";
             liveBanner.innerHTML = `
-                <div>
-                    <div class="flex items-center gap-2 font-semibold">
-                        <span class="material-symbols-outlined text-[18px] text-emerald-500">check_circle</span>
-                        <span><strong class="font-mono">${mob}</strong> &bull; <strong>${escapeHtml(displayAccLabel)}</strong> &mdash; INSTANT READY (0/2 used). 30m wait applies only to this account after save.</span>
+                <div class="flex items-center gap-2.5">
+                    ${bankBadge}
+                    <div>
+                        <div class="font-semibold"><strong>${escapeHtml(info.bankName)}</strong> (${mob}) &mdash; INSTANT READY (0/2 used). 30m wait applies only to this bank after save.</div>
+                        ${altHtml}
                     </div>
-                    ${altHtml}
                 </div>
                 <span class="font-bold uppercase tracking-wider text-[11px] px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-500">Slot 1 Open</span>
             `;
         } else if (state.status === "WAIT_30M") {
             liveBanner.className = "rounded-xl p-3 border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs flex flex-wrap items-center justify-between gap-2";
             liveBanner.innerHTML = `
-                <div>
-                    <div class="flex items-center gap-2 font-semibold">
-                        <span class="material-symbols-outlined text-[18px] text-amber-500">hourglass_top</span>
-                        <span><strong>${escapeHtml(displayAccLabel)}</strong> (${mob}) &mdash; WAIT 30 MIN (1/2 used). Ready at <strong>${formatUnlockLabel(state.unlockAtMs, nowMs)}</strong>.</span>
+                <div class="flex items-center gap-2.5">
+                    ${bankBadge}
+                    <div>
+                        <div class="font-semibold"><strong>${escapeHtml(info.bankName)}</strong> (${mob}) &mdash; WAIT 30 MIN (1/2 used). Ready at <strong>${formatUnlockLabel(state.unlockAtMs, nowMs)}</strong>.</div>
+                        ${altHtml}
                     </div>
-                    ${altHtml}
                 </div>
                 <span class="font-mono font-bold text-sm text-amber-500 tabular-nums">${formatCountdown(state.remainingMs)} left</span>
             `;
         } else if (state.status === "READY_SECOND") {
             liveBanner.className = "rounded-xl p-3 border border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300 text-xs flex flex-wrap items-center justify-between gap-2";
             liveBanner.innerHTML = `
-                <div>
-                    <div class="flex items-center gap-2 font-semibold">
-                        <span class="material-symbols-outlined text-[18px] text-teal-500">task_alt</span>
-                        <span><strong>${escapeHtml(displayAccLabel)}</strong> (${mob}) &mdash; 2ND PAYMENT READY (30m wait done). After 2nd payment, 24h lock starts on this account.</span>
+                <div class="flex items-center gap-2.5">
+                    ${bankBadge}
+                    <div>
+                        <div class="font-semibold"><strong>${escapeHtml(info.bankName)}</strong> (${mob}) &mdash; 2ND PAYMENT READY (30m wait done). After 2nd payment, 24h lock starts on this bank.</div>
+                        ${altHtml}
                     </div>
-                    ${altHtml}
                 </div>
                 <span class="font-bold uppercase tracking-wider text-[11px] px-2 py-0.5 rounded-lg bg-teal-500/20 text-teal-400">Slot 2 Open</span>
             `;
         } else {
             liveBanner.className = "rounded-xl p-3 border border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs flex flex-wrap items-center justify-between gap-2";
             liveBanner.innerHTML = `
-                <div>
-                    <div class="flex items-center gap-2 font-semibold">
-                        <span class="material-symbols-outlined text-[18px] text-rose-500">lock_clock</span>
-                        <span><strong>${escapeHtml(displayAccLabel)}</strong> (${mob}) &mdash; 24H LOCKED (2/2 done). Unlocks at <strong>${formatUnlockLabel(state.unlockAtMs, nowMs)}</strong>.</span>
+                <div class="flex items-center gap-2.5">
+                    ${bankBadge}
+                    <div>
+                        <div class="font-semibold"><strong>${escapeHtml(info.bankName)}</strong> (${mob}) &mdash; 24H LOCKED (2/2 done). Unlocks at <strong>${formatUnlockLabel(state.unlockAtMs, nowMs)}</strong>.</div>
+                        ${altHtml}
                     </div>
-                    ${altHtml}
                 </div>
                 <span class="font-mono font-bold text-sm text-rose-500 tabular-nums">${formatCountdown(state.remainingMs)} left</span>
             `;
@@ -687,7 +807,7 @@ function initApp() {
         document.getElementById("kpi-locked-sub").textContent = lockedAccs.length > 0 ? `Next in ${formatCountdown(lockedAccs[0].state.remainingMs)}` : "None locked";
 
         document.getElementById("kpi-today-volume").textContent = formatINR(todayVol);
-        document.getElementById("kpi-today-txns").textContent = `${todayLogs.length} txns • ${groups.length} nos / ${readyAccs.length + wait30Accs.length + lockedAccs.length} accs`;
+        document.getElementById("kpi-today-txns").textContent = `${todayLogs.length} txns • ${groups.length} nos / ${readyAccs.length + wait30Accs.length + lockedAccs.length} banks`;
 
         const counts = {
             ALL: groups.length,
@@ -717,7 +837,7 @@ function initApp() {
             if (activeFilter === "WAIT_30M" && g.wait30Accounts === 0) return false;
             if (activeFilter === "LOCKED_24H" && !(g.accounts.length > 0 && g.lockedAccounts === g.accounts.length)) return false;
             if (q) {
-                const hay = `${g.mobile} ${g.holderName} ${g.accounts.map((a) => `${a.accountName} ${a.app}`).join(" ")}`.toLowerCase();
+                const hay = `${g.mobile} ${g.holderName} ${g.accounts.map((a) => `${a.accountName} ${a.bankShort} ${a.app}`).join(" ")}`.toLowerCase();
                 if (!hay.includes(q)) return false;
             }
             return true;
@@ -731,7 +851,6 @@ function initApp() {
                 if (ua !== ub) return ua - ub;
                 return b.latestTimestampMs - a.latestTimestampMs;
             }
-            // READY_THEN_UNLOCK
             if ((b.readyAccounts > 0) !== (a.readyAccounts > 0)) {
                 return b.readyAccounts > 0 ? 1 : -1;
             }
@@ -746,8 +865,8 @@ function initApp() {
             trackerGrid.innerHTML = `
                 <div class="col-span-full py-10 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
                     <span class="material-symbols-outlined text-3xl text-slate-400">account_balance</span>
-                    <p class="text-sm font-semibold text-slate-600 dark:text-slate-300 mt-1">No mobile numbers or saved accounts found</p>
-                    <p class="text-xs text-slate-400 mt-0.5">Click &ldquo;+ Save Account&rdquo; above to save your mobile numbers &amp; linked bank accounts once.</p>
+                    <p class="text-sm font-semibold text-slate-600 dark:text-slate-300 mt-1">No mobile numbers or saved banks found</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Click &ldquo;+ Save Bank&rdquo; above to save your mobile numbers &amp; banks once.</p>
                 </div>
             `;
             return;
@@ -804,22 +923,22 @@ function initApp() {
 
                 const manageBtns = acc.savedId
                     ? `
-                        <button type="button" class="edit-saved-acc-btn p-1 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-indigo-500/10" title="Edit saved account" data-id="${escapeHtml(acc.savedId)}">
+                        <button type="button" class="edit-saved-acc-btn p-1 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-indigo-500/10" title="Edit saved bank" data-id="${escapeHtml(acc.savedId)}">
                             <span class="material-symbols-outlined text-[14px]">edit</span>
                         </button>
-                        <button type="button" class="delete-saved-acc-btn p-1 rounded-md text-slate-400 hover:text-rose-400 hover:bg-rose-500/10" title="Remove saved account" data-id="${escapeHtml(acc.savedId)}" data-name="${escapeHtml(acc.accountName)}">
+                        <button type="button" class="delete-saved-acc-btn p-1 rounded-md text-slate-400 hover:text-rose-400 hover:bg-rose-500/10" title="Remove saved bank" data-id="${escapeHtml(acc.savedId)}" data-name="${escapeHtml(acc.accountName)}">
                             <span class="material-symbols-outlined text-[14px]">delete</span>
                         </button>
                     `
-                    : `<button type="button" class="pin-saved-acc-btn px-1.5 py-0.5 rounded text-[10px] font-semibold text-indigo-400 hover:bg-indigo-500/10" data-mobile="${group.mobile}" data-account-name="${escapeHtml(acc.accountName)}" data-holder="${escapeHtml(acc.holderName || group.holderName || "")}" data-app="${escapeHtml(acc.app || "PhonePe")}">Pin Save</button>`;
+                    : `<button type="button" class="pin-saved-acc-btn px-1.5 py-0.5 rounded text-[10px] font-semibold text-indigo-400 hover:bg-indigo-500/10" data-mobile="${group.mobile}" data-bank-id="${escapeHtml(acc.bankId || "")}" data-account-name="${escapeHtml(acc.accountName)}" data-holder="${escapeHtml(acc.holderName || group.holderName || "")}" data-app="${escapeHtml(acc.app || "PhonePe")}">Pin Save</button>`;
+
+                const bankLogo = renderBankLogoHtml(acc.bankId || acc.accountName, "w-9 h-9", "rounded-xl");
 
                 return `
                     <div class="rounded-xl p-2.5 bg-slate-100/80 dark:bg-slate-950/75 border ${rowBorder} space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="min-w-0 flex items-center gap-2">
-                                <span class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
-                                    <span class="material-symbols-outlined text-[15px]">account_balance</span>
-                                </span>
+                            <div class="min-w-0 flex items-center gap-2.5">
+                                ${bankLogo}
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtml(acc.accountName)}</span>
@@ -834,6 +953,7 @@ function initApp() {
                                 <button type="button" class="quick-prefill-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${payBtnClass}"
                                     data-mobile="${group.mobile}"
                                     data-account-id="${escapeHtml(acc.savedId || "")}"
+                                    data-bank-id="${escapeHtml(acc.bankId || "")}"
                                     data-account-name="${escapeHtml(acc.accountName)}"
                                     data-holder="${escapeHtml(acc.holderName || group.holderName || "")}"
                                     data-app="${escapeHtml(acc.app || "PhonePe")}">
@@ -866,14 +986,14 @@ function initApp() {
                             <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
                                 <span>${group.holderName ? escapeHtml(group.holderName) : "Saved Mobile"}</span>
                                 <span>&bull;</span>
-                                <span>${group.accounts.length} account${group.accounts.length === 1 ? "" : "s"}</span>
+                                <span>${group.accounts.length} bank${group.accounts.length === 1 ? "" : "s"}</span>
                                 <span>&bull;</span>
                                 <span class="font-mono font-semibold text-emerald-500">Today ${formatINR(group.todayTotal)}</span>
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5">
                             <button type="button" class="add-acc-for-mobile-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-500/15 text-indigo-400 hover:bg-indigo-500/25 border border-indigo-500/25 transition-colors" data-mobile="${group.mobile}" data-holder="${escapeHtml(group.holderName || "")}">
-                                + Account
+                                + Bank
                             </button>
                             <button type="button" class="filter-history-btn px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors" data-mobile="${group.mobile}">
                                 Logs (${group.totalCount})
@@ -916,14 +1036,21 @@ function initApp() {
 
         logsTableBody.innerHTML = rows.map((row) => {
             const mob = normalizeMobile(row.mobile);
+            const info = resolveBankInfo(row.bankId || row.bankName || row.accountName);
+            const bankLogo = renderBankLogoHtml(info.bankId || info.bankName, "w-6 h-6", "rounded-lg");
             return `
                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-colors">
                     <td class="py-2.5 px-3 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">${formatDateTimeDisplay(Number(row.timestampMs))}</td>
                     <td class="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">${mob}</td>
                     <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">
-                        <span class="font-semibold text-indigo-400">${escapeHtml(row.accountName || "Primary UPI")}</span>
-                        ${row.name ? `<span class="text-[11px] text-slate-400 ml-1">(${escapeHtml(row.name)})</span>` : ""}
-                        ${row.note ? `<span class="text-[11px] text-slate-400 block">${escapeHtml(row.note)}</span>` : ""}
+                        <div class="flex items-center gap-2">
+                            ${bankLogo}
+                            <div>
+                                <span class="font-semibold text-slate-900 dark:text-white">${escapeHtml(info.bankName)}</span>
+                                ${row.name ? `<span class="text-[11px] text-slate-400 ml-1">(${escapeHtml(row.name)})</span>` : ""}
+                                ${row.note ? `<span class="text-[11px] text-slate-400 block">${escapeHtml(row.note)}</span>` : ""}
+                            </div>
+                        </div>
                     </td>
                     <td class="py-2.5 px-3 whitespace-nowrap">
                         <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(row.app || "UPI")}</span>
@@ -931,7 +1058,7 @@ function initApp() {
                     <td class="py-2.5 px-3 text-right font-mono font-bold text-emerald-500 whitespace-nowrap tabular-nums">${row.amount ? formatINR(row.amount) : "-"}</td>
                     <td class="py-2.5 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">${escapeHtml(row.enteredBy || "Admin")}</td>
                     <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                        <button type="button" class="edit-log-btn px-2 py-1 rounded-lg text-[11px] font-semibold text-indigo-400 hover:bg-indigo-500/15" data-id="${escapeHtml(row.id)}">Edit Time</button>
+                        <button type="button" class="edit-log-btn px-2 py-1 rounded-lg text-[11px] font-semibold text-indigo-400 hover:bg-indigo-500/15" data-id="${escapeHtml(row.id)}">Edit</button>
                         <button type="button" class="delete-log-btn px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-400 hover:bg-rose-500/15" data-id="${escapeHtml(row.id)}">Delete</button>
                     </td>
                 </tr>
@@ -972,7 +1099,6 @@ function initApp() {
         }
     }
 
-    // Firestore Real-time Subscriptions (Logs + Saved Accounts)
     onSnapshot(collection(db, ACCOUNTS_COLLECTION), (snapshot) => {
         const next = [];
         snapshot.forEach((d) => next.push({ id: d.id, ...(d.data() || {}) }));
@@ -981,7 +1107,7 @@ function initApp() {
         updateSyncBadge();
         renderAll();
     }, (err) => {
-        console.error("Saved Accounts Firestore error:", err);
+        console.error("Saved Banks Firestore error:", err);
     });
 
     onSnapshot(collection(db, LOGS_COLLECTION), (snapshot) => {
@@ -998,20 +1124,21 @@ function initApp() {
         console.error("Logs Firestore error:", err);
     });
 
-    async function saveAccountProfile({ id, mobile, accountName, holderName, app }) {
+    async function saveAccountProfile({ id, mobile, bankId, accountName, holderName, app }) {
         const cleanMob = normalizeMobile(mobile);
-        const cleanAcc = toTitleCase(accountName);
-        if (cleanMob.length !== 10 || !cleanAcc) return null;
+        const info = resolveBankInfo(bankId || accountName);
+        if (cleanMob.length !== 10 || !info.bankName) return null;
 
-        // Reuse existing saved account if mobile + accountName already exists
         const existing = savedAccounts.find((a) =>
             (id && a.id === id)
-            || (normalizeMobile(a.mobile) === cleanMob && toTitleCase(a.accountName).toLowerCase() === cleanAcc.toLowerCase())
+            || (normalizeMobile(a.mobile) === cleanMob && resolveBankInfo(a.bankId || a.bankName || a.accountName).bankName.toLowerCase() === info.bankName.toLowerCase())
         );
-        const docId = existing ? existing.id : `acc_${cleanMob}_${Date.now().toString(36)}`;
+        const docId = existing ? existing.id : `acc_${cleanMob}_${info.bankId || Date.now().toString(36)}`;
         await setDoc(doc(db, ACCOUNTS_COLLECTION, docId), {
             mobile: cleanMob,
-            accountName: cleanAcc,
+            bankId: info.bankId,
+            bankName: info.bankName,
+            accountName: info.bankName,
             holderName: toTitleCase(holderName || existing?.holderName || ""),
             app: app || existing?.app || "PhonePe",
             updatedAtMs: Date.now(),
@@ -1020,10 +1147,10 @@ function initApp() {
         return docId;
     }
 
-    function applyFormPrefill({ mobile, accountId, accountName, holder, app }) {
+    function applyFormPrefill({ mobile, accountId, bankId, accountName, holder, app }) {
         if (mobileInput) mobileInput.value = mobile || "";
         if (accountIdInput) accountIdInput.value = accountId || "";
-        if (accountNameInput) accountNameInput.value = accountName || "";
+        setFormSelectedBank(bankId || accountName || "sbi");
         if (nameInput) nameInput.value = holder || "";
         if (appSelect && app && [...appSelect.options].some((o) => o.value === app)) {
             appSelect.value = app;
@@ -1038,6 +1165,7 @@ function initApp() {
             const savedId = await saveAccountProfile({
                 id: resolvedAccountId,
                 mobile: payload.mobile,
+                bankId: payload.bankId,
                 accountName: payload.accountName,
                 holderName: payload.name,
                 app: payload.app
@@ -1049,6 +1177,8 @@ function initApp() {
         await setDoc(doc(db, LOGS_COLLECTION, id), {
             mobile: payload.mobile,
             accountId: resolvedAccountId,
+            bankId: payload.bankId,
+            bankName: payload.accountName,
             accountName: payload.accountName,
             name: payload.name,
             amount: payload.amount,
@@ -1059,7 +1189,7 @@ function initApp() {
             createdAt: serverTimestamp(),
             updatedAtMs: Date.now()
         });
-        showToast(`Saved ${payload.accountName}`, `${payload.mobile}${payload.amount ? " • " + formatINR(payload.amount) : ""} logged`, "emerald");
+        showToast(`Saved ${payload.bankShort || payload.accountName}`, `${payload.mobile}${payload.amount ? " • " + formatINR(payload.amount) : ""} logged`, "emerald");
         if (amountInput) amountInput.value = "";
         if (noteInput) noteInput.value = "";
         setDateTimeNow();
@@ -1069,15 +1199,10 @@ function initApp() {
     logForm?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const mobile = normalizeMobile(mobileInput?.value);
-        const accountName = toTitleCase(accountNameInput?.value || "");
+        const info = resolveBankInfo(bankIdInput?.value || accountNameInput?.value);
         if (mobile.length !== 10) {
             showToast("Invalid Mobile Number", "Please enter a 10-digit mobile number.", "rose");
             mobileInput?.focus();
-            return;
-        }
-        if (!accountName) {
-            showToast("Account Required", "Enter Bank/Account label (e.g. SBI 8558).", "rose");
-            accountNameInput?.focus();
             return;
         }
         const parsedMs = datetimeInput?.value ? new Date(datetimeInput.value).getTime() : Date.now();
@@ -1089,7 +1214,9 @@ function initApp() {
         const payload = {
             mobile,
             accountId: accountIdInput?.value || "",
-            accountName,
+            bankId: info.bankId,
+            bankShort: info.short,
+            accountName: info.bankName,
             name: toTitleCase(nameInput?.value || ""),
             amount: Math.max(0, Number(amountInput?.value || 0)),
             app: appSelect?.value || "PhonePe",
@@ -1102,14 +1229,15 @@ function initApp() {
         const group = groups.find((g) => g.mobile === mobile);
         const targetAcc = group?.accounts.find((a) =>
             (payload.accountId && a.savedId === payload.accountId)
-            || a.accountName.toLowerCase() === accountName.toLowerCase()
+            || (info.bankId && a.bankId === info.bankId)
+            || a.accountName.toLowerCase() === info.bankName.toLowerCase()
         );
         const st = targetAcc ? targetAcc.state : computeMobileCycleState([], cooldownMode, parsedMs);
 
         if (!st.isReady) {
             pendingOverridePayload = payload;
             const waitKind = st.status === "WAIT_30M" ? "30-minute wait" : "24-hour cooldown";
-            overrideMsg.innerHTML = `<strong>${escapeHtml(accountName)}</strong> (${mobile}) is inside its <strong>${waitKind}</strong> (${formatCountdown(st.remainingMs)} remaining, unlocks at <strong>${formatUnlockLabel(st.unlockAtMs, parsedMs)}</strong>). Do you still want to log this entry?`;
+            overrideMsg.innerHTML = `<strong>${escapeHtml(info.bankName)}</strong> (${mobile}) is inside its <strong>${waitKind}</strong> (${formatCountdown(st.remainingMs)} remaining, unlocks at <strong>${formatUnlockLabel(st.unlockAtMs, parsedMs)}</strong>). Do you still want to log this entry?`;
             overrideModal?.classList.remove("hidden");
             return;
         }
@@ -1135,20 +1263,13 @@ function initApp() {
         try {
             await commitWithdrawal(payload);
         } catch (err) {
-            console.error(err);
             showToast("Save Failed", err.message || "Could not save entry", "rose");
         }
     });
 
-    // Quick form inputs
     mobileInput?.addEventListener("input", () => {
         const digits = String(mobileInput.value || "").replace(/\D/g, "").slice(0, 10);
         if (mobileInput.value !== digits) mobileInput.value = digits;
-        if (accountIdInput) accountIdInput.value = "";
-        renderDynamicTimers();
-    });
-
-    accountNameInput?.addEventListener("input", () => {
         if (accountIdInput) accountIdInput.value = "";
         renderDynamicTimers();
     });
@@ -1157,7 +1278,8 @@ function initApp() {
     document.getElementById("reset-form-btn")?.addEventListener("click", () => {
         logForm?.reset();
         if (accountIdInput) accountIdInput.value = "";
-        if (nameInput) nameInput.placeholder = "e.g. Parsu / Self";
+        setFormSelectedBank("sbi");
+        if (nameInput) nameInput.placeholder = "e.g. Satyabhama Naik";
         setDateTimeNow();
         renderDynamicTimers();
     });
@@ -1171,13 +1293,13 @@ function initApp() {
         });
     });
 
-    // Quick saved pills & banner quick switch
     savedAccountPills?.addEventListener("click", (e) => {
         const btn = e.target.closest(".pill-select-account");
         if (!btn) return;
         applyFormPrefill({
             mobile: btn.dataset.mobile,
             accountId: btn.dataset.accountId,
+            bankId: btn.dataset.bankId,
             accountName: btn.dataset.accountName,
             holder: btn.dataset.holder,
             app: btn.dataset.app
@@ -1191,6 +1313,7 @@ function initApp() {
         applyFormPrefill({
             mobile: btn.dataset.mobile,
             accountId: btn.dataset.accountId,
+            bankId: btn.dataset.bankId,
             accountName: btn.dataset.accountName,
             holder: btn.dataset.holder,
             app: btn.dataset.app
@@ -1198,7 +1321,6 @@ function initApp() {
         amountInput?.focus();
     });
 
-    // Filter tabs & search/sort
     document.querySelectorAll(".filter-tab-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
             activeFilter = btn.dataset.filter || "ALL";
@@ -1221,12 +1343,15 @@ function initApp() {
         renderLogsTable();
     });
 
-    // Save Account Modal Open/Save
-    function openAccountModal({ id = "", mobile = "", accountName = "", holderName = "", app = "PhonePe", title = "Save Bank / UPI Account" } = {}) {
+    function openAccountModal({ id = "", mobile = "", bankId = "sbi", holderName = "", app = "PhonePe", title = "Save Bank for Mobile" } = {}) {
         document.getElementById("account-modal-title").innerHTML = `<span class="material-symbols-outlined text-[18px] text-indigo-400">account_balance</span> ${escapeHtml(title)}`;
         document.getElementById("acc-edit-id").value = id;
         document.getElementById("acc-mobile").value = mobile;
-        document.getElementById("acc-name").value = accountName;
+        if (accBankSelect) {
+            const info = resolveBankInfo(bankId || "sbi");
+            accBankSelect.value = selectableBanks.some((b) => b.id === info.bankId) ? info.bankId : "sbi";
+            syncSelectBankLogo(accBankSelect, accBankLogoPreview);
+        }
         document.getElementById("acc-holder").value = holderName;
         document.getElementById("acc-app").value = app;
         accountModal?.classList.remove("hidden");
@@ -1239,28 +1364,28 @@ function initApp() {
     document.getElementById("saved-account-form")?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const mobile = normalizeMobile(document.getElementById("acc-mobile").value);
-        const accountName = toTitleCase(document.getElementById("acc-name").value);
-        if (mobile.length !== 10 || !accountName) {
-            showToast("Invalid Details", "10-digit mobile and Account Name required.", "rose");
+        const selectedBankId = accBankSelect?.value || "sbi";
+        const info = resolveBankInfo(selectedBankId);
+        if (mobile.length !== 10) {
+            showToast("Invalid Mobile", "10-digit mobile number required.", "rose");
             return;
         }
         try {
             await saveAccountProfile({
                 id: document.getElementById("acc-edit-id").value || "",
                 mobile,
-                accountName,
+                bankId: info.bankId,
+                accountName: info.bankName,
                 holderName: document.getElementById("acc-holder").value,
                 app: document.getElementById("acc-app").value
             });
             accountModal?.classList.add("hidden");
-            showToast("Account Saved", `${accountName} (${mobile}) saved for daily 1-click use!`, "emerald");
+            showToast("Bank Saved", `${info.short || info.bankName} (${mobile}) saved!`, "emerald");
         } catch (err) {
-            console.error(err);
-            showToast("Save Error", err.message || "Could not save account", "rose");
+            showToast("Save Error", err.message || "Could not save bank", "rose");
         }
     });
 
-    // Delegated card actions
     trackerGrid?.addEventListener("click", async (e) => {
         const copyBtn = e.target.closest(".copy-mobile-btn");
         if (copyBtn) {
@@ -1278,7 +1403,7 @@ function initApp() {
             openAccountModal({
                 mobile: addForMobBtn.dataset.mobile || "",
                 holderName: addForMobBtn.dataset.holder || "",
-                title: `Add Account for ${addForMobBtn.dataset.mobile}`
+                title: `Add Bank for ${addForMobBtn.dataset.mobile}`
             });
             return;
         }
@@ -1296,6 +1421,7 @@ function initApp() {
             applyFormPrefill({
                 mobile: prefillBtn.dataset.mobile,
                 accountId: prefillBtn.dataset.accountId,
+                bankId: prefillBtn.dataset.bankId,
                 accountName: prefillBtn.dataset.accountName,
                 holder: prefillBtn.dataset.holder,
                 app: prefillBtn.dataset.app
@@ -1310,13 +1436,14 @@ function initApp() {
             try {
                 await saveAccountProfile({
                     mobile: pinBtn.dataset.mobile,
+                    bankId: pinBtn.dataset.bankId,
                     accountName: pinBtn.dataset.accountName,
                     holderName: pinBtn.dataset.holder,
                     app: pinBtn.dataset.app
                 });
-                showToast("Pinned Forever", `${pinBtn.dataset.accountName} saved`, "emerald");
+                showToast("Saved", `${pinBtn.dataset.accountName} pinned`, "emerald");
             } catch (err) {
-                showToast("Error", err.message || "Could not pin account", "rose");
+                showToast("Error", err.message || "Could not pin bank", "rose");
             }
             return;
         }
@@ -1328,10 +1455,10 @@ function initApp() {
             openAccountModal({
                 id: acc.id,
                 mobile: acc.mobile,
-                accountName: acc.accountName,
+                bankId: acc.bankId || acc.bankName || acc.accountName,
                 holderName: acc.holderName || "",
                 app: acc.app || "PhonePe",
-                title: "Edit Saved Account"
+                title: "Edit Saved Bank"
             });
             return;
         }
@@ -1339,18 +1466,17 @@ function initApp() {
         const delAccBtn = e.target.closest(".delete-saved-acc-btn");
         if (delAccBtn) {
             const id = delAccBtn.dataset.id;
-            const accName = delAccBtn.dataset.name || "this account";
-            if (!confirm(`Remove saved account "${accName}" from quick list? (Existing payment logs will remain.)`)) return;
+            const accName = delAccBtn.dataset.name || "this bank";
+            if (!confirm(`Remove saved bank "${accName}" from quick list?`)) return;
             try {
                 await deleteDoc(doc(db, ACCOUNTS_COLLECTION, id));
-                showToast("Account Removed", `${accName} removed from saved list`, "amber");
+                showToast("Bank Removed", `${accName} removed`, "amber");
             } catch (err) {
-                showToast("Delete Error", err.message || "Could not remove account", "rose");
+                showToast("Delete Error", err.message || "Could not remove bank", "rose");
             }
         }
     });
 
-    // Delegated log table actions (Edit / Delete)
     logsTableBody?.addEventListener("click", async (e) => {
         const editBtn = e.target.closest(".edit-log-btn");
         if (editBtn) {
@@ -1359,7 +1485,11 @@ function initApp() {
             if (!entry) return;
             document.getElementById("edit-doc-id").value = entry.id;
             document.getElementById("edit-mobile").value = normalizeMobile(entry.mobile);
-            document.getElementById("edit-account-name").value = entry.accountName || "Primary UPI";
+            if (editBankSelect) {
+                const info = resolveBankInfo(entry.bankId || entry.bankName || entry.accountName);
+                editBankSelect.value = selectableBanks.some((b) => b.id === info.bankId) ? info.bankId : "sbi";
+                syncSelectBankLogo(editBankSelect, editBankLogoPreview);
+            }
             document.getElementById("edit-amount").value = entry.amount || "";
             document.getElementById("edit-name").value = entry.name || "";
             document.getElementById("edit-app").value = entry.app || "PhonePe";
@@ -1374,7 +1504,7 @@ function initApp() {
             const id = delBtn.dataset.id;
             const entry = allLogs.find((r) => r.id === id);
             if (!entry) return;
-            if (!confirm(`Delete entry for ${entry.accountName || "UPI"} (${entry.mobile})?`)) return;
+            if (!confirm(`Delete entry for ${entry.bankName || entry.accountName || "Bank"} (${entry.mobile})?`)) return;
             try {
                 await deleteDoc(doc(db, LOGS_COLLECTION, id));
                 showToast("Entry Deleted", `${entry.mobile} payment removed`, "amber");
@@ -1391,16 +1521,18 @@ function initApp() {
         e.preventDefault();
         const id = document.getElementById("edit-doc-id").value;
         const mobile = normalizeMobile(document.getElementById("edit-mobile").value);
-        const accountName = toTitleCase(document.getElementById("edit-account-name").value);
+        const info = resolveBankInfo(editBankSelect?.value || "sbi");
         const ts = new Date(document.getElementById("edit-datetime").value).getTime();
-        if (!id || mobile.length !== 10 || !accountName || !Number.isFinite(ts)) {
-            showToast("Invalid Data", "Check mobile, account, and time.", "rose");
+        if (!id || mobile.length !== 10 || !Number.isFinite(ts)) {
+            showToast("Invalid Data", "Check mobile and time.", "rose");
             return;
         }
         try {
             await setDoc(doc(db, LOGS_COLLECTION, id), {
                 mobile,
-                accountName,
+                bankId: info.bankId,
+                bankName: info.bankName,
+                accountName: info.bankName,
                 name: toTitleCase(document.getElementById("edit-name").value),
                 amount: Math.max(0, Number(document.getElementById("edit-amount").value || 0)),
                 app: document.getElementById("edit-app").value || "PhonePe",
@@ -1409,7 +1541,7 @@ function initApp() {
                 updatedAtMs: Date.now()
             }, { merge: true });
             editModal?.classList.add("hidden");
-            showToast("Entry Updated", `${accountName} (${mobile}) updated`, "emerald");
+            showToast("Entry Updated", `${info.short || info.bankName} (${mobile}) updated`, "emerald");
         } catch (err) {
             showToast("Update Failed", err.message || "Could not update entry", "rose");
         }

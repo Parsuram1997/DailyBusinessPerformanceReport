@@ -100,7 +100,7 @@
                             </span>
                         </div>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            Per Account Limit: <span class="text-emerald-500 font-semibold">2 Accounts = 2 Instant Payments</span> &bull; <span class="text-amber-500 font-semibold">30m wait</span> per account &bull; <span class="text-rose-500 font-semibold">24h cooldown</span> after 2nd
+                            Per Bank Limit: <span class="text-emerald-500 font-semibold">2 Banks = 2 Instant Payments</span> &bull; <span class="text-amber-500 font-semibold">30m wait</span> per bank &bull; <span class="text-rose-500 font-semibold">24h cooldown</span> after 2nd
                         </p>
                     </div>
                 </div>
@@ -108,7 +108,7 @@
                 <div class="flex items-center gap-2 flex-wrap">
                     <button id="open-add-account-modal-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-500/20 transition-all">
                         <span class="material-symbols-outlined text-[16px]">account_balance</span>
-                        <span>+ Save Account</span>
+                        <span>+ Save Bank</span>
                     </button>
 
                     <div class="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-0.5" title="Cooldown Calculation Rule">
@@ -120,7 +120,7 @@
                         </button>
                     </div>
 
-                    <button id="sound-toggle-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors" title="Play chime when a waiting account unlocks">
+                    <button id="sound-toggle-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors" title="Play chime when a waiting bank unlocks">
                         <span class="material-symbols-outlined text-[16px]" id="sound-icon">notifications_active</span>
                         <span id="sound-label">Alert ON</span>
                     </button>
@@ -150,7 +150,7 @@
             <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-emerald-500">
                     <div class="flex items-center justify-between">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Accounts Ready</span>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Banks Ready</span>
                         <span class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
                             <span class="material-symbols-outlined text-[16px]">check_circle</span>
                         </span>
@@ -202,7 +202,7 @@
             </section>
 
             <!-- Quick Log Payment Form -->
-            <section id="quick-log-section" class="glass-card rounded-2xl p-4 sm:p-5 space-y-3.5">
+            <section id="quick-log-section" class="glass-card rounded-2xl p-4 sm:p-5 space-y-3.5 relative z-10">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <span class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
@@ -210,7 +210,7 @@
                         </span>
                         <div>
                             <h2 class="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white">Log UPI Cash Withdrawal</h2>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Pick a saved account (zero typing!) or type mobile &amp; bank account once to auto-save permanently</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Select Mobile &amp; Bank Name with Logo (no account number needed) &mdash; saved automatically for 1-tap use</p>
                         </div>
                     </div>
                     <button type="button" id="reset-form-btn" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
@@ -218,14 +218,14 @@
                     </button>
                 </div>
 
-                <!-- 1-Click Saved Account Quick Picker -->
+                <!-- 1-Click Saved Bank Quick Picker -->
                 <div id="quick-saved-strip" class="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-1 shrink-0">
                         <span class="material-symbols-outlined text-[15px]">bolt</span>
-                        Saved Accounts:
+                        Saved Banks:
                     </span>
                     <div id="saved-account-pills" class="flex flex-wrap items-center gap-1.5 flex-1">
-                        <span class="text-xs text-slate-400">No saved accounts yet &mdash; enter one below or click &ldquo;+ Save Account&rdquo;.</span>
+                        <span class="text-xs text-slate-400">No saved banks yet &mdash; select Mobile + Bank below or click &ldquo;+ Save Bank&rdquo;.</span>
                     </div>
                 </div>
 
@@ -240,17 +240,35 @@
                         </div>
                     </div>
 
-                    <div class="lg:col-span-3">
-                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1" for="input-account-name">Account Name / Bank *</label>
-                        <input id="input-account-name" type="text" list="known-accounts-list" placeholder="e.g. SBI 8558 or BoB 0341" required
-                            class="w-full px-3 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
-                        <datalist id="known-accounts-list"></datalist>
+                    <!-- Bank Picker with Logo (replaces account number!) -->
+                    <div class="lg:col-span-3 relative">
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Bank Name *</label>
+                        <input type="hidden" id="input-bank-id" value="sbi" />
                         <input type="hidden" id="input-account-id" value="" />
+                        <input type="hidden" id="input-account-name" value="State Bank of India (SBI)" />
+
+                        <button id="bank-picker-trigger" type="button" class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 hover:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500 flex items-center justify-between gap-2 text-left transition-colors">
+                            <span class="flex items-center gap-2 min-w-0">
+                                <span id="form-bank-logo-slot" class="shrink-0"></span>
+                                <span id="form-bank-label" class="text-sm font-semibold text-slate-900 dark:text-white truncate">State Bank of India (SBI)</span>
+                            </span>
+                            <span class="material-symbols-outlined text-[18px] text-slate-400 shrink-0">expand_more</span>
+                        </button>
+
+                        <!-- Searchable Bank Logo Popover -->
+                        <div id="bank-picker-popover" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 glass-card rounded-2xl border border-slate-300 dark:border-slate-700 shadow-2xl p-2 space-y-2 min-w-[270px]">
+                            <div class="relative">
+                                <span class="material-symbols-outlined text-[15px] text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2">search</span>
+                                <input id="bank-picker-search" type="text" placeholder="Search SBI, BoB, HDFC, PNB..."
+                                    class="w-full pl-8 pr-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500" />
+                            </div>
+                            <div id="bank-picker-list" class="max-h-60 overflow-y-auto space-y-1 pr-1"></div>
+                        </div>
                     </div>
 
                     <div class="lg:col-span-2">
                         <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1" for="input-name">Holder Name</label>
-                        <input id="input-name" type="text" placeholder="e.g. Parsu / Self"
+                        <input id="input-name" type="text" placeholder="e.g. Satyabhama Naik"
                             class="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
                     </div>
 
@@ -290,7 +308,7 @@
 
                         <label class="inline-flex items-center gap-1.5 ml-1 px-2.5 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/25 cursor-pointer select-none">
                             <input id="input-autosave-account" type="checkbox" checked class="rounded text-indigo-500 focus:ring-indigo-500 w-3.5 h-3.5" />
-                            <span class="text-[11px] font-semibold text-indigo-400">Auto-save account</span>
+                            <span class="text-[11px] font-semibold text-indigo-400">Auto-save bank</span>
                         </label>
 
                         <input id="input-note" type="text" placeholder="Optional note..." class="flex-1 min-w-[140px] px-3 py-1 rounded-lg text-xs bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500" />
@@ -304,11 +322,11 @@
                     </div>
                 </form>
 
-                <!-- Live Account Eligibility Banner -->
+                <!-- Live Bank Eligibility Banner -->
                 <div id="live-eligibility-banner" class="hidden rounded-xl p-3 border text-xs flex flex-wrap items-center justify-between gap-2"></div>
             </section>
 
-            <!-- Mobile Numbers & Linked Accounts Section -->
+            <!-- Mobile Numbers & Linked Banks Section -->
             <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-1.5" id="status-filter-tabs">
@@ -329,7 +347,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <div class="relative flex-1 sm:w-56">
                             <span class="material-symbols-outlined text-[16px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">search</span>
-                            <input id="search-mobile-input" type="text" placeholder="Search mobile, account, bank..."
+                            <input id="search-mobile-input" type="text" placeholder="Search mobile, bank, name..."
                                 class="w-full pl-9 pr-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500" />
                         </div>
                         <select id="sort-select" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
@@ -340,10 +358,9 @@
                     </div>
                 </div>
 
-                <!-- Mobile Numbers Cards Grid (each mobile lists its linked accounts) -->
                 <div id="mobile-tracker-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div class="col-span-full py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                        Loading saved numbers &amp; accounts...
+                        Loading saved numbers &amp; banks...
                     </div>
                 </div>
             </section>
@@ -368,7 +385,7 @@
                             <tr class="bg-slate-100/90 dark:bg-slate-900/90 text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                                 <th class="py-2.5 px-3 font-bold">Date &amp; Time</th>
                                 <th class="py-2.5 px-3 font-bold">Mobile Number</th>
-                                <th class="py-2.5 px-3 font-bold">Bank / Account</th>
+                                <th class="py-2.5 px-3 font-bold">Bank Name</th>
                                 <th class="py-2.5 px-3 font-bold">App</th>
                                 <th class="py-2.5 px-3 font-bold text-right">Amount</th>
                                 <th class="py-2.5 px-3 font-bold">Logged By</th>
@@ -386,13 +403,13 @@
         </main>
     </div>
 
-    <!-- Add / Edit Saved Account Modal -->
+    <!-- Add / Edit Saved Bank Modal (Bank Dropdown with Live Logo Preview, NO Account Number) -->
     <div id="account-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="glass-card w-full max-w-md rounded-2xl p-5 space-y-4">
             <div class="flex items-center justify-between">
                 <h3 id="account-modal-title" class="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                     <span class="material-symbols-outlined text-[18px] text-indigo-400">account_balance</span>
-                    Save Bank / UPI Account
+                    Save Bank for Mobile
                 </h3>
                 <button type="button" id="close-account-modal-btn" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
                     <span class="material-symbols-outlined text-[18px]">close</span>
@@ -402,18 +419,20 @@
                 <input type="hidden" id="acc-edit-id" value="" />
                 <div>
                     <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">10-Digit Mobile Number *</label>
-                    <input id="acc-mobile" type="tel" inputmode="numeric" maxlength="10" required placeholder="e.g. 8766910435"
+                    <input id="acc-mobile" type="tel" inputmode="numeric" maxlength="10" required placeholder="e.g. 6372538931"
                         class="w-full px-3 py-2 rounded-xl text-sm font-mono font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
                 </div>
                 <div>
-                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Account / Bank Label *</label>
-                    <input id="acc-name" type="text" required placeholder="e.g. SBI 8558 or BoB 0341"
-                        class="w-full px-3 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Select Bank *</label>
+                    <div class="flex items-center gap-2.5">
+                        <div id="acc-bank-logo-preview" class="shrink-0"></div>
+                        <select id="acc-bank-select" required class="flex-1 px-3 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700"></select>
+                    </div>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Holder Name</label>
-                        <input id="acc-holder" type="text" placeholder="e.g. Parsuram Naik"
+                        <input id="acc-holder" type="text" placeholder="e.g. Satyabhama Naik"
                             class="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
                     </div>
                     <div>
@@ -430,7 +449,7 @@
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" id="cancel-account-modal-btn" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300">Cancel</button>
-                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500">Save Account</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500">Save Bank</button>
                 </div>
             </form>
         </div>
@@ -456,21 +475,22 @@
                         <input id="edit-mobile" type="tel" maxlength="10" required class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Account / Bank *</label>
-                        <input id="edit-account-name" type="text" required class="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
-                    </div>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Amount (&#8377;)</label>
                         <input id="edit-amount" type="number" min="0" step="1" class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
                     </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Bank *</label>
+                    <div class="flex items-center gap-2.5">
+                        <div id="edit-bank-logo-preview" class="shrink-0"></div>
+                        <select id="edit-bank-select" required class="flex-1 px-3 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700"></select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Holder Name</label>
                         <input id="edit-name" type="text" class="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
                     </div>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">UPI App</label>
                         <select id="edit-app" class="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
@@ -482,14 +502,16 @@
                             <option value="Other">Other</option>
                         </select>
                     </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Exact Time *</label>
                         <input id="edit-datetime" type="datetime-local" required class="w-full px-2.5 py-2 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
                     </div>
-                </div>
-                <div>
-                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Note</label>
-                    <input id="edit-note" type="text" class="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Note</label>
+                        <input id="edit-note" type="text" class="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                    </div>
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" id="cancel-edit-btn" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300">Cancel</button>
@@ -507,7 +529,7 @@
                     <span class="material-symbols-outlined text-[22px]">warning</span>
                 </div>
                 <div>
-                    <h3 class="font-display font-bold text-base text-slate-900 dark:text-white">Account Cooldown Active</h3>
+                    <h3 class="font-display font-bold text-base text-slate-900 dark:text-white">Bank Cooldown Active</h3>
                     <p id="override-message" class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed"></p>
                 </div>
             </div>
@@ -518,7 +540,7 @@
         </div>
     </div>
 
-    <script type="module" src="upi-cash-tracker.js?v=329"></script>
+    <script type="module" src="upi-cash-tracker.js?v=330"></script>
 </body>
 
 </html>

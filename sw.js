@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v329'; // Add saved multi-account tracking under same mobile number in UPI Cash Limit Tracker
+const CACHE_NAME = 'biz-report-v330'; // Replace account number field with Bank Name + Logo picker in UPI Cash Limit Tracker
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
