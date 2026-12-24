@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v341'; // Fix header toolbar button clipping on desktop width
+const CACHE_NAME = 'biz-report-v342'; // Redesign mobile card headers with colourful gradient bands and accent stripes
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

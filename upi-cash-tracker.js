@@ -1068,32 +1068,74 @@ function initApp() {
                 `;
             }).join("");
 
+            const headerTheme = ms.status === "LOCKED_24H"
+                ? {
+                    cardBorder: "border-rose-500/45 shadow-rose-500/10",
+                    topStripe: "from-rose-500 via-fuchsia-500 to-indigo-500",
+                    headerBg: "from-rose-500/20 via-fuchsia-500/12 to-indigo-500/15 border-rose-500/30",
+                    iconBg: "from-rose-500 to-pink-600 shadow-rose-500/35",
+                    iconName: "lock_clock"
+                }
+                : ms.usedCount === 1
+                    ? {
+                        cardBorder: "border-amber-500/45 shadow-amber-500/10",
+                        topStripe: "from-amber-400 via-orange-500 to-teal-400",
+                        headerBg: "from-amber-500/20 via-orange-500/12 to-teal-500/15 border-amber-500/30",
+                        iconBg: "from-amber-500 to-orange-500 shadow-amber-500/35",
+                        iconName: "sim_card"
+                    }
+                    : {
+                        cardBorder: "border-emerald-500/40 shadow-emerald-500/10",
+                        topStripe: "from-emerald-400 via-teal-400 to-cyan-400",
+                        headerBg: "from-emerald-500/20 via-teal-500/12 to-cyan-500/15 border-emerald-500/30",
+                        iconBg: "from-emerald-500 to-teal-600 shadow-emerald-500/35",
+                        iconName: "smartphone"
+                    };
+
             return `
-                <article class="rounded-xl sm:rounded-2xl p-2.5 sm:p-4 bg-white/95 dark:bg-slate-900/90 border ${ms.status === "LOCKED_24H" ? "border-rose-500/40" : "border-slate-200 dark:border-slate-800"} shadow-lg flex flex-col gap-2 sm:gap-3">
-                    <div class="flex flex-col gap-1 pb-2 border-b border-slate-200/70 dark:border-slate-800">
-                        <div class="flex items-center justify-between gap-2 flex-nowrap">
-                            <div class="flex items-center gap-1.5 min-w-0 overflow-hidden">
-                                <button type="button" class="copy-mobile-btn font-mono font-extrabold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white hover:text-emerald-400 transition-colors shrink-0" data-mobile="${group.mobile}" title="Click to copy mobile">
-                                    ${group.mobile}
-                                </button>
-                                <span class="hidden sm:inline material-symbols-outlined text-[13px] text-slate-400 shrink-0">content_copy</span>
-                                ${topStatusPill}
+                <article class="rounded-xl sm:rounded-2xl overflow-hidden bg-white/95 dark:bg-slate-900/90 border ${headerTheme.cardBorder} shadow-lg flex flex-col">
+                    <!-- Top Colourful Gradient Stripe -->
+                    <div class="h-1 w-full bg-gradient-to-r ${headerTheme.topStripe}"></div>
+
+                    <!-- Vibrant Colourful Card Header -->
+                    <div class="px-2.5 py-2 sm:px-4 sm:py-3 bg-gradient-to-r ${headerTheme.headerBg} border-b flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+                            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br ${headerTheme.iconBg} shadow-md flex items-center justify-center text-white shrink-0">
+                                <span class="material-symbols-outlined text-[17px] sm:text-[19px]">${headerTheme.iconName}</span>
                             </div>
-                            <button type="button" class="filter-history-btn px-2 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold text-slate-400 hover:text-white bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0" data-mobile="${group.mobile}">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 flex-nowrap">
+                                    <button type="button" class="copy-mobile-btn font-mono font-extrabold text-sm sm:text-base tracking-wide text-slate-900 dark:text-white hover:text-cyan-300 transition-colors shrink-0" data-mobile="${group.mobile}" title="Click to copy mobile">
+                                        ${group.mobile}
+                                    </button>
+                                    <span class="hidden sm:inline material-symbols-outlined text-[13px] text-slate-300/70 shrink-0">content_copy</span>
+                                    ${topStatusPill}
+                                </div>
+                                <div class="text-[11px] text-slate-600 dark:text-slate-300/90 truncate mt-0.5 flex items-center gap-1.5">
+                                    <span class="font-semibold truncate">${group.holderName ? escapeHtml(group.holderName) : "Saved Mobile"}</span>
+                                    <span class="opacity-50">&bull;</span>
+                                    <span class="text-[10px] opacity-80 shrink-0">${group.accounts.length} bank${group.accounts.length === 1 ? "" : "s"}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col items-end gap-1 shrink-0">
+                            <button type="button" class="filter-history-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-bold text-indigo-300 bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 transition-colors whitespace-nowrap" data-mobile="${group.mobile}">
                                 Logs (${group.totalCount})
                             </button>
-                        </div>
-                        <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2 flex-nowrap">
-                            <span class="truncate">${group.holderName ? escapeHtml(group.holderName) : "Saved Mobile"} &bull; ${group.accounts.length} bank${group.accounts.length === 1 ? "" : "s"}</span>
-                            <span class="font-mono font-semibold text-emerald-500 shrink-0 whitespace-nowrap">Today ${formatINR(group.todayTotal)}</span>
+                            <span class="font-mono font-bold text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
+                                ${formatINR(group.todayTotal)}
+                            </span>
                         </div>
                     </div>
 
-                    ${slotSummaryHtml}
-                    ${mobileLockBanner}
-
-                    <div class="space-y-2.5">
-                        ${accountsHtml}
+                    <!-- Card Body -->
+                    <div class="p-2.5 sm:p-3.5 space-y-2 sm:space-y-2.5">
+                        ${slotSummaryHtml}
+                        ${mobileLockBanner}
+                        <div class="space-y-2">
+                            ${accountsHtml}
+                        </div>
                     </div>
                 </article>
             `;
