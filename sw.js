@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v335'; // Keep mobile cards & bank rows in fixed non-jumping positions + in-place timer updates
+const CACHE_NAME = 'biz-report-v336'; // Restore sidebar menu and mobile navigation on UPI Cash Limit Tracker page
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

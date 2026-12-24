@@ -367,7 +367,6 @@ function initUnifiedMobileNav() {
     if (!ctx || !ctx.isLoggedIn || ctx.isIndexPage || ctx.isPublicTool) return;
 
     const currentFile = (window.location.pathname.split('/').pop() || 'daily-txn.html').split('?')[0];
-    if (currentFile === 'upi-cash-tracker.html') return;
     const isAdmin = ctx.role === 'admin';
 
     const NAV_ITEMS = [

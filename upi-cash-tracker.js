@@ -495,12 +495,27 @@ function initApp() {
     const overrideModal = document.getElementById("override-modal");
     const overrideMsg = document.getElementById("override-message");
 
-    // Admin Identity & Logout
+    // Collapsible Sidebar & Admin Identity
+    const portalSidebar = document.getElementById("portal-sidebar");
+    const sidebarToggleBtn = document.getElementById("sidebar-toggle-btn");
+    if (portalSidebar && sidebarToggleBtn) {
+        if (localStorage.getItem("sidebarCollapsed") === "true") {
+            portalSidebar.classList.add("collapsed");
+        }
+        sidebarToggleBtn.addEventListener("click", () => {
+            portalSidebar.classList.toggle("collapsed");
+            localStorage.setItem("sidebarCollapsed", portalSidebar.classList.contains("collapsed"));
+        });
+    }
+
     const userName = (window.authGet && window.authGet("username")) || "Admin";
+    const userRole = (window.authGet && window.authGet("userRole")) || "admin";
     const avatarEl = document.getElementById("sidebar-user-avatar");
     const nameEl = document.getElementById("sidebar-user-name");
+    const roleEl = document.getElementById("sidebar-user-role");
     if (avatarEl) avatarEl.textContent = userName.charAt(0).toUpperCase();
     if (nameEl) nameEl.textContent = userName;
+    if (roleEl) roleEl.textContent = userRole.toUpperCase();
 
     const logoutBtn = document.getElementById("logout-btn");
     if (logoutBtn && window.handleLogout) {
