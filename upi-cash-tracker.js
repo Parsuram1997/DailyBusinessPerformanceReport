@@ -1122,23 +1122,22 @@ function initApp() {
                     <!-- Top Colourful Gradient Stripe -->
                     <div class="h-1 w-full bg-gradient-to-r ${headerTheme.topStripe}"></div>
 
-                    <!-- Vibrant Colourful Card Header -->
+                    <!-- Vibrant Colourful Card Header (Overlap-Proof 2-Column Layout) -->
                     <div class="px-2.5 py-2 sm:px-4 sm:py-3 bg-gradient-to-r ${headerTheme.headerBg} border-b flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+                        <div class="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
                             <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br ${headerTheme.iconBg} shadow-md flex items-center justify-center text-white shrink-0">
                                 <span class="material-symbols-outlined text-[17px] sm:text-[19px]">${headerTheme.iconName}</span>
                             </div>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-center gap-1.5 flex-nowrap">
-                                    <button type="button" class="copy-mobile-btn font-mono font-extrabold text-sm sm:text-base tracking-wide text-slate-900 dark:text-white hover:text-cyan-300 transition-colors shrink-0" data-mobile="${group.mobile}" title="Click to copy mobile">
+                            <div class="min-w-0 flex-1 overflow-hidden">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <button type="button" class="copy-mobile-btn font-mono font-extrabold text-sm sm:text-base tracking-wide text-slate-900 dark:text-white hover:text-cyan-300 transition-colors truncate" data-mobile="${group.mobile}" title="Click to copy mobile">
                                         ${group.mobile}
                                     </button>
                                     <span class="hidden sm:inline material-symbols-outlined text-[13px] text-slate-300/70 shrink-0">content_copy</span>
-                                    ${topStatusPill}
                                 </div>
-                                <div class="text-[11px] text-slate-600 dark:text-slate-300/90 truncate mt-0.5 flex items-center gap-1.5">
+                                <div class="text-[11px] text-slate-600 dark:text-slate-300/90 truncate mt-0.5 flex items-center gap-1">
                                     <span class="font-semibold truncate">${group.holderName ? escapeHtml(group.holderName) : "Saved Mobile"}</span>
-                                    <span class="opacity-50">&bull;</span>
+                                    <span class="opacity-50 shrink-0">&bull;</span>
                                     <span class="text-[10px] opacity-80 shrink-0">${group.accounts.length} bank${group.accounts.length === 1 ? "" : "s"}</span>
                                 </div>
                             </div>
@@ -1146,16 +1145,19 @@ function initApp() {
 
                         <div class="flex flex-col items-end gap-1 shrink-0">
                             <div class="flex items-center gap-1">
-                                <button type="button" class="filter-history-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-bold text-indigo-300 bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 transition-colors whitespace-nowrap" data-mobile="${group.mobile}">
-                                    Logs (${group.totalCount})
-                                </button>
+                                ${topStatusPill}
                                 <button type="button" class="delete-mobile-btn p-1 rounded-lg text-rose-400 bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 transition-colors flex items-center justify-center" data-mobile="${group.mobile}" data-holder="${escapeHtml(group.holderName || "")}" title="Delete this mobile number">
                                     <span class="material-symbols-outlined text-[13px] sm:text-[14px]">delete</span>
                                 </button>
                             </div>
-                            <span class="font-mono font-bold text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
-                                ${formatINR(group.todayTotal)}
-                            </span>
+                            <div class="flex items-center gap-1">
+                                <button type="button" class="filter-history-btn px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-bold text-indigo-300 bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 transition-colors whitespace-nowrap" data-mobile="${group.mobile}">
+                                    Logs (${group.totalCount})
+                                </button>
+                                <span class="font-mono font-bold text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
+                                    ${formatINR(group.todayTotal)}
+                                </span>
+                            </div>
                         </div>
                     </div>
 

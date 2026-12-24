@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v345'; // Add Total Mobiles KPI count and Delete Mobile Number action
+const CACHE_NAME = 'biz-report-v346'; // Move status pill into right header stack to prevent Logs overlap
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
