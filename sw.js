@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v343'; // Give Today KPI wider space & compact font so full ₹ amount renders on mobile
+const CACHE_NAME = 'biz-report-v344'; // Match exact portal hover/expand/contract #sidebar + Settings sync + full page width
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

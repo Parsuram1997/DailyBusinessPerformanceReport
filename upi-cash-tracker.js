@@ -495,27 +495,46 @@ function initApp() {
     const overrideModal = document.getElementById("override-modal");
     const overrideMsg = document.getElementById("override-message");
 
-    // Collapsible Sidebar & Admin Identity
-    const portalSidebar = document.getElementById("portal-sidebar");
-    const sidebarToggleBtn = document.getElementById("sidebar-toggle-btn");
-    if (portalSidebar && sidebarToggleBtn) {
-        if (localStorage.getItem("sidebarCollapsed") === "true") {
-            portalSidebar.classList.add("collapsed");
-        }
-        sidebarToggleBtn.addEventListener("click", () => {
-            portalSidebar.classList.toggle("collapsed");
-            localStorage.setItem("sidebarCollapsed", portalSidebar.classList.contains("collapsed"));
-        });
-    }
+    // Theme & Global Settings Sync (Sidebar Hover/Expand/Contract + Accent controlled by Settings page)
+    const isDarkInit = document.documentElement.classList.contains("dark");
+    const themeIconEl = document.getElementById("theme-icon");
+    const themeLabelEl = document.getElementById("theme-label");
+    if (themeIconEl) themeIconEl.textContent = isDarkInit ? "light_mode" : "dark_mode";
+    if (themeLabelEl) themeLabelEl.textContent = isDarkInit ? "Light Mode" : "Dark Mode";
 
     const userName = (window.authGet && window.authGet("username")) || "Admin";
-    const userRole = (window.authGet && window.authGet("userRole")) || "admin";
-    const avatarEl = document.getElementById("sidebar-user-avatar");
-    const nameEl = document.getElementById("sidebar-user-name");
-    const roleEl = document.getElementById("sidebar-user-role");
-    if (avatarEl) avatarEl.textContent = userName.charAt(0).toUpperCase();
-    if (nameEl) nameEl.textContent = userName;
-    if (roleEl) roleEl.textContent = userRole.toUpperCase();
+    onSnapshot(doc(db, "app_settings", "global"), (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data() || {};
+        if (data.sidebar_mode && typeof window.applySidebarMode === "function") {
+            window.applySidebarMode(data.sidebar_mode);
+        }
+        if (data.biz_accent_auto_daily !== undefined) {
+            localStorage.setItem("biz_accent_auto_daily", String(data.biz_accent_auto_daily));
+        }
+        let accent = data.biz_accent_color || localStorage.getItem("biz_accent_color");
+        if (localStorage.getItem("biz_accent_auto_daily") !== "false") {
+            const dailySeven = ["#f59e0b", "#3b82f6", "#f43f5e", "#10b981", "#06b6d4", "#7f13ec", "#ec4899"];
+            accent = dailySeven[new Date().getDay()] || "#3b82f6";
+        }
+        if (accent && accent.startsWith("#")) {
+            localStorage.setItem("biz_accent_color", accent);
+            let dyn = document.getElementById("dynamic-accent-styles");
+            if (!dyn) {
+                dyn = document.createElement("style");
+                dyn.id = "dynamic-accent-styles";
+                document.head.appendChild(dyn);
+            }
+            dyn.innerHTML = `
+                :root { --color-primary: ${accent} !important; --accent-color: ${accent} !important; }
+                .text-primary { color: ${accent} !important; }
+                .bg-primary { background-color: ${accent} !important; }
+                .border-primary { border-color: ${accent} !important; }
+                .bg-primary\\/5 { background-color: ${accent}0d !important; }
+                .bg-primary\\/10 { background-color: ${accent}1a !important; }
+            `;
+        }
+    });
 
     const logoutBtn = document.getElementById("logout-btn");
     if (logoutBtn && window.handleLogout) {
