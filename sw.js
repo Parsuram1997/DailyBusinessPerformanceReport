@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v327'; // Split MAB History table Account column into Bank Name, Account Number, and Name
+const CACHE_NAME = 'biz-report-v328'; // Add Admin-only UPI Cash Limit Tracker page and cooldown engine
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -25,6 +25,8 @@ const ASSETS_TO_CACHE = [
   './account-register-code.html',
   './bank-withdrawals-code.html',
   './manage-mab.html',
+  './upi-cash-tracker.html',
+  './upi-cash-tracker.js',
   './mab-banks.js',
   './mab-engine.js',
   './mab-db.js',

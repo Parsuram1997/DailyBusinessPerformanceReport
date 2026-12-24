@@ -229,6 +229,7 @@ window.authRemove = function(key) {
                            path.endsWith('image-compressor.html') ||
                            path.endsWith('pdf-compressor.html');
     const isSettingsPage = path.endsWith('settings-code.html');
+    const isAdminOnlyPage = isSettingsPage || path.endsWith('upi-cash-tracker.html');
 
     // Invalidate legacy manual password-based sessions so only Google login is permitted
     if (isLoggedIn && !currentEmail && (currentUser === 'dnonlinecenter' || currentUser === 'mybusiness' || currentUser)) {
@@ -259,8 +260,8 @@ window.authRemove = function(key) {
         }
     }
 
-    // Settings page → only admin allowed
-    if (isLoggedIn && isSettingsPage && role !== 'admin') {
+    // Admin-only pages → only admin allowed
+    if (isLoggedIn && isAdminOnlyPage && role !== 'admin') {
         window.location.replace('daily-txn.html');
         return;
     }
@@ -366,6 +367,7 @@ function initUnifiedMobileNav() {
     if (!ctx || !ctx.isLoggedIn || ctx.isIndexPage || ctx.isPublicTool) return;
 
     const currentFile = (window.location.pathname.split('/').pop() || 'daily-txn.html').split('?')[0];
+    if (currentFile === 'upi-cash-tracker.html') return;
     const isAdmin = ctx.role === 'admin';
 
     const NAV_ITEMS = [

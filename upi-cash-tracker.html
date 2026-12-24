@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>UPI Cash Limit Tracker | Admin Portal</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
+    <script>
+        // Pre-paint theme + accent sync
+        (function () {
+            try {
+                const isDark = localStorage.getItem('darkMode') !== 'false';
+                if (isDark) document.documentElement.classList.add('dark');
+                else document.documentElement.classList.remove('dark');
+
+                const savedAccent = localStorage.getItem('biz_accent_color');
+                if (savedAccent) {
+                    const palette = {
+                        emerald: '#10b981', cyan: '#06b6d4', blue: '#3b82f6',
+                        indigo: '#6366f1', violet: '#8b5cf6', rose: '#f43f5e', amber: '#f59e0b'
+                    };
+                    if (palette[savedAccent]) {
+                        document.documentElement.style.setProperty('--accent-color', palette[savedAccent]);
+                    }
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <script src="auth.js"></script>
+    <style>
+        :root {
+            --accent-color: #10b981;
+        }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        html.dark body {
+            background-color: #070b14;
+            color: #f1f5f9;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            box-shadow: 0 10px 30px -15px rgba(15, 23, 42, 0.12);
+            backdrop-filter: blur(12px);
+        }
+        html.dark .glass-card {
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(51, 65, 85, 0.65);
+            box-shadow: 0 16px 36px -18px rgba(0, 0, 0, 0.65);
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500/30">
+    <!-- Standalone Main Workspace (Independent Admin Page) -->
+    <div class="flex-1 min-w-0 flex flex-col">
+        <!-- Top Header -->
+        <header class="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800/80 bg-white/85 dark:bg-slate-950/85 backdrop-blur-xl">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/20 shrink-0">
+                        <span class="material-symbols-outlined text-[22px]">qr_code_2</span>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-slate-900 dark:text-white">UPI Cash Limit Tracker</h1>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                                <span class="material-symbols-outlined text-[12px]">verified_user</span>
+                                Admin Only
+                            </span>
+                            <span id="sync-status-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" id="sync-dot"></span>
+                                <span id="sync-label">Connecting...</span>
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            Rule: Max 2 UPI payments per mobile number &bull; <span class="text-amber-500 font-semibold">30m wait</span> after 1st &bull; <span class="text-rose-500 font-semibold">24h cooldown</span> after 2nd
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 flex-wrap">
+                    <div class="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-0.5" title="Cooldown Calculation Rule">
+                        <button type="button" data-mode="AFTER_SECOND" class="rule-mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all">
+                            30m &rarr; 2nd &rarr; 24h
+                        </button>
+                        <button type="button" data-mode="ROLLING_24H" class="rule-mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all">
+                            24h from 1st
+                        </button>
+                    </div>
+
+                    <button id="sound-toggle-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors" title="Play chime when a waiting number unlocks">
+                        <span class="material-symbols-outlined text-[16px]" id="sound-icon">notifications_active</span>
+                        <span id="sound-label">Alert ON</span>
+                    </button>
+
+                    <div class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 tabular-nums" id="live-clock">
+                        --:--:--
+                    </div>
+
+                    <div class="hidden md:flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                        <div class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-500 flex items-center justify-center font-bold text-[11px]" id="sidebar-user-avatar">A</div>
+                        <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 max-w-[110px] truncate" id="sidebar-user-name">Admin</span>
+                    </div>
+
+                    <button id="logout-btn" type="button" title="Logout" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-500 border border-rose-500/25 bg-rose-500/10 hover:bg-rose-500/20 transition-colors">
+                        <span class="material-symbols-outlined text-[16px]">logout</span>
+                        <span class="hidden sm:inline">Logout</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Page Body -->
+        <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+            <!-- Unlock Toast Container -->
+            <div id="toast-container" class="fixed top-16 right-4 z-50 space-y-2 max-w-sm pointer-events-none"></div>
+
+            <!-- 4 KPI Summary Cards -->
+            <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-emerald-500">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Ready Now</span>
+                        <span class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-[16px]">check_circle</span>
+                        </span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-2">
+                        <span id="kpi-ready-count" class="text-2xl font-display font-extrabold text-emerald-500 tabular-nums">0</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400" id="kpi-ready-sub">0/2 &amp; 1/2 slots free</span>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-amber-500">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Waiting 30 Min</span>
+                        <span class="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-[16px]">hourglass_top</span>
+                        </span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-2">
+                        <span id="kpi-wait30-count" class="text-2xl font-display font-extrabold text-amber-500 tabular-nums">0</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400" id="kpi-wait30-sub">Next: --</span>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-rose-500">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">24h Cooldown Locked</span>
+                        <span class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-500 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-[16px]">lock_clock</span>
+                        </span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-2">
+                        <span id="kpi-locked-count" class="text-2xl font-display font-extrabold text-rose-500 tabular-nums">0</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400" id="kpi-locked-sub">Next: --</span>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-indigo-500">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Today's Volume</span>
+                        <span class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-[16px]">payments</span>
+                        </span>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-2">
+                        <span id="kpi-today-volume" class="text-2xl font-display font-extrabold text-indigo-400 tabular-nums">&#8377;0</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400" id="kpi-today-txns">0 txns / 0 nos</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Quick Log Payment Form -->
+            <section id="quick-log-section" class="glass-card rounded-2xl p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-[18px]">add_card</span>
+                        </span>
+                        <div>
+                            <h2 class="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white">Log UPI Cash Withdrawal</h2>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Enter mobile number to check instant slot availability &amp; record payment time</p>
+                        </div>
+                    </div>
+                    <button type="button" id="reset-form-btn" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        Clear Form
+                    </button>
+                </div>
+
+                <form id="upi-log-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                    <div class="lg:col-span-3">
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1" for="input-mobile">Mobile Number *</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-400">+91</span>
+                            <input id="input-mobile" type="tel" inputmode="numeric" maxlength="10" autocomplete="off" list="known-mobiles-list" placeholder="10-digit mobile" required
+                                class="w-full pl-11 pr-3 py-2 rounded-xl text-sm font-mono font-semibold bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+                            <datalist id="known-mobiles-list"></datalist>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1" for="input-name">Holder / Label</label>
+                        <input id="input-name" type="text" placeholder="e.g. Ramesh / Self"
+                            class="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1" for="input-amount">Amount (&#8377;)</label>
+                        <input id="input-amount" type="number" min="0" step="1" placeholder="e.g. 5000"
+                            class="w-full px-3 py-2 rounded-xl text-sm font-mono font-semibold bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1" for="input-app">UPI App / Source</label>
+                        <select id="input-app" class="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                            <option value="PhonePe">PhonePe</option>
+                            <option value="Google Pay">Google Pay</option>
+                            <option value="Paytm">Paytm</option>
+                            <option value="BHIM / Bank UPI">BHIM / Bank UPI</option>
+                            <option value="Cash Counter QR">Cash Counter QR</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-3">
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400" for="input-datetime">Payment Time</label>
+                            <button type="button" id="set-now-btn" class="text-[11px] font-bold text-emerald-500 hover:text-emerald-400">Set Now</button>
+                        </div>
+                        <input id="input-datetime" type="datetime-local" required
+                            class="w-full px-2.5 py-2 rounded-xl text-xs font-mono bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+                    </div>
+
+                    <div class="sm:col-span-2 lg:col-span-9 flex flex-wrap items-center gap-2">
+                        <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Quick &#8377;:</span>
+                        <button type="button" data-amt="1000" class="quick-amt-btn px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 hover:text-emerald-500 border border-slate-200 dark:border-slate-700 transition-colors">1,000</button>
+                        <button type="button" data-amt="2000" class="quick-amt-btn px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 hover:text-emerald-500 border border-slate-200 dark:border-slate-700 transition-colors">2,000</button>
+                        <button type="button" data-amt="5000" class="quick-amt-btn px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 hover:text-emerald-500 border border-slate-200 dark:border-slate-700 transition-colors">5,000</button>
+                        <button type="button" data-amt="10000" class="quick-amt-btn px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 hover:text-emerald-500 border border-slate-200 dark:border-slate-700 transition-colors">10,000</button>
+                        <input id="input-note" type="text" placeholder="Optional note (shop / remarks)..." class="flex-1 min-w-[160px] px-3 py-1 rounded-lg text-xs bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500" />
+                    </div>
+
+                    <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
+                        <button type="submit" id="submit-log-btn" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-display font-bold text-sm text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 shadow-lg shadow-emerald-500/25 active:scale-[0.99] transition-all">
+                            <span class="material-symbols-outlined text-[18px]">save</span>
+                            <span>Save Withdrawal</span>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Live Eligibility Banner -->
+                <div id="live-eligibility-banner" class="hidden mt-3.5 rounded-xl p-3 border text-xs flex flex-wrap items-center justify-between gap-2"></div>
+            </section>
+
+            <!-- Tracked Mobile Numbers Section -->
+            <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-1.5" id="status-filter-tabs">
+                        <button type="button" data-filter="ALL" class="filter-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all">
+                            All <span class="tab-count ml-1 px-1.5 py-0.5 rounded-md text-[10px] bg-black/10 dark:bg-white/10">0</span>
+                        </button>
+                        <button type="button" data-filter="READY" class="filter-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all">
+                            Ready Now <span class="tab-count ml-1 px-1.5 py-0.5 rounded-md text-[10px] bg-black/10 dark:bg-white/10">0</span>
+                        </button>
+                        <button type="button" data-filter="WAIT_30M" class="filter-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all">
+                            Waiting 30m <span class="tab-count ml-1 px-1.5 py-0.5 rounded-md text-[10px] bg-black/10 dark:bg-white/10">0</span>
+                        </button>
+                        <button type="button" data-filter="LOCKED_24H" class="filter-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all">
+                            24h Locked <span class="tab-count ml-1 px-1.5 py-0.5 rounded-md text-[10px] bg-black/10 dark:bg-white/10">0</span>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative flex-1 sm:w-56">
+                            <span class="material-symbols-outlined text-[16px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">search</span>
+                            <input id="search-mobile-input" type="text" placeholder="Search mobile, name, app..."
+                                class="w-full pl-9 pr-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500" />
+                        </div>
+                        <select id="sort-select" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                            <option value="READY_THEN_UNLOCK">Sort: Ready &amp; Unlock Soonest</option>
+                            <option value="UNLOCK_SOONEST">Sort: Next Unlock First</option>
+                            <option value="RECENT_TXN">Sort: Latest Payment First</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Mobile Numbers Cards Grid -->
+                <div id="mobile-tracker-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    <div class="col-span-full py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                        Loading mobile number cooldown trackers...
+                    </div>
+                </div>
+            </section>
+
+            <!-- Recent Withdrawal Logs Table -->
+            <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-[18px] text-indigo-400">history</span>
+                        <h2 class="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white">Payment History Log</h2>
+                        <span id="logs-mobile-filter-chip" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+                            <span id="logs-filter-text"></span>
+                            <button type="button" id="clear-logs-filter-btn" class="hover:text-white ml-1">&times;</button>
+                        </span>
+                    </div>
+                    <span class="text-xs text-slate-500 dark:text-slate-400" id="logs-count-label">0 entries</span>
+                </div>
+
+                <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-100/90 dark:bg-slate-900/90 text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                                <th class="py-2.5 px-3 font-bold">Date &amp; Time</th>
+                                <th class="py-2.5 px-3 font-bold">Mobile Number</th>
+                                <th class="py-2.5 px-3 font-bold">Holder / Note</th>
+                                <th class="py-2.5 px-3 font-bold">App</th>
+                                <th class="py-2.5 px-3 font-bold text-right">Amount</th>
+                                <th class="py-2.5 px-3 font-bold">Logged By</th>
+                                <th class="py-2.5 px-3 font-bold text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logs-table-body" class="divide-y divide-slate-200/70 dark:divide-slate-800/70">
+                            <tr>
+                                <td colspan="7" class="py-6 text-center text-slate-500 dark:text-slate-400">No entries yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Edit Entry Modal -->
+    <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-card w-full max-w-md rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-emerald-500">edit_calendar</span>
+                    Edit UPI Withdrawal Entry
+                </h3>
+                <button type="button" id="close-edit-modal-btn" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                    <span class="material-symbols-outlined text-[18px]">close</span>
+                </button>
+            </div>
+            <form id="edit-log-form" class="space-y-3">
+                <input type="hidden" id="edit-doc-id" />
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Mobile *</label>
+                        <input id="edit-mobile" type="tel" maxlength="10" required class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Amount (&#8377;)</label>
+                        <input id="edit-amount" type="number" min="0" step="1" class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Holder / Label</label>
+                        <input id="edit-name" type="text" class="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">UPI App</label>
+                        <select id="edit-app" class="w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                            <option value="PhonePe">PhonePe</option>
+                            <option value="Google Pay">Google Pay</option>
+                            <option value="Paytm">Paytm</option>
+                            <option value="BHIM / Bank UPI">BHIM / Bank UPI</option>
+                            <option value="Cash Counter QR">Cash Counter QR</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Exact Payment Date &amp; Time *</label>
+                    <input id="edit-datetime" type="datetime-local" required class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Note</label>
+                    <input id="edit-note" type="text" class="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" id="cancel-edit-btn" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500">Update Entry</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Cooldown Override Warning Modal -->
+    <div id="override-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-card w-full max-w-md rounded-2xl p-5 border-2 border-amber-500/40 space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[22px]">warning</span>
+                </div>
+                <div>
+                    <h3 class="font-display font-bold text-base text-slate-900 dark:text-white">Cooldown Active Warning</h3>
+                    <p id="override-message" class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed"></p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" id="override-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+                <button type="button" id="override-confirm-btn" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500">Save Anyway</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="upi-cash-tracker.js?v=328"></script>
+</body>
+
+</html>
