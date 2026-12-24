@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v338'; // Make UPI Cash Limit Tracker compact and single-line mobile responsive
+const CACHE_NAME = 'biz-report-v339'; // Make Payment History Log rows strictly single-line compact on mobile
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

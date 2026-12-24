@@ -1132,30 +1132,40 @@ function initApp() {
 
         logsTableBody.innerHTML = rows.map((row) => {
             const mob = normalizeMobile(row.mobile);
+            const ts = Number(row.timestampMs);
+            const datePart = new Date(ts).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+            const timePart = formatTimeShort(ts);
             const info = resolveBankInfo(row.bankId || row.bankName || row.accountName);
-            const bankLogo = renderBankLogoHtml(info.bankId || info.bankName, "w-6 h-6", "rounded-lg");
+            const bankLogo = renderBankLogoHtml(info.bankId || info.bankName, "w-5 h-5 sm:w-6 sm:h-6", "rounded-md sm:rounded-lg");
             return `
                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-colors">
-                    <td class="py-2.5 px-3 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">${formatDateTimeDisplay(Number(row.timestampMs))}</td>
-                    <td class="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">${mob}</td>
-                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">
-                        <div class="flex items-center gap-2">
+                    <td class="py-2 px-1.5 sm:py-2.5 sm:px-3 font-mono text-[10px] sm:text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                        <span class="hidden sm:inline">${datePart} &bull; </span><span>${timePart}</span>
+                    </td>
+                    <td class="py-2 px-1.5 sm:py-2.5 sm:px-3 font-mono font-bold text-[10px] sm:text-xs text-slate-900 dark:text-white whitespace-nowrap">${mob}</td>
+                    <td class="py-2 px-1.5 sm:py-2.5 sm:px-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <div class="flex items-center gap-1.5 sm:gap-2">
                             ${bankLogo}
-                            <div>
-                                <span class="font-semibold text-slate-900 dark:text-white">${escapeHtml(info.bankName)}</span>
-                                ${row.name ? `<span class="text-[11px] text-slate-400 ml-1">(${escapeHtml(row.name)})</span>` : ""}
-                                ${row.note ? `<span class="text-[11px] text-slate-400 block">${escapeHtml(row.note)}</span>` : ""}
-                            </div>
+                            <span class="sm:hidden font-bold text-[11px] text-slate-900 dark:text-white">${escapeHtml(info.short || info.bankName)}</span>
+                            <span class="hidden sm:inline font-semibold text-slate-900 dark:text-white">${escapeHtml(info.bankName)}</span>
+                            ${row.name ? `<span class="hidden md:inline text-[11px] text-slate-400">(${escapeHtml(row.name)})</span>` : ""}
+                            ${row.note ? `<span class="hidden lg:inline text-[11px] text-slate-400">&bull; ${escapeHtml(row.note)}</span>` : ""}
                         </div>
                     </td>
-                    <td class="py-2.5 px-3 whitespace-nowrap">
+                    <td class="hidden md:table-cell py-2.5 px-3 whitespace-nowrap">
                         <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(row.app || "UPI")}</span>
                     </td>
-                    <td class="py-2.5 px-3 text-right font-mono font-bold text-emerald-500 whitespace-nowrap tabular-nums">${row.amount ? formatINR(row.amount) : "-"}</td>
-                    <td class="py-2.5 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">${escapeHtml(row.enteredBy || "Admin")}</td>
-                    <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                        <button type="button" class="edit-log-btn px-2 py-1 rounded-lg text-[11px] font-semibold text-indigo-400 hover:bg-indigo-500/15" data-id="${escapeHtml(row.id)}">Edit</button>
-                        <button type="button" class="delete-log-btn px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-400 hover:bg-rose-500/15" data-id="${escapeHtml(row.id)}">Delete</button>
+                    <td class="py-2 px-1.5 sm:py-2.5 sm:px-3 text-right font-mono font-bold text-[11px] sm:text-xs text-emerald-500 whitespace-nowrap tabular-nums">${row.amount ? formatINR(row.amount) : "-"}</td>
+                    <td class="hidden md:table-cell py-2.5 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">${escapeHtml(row.enteredBy || "Admin")}</td>
+                    <td class="py-2 px-1.5 sm:py-2.5 sm:px-3 text-right whitespace-nowrap">
+                        <button type="button" class="edit-log-btn p-1 sm:px-2 sm:py-1 rounded-md sm:rounded-lg text-[11px] font-semibold text-indigo-400 hover:bg-indigo-500/15" data-id="${escapeHtml(row.id)}" title="Edit">
+                            <span class="sm:hidden material-symbols-outlined text-[14px] align-middle">edit</span>
+                            <span class="hidden sm:inline">Edit</span>
+                        </button>
+                        <button type="button" class="delete-log-btn p-1 sm:px-2 sm:py-1 rounded-md sm:rounded-lg text-[11px] font-semibold text-rose-400 hover:bg-rose-500/15" data-id="${escapeHtml(row.id)}" title="Delete">
+                            <span class="sm:hidden material-symbols-outlined text-[14px] align-middle">delete</span>
+                            <span class="hidden sm:inline">Delete</span>
+                        </button>
                     </td>
                 </tr>
             `;

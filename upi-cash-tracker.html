@@ -474,30 +474,30 @@
             </section>
 
             <!-- Recent Withdrawal Logs Table -->
-            <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <span class="material-symbols-outlined text-[18px] text-indigo-400">history</span>
-                        <h2 class="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white">Payment History Log</h2>
-                        <span id="logs-mobile-filter-chip" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+            <section class="glass-card rounded-xl sm:rounded-2xl p-2.5 sm:p-5 space-y-2.5 sm:space-y-3">
+                <div class="flex items-center justify-between gap-2 flex-nowrap">
+                    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-[16px] sm:text-[18px] text-indigo-400 shrink-0">history</span>
+                        <h2 class="font-display font-bold text-xs sm:text-base text-slate-900 dark:text-white truncate">Payment History Log</h2>
+                        <span id="logs-mobile-filter-chip" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-semibold bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 shrink-0">
                             <span id="logs-filter-text"></span>
                             <button type="button" id="clear-logs-filter-btn" class="hover:text-white ml-1">&times;</button>
                         </span>
                     </div>
-                    <span class="text-xs text-slate-500 dark:text-slate-400" id="logs-count-label">0 entries</span>
+                    <span class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap" id="logs-count-label">0 entries</span>
                 </div>
 
                 <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                    <table class="w-full text-left border-collapse text-xs">
+                    <table class="w-full text-left border-collapse text-[11px] sm:text-xs">
                         <thead>
-                            <tr class="bg-slate-100/90 dark:bg-slate-900/90 text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                                <th class="py-2.5 px-3 font-bold">Date &amp; Time</th>
-                                <th class="py-2.5 px-3 font-bold">Mobile Number</th>
-                                <th class="py-2.5 px-3 font-bold">Bank Name</th>
-                                <th class="py-2.5 px-3 font-bold">App</th>
-                                <th class="py-2.5 px-3 font-bold text-right">Amount</th>
-                                <th class="py-2.5 px-3 font-bold">Logged By</th>
-                                <th class="py-2.5 px-3 font-bold text-right">Actions</th>
+                            <tr class="bg-slate-100/90 dark:bg-slate-900/90 text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                                <th class="py-2 px-1.5 sm:py-2.5 sm:px-3 font-bold">Time</th>
+                                <th class="py-2 px-1.5 sm:py-2.5 sm:px-3 font-bold">Mobile</th>
+                                <th class="py-2 px-1.5 sm:py-2.5 sm:px-3 font-bold">Bank</th>
+                                <th class="hidden md:table-cell py-2.5 px-3 font-bold">App</th>
+                                <th class="py-2 px-1.5 sm:py-2.5 sm:px-3 font-bold text-right">Amt</th>
+                                <th class="hidden md:table-cell py-2.5 px-3 font-bold">Logged By</th>
+                                <th class="py-2 px-1.5 sm:py-2.5 sm:px-3 font-bold text-right">Act</th>
                             </tr>
                         </thead>
                         <tbody id="logs-table-body" class="divide-y divide-slate-200/70 dark:divide-slate-800/70">
@@ -648,7 +648,7 @@
         </div>
     </div>
 
-    <script type="module" src="upi-cash-tracker.js?v=338"></script>
+    <script type="module" src="upi-cash-tracker.js?v=339"></script>
 </body>
 
 </html>
