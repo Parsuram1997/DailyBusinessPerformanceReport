@@ -10,13 +10,14 @@ import { deleteDoc } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-fi
 
 export const WAIT_30M_MS = 30 * 60 * 1000;
 export const LOCK_24H_MS = 24 * 60 * 60 * 1000;
-const COLLECTION_NAME = "upi_cash_withdrawals";
+const LOGS_COLLECTION = "upi_cash_withdrawals";
+const ACCOUNTS_COLLECTION = "upi_cash_accounts";
 const MODE_STORAGE_KEY = "upi_cash_cooldown_mode";
 const SOUND_STORAGE_KEY = "upi_cash_alert_sound";
 
 /**
- * Pure cooldown state evaluator for a single 10-digit mobile number.
- * Expects paymentsAsc sorted chronologically (oldest -> newest).
+ * Pure cooldown state evaluator for a SINGLE Bank/UPI Account under a mobile number.
+ * Expects paymentsAsc sorted chronologically (oldest -> newest) for THAT account.
  */
 export function computeMobileCycleState(paymentsAsc, mode = "AFTER_SECOND", nowMs = Date.now()) {
     const valid = (Array.isArray(paymentsAsc) ? paymentsAsc : [])
@@ -27,7 +28,6 @@ export function computeMobileCycleState(paymentsAsc, mode = "AFTER_SECOND", nowM
     let cycle = [];
     for (const p of valid) {
         const ts = Number(p.timestampMs);
-        // Ignore future-dated timestamps only for prior expired cycles; keep them in cycle if active
         if (cycle.length === 0) {
             cycle = [p];
         } else if (cycle.length === 1) {
@@ -49,7 +49,6 @@ export function computeMobileCycleState(paymentsAsc, mode = "AFTER_SECOND", nowM
         }
     }
 
-    // Drop completed cycles whose cooldown already finished at nowMs
     if (cycle.length === 1) {
         if (nowMs - Number(cycle[0].timestampMs) >= LOCK_24H_MS) {
             cycle = [];
@@ -127,6 +126,147 @@ export function computeMobileCycleState(paymentsAsc, mode = "AFTER_SECOND", nowM
         cyclePayments: cycle,
         allPayments: valid
     };
+}
+
+/**
+ * Pure helper: group saved accounts + withdrawal logs by mobile number and compute
+ * independent per-account cooldown states so 2 accounts under 1 mobile don't block each other.
+ */
+export function buildMobileGroupsWithAccounts(savedAccounts, logs, mode = "AFTER_SECOND", nowMs = Date.now()) {
+    const mobileMap = new Map();
+
+    const ensureMobile = (mobile) => {
+        if (!mobileMap.has(mobile)) {
+            mobileMap.set(mobile, {
+                mobile,
+                holderName: "",
+                accountsByKey: new Map(),
+                allMobileLogs: []
+            });
+        }
+        return mobileMap.get(mobile);
+    };
+
+    const normalizeKey = (accName) => String(accName || "Primary UPI").trim().toLowerCase().replace(/\s+/g, " ");
+
+    // 1. Seed saved accounts first so every saved account always appears even with 0 payments
+    for (const acc of savedAccounts || []) {
+        const mob = normalizeMobile(acc?.mobile);
+        if (mob.length !== 10) continue;
+        const mGroup = ensureMobile(mob);
+        if (acc.holderName && !mGroup.holderName) mGroup.holderName = acc.holderName.trim();
+        const key = acc.id || normalizeKey(acc.accountName);
+        if (!mGroup.accountsByKey.has(key)) {
+            mGroup.accountsByKey.set(key, {
+                key,
+                savedId: acc.id || null,
+                mobile: mob,
+                accountName: toTitleCase(acc.accountName || "Primary UPI"),
+                holderName: toTitleCase(acc.holderName || ""),
+                app: acc.app || "PhonePe",
+                logs: []
+            });
+        }
+    }
+
+    // 2. Attach logs to their matching saved account (or auto-create ad-hoc account node)
+    for (const log of logs || []) {
+        const mob = normalizeMobile(log?.mobile);
+        if (mob.length !== 10 || !Number.isFinite(Number(log?.timestampMs))) continue;
+        const mGroup = ensureMobile(mob);
+        mGroup.allMobileLogs.push(log);
+        if (log.name && !mGroup.holderName) mGroup.holderName = toTitleCase(log.name);
+
+        const accLabel = toTitleCase(log.accountName || "Primary UPI");
+        const normName = normalizeKey(accLabel);
+
+        let matchedAccount = null;
+        if (log.accountId && mGroup.accountsByKey.has(log.accountId)) {
+            matchedAccount = mGroup.accountsByKey.get(log.accountId);
+        } else {
+            for (const cand of mGroup.accountsByKey.values()) {
+                if (normalizeKey(cand.accountName) === normName) {
+                    matchedAccount = cand;
+                    break;
+                }
+            }
+        }
+
+        if (!matchedAccount) {
+            const adHocKey = `adhoc::${normName}`;
+            if (!mGroup.accountsByKey.has(adHocKey)) {
+                mGroup.accountsByKey.set(adHocKey, {
+                    key: adHocKey,
+                    savedId: null,
+                    mobile: mob,
+                    accountName: accLabel,
+                    holderName: toTitleCase(log.name || ""),
+                    app: log.app || "PhonePe",
+                    logs: []
+                });
+            }
+            matchedAccount = mGroup.accountsByKey.get(adHocKey);
+        }
+
+        matchedAccount.logs.push(log);
+    }
+
+    // 3. Finalize stats and cooldown state per account & per mobile
+    const groups = [];
+    for (const mGroup of mobileMap.values()) {
+        const accounts = [];
+        for (const acc of mGroup.accountsByKey.values()) {
+            const sortedAsc = acc.logs.slice().sort((a, b) => Number(a.timestampMs) - Number(b.timestampMs));
+            const state = computeMobileCycleState(sortedAsc, mode, nowMs);
+            const latestTs = sortedAsc.length ? Number(sortedAsc[sortedAsc.length - 1].timestampMs) : 0;
+            const todayTotal = sortedAsc
+                .filter((r) => isSameCalendarDay(Number(r.timestampMs), nowMs))
+                .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+            accounts.push({
+                ...acc,
+                state,
+                latestTimestampMs: latestTs,
+                todayTotal,
+                totalCount: sortedAsc.length
+            });
+        }
+
+        // Sort accounts inside a mobile: Ready now first, then Wait 30m soonest, then Locked soonest
+        accounts.sort((a, b) => {
+            const prio = (st) => (st.status === "READY_FIRST" ? 0 : st.status === "READY_SECOND" ? 1 : st.status === "WAIT_30M" ? 2 : 3);
+            const pa = prio(a.state);
+            const pb = prio(b.state);
+            if (pa !== pb) return pa - pb;
+            if (!a.state.isReady && !b.state.isReady) {
+                return (a.state.unlockAtMs || 0) - (b.state.unlockAtMs || 0);
+            }
+            return a.accountName.localeCompare(b.accountName);
+        });
+
+        const readyAccounts = accounts.filter((a) => a.state.isReady).length;
+        const wait30Accounts = accounts.filter((a) => a.state.status === "WAIT_30M").length;
+        const lockedAccounts = accounts.filter((a) => a.state.status === "LOCKED_24H").length;
+        const todayTotal = accounts.reduce((sum, a) => sum + a.todayTotal, 0);
+        const latestTimestampMs = accounts.reduce((mx, a) => Math.max(mx, a.latestTimestampMs), 0);
+        const nextUnlockMs = accounts
+            .filter((a) => !a.state.isReady && a.state.unlockAtMs)
+            .reduce((mn, a) => (mn === null ? a.state.unlockAtMs : Math.min(mn, a.state.unlockAtMs)), null);
+
+        groups.push({
+            mobile: mGroup.mobile,
+            holderName: mGroup.holderName,
+            accounts,
+            readyAccounts,
+            wait30Accounts,
+            lockedAccounts,
+            todayTotal,
+            totalCount: mGroup.allMobileLogs.length,
+            latestTimestampMs,
+            nextUnlockMs
+        });
+    }
+
+    return groups;
 }
 
 function normalizeMobile(raw) {
@@ -211,14 +351,14 @@ function isSameCalendarDay(tsA, tsB) {
         && a.getDate() === b.getDate();
 }
 
-// Guard DOM execution when imported inside unit tests in Node
+// Guard DOM execution for unit testing in Node
 if (typeof document !== "undefined") {
     initApp();
 }
 
 function initApp() {
-    // State
     let allLogs = [];
+    let savedAccounts = [];
     let activeFilter = "ALL";
     let searchQuery = "";
     let sortMode = "READY_THEN_UNLOCK";
@@ -226,19 +366,25 @@ function initApp() {
     let cooldownMode = localStorage.getItem(MODE_STORAGE_KEY) === "ROLLING_24H" ? "ROLLING_24H" : "AFTER_SECOND";
     let alertSoundEnabled = localStorage.getItem(SOUND_STORAGE_KEY) !== "false";
     let previousStatuses = new Map();
-    let hasInitialSnapshot = false;
+    let hasInitialLogs = false;
+    let hasInitialAccounts = false;
     let pendingOverridePayload = null;
 
-    // Elements
+    // Form Elements
     const mobileInput = document.getElementById("input-mobile");
+    const accountNameInput = document.getElementById("input-account-name");
+    const accountIdInput = document.getElementById("input-account-id");
     const nameInput = document.getElementById("input-name");
     const amountInput = document.getElementById("input-amount");
     const appSelect = document.getElementById("input-app");
     const datetimeInput = document.getElementById("input-datetime");
+    const autosaveCheckbox = document.getElementById("input-autosave-account");
     const noteInput = document.getElementById("input-note");
     const logForm = document.getElementById("upi-log-form");
     const liveBanner = document.getElementById("live-eligibility-banner");
+    const savedAccountPills = document.getElementById("saved-account-pills");
     const knownMobilesList = document.getElementById("known-mobiles-list");
+    const knownAccountsList = document.getElementById("known-accounts-list");
 
     const trackerGrid = document.getElementById("mobile-tracker-grid");
     const logsTableBody = document.getElementById("logs-table-body");
@@ -249,11 +395,12 @@ function initApp() {
     const searchInput = document.getElementById("search-mobile-input");
     const sortSelect = document.getElementById("sort-select");
 
+    const accountModal = document.getElementById("account-modal");
+    const editModal = document.getElementById("edit-modal");
     const overrideModal = document.getElementById("override-modal");
     const overrideMsg = document.getElementById("override-message");
-    const editModal = document.getElementById("edit-modal");
 
-    // Logged-in Admin badge & Logout
+    // Admin Identity & Logout
     const userName = (window.authGet && window.authGet("username")) || "Admin";
     const avatarEl = document.getElementById("sidebar-user-avatar");
     const nameEl = document.getElementById("sidebar-user-name");
@@ -265,13 +412,11 @@ function initApp() {
         logoutBtn.addEventListener("click", window.handleLogout);
     }
 
-    // Set default datetime to now
     const setDateTimeNow = () => {
         if (datetimeInput) datetimeInput.value = toDatetimeLocalValue(Date.now());
     };
     setDateTimeNow();
 
-    // Sync rule mode UI & sound UI
     function syncHeaderControls() {
         document.querySelectorAll(".rule-mode-btn").forEach((btn) => {
             const active = btn.dataset.mode === cooldownMode;
@@ -352,55 +497,25 @@ function initApp() {
         }, 4200);
     }
 
-    // Group logs by normalized 10-digit mobile
-    function buildMobileSummaries(nowMs = Date.now()) {
-        const grouped = new Map();
-        for (const item of allLogs) {
-            const mob = normalizeMobile(item.mobile);
-            if (!mob) continue;
-            if (!grouped.has(mob)) grouped.set(mob, []);
-            grouped.get(mob).push(item);
-        }
-
-        const list = [];
-        for (const [mobile, records] of grouped.entries()) {
-            const sortedAsc = records.slice().sort((a, b) => Number(a.timestampMs) - Number(b.timestampMs));
-            const latest = sortedAsc[sortedAsc.length - 1];
-            const state = computeMobileCycleState(sortedAsc, cooldownMode, nowMs);
-            const displayName = [...sortedAsc].reverse().find((r) => r.name && r.name.trim())?.name || "";
-            const lastApp = latest?.app || "UPI";
-            const todayTotal = sortedAsc
-                .filter((r) => isSameCalendarDay(Number(r.timestampMs), nowMs))
-                .reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
-
-            list.push({
-                mobile,
-                name: displayName,
-                lastApp,
-                latestTimestampMs: Number(latest?.timestampMs || 0),
-                todayTotal,
-                totalCount: sortedAsc.length,
-                state
-            });
-        }
-        return list;
-    }
-
-    function checkUnlockTransitions(summaries) {
-        if (!hasInitialSnapshot) {
-            summaries.forEach((s) => previousStatuses.set(s.mobile, s.state.status));
+    function checkUnlockTransitions(groups) {
+        if (!hasInitialLogs) {
+            groups.forEach((g) => g.accounts.forEach((a) => previousStatuses.set(`${g.mobile}::${a.key}`, a.state.status)));
             return;
         }
         let unlockedAny = false;
         const nextMap = new Map();
-        for (const s of summaries) {
-            const prev = previousStatuses.get(s.mobile);
-            nextMap.set(s.mobile, s.state.status);
-            if (prev && !prev.startsWith("READY") && s.state.isReady) {
-                unlockedAny = true;
-                const label = s.name ? `${s.mobile} (${s.name})` : s.mobile;
-                const slotText = s.state.status === "READY_SECOND" ? "2nd Payment Ready (30m wait done!)" : "24h Cooldown Complete (0/2 Ready!)";
-                showToast(`Unlocked: ${label}`, slotText, "emerald");
+        for (const g of groups) {
+            for (const a of g.accounts) {
+                const mapKey = `${g.mobile}::${a.key}`;
+                const prev = previousStatuses.get(mapKey);
+                nextMap.set(mapKey, a.state.status);
+                if (prev && !prev.startsWith("READY") && a.state.isReady) {
+                    unlockedAny = true;
+                    const slotText = a.state.status === "READY_SECOND"
+                        ? "2nd Payment Ready (30m wait done!)"
+                        : "24h Cooldown Complete (0/2 Ready!)";
+                    showToast(`Unlocked: ${a.accountName} (${g.mobile})`, slotText, "emerald");
+                }
             }
         }
         previousStatuses = nextMap;
@@ -409,88 +524,176 @@ function initApp() {
         }
     }
 
-    function renderLiveEligibility() {
+    function renderQuickSavedStrip(groups) {
+        if (!savedAccountPills) return;
+        const flatAccounts = [];
+        for (const g of groups) {
+            for (const a of g.accounts) {
+                flatAccounts.push({ group: g, account: a });
+            }
+        }
+        if (flatAccounts.length === 0) {
+            savedAccountPills.innerHTML = `<span class="text-xs text-slate-400">No saved accounts yet &mdash; type Mobile &amp; Account once below or click &ldquo;+ Save Account&rdquo;.</span>`;
+            return;
+        }
+        savedAccountPills.innerHTML = flatAccounts.map(({ group, account }) => {
+            const st = account.state;
+            const dotClass = st.status === "READY_FIRST"
+                ? "bg-emerald-400"
+                : st.status === "READY_SECOND"
+                    ? "bg-teal-400"
+                    : st.status === "WAIT_30M"
+                        ? "bg-amber-400"
+                        : "bg-rose-500";
+            const timerHint = st.isReady ? "Ready" : formatCountdown(st.remainingMs);
+            return `
+                <button type="button" class="pill-select-account inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 hover:border-emerald-500/60 transition-colors"
+                    data-mobile="${group.mobile}"
+                    data-account-id="${escapeHtml(account.savedId || "")}"
+                    data-account-name="${escapeHtml(account.accountName)}"
+                    data-holder="${escapeHtml(account.holderName || group.holderName || "")}"
+                    data-app="${escapeHtml(account.app || "PhonePe")}">
+                    <span class="w-2 h-2 rounded-full ${dotClass}"></span>
+                    <span class="text-slate-900 dark:text-white font-bold">${escapeHtml(account.accountName)}</span>
+                    <span class="font-mono text-slate-400">${group.mobile.slice(-4)}</span>
+                    <span class="font-mono text-[10px] ${st.isReady ? "text-emerald-500" : "text-amber-400"}">${timerHint}</span>
+                </button>
+            `;
+        }).join("");
+
+        // Refresh datalists
+        if (knownMobilesList) {
+            knownMobilesList.innerHTML = groups
+                .map((g) => `<option value="${g.mobile}">${escapeHtml(g.holderName || `${g.accounts.length} account(s)`)}</option>`)
+                .join("");
+        }
+        if (knownAccountsList) {
+            const currentMob = normalizeMobile(mobileInput?.value);
+            const matchedGroup = groups.find((g) => g.mobile === currentMob);
+            const sourceAccs = matchedGroup ? matchedGroup.accounts : flatAccounts.map((x) => x.account);
+            const uniqueNames = [...new Set(sourceAccs.map((a) => a.accountName))];
+            knownAccountsList.innerHTML = uniqueNames.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
+        }
+    }
+
+    function renderLiveEligibility(groups) {
         if (!liveBanner || !mobileInput) return;
         const mob = normalizeMobile(mobileInput.value);
+        const accName = toTitleCase(accountNameInput?.value || "");
         if (mob.length !== 10) {
             liveBanner.classList.add("hidden");
             return;
         }
 
         const nowMs = Date.now();
-        const records = allLogs.filter((r) => normalizeMobile(r.mobile) === mob);
-        const state = computeMobileCycleState(records, cooldownMode, nowMs);
-        const knownName = [...records].sort((a, b) => Number(b.timestampMs) - Number(a.timestampMs)).find((r) => r.name)?.name;
-        if (knownName && nameInput && !nameInput.value.trim()) {
-            nameInput.placeholder = `Saved: ${knownName}`;
+        const group = groups.find((g) => g.mobile === mob);
+        if (group && group.holderName && nameInput && !nameInput.value.trim()) {
+            nameInput.placeholder = `Saved: ${group.holderName}`;
         }
 
         liveBanner.classList.remove("hidden");
+
+        // If user entered/selected an account, show THAT account's status + other ready accounts on same mobile
+        const targetAcc = group?.accounts.find((a) =>
+            (accountIdInput?.value && a.savedId === accountIdInput.value)
+            || (accName && a.accountName.toLowerCase() === accName.toLowerCase())
+        );
+
+        const state = targetAcc
+            ? targetAcc.state
+            : computeMobileCycleState([], cooldownMode, nowMs);
+
+        const altReadyAccounts = (group?.accounts || []).filter((a) => a !== targetAcc && a.state.isReady);
+        const altHtml = altReadyAccounts.length > 0
+            ? `<div class="text-[11px] text-emerald-400 font-semibold mt-0.5">Instant Ready on same mobile: ${altReadyAccounts.map((a) => `<button type="button" class="underline hover:text-emerald-300 banner-switch-acc" data-mobile="${mob}" data-account-id="${escapeHtml(a.savedId || "")}" data-account-name="${escapeHtml(a.accountName)}" data-holder="${escapeHtml(a.holderName || group?.holderName || "")}" data-app="${escapeHtml(a.app || "PhonePe")}">${escapeHtml(a.accountName)}</button>`).join(", ")}</div>`
+            : "";
+
+        const displayAccLabel = accName || "Selected Account";
         if (state.status === "READY_FIRST") {
-            liveBanner.className = "mt-3.5 rounded-xl p-3 border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 text-xs flex flex-wrap items-center justify-between gap-2";
+            liveBanner.className = "rounded-xl p-3 border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 text-xs flex flex-wrap items-center justify-between gap-2";
             liveBanner.innerHTML = `
-                <div class="flex items-center gap-2 font-semibold">
-                    <span class="material-symbols-outlined text-[18px] text-emerald-500">check_circle</span>
-                    <span><strong class="font-mono">${mob}</strong> &mdash; READY (0/2 used). Saving now starts the 30-minute timer for the 2nd payment.</span>
+                <div>
+                    <div class="flex items-center gap-2 font-semibold">
+                        <span class="material-symbols-outlined text-[18px] text-emerald-500">check_circle</span>
+                        <span><strong class="font-mono">${mob}</strong> &bull; <strong>${escapeHtml(displayAccLabel)}</strong> &mdash; INSTANT READY (0/2 used). 30m wait applies only to this account after save.</span>
+                    </div>
+                    ${altHtml}
                 </div>
                 <span class="font-bold uppercase tracking-wider text-[11px] px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-500">Slot 1 Open</span>
             `;
         } else if (state.status === "WAIT_30M") {
-            liveBanner.className = "mt-3.5 rounded-xl p-3 border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs flex flex-wrap items-center justify-between gap-2";
+            liveBanner.className = "rounded-xl p-3 border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs flex flex-wrap items-center justify-between gap-2";
             liveBanner.innerHTML = `
-                <div class="flex items-center gap-2 font-semibold">
-                    <span class="material-symbols-outlined text-[18px] text-amber-500">hourglass_top</span>
-                    <span><strong class="font-mono">${mob}</strong> &mdash; WAIT 30 MIN (1/2 used at ${formatTimeShort(state.cyclePayments[0].timestampMs)}). Ready at <strong>${formatUnlockLabel(state.unlockAtMs, nowMs)}</strong>.</span>
+                <div>
+                    <div class="flex items-center gap-2 font-semibold">
+                        <span class="material-symbols-outlined text-[18px] text-amber-500">hourglass_top</span>
+                        <span><strong>${escapeHtml(displayAccLabel)}</strong> (${mob}) &mdash; WAIT 30 MIN (1/2 used). Ready at <strong>${formatUnlockLabel(state.unlockAtMs, nowMs)}</strong>.</span>
+                    </div>
+                    ${altHtml}
                 </div>
                 <span class="font-mono font-bold text-sm text-amber-500 tabular-nums">${formatCountdown(state.remainingMs)} left</span>
             `;
         } else if (state.status === "READY_SECOND") {
-            liveBanner.className = "mt-3.5 rounded-xl p-3 border border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300 text-xs flex flex-wrap items-center justify-between gap-2";
+            liveBanner.className = "rounded-xl p-3 border border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300 text-xs flex flex-wrap items-center justify-between gap-2";
             liveBanner.innerHTML = `
-                <div class="flex items-center gap-2 font-semibold">
-                    <span class="material-symbols-outlined text-[18px] text-teal-500">task_alt</span>
-                    <span><strong class="font-mono">${mob}</strong> &mdash; 2ND PAYMENT READY (30m wait over). After 2nd payment, 24h cooldown starts.</span>
+                <div>
+                    <div class="flex items-center gap-2 font-semibold">
+                        <span class="material-symbols-outlined text-[18px] text-teal-500">task_alt</span>
+                        <span><strong>${escapeHtml(displayAccLabel)}</strong> (${mob}) &mdash; 2ND PAYMENT READY (30m wait done). After 2nd payment, 24h lock starts on this account.</span>
+                    </div>
+                    ${altHtml}
                 </div>
                 <span class="font-bold uppercase tracking-wider text-[11px] px-2 py-0.5 rounded-lg bg-teal-500/20 text-teal-400">Slot 2 Open</span>
             `;
         } else {
-            liveBanner.className = "mt-3.5 rounded-xl p-3 border border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs flex flex-wrap items-center justify-between gap-2";
+            liveBanner.className = "rounded-xl p-3 border border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs flex flex-wrap items-center justify-between gap-2";
             liveBanner.innerHTML = `
-                <div class="flex items-center gap-2 font-semibold">
-                    <span class="material-symbols-outlined text-[18px] text-rose-500">lock_clock</span>
-                    <span><strong class="font-mono">${mob}</strong> &mdash; 24H LOCKED (2/2 done). Unlocks at <strong>${formatUnlockLabel(state.unlockAtMs, nowMs)}</strong>.</span>
+                <div>
+                    <div class="flex items-center gap-2 font-semibold">
+                        <span class="material-symbols-outlined text-[18px] text-rose-500">lock_clock</span>
+                        <span><strong>${escapeHtml(displayAccLabel)}</strong> (${mob}) &mdash; 24H LOCKED (2/2 done). Unlocks at <strong>${formatUnlockLabel(state.unlockAtMs, nowMs)}</strong>.</span>
+                    </div>
+                    ${altHtml}
                 </div>
                 <span class="font-mono font-bold text-sm text-rose-500 tabular-nums">${formatCountdown(state.remainingMs)} left</span>
             `;
         }
     }
 
-    function renderKPIs(summaries, nowMs) {
-        const ready = summaries.filter((s) => s.state.isReady);
-        const wait30 = summaries.filter((s) => s.state.status === "WAIT_30M").sort((a, b) => a.state.remainingMs - b.state.remainingMs);
-        const locked = summaries.filter((s) => s.state.status === "LOCKED_24H").sort((a, b) => a.state.remainingMs - b.state.remainingMs);
+    function renderKPIs(groups, nowMs) {
+        let readyAccs = [];
+        let wait30Accs = [];
+        let lockedAccs = [];
+        for (const g of groups) {
+            for (const a of g.accounts) {
+                if (a.state.isReady) readyAccs.push(a);
+                else if (a.state.status === "WAIT_30M") wait30Accs.push(a);
+                else lockedAccs.push(a);
+            }
+        }
+        wait30Accs.sort((a, b) => a.state.remainingMs - b.state.remainingMs);
+        lockedAccs.sort((a, b) => a.state.remainingMs - b.state.remainingMs);
 
         const todayLogs = allLogs.filter((l) => isSameCalendarDay(Number(l.timestampMs), nowMs));
         const todayVol = todayLogs.reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
 
-        document.getElementById("kpi-ready-count").textContent = String(ready.length);
-        document.getElementById("kpi-ready-sub").textContent = `${ready.filter((r) => r.state.usedCount === 1).length} slot-2 • ${ready.filter((r) => r.state.usedCount === 0).length} fresh`;
+        document.getElementById("kpi-ready-count").textContent = String(readyAccs.length);
+        document.getElementById("kpi-ready-sub").textContent = `${groups.filter((g) => g.readyAccounts > 0).length} mobiles ready`;
 
-        document.getElementById("kpi-wait30-count").textContent = String(wait30.length);
-        document.getElementById("kpi-wait30-sub").textContent = wait30.length > 0 ? `Next in ${formatCountdown(wait30[0].state.remainingMs)}` : "No number in 30m wait";
+        document.getElementById("kpi-wait30-count").textContent = String(wait30Accs.length);
+        document.getElementById("kpi-wait30-sub").textContent = wait30Accs.length > 0 ? `Next in ${formatCountdown(wait30Accs[0].state.remainingMs)}` : "None waiting";
 
-        document.getElementById("kpi-locked-count").textContent = String(locked.length);
-        document.getElementById("kpi-locked-sub").textContent = locked.length > 0 ? `Next in ${formatCountdown(locked[0].state.remainingMs)}` : "None locked";
+        document.getElementById("kpi-locked-count").textContent = String(lockedAccs.length);
+        document.getElementById("kpi-locked-sub").textContent = lockedAccs.length > 0 ? `Next in ${formatCountdown(lockedAccs[0].state.remainingMs)}` : "None locked";
 
         document.getElementById("kpi-today-volume").textContent = formatINR(todayVol);
-        document.getElementById("kpi-today-txns").textContent = `${todayLogs.length} txns • ${summaries.length} nos tracked`;
+        document.getElementById("kpi-today-txns").textContent = `${todayLogs.length} txns • ${groups.length} nos / ${readyAccs.length + wait30Accs.length + lockedAccs.length} accs`;
 
-        // Update filter tabs counts & styles
         const counts = {
-            ALL: summaries.length,
-            READY: ready.length,
-            WAIT_30M: wait30.length,
-            LOCKED_24H: locked.length
+            ALL: groups.length,
+            READY: groups.filter((g) => g.readyAccounts > 0).length,
+            WAIT_30M: groups.filter((g) => g.wait30Accounts > 0).length,
+            LOCKED_24H: groups.filter((g) => g.accounts.length > 0 && g.lockedAccounts === g.accounts.length).length
         };
         document.querySelectorAll(".filter-tab-btn").forEach((btn) => {
             const key = btn.dataset.filter;
@@ -505,166 +708,181 @@ function initApp() {
         });
     }
 
-    function renderMobileCards(summaries, nowMs) {
+    function renderMobileCards(groups, nowMs) {
         if (!trackerGrid) return;
-
-        // Datalist refresh
-        if (knownMobilesList) {
-            knownMobilesList.innerHTML = summaries
-                .map((s) => `<option value="${s.mobile}">${s.name ? escapeHtml(s.name) : "Saved Number"}</option>`)
-                .join("");
-        }
-
         const q = searchQuery.trim().toLowerCase();
-        let filtered = summaries.filter((s) => {
-            if (activeFilter === "READY" && !s.state.isReady) return false;
-            if (activeFilter === "WAIT_30M" && s.state.status !== "WAIT_30M") return false;
-            if (activeFilter === "LOCKED_24H" && s.state.status !== "LOCKED_24H") return false;
+
+        let filtered = groups.filter((g) => {
+            if (activeFilter === "READY" && g.readyAccounts === 0) return false;
+            if (activeFilter === "WAIT_30M" && g.wait30Accounts === 0) return false;
+            if (activeFilter === "LOCKED_24H" && !(g.accounts.length > 0 && g.lockedAccounts === g.accounts.length)) return false;
             if (q) {
-                const haystack = `${s.mobile} ${s.name} ${s.lastApp}`.toLowerCase();
-                if (!haystack.includes(q)) return false;
+                const hay = `${g.mobile} ${g.holderName} ${g.accounts.map((a) => `${a.accountName} ${a.app}`).join(" ")}`.toLowerCase();
+                if (!hay.includes(q)) return false;
             }
             return true;
         });
 
         filtered.sort((a, b) => {
-            if (sortMode === "RECENT_TXN") {
-                return b.latestTimestampMs - a.latestTimestampMs;
-            }
+            if (sortMode === "RECENT_TXN") return b.latestTimestampMs - a.latestTimestampMs;
             if (sortMode === "UNLOCK_SOONEST") {
-                const ua = a.state.isReady ? 0 : (a.state.unlockAtMs || 0);
-                const ub = b.state.isReady ? 0 : (b.state.unlockAtMs || 0);
+                const ua = a.readyAccounts > 0 ? 0 : (a.nextUnlockMs || Number.MAX_SAFE_INTEGER);
+                const ub = b.readyAccounts > 0 ? 0 : (b.nextUnlockMs || Number.MAX_SAFE_INTEGER);
                 if (ua !== ub) return ua - ub;
                 return b.latestTimestampMs - a.latestTimestampMs;
             }
-            // Default: READY_THEN_UNLOCK (Ready 2nd -> Ready 1st -> Wait 30m soonest -> Locked 24h soonest)
-            const priority = (st) => (st.status === "READY_SECOND" ? 0 : st.status === "READY_FIRST" ? 1 : st.status === "WAIT_30M" ? 2 : 3);
-            const pa = priority(a.state);
-            const pb = priority(b.state);
-            if (pa !== pb) return pa - pb;
-            if (!a.state.isReady && !b.state.isReady) {
-                return (a.state.unlockAtMs || 0) - (b.state.unlockAtMs || 0);
+            // READY_THEN_UNLOCK
+            if ((b.readyAccounts > 0) !== (a.readyAccounts > 0)) {
+                return b.readyAccounts > 0 ? 1 : -1;
             }
+            if (a.readyAccounts !== b.readyAccounts) return b.readyAccounts - a.readyAccounts;
+            const ua = a.nextUnlockMs || 0;
+            const ub = b.nextUnlockMs || 0;
+            if (ua !== ub) return ua - ub;
             return b.latestTimestampMs - a.latestTimestampMs;
         });
 
         if (filtered.length === 0) {
             trackerGrid.innerHTML = `
                 <div class="col-span-full py-10 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
-                    <span class="material-symbols-outlined text-3xl text-slate-400">qr_code_2</span>
-                    <p class="text-sm font-semibold text-slate-600 dark:text-slate-300 mt-1">No mobile numbers match this filter</p>
-                    <p class="text-xs text-slate-400 mt-0.5">Log a 10-digit mobile UPI withdrawal above to start live 30m &amp; 24h countdown tracking.</p>
+                    <span class="material-symbols-outlined text-3xl text-slate-400">account_balance</span>
+                    <p class="text-sm font-semibold text-slate-600 dark:text-slate-300 mt-1">No mobile numbers or saved accounts found</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Click &ldquo;+ Save Account&rdquo; above to save your mobile numbers &amp; linked bank accounts once.</p>
                 </div>
             `;
             return;
         }
 
-        trackerGrid.innerHTML = filtered.map((item) => {
-            const st = item.state;
-            const c = st.cyclePayments;
-            const slot1 = c[0] || null;
-            const slot2 = c[1] || null;
+        trackerGrid.innerHTML = filtered.map((group) => {
+            const topStatusPill = group.readyAccounts > 0
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">${group.readyAccounts}/${group.accounts.length} Instant Ready</span>`
+                : group.wait30Accounts > 0
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-500 border border-amber-500/30">Waiting 30m</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-500 border border-rose-500/30">All 24h Locked</span>`;
 
-            let badgeHtml = "";
-            let borderClass = "";
-            let timerDisplay = "";
-            let barClass = "bg-emerald-500";
-            let actionBtnClass = "bg-emerald-500 hover:bg-emerald-400 text-white";
-            let actionLabel = "+ Log Now";
+            const accountsHtml = group.accounts.map((acc) => {
+                const st = acc.state;
+                const s1 = st.cyclePayments[0] || null;
+                const s2 = st.cyclePayments[1] || null;
 
-            if (st.status === "READY_FIRST") {
-                borderClass = "border-emerald-500/35 hover:border-emerald-500/60";
-                badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">Ready (0/2)</span>`;
-                timerDisplay = `<div class="text-sm font-display font-bold text-emerald-500">Available Now</div><div class="text-[11px] text-slate-400">Fresh 2-txn cycle open</div>`;
-                actionLabel = "+ Pay #1";
-            } else if (st.status === "READY_SECOND") {
-                borderClass = "border-teal-500/45 hover:border-teal-400";
-                badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-500/15 text-teal-400 border border-teal-500/30">2nd Ready (1/2)</span>`;
-                timerDisplay = `<div class="text-sm font-display font-bold text-teal-400">30m Done &bull; Pay #2</div><div class="text-[11px] text-slate-400">1 slot left before 24h lock</div>`;
-                barClass = "bg-teal-500";
-                actionBtnClass = "bg-teal-500 hover:bg-teal-400 text-white";
-                actionLabel = "+ Pay #2";
-            } else if (st.status === "WAIT_30M") {
-                borderClass = "border-amber-500/45 hover:border-amber-400";
-                badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-500 border border-amber-500/30">Wait 30m (1/2)</span>`;
-                timerDisplay = `
-                    <div class="text-lg font-mono font-extrabold text-amber-500 tabular-nums leading-none">${formatCountdown(st.remainingMs)}</div>
-                    <div class="text-[11px] text-slate-400 mt-0.5">Unlocks ${formatUnlockLabel(st.unlockAtMs, nowMs)}</div>
+                let pillHtml = "";
+                let timerHtml = "";
+                let rowBorder = "border-slate-200 dark:border-slate-800";
+                let barColor = "bg-emerald-500";
+                let payBtnClass = "bg-emerald-500 hover:bg-emerald-400 text-white";
+                let payLabel = "+ Pay #1";
+
+                if (st.status === "READY_FIRST") {
+                    rowBorder = "border-emerald-500/35";
+                    pillHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-500">Ready 0/2</span>`;
+                    timerHtml = `<span class="text-xs font-bold text-emerald-500">Instant Ready</span>`;
+                } else if (st.status === "READY_SECOND") {
+                    rowBorder = "border-teal-500/45";
+                    barColor = "bg-teal-500";
+                    payBtnClass = "bg-teal-500 hover:bg-teal-400 text-white";
+                    payLabel = "+ Pay #2";
+                    pillHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-500/15 text-teal-400">2nd Ready (1/2)</span>`;
+                    timerHtml = `<span class="text-xs font-bold text-teal-400">30m Done &bull; Pay #2</span>`;
+                } else if (st.status === "WAIT_30M") {
+                    rowBorder = "border-amber-500/45";
+                    barColor = "bg-amber-500";
+                    payBtnClass = "bg-slate-200 dark:bg-slate-800 hover:bg-amber-500/20 text-slate-700 dark:text-amber-300";
+                    payLabel = "Log";
+                    pillHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-500">Wait 30m (1/2)</span>`;
+                    timerHtml = `<span class="font-mono font-extrabold text-sm text-amber-500 tabular-nums">${formatCountdown(st.remainingMs)}</span> <span class="text-[10px] text-slate-400">&rarr; ${formatUnlockLabel(st.unlockAtMs, nowMs)}</span>`;
+                } else {
+                    rowBorder = "border-rose-500/40";
+                    barColor = "bg-rose-500";
+                    payBtnClass = "bg-slate-200 dark:bg-slate-800 hover:bg-rose-500/20 text-slate-700 dark:text-rose-300";
+                    payLabel = "Log";
+                    pillHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/15 text-rose-500">24h Locked (2/2)</span>`;
+                    timerHtml = `<span class="font-mono font-extrabold text-sm text-rose-500 tabular-nums">${formatCountdown(st.remainingMs)}</span> <span class="text-[10px] text-slate-400">&rarr; ${formatUnlockLabel(st.unlockAtMs, nowMs)}</span>`;
+                }
+
+                const s1Txt = s1 ? `${formatTimeShort(s1.timestampMs)}${s1.amount ? ` (${formatINR(s1.amount)})` : ""}` : "Slot #1 Open";
+                const s2Txt = s2 ? `${formatTimeShort(s2.timestampMs)}${s2.amount ? ` (${formatINR(s2.amount)})` : ""}` : (st.status === "WAIT_30M" ? "Wait 30m..." : "Slot #2 Open");
+
+                const manageBtns = acc.savedId
+                    ? `
+                        <button type="button" class="edit-saved-acc-btn p-1 rounded-md text-slate-400 hover:text-indigo-400 hover:bg-indigo-500/10" title="Edit saved account" data-id="${escapeHtml(acc.savedId)}">
+                            <span class="material-symbols-outlined text-[14px]">edit</span>
+                        </button>
+                        <button type="button" class="delete-saved-acc-btn p-1 rounded-md text-slate-400 hover:text-rose-400 hover:bg-rose-500/10" title="Remove saved account" data-id="${escapeHtml(acc.savedId)}" data-name="${escapeHtml(acc.accountName)}">
+                            <span class="material-symbols-outlined text-[14px]">delete</span>
+                        </button>
+                    `
+                    : `<button type="button" class="pin-saved-acc-btn px-1.5 py-0.5 rounded text-[10px] font-semibold text-indigo-400 hover:bg-indigo-500/10" data-mobile="${group.mobile}" data-account-name="${escapeHtml(acc.accountName)}" data-holder="${escapeHtml(acc.holderName || group.holderName || "")}" data-app="${escapeHtml(acc.app || "PhonePe")}">Pin Save</button>`;
+
+                return `
+                    <div class="rounded-xl p-2.5 bg-slate-100/80 dark:bg-slate-950/75 border ${rowBorder} space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0 flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-[15px]">account_balance</span>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtml(acc.accountName)}</span>
+                                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-300 font-medium">${escapeHtml(acc.app || "UPI")}</span>
+                                    </div>
+                                    <div class="mt-0.5">${timerHtml}</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                ${pillHtml}
+                                ${manageBtns}
+                                <button type="button" class="quick-prefill-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${payBtnClass}"
+                                    data-mobile="${group.mobile}"
+                                    data-account-id="${escapeHtml(acc.savedId || "")}"
+                                    data-account-name="${escapeHtml(acc.accountName)}"
+                                    data-holder="${escapeHtml(acc.holderName || group.holderName || "")}"
+                                    data-app="${escapeHtml(acc.app || "PhonePe")}">
+                                    ${payLabel}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+                            <div class="px-2 py-1 rounded bg-white/70 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 font-mono truncate ${s1 ? "text-indigo-300" : "text-slate-400"}">#1: ${s1Txt}</div>
+                            <div class="px-2 py-1 rounded bg-white/70 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 font-mono truncate ${s2 ? "text-indigo-300" : "text-slate-400"}">#2: ${s2Txt}</div>
+                        </div>
+                        <div class="h-1 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                            <div class="h-full ${barColor} transition-all duration-500" style="width: ${Math.max(4, Math.round(st.progressPct))}%"></div>
+                        </div>
+                    </div>
                 `;
-                barClass = "bg-amber-500";
-                actionBtnClass = "bg-slate-200 dark:bg-slate-800 hover:bg-amber-500/20 text-slate-700 dark:text-amber-300";
-                actionLabel = "Log";
-            } else {
-                borderClass = "border-rose-500/40 hover:border-rose-400/70";
-                badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-500 border border-rose-500/30">24h Locked (2/2)</span>`;
-                timerDisplay = `
-                    <div class="text-lg font-mono font-extrabold text-rose-500 tabular-nums leading-none">${formatCountdown(st.remainingMs)}</div>
-                    <div class="text-[11px] text-slate-400 mt-0.5">Unlocks ${formatUnlockLabel(st.unlockAtMs, nowMs)}</div>
-                `;
-                barClass = "bg-rose-500";
-                actionBtnClass = "bg-slate-200 dark:bg-slate-800 hover:bg-rose-500/20 text-slate-700 dark:text-rose-300";
-                actionLabel = "Log";
-            }
-
-            const slot1Text = slot1
-                ? `${formatTimeShort(slot1.timestampMs)}${slot1.amount ? ` &bull; ${formatINR(slot1.amount)}` : ""}`
-                : "Available";
-            const slot2Text = slot2
-                ? `${formatTimeShort(slot2.timestampMs)}${slot2.amount ? ` &bull; ${formatINR(slot2.amount)}` : ""}`
-                : (st.status === "WAIT_30M" ? "Wait 30m..." : "Available");
+            }).join("");
 
             return `
-                <article class="rounded-2xl p-3.5 bg-white/90 dark:bg-slate-900/90 border ${borderClass} transition-all flex flex-col justify-between gap-3">
-                    <div class="flex items-start justify-between gap-2">
+                <article class="rounded-2xl p-4 bg-white/95 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-col gap-3">
+                    <div class="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-800">
                         <div class="min-w-0">
-                            <div class="flex items-center gap-1.5">
-                                <button type="button" class="copy-mobile-btn font-mono font-extrabold text-base tracking-tight text-slate-900 dark:text-white hover:text-emerald-400 transition-colors" data-mobile="${item.mobile}" title="Click to copy mobile">
-                                    ${item.mobile}
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <button type="button" class="copy-mobile-btn font-mono font-extrabold text-base tracking-tight text-slate-900 dark:text-white hover:text-emerald-400 transition-colors" data-mobile="${group.mobile}" title="Click to copy mobile">
+                                    ${group.mobile}
                                 </button>
                                 <span class="material-symbols-outlined text-[13px] text-slate-400">content_copy</span>
+                                ${topStatusPill}
                             </div>
-                            <div class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                                ${item.name ? escapeHtml(item.name) : "No label"} &bull; <span class="text-slate-400">${escapeHtml(item.lastApp)}</span>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
+                                <span>${group.holderName ? escapeHtml(group.holderName) : "Saved Mobile"}</span>
+                                <span>&bull;</span>
+                                <span>${group.accounts.length} account${group.accounts.length === 1 ? "" : "s"}</span>
+                                <span>&bull;</span>
+                                <span class="font-mono font-semibold text-emerald-500">Today ${formatINR(group.todayTotal)}</span>
                             </div>
                         </div>
-                        ${badgeHtml}
-                    </div>
-
-                    <div class="flex items-center justify-between gap-2 bg-slate-100/80 dark:bg-slate-950/70 rounded-xl px-3 py-2 border border-slate-200/70 dark:border-slate-800/80">
-                        <div>${timerDisplay}</div>
-                        <div class="text-right">
-                            <div class="text-[10px] font-bold uppercase text-slate-400">Today</div>
-                            <div class="text-xs font-mono font-bold text-slate-700 dark:text-slate-200 tabular-nums">${formatINR(item.todayTotal)}</div>
-                        </div>
-                    </div>
-
-                    <!-- 2 Slot Indicators -->
-                    <div class="grid grid-cols-2 gap-2 text-[11px]">
-                        <div class="px-2.5 py-1.5 rounded-lg border ${slot1 ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-300" : "bg-slate-100/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400"}">
-                            <div class="text-[9px] font-bold uppercase tracking-wider opacity-75">Txn #1</div>
-                            <div class="font-mono font-semibold truncate text-slate-700 dark:text-slate-200">${slot1Text}</div>
-                        </div>
-                        <div class="px-2.5 py-1.5 rounded-lg border ${slot2 ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-300" : "bg-slate-100/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400"}">
-                            <div class="text-[9px] font-bold uppercase tracking-wider opacity-75">Txn #2</div>
-                            <div class="font-mono font-semibold truncate text-slate-700 dark:text-slate-200">${slot2Text}</div>
-                        </div>
-                    </div>
-
-                    <!-- Progress Bar + Actions -->
-                    <div class="space-y-2.5">
-                        <div class="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                            <div class="h-full ${barClass} transition-all duration-500" style="width: ${Math.max(4, Math.round(st.progressPct))}%"></div>
-                        </div>
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-1.5">
-                                <button type="button" class="filter-history-btn px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-indigo-400 hover:bg-indigo-500/10 transition-colors" data-mobile="${item.mobile}">
-                                    History (${item.totalCount})
-                                </button>
-                            </div>
-                            <button type="button" class="quick-prefill-btn px-3 py-1 rounded-lg text-xs font-bold transition-colors ${actionBtnClass}" data-mobile="${item.mobile}" data-name="${escapeHtml(item.name)}" data-app="${escapeHtml(item.lastApp)}">
-                                ${actionLabel}
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" class="add-acc-for-mobile-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-500/15 text-indigo-400 hover:bg-indigo-500/25 border border-indigo-500/25 transition-colors" data-mobile="${group.mobile}" data-holder="${escapeHtml(group.holderName || "")}">
+                                + Account
+                            </button>
+                            <button type="button" class="filter-history-btn px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors" data-mobile="${group.mobile}">
+                                Logs (${group.totalCount})
                             </button>
                         </div>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        ${accountsHtml}
                     </div>
                 </article>
             `;
@@ -703,7 +921,8 @@ function initApp() {
                     <td class="py-2.5 px-3 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">${formatDateTimeDisplay(Number(row.timestampMs))}</td>
                     <td class="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">${mob}</td>
                     <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">
-                        <span class="font-medium">${escapeHtml(row.name || "-")}</span>
+                        <span class="font-semibold text-indigo-400">${escapeHtml(row.accountName || "Primary UPI")}</span>
+                        ${row.name ? `<span class="text-[11px] text-slate-400 ml-1">(${escapeHtml(row.name)})</span>` : ""}
                         ${row.note ? `<span class="text-[11px] text-slate-400 block">${escapeHtml(row.note)}</span>` : ""}
                     </td>
                     <td class="py-2.5 px-3 whitespace-nowrap">
@@ -731,11 +950,12 @@ function initApp() {
                 hour12: true
             });
         }
-        const summaries = buildMobileSummaries(nowMs);
-        checkUnlockTransitions(summaries);
-        renderKPIs(summaries, nowMs);
-        renderMobileCards(summaries, nowMs);
-        renderLiveEligibility();
+        const groups = buildMobileGroupsWithAccounts(savedAccounts, allLogs, cooldownMode, nowMs);
+        checkUnlockTransitions(groups);
+        renderKPIs(groups, nowMs);
+        renderQuickSavedStrip(groups);
+        renderMobileCards(groups, nowMs);
+        renderLiveEligibility(groups);
     }
 
     function renderAll() {
@@ -743,41 +963,93 @@ function initApp() {
         renderLogsTable();
     }
 
-    // Firestore Real-time Subscription
-    const colRef = collection(db, COLLECTION_NAME);
-    onSnapshot(colRef, (snapshot) => {
-        const next = [];
-        snapshot.forEach((docSnap) => {
-            const data = docSnap.data() || {};
-            if (data.timestampMs) {
-                next.push({ id: docSnap.id, ...data });
-            }
-        });
-        allLogs = next;
-        renderAll();
-        hasInitialSnapshot = true;
-
+    function updateSyncBadge() {
         const syncDot = document.getElementById("sync-dot");
         const syncLabel = document.getElementById("sync-label");
-        if (syncDot && syncLabel) {
+        if (syncDot && syncLabel && hasInitialLogs && hasInitialAccounts) {
             syncDot.className = "w-1.5 h-1.5 rounded-full bg-emerald-400";
             syncLabel.textContent = "Live Synced";
         }
+    }
+
+    // Firestore Real-time Subscriptions (Logs + Saved Accounts)
+    onSnapshot(collection(db, ACCOUNTS_COLLECTION), (snapshot) => {
+        const next = [];
+        snapshot.forEach((d) => next.push({ id: d.id, ...(d.data() || {}) }));
+        savedAccounts = next;
+        hasInitialAccounts = true;
+        updateSyncBadge();
+        renderAll();
     }, (err) => {
-        console.error("UPI Cash Tracker Firestore error:", err);
-        const syncDot = document.getElementById("sync-dot");
-        const syncLabel = document.getElementById("sync-label");
-        if (syncDot && syncLabel) {
-            syncDot.className = "w-1.5 h-1.5 rounded-full bg-rose-500";
-            syncLabel.textContent = "Sync Error";
-        }
+        console.error("Saved Accounts Firestore error:", err);
     });
 
-    // Save withdrawal entry
+    onSnapshot(collection(db, LOGS_COLLECTION), (snapshot) => {
+        const next = [];
+        snapshot.forEach((d) => {
+            const data = d.data() || {};
+            if (data.timestampMs) next.push({ id: d.id, ...data });
+        });
+        allLogs = next;
+        renderAll();
+        hasInitialLogs = true;
+        updateSyncBadge();
+    }, (err) => {
+        console.error("Logs Firestore error:", err);
+    });
+
+    async function saveAccountProfile({ id, mobile, accountName, holderName, app }) {
+        const cleanMob = normalizeMobile(mobile);
+        const cleanAcc = toTitleCase(accountName);
+        if (cleanMob.length !== 10 || !cleanAcc) return null;
+
+        // Reuse existing saved account if mobile + accountName already exists
+        const existing = savedAccounts.find((a) =>
+            (id && a.id === id)
+            || (normalizeMobile(a.mobile) === cleanMob && toTitleCase(a.accountName).toLowerCase() === cleanAcc.toLowerCase())
+        );
+        const docId = existing ? existing.id : `acc_${cleanMob}_${Date.now().toString(36)}`;
+        await setDoc(doc(db, ACCOUNTS_COLLECTION, docId), {
+            mobile: cleanMob,
+            accountName: cleanAcc,
+            holderName: toTitleCase(holderName || existing?.holderName || ""),
+            app: app || existing?.app || "PhonePe",
+            updatedAtMs: Date.now(),
+            ...(existing ? {} : { createdAt: serverTimestamp() })
+        }, { merge: true });
+        return docId;
+    }
+
+    function applyFormPrefill({ mobile, accountId, accountName, holder, app }) {
+        if (mobileInput) mobileInput.value = mobile || "";
+        if (accountIdInput) accountIdInput.value = accountId || "";
+        if (accountNameInput) accountNameInput.value = accountName || "";
+        if (nameInput) nameInput.value = holder || "";
+        if (appSelect && app && [...appSelect.options].some((o) => o.value === app)) {
+            appSelect.value = app;
+        }
+        setDateTimeNow();
+        renderDynamicTimers();
+    }
+
     async function commitWithdrawal(payload) {
+        let resolvedAccountId = payload.accountId || "";
+        if (payload.autoSaveAccount) {
+            const savedId = await saveAccountProfile({
+                id: resolvedAccountId,
+                mobile: payload.mobile,
+                accountName: payload.accountName,
+                holderName: payload.name,
+                app: payload.app
+            });
+            if (savedId) resolvedAccountId = savedId;
+        }
+
         const id = `upi_${payload.timestampMs}_${Math.random().toString(36).slice(2, 7)}`;
-        await setDoc(doc(db, COLLECTION_NAME, id), {
+        await setDoc(doc(db, LOGS_COLLECTION, id), {
             mobile: payload.mobile,
+            accountId: resolvedAccountId,
+            accountName: payload.accountName,
             name: payload.name,
             amount: payload.amount,
             app: payload.app,
@@ -787,44 +1059,57 @@ function initApp() {
             createdAt: serverTimestamp(),
             updatedAtMs: Date.now()
         });
-        showToast(`Saved ${payload.mobile}`, `${payload.amount ? formatINR(payload.amount) + " • " : ""}${payload.app} logged`, "emerald");
-        if (mobileInput) mobileInput.value = "";
-        if (nameInput) { nameInput.value = ""; nameInput.placeholder = "e.g. Ramesh / Self"; }
+        showToast(`Saved ${payload.accountName}`, `${payload.mobile}${payload.amount ? " • " + formatINR(payload.amount) : ""} logged`, "emerald");
         if (amountInput) amountInput.value = "";
         if (noteInput) noteInput.value = "";
         setDateTimeNow();
-        renderLiveEligibility();
+        renderDynamicTimers();
     }
 
     logForm?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const mobile = normalizeMobile(mobileInput?.value);
+        const accountName = toTitleCase(accountNameInput?.value || "");
         if (mobile.length !== 10) {
-            showToast("Invalid Mobile Number", "Please enter a valid 10-digit mobile number.", "rose");
+            showToast("Invalid Mobile Number", "Please enter a 10-digit mobile number.", "rose");
             mobileInput?.focus();
+            return;
+        }
+        if (!accountName) {
+            showToast("Account Required", "Enter Bank/Account label (e.g. SBI 8558).", "rose");
+            accountNameInput?.focus();
             return;
         }
         const parsedMs = datetimeInput?.value ? new Date(datetimeInput.value).getTime() : Date.now();
         if (!Number.isFinite(parsedMs)) {
-            showToast("Invalid Date/Time", "Please select a valid payment time.", "rose");
+            showToast("Invalid Time", "Please choose a valid payment date/time.", "rose");
             return;
         }
+
         const payload = {
             mobile,
+            accountId: accountIdInput?.value || "",
+            accountName,
             name: toTitleCase(nameInput?.value || ""),
             amount: Math.max(0, Number(amountInput?.value || 0)),
             app: appSelect?.value || "PhonePe",
             timestampMs: parsedMs,
-            note: toTitleCase(noteInput?.value || "")
+            note: toTitleCase(noteInput?.value || ""),
+            autoSaveAccount: Boolean(autosaveCheckbox?.checked)
         };
 
-        // Check active cooldown status relative to the entry's own timestamp or now
-        const existing = allLogs.filter((r) => normalizeMobile(r.mobile) === mobile);
-        const st = computeMobileCycleState(existing, cooldownMode, parsedMs);
+        const groups = buildMobileGroupsWithAccounts(savedAccounts, allLogs, cooldownMode, parsedMs);
+        const group = groups.find((g) => g.mobile === mobile);
+        const targetAcc = group?.accounts.find((a) =>
+            (payload.accountId && a.savedId === payload.accountId)
+            || a.accountName.toLowerCase() === accountName.toLowerCase()
+        );
+        const st = targetAcc ? targetAcc.state : computeMobileCycleState([], cooldownMode, parsedMs);
+
         if (!st.isReady) {
             pendingOverridePayload = payload;
-            const waitKind = st.status === "WAIT_30M" ? "30-minute gap" : "24-hour cooldown";
-            overrideMsg.innerHTML = `<strong class="font-mono">${mobile}</strong> is currently inside its <strong>${waitKind}</strong> (${formatCountdown(st.remainingMs)} remaining, unlocks at <strong>${formatUnlockLabel(st.unlockAtMs, parsedMs)}</strong>). Do you still want to log this entry?`;
+            const waitKind = st.status === "WAIT_30M" ? "30-minute wait" : "24-hour cooldown";
+            overrideMsg.innerHTML = `<strong>${escapeHtml(accountName)}</strong> (${mobile}) is inside its <strong>${waitKind}</strong> (${formatCountdown(st.remainingMs)} remaining, unlocks at <strong>${formatUnlockLabel(st.unlockAtMs, parsedMs)}</strong>). Do you still want to log this entry?`;
             overrideModal?.classList.remove("hidden");
             return;
         }
@@ -855,19 +1140,26 @@ function initApp() {
         }
     });
 
-    // Quick form helpers
+    // Quick form inputs
     mobileInput?.addEventListener("input", () => {
         const digits = String(mobileInput.value || "").replace(/\D/g, "").slice(0, 10);
         if (mobileInput.value !== digits) mobileInput.value = digits;
-        renderLiveEligibility();
+        if (accountIdInput) accountIdInput.value = "";
+        renderDynamicTimers();
+    });
+
+    accountNameInput?.addEventListener("input", () => {
+        if (accountIdInput) accountIdInput.value = "";
+        renderDynamicTimers();
     });
 
     document.getElementById("set-now-btn")?.addEventListener("click", setDateTimeNow);
     document.getElementById("reset-form-btn")?.addEventListener("click", () => {
         logForm?.reset();
-        if (nameInput) nameInput.placeholder = "e.g. Ramesh / Self";
+        if (accountIdInput) accountIdInput.value = "";
+        if (nameInput) nameInput.placeholder = "e.g. Parsu / Self";
         setDateTimeNow();
-        renderLiveEligibility();
+        renderDynamicTimers();
     });
 
     document.querySelectorAll(".quick-amt-btn").forEach((btn) => {
@@ -879,11 +1171,38 @@ function initApp() {
         });
     });
 
+    // Quick saved pills & banner quick switch
+    savedAccountPills?.addEventListener("click", (e) => {
+        const btn = e.target.closest(".pill-select-account");
+        if (!btn) return;
+        applyFormPrefill({
+            mobile: btn.dataset.mobile,
+            accountId: btn.dataset.accountId,
+            accountName: btn.dataset.accountName,
+            holder: btn.dataset.holder,
+            app: btn.dataset.app
+        });
+        amountInput?.focus();
+    });
+
+    liveBanner?.addEventListener("click", (e) => {
+        const btn = e.target.closest(".banner-switch-acc");
+        if (!btn) return;
+        applyFormPrefill({
+            mobile: btn.dataset.mobile,
+            accountId: btn.dataset.accountId,
+            accountName: btn.dataset.accountName,
+            holder: btn.dataset.holder,
+            app: btn.dataset.app
+        });
+        amountInput?.focus();
+    });
+
     // Filter tabs & search/sort
     document.querySelectorAll(".filter-tab-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
             activeFilter = btn.dataset.filter || "ALL";
-            renderAll();
+            renderDynamicTimers();
         });
     });
 
@@ -902,16 +1221,65 @@ function initApp() {
         renderLogsTable();
     });
 
+    // Save Account Modal Open/Save
+    function openAccountModal({ id = "", mobile = "", accountName = "", holderName = "", app = "PhonePe", title = "Save Bank / UPI Account" } = {}) {
+        document.getElementById("account-modal-title").innerHTML = `<span class="material-symbols-outlined text-[18px] text-indigo-400">account_balance</span> ${escapeHtml(title)}`;
+        document.getElementById("acc-edit-id").value = id;
+        document.getElementById("acc-mobile").value = mobile;
+        document.getElementById("acc-name").value = accountName;
+        document.getElementById("acc-holder").value = holderName;
+        document.getElementById("acc-app").value = app;
+        accountModal?.classList.remove("hidden");
+    }
+
+    document.getElementById("open-add-account-modal-btn")?.addEventListener("click", () => openAccountModal());
+    document.getElementById("close-account-modal-btn")?.addEventListener("click", () => accountModal?.classList.add("hidden"));
+    document.getElementById("cancel-account-modal-btn")?.addEventListener("click", () => accountModal?.classList.add("hidden"));
+
+    document.getElementById("saved-account-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const mobile = normalizeMobile(document.getElementById("acc-mobile").value);
+        const accountName = toTitleCase(document.getElementById("acc-name").value);
+        if (mobile.length !== 10 || !accountName) {
+            showToast("Invalid Details", "10-digit mobile and Account Name required.", "rose");
+            return;
+        }
+        try {
+            await saveAccountProfile({
+                id: document.getElementById("acc-edit-id").value || "",
+                mobile,
+                accountName,
+                holderName: document.getElementById("acc-holder").value,
+                app: document.getElementById("acc-app").value
+            });
+            accountModal?.classList.add("hidden");
+            showToast("Account Saved", `${accountName} (${mobile}) saved for daily 1-click use!`, "emerald");
+        } catch (err) {
+            console.error(err);
+            showToast("Save Error", err.message || "Could not save account", "rose");
+        }
+    });
+
     // Delegated card actions
-    trackerGrid?.addEventListener("click", (e) => {
+    trackerGrid?.addEventListener("click", async (e) => {
         const copyBtn = e.target.closest(".copy-mobile-btn");
         if (copyBtn) {
             const mob = copyBtn.dataset.mobile;
             if (mob && navigator.clipboard) {
                 navigator.clipboard.writeText(mob).then(() => {
-                    showToast("Copied Mobile", `${mob} copied to clipboard`, "emerald");
+                    showToast("Copied Mobile", `${mob} copied`, "emerald");
                 }).catch(() => {});
             }
+            return;
+        }
+
+        const addForMobBtn = e.target.closest(".add-acc-for-mobile-btn");
+        if (addForMobBtn) {
+            openAccountModal({
+                mobile: addForMobBtn.dataset.mobile || "",
+                holderName: addForMobBtn.dataset.holder || "",
+                title: `Add Account for ${addForMobBtn.dataset.mobile}`
+            });
             return;
         }
 
@@ -925,18 +1293,60 @@ function initApp() {
 
         const prefillBtn = e.target.closest(".quick-prefill-btn");
         if (prefillBtn) {
-            const mob = prefillBtn.dataset.mobile || "";
-            const nm = prefillBtn.dataset.name || "";
-            const ap = prefillBtn.dataset.app || "PhonePe";
-            if (mobileInput) mobileInput.value = mob;
-            if (nameInput) nameInput.value = nm;
-            if (appSelect && [...appSelect.options].some((o) => o.value === ap)) {
-                appSelect.value = ap;
-            }
-            setDateTimeNow();
-            renderLiveEligibility();
+            applyFormPrefill({
+                mobile: prefillBtn.dataset.mobile,
+                accountId: prefillBtn.dataset.accountId,
+                accountName: prefillBtn.dataset.accountName,
+                holder: prefillBtn.dataset.holder,
+                app: prefillBtn.dataset.app
+            });
             document.getElementById("quick-log-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
             amountInput?.focus();
+            return;
+        }
+
+        const pinBtn = e.target.closest(".pin-saved-acc-btn");
+        if (pinBtn) {
+            try {
+                await saveAccountProfile({
+                    mobile: pinBtn.dataset.mobile,
+                    accountName: pinBtn.dataset.accountName,
+                    holderName: pinBtn.dataset.holder,
+                    app: pinBtn.dataset.app
+                });
+                showToast("Pinned Forever", `${pinBtn.dataset.accountName} saved`, "emerald");
+            } catch (err) {
+                showToast("Error", err.message || "Could not pin account", "rose");
+            }
+            return;
+        }
+
+        const editAccBtn = e.target.closest(".edit-saved-acc-btn");
+        if (editAccBtn) {
+            const acc = savedAccounts.find((a) => a.id === editAccBtn.dataset.id);
+            if (!acc) return;
+            openAccountModal({
+                id: acc.id,
+                mobile: acc.mobile,
+                accountName: acc.accountName,
+                holderName: acc.holderName || "",
+                app: acc.app || "PhonePe",
+                title: "Edit Saved Account"
+            });
+            return;
+        }
+
+        const delAccBtn = e.target.closest(".delete-saved-acc-btn");
+        if (delAccBtn) {
+            const id = delAccBtn.dataset.id;
+            const accName = delAccBtn.dataset.name || "this account";
+            if (!confirm(`Remove saved account "${accName}" from quick list? (Existing payment logs will remain.)`)) return;
+            try {
+                await deleteDoc(doc(db, ACCOUNTS_COLLECTION, id));
+                showToast("Account Removed", `${accName} removed from saved list`, "amber");
+            } catch (err) {
+                showToast("Delete Error", err.message || "Could not remove account", "rose");
+            }
         }
     });
 
@@ -949,6 +1359,7 @@ function initApp() {
             if (!entry) return;
             document.getElementById("edit-doc-id").value = entry.id;
             document.getElementById("edit-mobile").value = normalizeMobile(entry.mobile);
+            document.getElementById("edit-account-name").value = entry.accountName || "Primary UPI";
             document.getElementById("edit-amount").value = entry.amount || "";
             document.getElementById("edit-name").value = entry.name || "";
             document.getElementById("edit-app").value = entry.app || "PhonePe";
@@ -963,12 +1374,11 @@ function initApp() {
             const id = delBtn.dataset.id;
             const entry = allLogs.find((r) => r.id === id);
             if (!entry) return;
-            if (!confirm(`Delete payment entry for ${entry.mobile} (${formatINR(entry.amount || 0)})?`)) return;
+            if (!confirm(`Delete entry for ${entry.accountName || "UPI"} (${entry.mobile})?`)) return;
             try {
-                await deleteDoc(doc(db, COLLECTION_NAME, id));
+                await deleteDoc(doc(db, LOGS_COLLECTION, id));
                 showToast("Entry Deleted", `${entry.mobile} payment removed`, "amber");
             } catch (err) {
-                console.error(err);
                 showToast("Delete Failed", err.message || "Error deleting record", "rose");
             }
         }
@@ -981,14 +1391,16 @@ function initApp() {
         e.preventDefault();
         const id = document.getElementById("edit-doc-id").value;
         const mobile = normalizeMobile(document.getElementById("edit-mobile").value);
+        const accountName = toTitleCase(document.getElementById("edit-account-name").value);
         const ts = new Date(document.getElementById("edit-datetime").value).getTime();
-        if (!id || mobile.length !== 10 || !Number.isFinite(ts)) {
-            showToast("Invalid Edit Data", "Check mobile number and time.", "rose");
+        if (!id || mobile.length !== 10 || !accountName || !Number.isFinite(ts)) {
+            showToast("Invalid Data", "Check mobile, account, and time.", "rose");
             return;
         }
         try {
-            await setDoc(doc(db, COLLECTION_NAME, id), {
+            await setDoc(doc(db, LOGS_COLLECTION, id), {
                 mobile,
+                accountName,
                 name: toTitleCase(document.getElementById("edit-name").value),
                 amount: Math.max(0, Number(document.getElementById("edit-amount").value || 0)),
                 app: document.getElementById("edit-app").value || "PhonePe",
@@ -997,13 +1409,11 @@ function initApp() {
                 updatedAtMs: Date.now()
             }, { merge: true });
             editModal?.classList.add("hidden");
-            showToast("Entry Updated", `${mobile} timestamp updated`, "emerald");
+            showToast("Entry Updated", `${accountName} (${mobile}) updated`, "emerald");
         } catch (err) {
-            console.error(err);
             showToast("Update Failed", err.message || "Could not update entry", "rose");
         }
     });
 
-    // Live 1-second timer tick
     setInterval(renderDynamicTimers, 1000);
 }
