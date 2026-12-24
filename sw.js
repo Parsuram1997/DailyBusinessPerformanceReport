@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v339'; // Make Payment History Log rows strictly single-line compact on mobile
+const CACHE_NAME = 'biz-report-v340'; // Remove +Bank from card headers and fix mobile badge overlap & cutoffs
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

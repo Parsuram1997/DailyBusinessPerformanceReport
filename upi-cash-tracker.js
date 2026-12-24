@@ -862,7 +862,7 @@ function initApp() {
             const span = btn.querySelector(".tab-count");
             if (span) span.textContent = String(counts[key] ?? 0);
             const active = key === activeFilter;
-            btn.className = `filter-tab-btn px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+            btn.className = `filter-tab-btn px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold transition-all whitespace-nowrap text-center ${
                 active
                     ? "bg-emerald-500 text-white shadow-md shadow-emerald-500/20"
                     : "bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-800"
@@ -951,29 +951,29 @@ function initApp() {
             let topStatusPill = "";
             let mobileLockBanner = "";
             if (ms.status === "LOCKED_24H") {
-                topStatusPill = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-500 border border-rose-500/30">2/2 Done &bull; 24h Locked</span>`;
+                topStatusPill = `<span class="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-500 border border-rose-500/30 whitespace-nowrap"><span class="sm:hidden">2/2 Locked</span><span class="hidden sm:inline">2/2 Done &bull; 24h Locked</span></span>`;
                 mobileLockBanner = `
-                    <div class="rounded-xl px-3 py-2 bg-rose-500/10 border border-rose-500/35 flex items-center justify-between gap-2 text-xs">
-                        <span class="font-semibold text-rose-400 flex items-center gap-1.5">
-                            <span class="material-symbols-outlined text-[16px]">lock_clock</span>
-                            Mobile 2/2 limit done &bull; Unlocks ${formatUnlockLabel(ms.unlockAtMs, nowMs)}
+                    <div class="rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2 bg-rose-500/10 border border-rose-500/35 flex items-center justify-between gap-2 text-[11px] sm:text-xs flex-nowrap">
+                        <span class="font-semibold text-rose-400 flex items-center gap-1.5 min-w-0 truncate">
+                            <span class="material-symbols-outlined text-[15px] sm:text-[16px] shrink-0">lock_clock</span>
+                            <span class="truncate"><span class="hidden sm:inline">Mobile 2/2 limit done &bull; </span>Unlocks ${formatUnlockLabel(ms.unlockAtMs, nowMs)}</span>
                         </span>
-                        <span class="font-mono font-extrabold text-sm text-rose-500 tabular-nums" data-unlock-at="${ms.unlockAtMs}">${formatCountdown(ms.remainingMs)}</span>
+                        <span class="font-mono font-extrabold text-xs sm:text-sm text-rose-500 tabular-nums shrink-0" data-unlock-at="${ms.unlockAtMs}">${formatCountdown(ms.remainingMs)}</span>
                     </div>
                 `;
             } else if (ms.usedCount === 1) {
-                topStatusPill = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-500/15 text-teal-400 border border-teal-500/30">1/2 Used &bull; 1 Slot Left</span>`;
+                topStatusPill = `<span class="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-teal-500/15 text-teal-400 border border-teal-500/30 whitespace-nowrap"><span class="sm:hidden">1/2 Left</span><span class="hidden sm:inline">1/2 Used &bull; 1 Slot Left</span></span>`;
             } else {
-                topStatusPill = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">0/2 Ready Now</span>`;
+                topStatusPill = `<span class="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 whitespace-nowrap"><span class="sm:hidden">0/2 Ready</span><span class="hidden sm:inline">0/2 Ready Now</span></span>`;
             }
 
             const slotSummaryHtml = `
                 <div class="grid grid-cols-2 gap-1.5 text-[10px]">
-                    <div class="px-2.5 py-1.5 rounded-lg border font-mono truncate ${slot1 ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-300" : "bg-slate-100/70 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-400"}">
-                        Mobile #1: ${slot1 ? `${escapeHtml(resolveBankInfo(slot1.bankId || slot1.bankName || slot1.accountName).short)} &bull; ${formatTimeShort(slot1.timestampMs)}` : "Open"}
+                    <div class="px-2 py-1 rounded-lg border font-mono truncate ${slot1 ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-300" : "bg-slate-100/70 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-400"}">
+                        #1: ${slot1 ? `${escapeHtml(resolveBankInfo(slot1.bankId || slot1.bankName || slot1.accountName).short)} &bull; ${formatTimeShort(slot1.timestampMs)}` : "Open"}
                     </div>
-                    <div class="px-2.5 py-1.5 rounded-lg border font-mono truncate ${slot2 ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-300" : "bg-slate-100/70 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-400"}">
-                        Mobile #2: ${slot2 ? `${escapeHtml(resolveBankInfo(slot2.bankId || slot2.bankName || slot2.accountName).short)} &bull; ${formatTimeShort(slot2.timestampMs)}` : "Open"}
+                    <div class="px-2 py-1 rounded-lg border font-mono truncate ${slot2 ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-300" : "bg-slate-100/70 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-400"}">
+                        #2: ${slot2 ? `${escapeHtml(resolveBankInfo(slot2.bankId || slot2.bankName || slot2.accountName).short)} &bull; ${formatTimeShort(slot2.timestampMs)}` : "Open"}
                     </div>
                 </div>
             `;
@@ -1013,7 +1013,7 @@ function initApp() {
                     payBtnClass = "bg-slate-200 dark:bg-slate-800 hover:bg-rose-500/20 text-slate-500 dark:text-rose-300";
                     payLabel = "24h Lock";
                     pillHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/15 text-rose-500">Mobile 2/2 Full</span>`;
-                    timerHtml = `<span class="text-[11px] font-semibold text-rose-400">Locked until ${formatUnlockLabel(st.unlockAtMs, nowMs)}</span>`;
+                    timerHtml = `<span class="text-[10px] sm:text-[11px] font-semibold text-rose-400">${formatUnlockLabel(st.unlockAtMs, nowMs)}</span>`;
                 }
 
                 const manageBtns = acc.savedId
@@ -1071,22 +1071,17 @@ function initApp() {
             return `
                 <article class="rounded-xl sm:rounded-2xl p-2.5 sm:p-4 bg-white/95 dark:bg-slate-900/90 border ${ms.status === "LOCKED_24H" ? "border-rose-500/40" : "border-slate-200 dark:border-slate-800"} shadow-lg flex flex-col gap-2 sm:gap-3">
                     <div class="flex flex-col gap-1 pb-2 border-b border-slate-200/70 dark:border-slate-800">
-                        <div class="flex items-center justify-between gap-1.5 flex-nowrap">
-                            <div class="flex items-center gap-1.5 min-w-0">
+                        <div class="flex items-center justify-between gap-2 flex-nowrap">
+                            <div class="flex items-center gap-1.5 min-w-0 overflow-hidden">
                                 <button type="button" class="copy-mobile-btn font-mono font-extrabold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white hover:text-emerald-400 transition-colors shrink-0" data-mobile="${group.mobile}" title="Click to copy mobile">
                                     ${group.mobile}
                                 </button>
                                 <span class="hidden sm:inline material-symbols-outlined text-[13px] text-slate-400 shrink-0">content_copy</span>
-                                <span class="truncate shrink-0">${topStatusPill}</span>
+                                ${topStatusPill}
                             </div>
-                            <div class="flex items-center gap-1 shrink-0">
-                                <button type="button" class="add-acc-for-mobile-btn px-2 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-indigo-500/15 text-indigo-400 hover:bg-indigo-500/25 border border-indigo-500/25 transition-colors whitespace-nowrap" data-mobile="${group.mobile}" data-holder="${escapeHtml(group.holderName || "")}">
-                                    + Bank
-                                </button>
-                                <button type="button" class="filter-history-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap" data-mobile="${group.mobile}">
-                                    Logs (${group.totalCount})
-                                </button>
-                            </div>
+                            <button type="button" class="filter-history-btn px-2 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold text-slate-400 hover:text-white bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0" data-mobile="${group.mobile}">
+                                Logs (${group.totalCount})
+                            </button>
                         </div>
                         <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2 flex-nowrap">
                             <span class="truncate">${group.holderName ? escapeHtml(group.holderName) : "Saved Mobile"} &bull; ${group.accounts.length} bank${group.accounts.length === 1 ? "" : "s"}</span>
