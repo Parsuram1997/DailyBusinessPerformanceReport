@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v332'; // Set default 1-click amount to 4000 in UPI Cash Limit Tracker
+const CACHE_NAME = 'biz-report-v333'; // Enforce strict 2/2 mobile cap across linked banks with instant bank-switch bypass
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
