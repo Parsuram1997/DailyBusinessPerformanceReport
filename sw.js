@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v333'; // Enforce strict 2/2 mobile cap across linked banks with instant bank-switch bypass
+const CACHE_NAME = 'biz-report-v334'; // Remove top 1-tap strip & default card click payout to ₹4,000
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

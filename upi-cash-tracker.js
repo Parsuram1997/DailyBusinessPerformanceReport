@@ -446,41 +446,8 @@ function initApp() {
     let pendingOverridePayload = null;
 
     const toastContainer = document.getElementById("toast-container");
-    const DEFAULT_AMT_KEY = "upi_cash_default_amt";
-    const defaultQuickAmtInput = document.getElementById("default-quick-amt");
+    const DEFAULT_ONE_CLICK_AMT = 4000;
     const manualSection = document.getElementById("quick-log-section");
-    const savedAmtRaw = localStorage.getItem(DEFAULT_AMT_KEY);
-    let defaultQuickAmt = savedAmtRaw === null ? 4000 : Math.max(0, Number(savedAmtRaw));
-
-    function syncDefaultAmtUI() {
-        if (defaultQuickAmtInput) {
-            defaultQuickAmtInput.value = defaultQuickAmt > 0 ? String(defaultQuickAmt) : "";
-        }
-        document.querySelectorAll(".default-amt-chip").forEach((btn) => {
-            const val = Number(btn.dataset.defaultAmt || 0);
-            const active = val === defaultQuickAmt;
-            btn.className = `default-amt-chip px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border transition-colors ${
-                active
-                    ? "bg-emerald-500 text-white border-emerald-500 shadow-sm"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500/60"
-            }`;
-        });
-    }
-    syncDefaultAmtUI();
-
-    document.querySelectorAll(".default-amt-chip").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            defaultQuickAmt = Math.max(0, Number(btn.dataset.defaultAmt || 0));
-            localStorage.setItem(DEFAULT_AMT_KEY, String(defaultQuickAmt));
-            syncDefaultAmtUI();
-        });
-    });
-
-    defaultQuickAmtInput?.addEventListener("input", () => {
-        defaultQuickAmt = Math.max(0, Number(defaultQuickAmtInput.value || 0));
-        localStorage.setItem(DEFAULT_AMT_KEY, String(defaultQuickAmt));
-        syncDefaultAmtUI();
-    });
 
     document.getElementById("toggle-manual-form-btn")?.addEventListener("click", () => {
         manualSection?.classList.toggle("hidden");
@@ -513,7 +480,6 @@ function initApp() {
     const noteInput = document.getElementById("input-note");
     const logForm = document.getElementById("upi-log-form");
     const liveBanner = document.getElementById("live-eligibility-banner");
-    const savedAccountPills = document.getElementById("saved-account-pills");
     const knownMobilesList = document.getElementById("known-mobiles-list");
 
     const trackerGrid = document.getElementById("mobile-tracker-grid");
@@ -762,49 +728,7 @@ function initApp() {
         }
     }
 
-    function renderQuickSavedStrip(groups) {
-        if (!savedAccountPills) return;
-        const flatAccounts = [];
-        for (const g of groups) {
-            for (const a of g.accounts) {
-                flatAccounts.push({ group: g, account: a });
-            }
-        }
-        if (flatAccounts.length === 0) {
-            savedAccountPills.innerHTML = `<span class="text-xs text-slate-400">No saved banks yet &mdash; click &ldquo;+ Save Bank&rdquo; above.</span>`;
-            return;
-        }
-        savedAccountPills.innerHTML = flatAccounts.map(({ group, account }) => {
-            const st = account.state;
-            const timerHint = st.status === "LOCKED_24H"
-                ? `🔒 ${formatCountdown(st.remainingMs)}`
-                : st.status === "WAIT_30M"
-                    ? `⏳ ${formatCountdown(st.remainingMs)}`
-                    : st.status === "READY_SECOND"
-                        ? "Pay #2"
-                        : "Pay #1";
-            const badgeColor = st.status === "LOCKED_24H"
-                ? "text-rose-400"
-                : st.status === "WAIT_30M"
-                    ? "text-amber-400"
-                    : "text-emerald-500";
-            const bankLogo = renderBankLogoHtml(account.bankId || account.accountName, "w-5 h-5", "rounded-md");
-            return `
-                <button type="button" class="pill-select-account inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-950 border ${st.isReady ? "border-emerald-500/35 hover:border-emerald-500" : "border-slate-200 dark:border-slate-800 opacity-75"} transition-all"
-                    data-mobile="${group.mobile}"
-                    data-account-id="${escapeHtml(account.savedId || "")}"
-                    data-bank-id="${escapeHtml(account.bankId || "")}"
-                    data-account-name="${escapeHtml(account.accountName)}"
-                    data-holder="${escapeHtml(account.holderName || group.holderName || "")}"
-                    data-app="${escapeHtml(account.app || "PhonePe")}">
-                    ${bankLogo}
-                    <span class="text-slate-900 dark:text-white font-bold">${escapeHtml(account.bankShort || account.accountName)}</span>
-                    <span class="font-mono text-slate-400">${group.mobile.slice(-4)}</span>
-                    <span class="font-mono text-[10px] font-bold ${badgeColor}">${timerHint}</span>
-                </button>
-            `;
-        }).join("");
-
+    function syncKnownMobilesList(groups) {
         if (knownMobilesList) {
             knownMobilesList.innerHTML = groups
                 .map((g) => `<option value="${g.mobile}">${escapeHtml(g.holderName || `${g.accounts.length} bank(s)`)}</option>`)
@@ -1214,7 +1138,7 @@ function initApp() {
         const groups = buildMobileGroupsWithAccounts(savedAccounts, allLogs, cooldownMode, nowMs);
         checkUnlockTransitions(groups);
         renderKPIs(groups, nowMs);
-        renderQuickSavedStrip(groups);
+        syncKnownMobilesList(groups);
         renderMobileCards(groups, nowMs);
         renderLiveEligibility(groups);
     }
@@ -1349,7 +1273,7 @@ function initApp() {
             bankShort: info.short,
             accountName: info.bankName,
             name: toTitleCase(holder || ""),
-            amount: defaultQuickAmt,
+            amount: DEFAULT_ONE_CLICK_AMT,
             app: app || "PhonePe",
             timestampMs: nowMs,
             note: "",
@@ -1466,19 +1390,6 @@ function initApp() {
                 amountInput.value = btn.dataset.amt || "";
                 amountInput.focus();
             }
-        });
-    });
-
-    savedAccountPills?.addEventListener("click", async (e) => {
-        const btn = e.target.closest(".pill-select-account");
-        if (!btn) return;
-        await handleInstantOneClickLog({
-            mobile: btn.dataset.mobile,
-            accountId: btn.dataset.accountId,
-            bankId: btn.dataset.bankId,
-            accountName: btn.dataset.accountName,
-            holder: btn.dataset.holder,
-            app: btn.dataset.app
         });
     });
 
