@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v330'; // Replace account number field with Bank Name + Logo picker in UPI Cash Limit Tracker
+const CACHE_NAME = 'biz-report-v331'; // True 1-click auto-log on Pay #1/#2 buttons & collapse manual form by default
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

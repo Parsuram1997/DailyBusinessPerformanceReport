@@ -608,8 +608,55 @@ function initApp() {
         } catch (e) {}
     }
 
-    function showToast(title, subtitle, tone = "emerald") {
-        const container = document.getElementById("toast-container");
+    const toastContainer = document.getElementById("toast-container");
+    const DEFAULT_AMT_KEY = "upi_cash_default_amt";
+    const defaultQuickAmtInput = document.getElementById("default-quick-amt");
+    const manualSection = document.getElementById("quick-log-section");
+    let defaultQuickAmt = Math.max(0, Number(localStorage.getItem(DEFAULT_AMT_KEY) || 0));
+
+    function syncDefaultAmtUI() {
+        if (defaultQuickAmtInput) {
+            defaultQuickAmtInput.value = defaultQuickAmt > 0 ? String(defaultQuickAmt) : "";
+        }
+        document.querySelectorAll(".default-amt-chip").forEach((btn) => {
+            const val = Number(btn.dataset.defaultAmt || 0);
+            const active = val === defaultQuickAmt;
+            btn.className = `default-amt-chip px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border transition-colors ${
+                active
+                    ? "bg-emerald-500 text-white border-emerald-500 shadow-sm"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500/60"
+            }`;
+        });
+    }
+    syncDefaultAmtUI();
+
+    document.querySelectorAll(".default-amt-chip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            defaultQuickAmt = Math.max(0, Number(btn.dataset.defaultAmt || 0));
+            localStorage.setItem(DEFAULT_AMT_KEY, String(defaultQuickAmt));
+            syncDefaultAmtUI();
+        });
+    });
+
+    defaultQuickAmtInput?.addEventListener("input", () => {
+        defaultQuickAmt = Math.max(0, Number(defaultQuickAmtInput.value || 0));
+        localStorage.setItem(DEFAULT_AMT_KEY, String(defaultQuickAmt));
+        syncDefaultAmtUI();
+    });
+
+    document.getElementById("toggle-manual-form-btn")?.addEventListener("click", () => {
+        manualSection?.classList.toggle("hidden");
+        if (!manualSection?.classList.contains("hidden")) {
+            setDateTimeNow();
+            mobileInput?.focus();
+        }
+    });
+    document.getElementById("close-manual-form-btn")?.addEventListener("click", () => {
+        manualSection?.classList.add("hidden");
+    });
+
+    function showToast(title, subtitle, tone = "emerald", undoDocId = null) {
+        const container = toastContainer;
         if (!container) return;
         const borderTone = tone === "amber" ? "border-amber-500/50" : tone === "rose" ? "border-rose-500/50" : "border-emerald-500/50";
         const iconTone = tone === "amber" ? "text-amber-400" : tone === "rose" ? "text-rose-400" : "text-emerald-400";
@@ -621,13 +668,25 @@ function initApp() {
                 <div class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(title)}</div>
                 <div class="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">${escapeHtml(subtitle)}</div>
             </div>
+            ${undoDocId ? `<button type="button" class="toast-undo-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 shrink-0" data-undo-id="${escapeHtml(undoDocId)}">Undo</button>` : ""}
         `;
+        if (undoDocId) {
+            el.querySelector(".toast-undo-btn")?.addEventListener("click", async () => {
+                try {
+                    await deleteDoc(doc(db, LOGS_COLLECTION, undoDocId));
+                    el.remove();
+                    showToast("Undone", "Last 1-click entry removed", "amber");
+                } catch (err) {
+                    showToast("Undo Failed", err.message || "Error removing entry", "rose");
+                }
+            });
+        }
         container.appendChild(el);
         setTimeout(() => {
             el.style.opacity = "0";
             el.style.transform = "translateY(-8px)";
             setTimeout(() => el.remove(), 300);
-        }, 4200);
+        }, undoDocId ? 6500 : 4200);
     }
 
     function checkUnlockTransitions(groups) {
@@ -895,18 +954,19 @@ function initApp() {
                     rowBorder = "border-emerald-500/35";
                     pillHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-500">Ready 0/2</span>`;
                     timerHtml = `<span class="text-xs font-bold text-emerald-500">Instant Ready</span>`;
+                    payLabel = "&#9889; Pay #1";
                 } else if (st.status === "READY_SECOND") {
                     rowBorder = "border-teal-500/45";
                     barColor = "bg-teal-500";
                     payBtnClass = "bg-teal-500 hover:bg-teal-400 text-white";
-                    payLabel = "+ Pay #2";
+                    payLabel = "&#9889; Pay #2";
                     pillHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-500/15 text-teal-400">2nd Ready (1/2)</span>`;
                     timerHtml = `<span class="text-xs font-bold text-teal-400">30m Done &bull; Pay #2</span>`;
                 } else if (st.status === "WAIT_30M") {
                     rowBorder = "border-amber-500/45";
                     barColor = "bg-amber-500";
                     payBtnClass = "bg-slate-200 dark:bg-slate-800 hover:bg-amber-500/20 text-slate-700 dark:text-amber-300";
-                    payLabel = "Log";
+                    payLabel = "Log Early";
                     pillHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-500">Wait 30m (1/2)</span>`;
                     timerHtml = `<span class="font-mono font-extrabold text-sm text-amber-500 tabular-nums">${formatCountdown(st.remainingMs)}</span> <span class="text-[10px] text-slate-400">&rarr; ${formatUnlockLabel(st.unlockAtMs, nowMs)}</span>`;
                 } else {
@@ -1189,11 +1249,61 @@ function initApp() {
             createdAt: serverTimestamp(),
             updatedAtMs: Date.now()
         });
-        showToast(`Saved ${payload.bankShort || payload.accountName}`, `${payload.mobile}${payload.amount ? " • " + formatINR(payload.amount) : ""} logged`, "emerald");
+        showToast(
+            `Logged ${payload.bankShort || payload.accountName}`,
+            `${payload.mobile}${payload.amount ? " • " + formatINR(payload.amount) : ""} • Timer started!`,
+            "emerald",
+            id
+        );
         if (amountInput) amountInput.value = "";
         if (noteInput) noteInput.value = "";
         setDateTimeNow();
         renderDynamicTimers();
+    }
+
+    async function handleInstantOneClickLog({ mobile, accountId, bankId, accountName, holder, app }) {
+        const cleanMob = normalizeMobile(mobile);
+        const info = resolveBankInfo(bankId || accountName);
+        if (cleanMob.length !== 10) return;
+
+        const nowMs = Date.now();
+        const payload = {
+            mobile: cleanMob,
+            accountId: accountId || "",
+            bankId: info.bankId,
+            bankShort: info.short,
+            accountName: info.bankName,
+            name: toTitleCase(holder || ""),
+            amount: defaultQuickAmt,
+            app: app || "PhonePe",
+            timestampMs: nowMs,
+            note: "",
+            autoSaveAccount: Boolean(accountId)
+        };
+
+        const groups = buildMobileGroupsWithAccounts(savedAccounts, allLogs, cooldownMode, nowMs);
+        const group = groups.find((g) => g.mobile === cleanMob);
+        const targetAcc = group?.accounts.find((a) =>
+            (payload.accountId && a.savedId === payload.accountId)
+            || (info.bankId && a.bankId === info.bankId)
+            || a.accountName.toLowerCase() === info.bankName.toLowerCase()
+        );
+        const st = targetAcc ? targetAcc.state : computeMobileCycleState([], cooldownMode, nowMs);
+
+        if (!st.isReady) {
+            pendingOverridePayload = payload;
+            const waitKind = st.status === "WAIT_30M" ? "30-minute wait" : "24-hour cooldown";
+            overrideMsg.innerHTML = `<strong>${escapeHtml(info.bankName)}</strong> (${cleanMob}) is inside its <strong>${waitKind}</strong> (${formatCountdown(st.remainingMs)} remaining, unlocks at <strong>${formatUnlockLabel(st.unlockAtMs, nowMs)}</strong>). Do you still want to log this entry?`;
+            overrideModal?.classList.remove("hidden");
+            return;
+        }
+
+        try {
+            await commitWithdrawal(payload);
+        } catch (err) {
+            console.error(err);
+            showToast("Auto-Log Failed", err.message || "Could not log payment", "rose");
+        }
     }
 
     logForm?.addEventListener("submit", async (e) => {
@@ -1293,10 +1403,10 @@ function initApp() {
         });
     });
 
-    savedAccountPills?.addEventListener("click", (e) => {
+    savedAccountPills?.addEventListener("click", async (e) => {
         const btn = e.target.closest(".pill-select-account");
         if (!btn) return;
-        applyFormPrefill({
+        await handleInstantOneClickLog({
             mobile: btn.dataset.mobile,
             accountId: btn.dataset.accountId,
             bankId: btn.dataset.bankId,
@@ -1304,7 +1414,6 @@ function initApp() {
             holder: btn.dataset.holder,
             app: btn.dataset.app
         });
-        amountInput?.focus();
     });
 
     liveBanner?.addEventListener("click", (e) => {
@@ -1418,7 +1527,7 @@ function initApp() {
 
         const prefillBtn = e.target.closest(".quick-prefill-btn");
         if (prefillBtn) {
-            applyFormPrefill({
+            await handleInstantOneClickLog({
                 mobile: prefillBtn.dataset.mobile,
                 accountId: prefillBtn.dataset.accountId,
                 bankId: prefillBtn.dataset.bankId,
@@ -1426,8 +1535,6 @@ function initApp() {
                 holder: prefillBtn.dataset.holder,
                 app: prefillBtn.dataset.app
             });
-            document.getElementById("quick-log-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            amountInput?.focus();
             return;
         }
 
