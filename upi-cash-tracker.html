@@ -189,55 +189,65 @@
     <div class="flex-1 min-w-0 flex flex-col">
         <!-- Standalone Top Header -->
         <header class="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800/80 bg-white/85 dark:bg-slate-950/85 backdrop-blur-xl">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/20 shrink-0">
-                        <span class="material-symbols-outlined text-[22px]">qr_code_2</span>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-slate-900 dark:text-white">UPI Cash Limit Tracker</h1>
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
-                                <span class="material-symbols-outlined text-[12px]">verified_user</span>
-                                Admin Only
-                            </span>
-                            <span id="sync-status-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                                <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" id="sync-dot"></span>
-                                <span id="sync-label">Connecting...</span>
-                            </span>
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                <div class="flex items-center justify-between gap-2 min-w-0">
+                    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/20 shrink-0">
+                            <span class="material-symbols-outlined text-[18px] sm:text-[22px]">qr_code_2</span>
                         </div>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            Rule: <span class="text-white font-semibold">Max 2 payments per Mobile (24h Lock)</span> &bull; Same bank = <span class="text-amber-500 font-semibold">30m wait</span> &bull; Different bank = <span class="text-emerald-500 font-semibold">Instant 2nd Pay</span>
-                        </p>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-nowrap">
+                                <h1 class="font-display font-bold text-sm sm:text-xl tracking-tight text-slate-900 dark:text-white truncate">UPI Cash Limit</h1>
+                                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 shrink-0">
+                                    Admin
+                                </span>
+                                <span id="sync-status-pill" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" id="sync-dot"></span>
+                                    <span id="sync-label" class="hidden sm:inline">Connecting...</span>
+                                </span>
+                            </div>
+                            <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                Rule: <span class="text-white font-semibold">Max 2 payments per Mobile (24h Lock)</span> &bull; Same bank = <span class="text-amber-500 font-semibold">30m wait</span> &bull; Different bank = <span class="text-emerald-500 font-semibold">Instant 2nd Pay</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex lg:hidden items-center gap-1 shrink-0">
+                        <button id="mobile-add-acc-proxy" type="button" onclick="document.getElementById('open-add-account-modal-btn').click()" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-white bg-indigo-600 shrink-0">
+                            <span class="material-symbols-outlined text-[14px]">add</span>Bank
+                        </button>
+                        <button type="button" onclick="document.getElementById('toggle-manual-form-btn').click()" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shrink-0">
+                            <span class="material-symbols-outlined text-[14px]">edit_note</span>Manual
+                        </button>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2 flex-wrap">
-                    <button id="open-add-account-modal-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-500/20 transition-all">
+                <div class="flex items-center justify-between sm:justify-end gap-1.5 overflow-x-auto no-scrollbar">
+                    <button id="open-add-account-modal-btn" type="button" class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-500/20 transition-all shrink-0">
                         <span class="material-symbols-outlined text-[16px]">account_balance</span>
                         <span>+ Save Bank</span>
                     </button>
 
-                    <button id="toggle-manual-form-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors" title="Open manual form for custom / past time entry">
+                    <button id="toggle-manual-form-btn" type="button" class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors shrink-0" title="Open manual form for custom / past time entry">
                         <span class="material-symbols-outlined text-[16px]">edit_note</span>
                         <span>Manual Entry</span>
                     </button>
 
-                    <div class="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-0.5" title="Cooldown Calculation Rule">
-                        <button type="button" data-mode="AFTER_SECOND" class="rule-mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all">
+                    <div class="inline-flex items-center rounded-lg sm:rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-0.5 shrink-0" title="Cooldown Calculation Rule">
+                        <button type="button" data-mode="AFTER_SECOND" class="rule-mode-btn px-2 py-1 rounded-md sm:rounded-lg text-[10px] sm:text-[11px] font-semibold transition-all whitespace-nowrap">
                             30m &rarr; 2nd &rarr; 24h
                         </button>
-                        <button type="button" data-mode="ROLLING_24H" class="rule-mode-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all">
+                        <button type="button" data-mode="ROLLING_24H" class="rule-mode-btn px-2 py-1 rounded-md sm:rounded-lg text-[10px] sm:text-[11px] font-semibold transition-all whitespace-nowrap">
                             24h from 1st
                         </button>
                     </div>
 
-                    <button id="sound-toggle-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors" title="Play chime when a waiting bank unlocks">
-                        <span class="material-symbols-outlined text-[16px]" id="sound-icon">notifications_active</span>
+                    <button id="sound-toggle-btn" type="button" class="inline-flex items-center gap-1 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shrink-0 whitespace-nowrap" title="Play chime when a waiting bank unlocks">
+                        <span class="material-symbols-outlined text-[14px] sm:text-[16px]" id="sound-icon">notifications_active</span>
                         <span id="sound-label">Alert ON</span>
                     </button>
 
-                    <div class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 tabular-nums" id="live-clock">
+                    <div class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 tabular-nums shrink-0" id="live-clock">
                         --:--:--
                     </div>
                 </div>
@@ -245,60 +255,60 @@
         </header>
 
         <!-- Page Body -->
-        <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+        <main class="max-w-7xl w-full mx-auto px-2.5 sm:px-6 pt-3 sm:py-5 pb-24 md:pb-8 space-y-3 sm:space-y-5">
             <div id="toast-container" class="fixed top-16 right-4 z-50 space-y-2 max-w-sm pointer-events-none"></div>
 
-            <!-- 4 KPI Summary Cards -->
-            <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-emerald-500">
-                    <div class="flex items-center justify-between">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Mobiles Ready</span>
-                        <span class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+            <!-- 4 KPI Summary Cards (Single Line on ALL Devices!) -->
+            <section class="grid grid-cols-4 gap-1.5 sm:gap-3">
+                <div class="glass-card rounded-xl sm:rounded-2xl p-2 sm:p-4 border-l-2 sm:border-l-4 border-l-emerald-500">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Ready</span>
+                        <span class="hidden sm:flex w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-500 items-center justify-center shrink-0">
                             <span class="material-symbols-outlined text-[16px]">check_circle</span>
                         </span>
                     </div>
-                    <div class="mt-1.5 flex items-baseline gap-2">
-                        <span id="kpi-ready-count" class="text-2xl font-display font-extrabold text-emerald-500 tabular-nums">0</span>
-                        <span class="text-[11px] text-slate-500 dark:text-slate-400" id="kpi-ready-sub">Instant Pay Ready</span>
+                    <div class="mt-0.5 sm:mt-1.5 flex items-baseline gap-2">
+                        <span id="kpi-ready-count" class="text-base sm:text-2xl font-display font-extrabold text-emerald-500 tabular-nums">0</span>
+                        <span class="hidden sm:inline text-[11px] text-slate-500 dark:text-slate-400 truncate" id="kpi-ready-sub">Instant Pay Ready</span>
                     </div>
                 </div>
 
-                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-amber-500">
-                    <div class="flex items-center justify-between">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Waiting 30 Min</span>
-                        <span class="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center">
+                <div class="glass-card rounded-xl sm:rounded-2xl p-2 sm:p-4 border-l-2 sm:border-l-4 border-l-amber-500">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Wait 30m</span>
+                        <span class="hidden sm:flex w-7 h-7 rounded-lg bg-amber-500/15 text-amber-500 items-center justify-center shrink-0">
                             <span class="material-symbols-outlined text-[16px]">hourglass_top</span>
                         </span>
                     </div>
-                    <div class="mt-1.5 flex items-baseline gap-2">
-                        <span id="kpi-wait30-count" class="text-2xl font-display font-extrabold text-amber-500 tabular-nums">0</span>
-                        <span class="text-[11px] text-slate-500 dark:text-slate-400" id="kpi-wait30-sub">Next: --</span>
+                    <div class="mt-0.5 sm:mt-1.5 flex items-baseline gap-2">
+                        <span id="kpi-wait30-count" class="text-base sm:text-2xl font-display font-extrabold text-amber-500 tabular-nums">0</span>
+                        <span class="hidden sm:inline text-[11px] text-slate-500 dark:text-slate-400 truncate" id="kpi-wait30-sub">Next: --</span>
                     </div>
                 </div>
 
-                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-rose-500">
-                    <div class="flex items-center justify-between">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">24h Locked</span>
-                        <span class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-500 flex items-center justify-center">
+                <div class="glass-card rounded-xl sm:rounded-2xl p-2 sm:p-4 border-l-2 sm:border-l-4 border-l-rose-500">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">24h Lock</span>
+                        <span class="hidden sm:flex w-7 h-7 rounded-lg bg-rose-500/15 text-rose-500 items-center justify-center shrink-0">
                             <span class="material-symbols-outlined text-[16px]">lock_clock</span>
                         </span>
                     </div>
-                    <div class="mt-1.5 flex items-baseline gap-2">
-                        <span id="kpi-locked-count" class="text-2xl font-display font-extrabold text-rose-500 tabular-nums">0</span>
-                        <span class="text-[11px] text-slate-500 dark:text-slate-400" id="kpi-locked-sub">Next: --</span>
+                    <div class="mt-0.5 sm:mt-1.5 flex items-baseline gap-2">
+                        <span id="kpi-locked-count" class="text-base sm:text-2xl font-display font-extrabold text-rose-500 tabular-nums">0</span>
+                        <span class="hidden sm:inline text-[11px] text-slate-500 dark:text-slate-400 truncate" id="kpi-locked-sub">Next: --</span>
                     </div>
                 </div>
 
-                <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-indigo-500">
-                    <div class="flex items-center justify-between">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Today's Volume</span>
-                        <span class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center">
+                <div class="glass-card rounded-xl sm:rounded-2xl p-2 sm:p-4 border-l-2 sm:border-l-indigo-500">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Today</span>
+                        <span class="hidden sm:flex w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 items-center justify-center shrink-0">
                             <span class="material-symbols-outlined text-[16px]">payments</span>
                         </span>
                     </div>
-                    <div class="mt-1.5 flex items-baseline gap-2">
-                        <span id="kpi-today-volume" class="text-2xl font-display font-extrabold text-indigo-400 tabular-nums">&#8377;0</span>
-                        <span class="text-[11px] text-slate-500 dark:text-slate-400" id="kpi-today-txns">0 txns</span>
+                    <div class="mt-0.5 sm:mt-1.5 flex items-baseline gap-2">
+                        <span id="kpi-today-volume" class="text-sm sm:text-2xl font-display font-extrabold text-indigo-400 tabular-nums truncate">&#8377;0</span>
+                        <span class="hidden sm:inline text-[11px] text-slate-500 dark:text-slate-400 truncate" id="kpi-today-txns">0 txns</span>
                     </div>
                 </div>
             </section>
@@ -424,39 +434,39 @@
             </section>
 
             <!-- Mobile Numbers & Linked Banks Section -->
-            <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div class="flex flex-wrap items-center gap-1.5" id="status-filter-tabs">
-                        <button type="button" data-filter="ALL" class="filter-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all">
-                            All Mobiles <span class="tab-count ml-1 px-1.5 py-0.5 rounded-md text-[10px] bg-black/10 dark:bg-white/10">0</span>
+            <section class="glass-card rounded-xl sm:rounded-2xl p-2.5 sm:p-5 space-y-2.5 sm:space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                    <div class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar" id="status-filter-tabs">
+                        <button type="button" data-filter="ALL" class="filter-tab-btn px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap shrink-0">
+                            All <span class="tab-count ml-0.5 px-1 py-0.5 rounded text-[9px] sm:text-[10px] bg-black/10 dark:bg-white/10">0</span>
                         </button>
-                        <button type="button" data-filter="READY" class="filter-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all">
-                            Ready Now <span class="tab-count ml-1 px-1.5 py-0.5 rounded-md text-[10px] bg-black/10 dark:bg-white/10">0</span>
+                        <button type="button" data-filter="READY" class="filter-tab-btn px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap shrink-0">
+                            Ready <span class="tab-count ml-0.5 px-1 py-0.5 rounded text-[9px] sm:text-[10px] bg-black/10 dark:bg-white/10">0</span>
                         </button>
-                        <button type="button" data-filter="WAIT_30M" class="filter-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all">
-                            Waiting 30m <span class="tab-count ml-1 px-1.5 py-0.5 rounded-md text-[10px] bg-black/10 dark:bg-white/10">0</span>
+                        <button type="button" data-filter="WAIT_30M" class="filter-tab-btn px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap shrink-0">
+                            Wait 30m <span class="tab-count ml-0.5 px-1 py-0.5 rounded text-[9px] sm:text-[10px] bg-black/10 dark:bg-white/10">0</span>
                         </button>
-                        <button type="button" data-filter="LOCKED_24H" class="filter-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all">
-                            24h Locked <span class="tab-count ml-1 px-1.5 py-0.5 rounded-md text-[10px] bg-black/10 dark:bg-white/10">0</span>
+                        <button type="button" data-filter="LOCKED_24H" class="filter-tab-btn px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap shrink-0">
+                            24h Lock <span class="tab-count ml-0.5 px-1 py-0.5 rounded text-[9px] sm:text-[10px] bg-black/10 dark:bg-white/10">0</span>
                         </button>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
-                        <div class="relative flex-1 sm:w-56">
-                            <span class="material-symbols-outlined text-[16px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">search</span>
-                            <input id="search-mobile-input" type="text" placeholder="Search mobile, bank, name..."
-                                class="w-full pl-9 pr-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500" />
+                    <div class="flex items-center gap-1.5 flex-nowrap">
+                        <div class="relative flex-1 min-w-0 sm:w-56">
+                            <span class="material-symbols-outlined text-[15px] text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2">search</span>
+                            <input id="search-mobile-input" type="text" placeholder="Search mobile, bank..."
+                                class="w-full pl-8 pr-2.5 py-1.5 rounded-lg sm:rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500" />
                         </div>
-                        <select id="sort-select" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
-                            <option value="FIXED">Sort: Fixed Card Position</option>
+                        <select id="sort-select" class="px-2 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shrink-0 max-w-[138px] sm:max-w-none">
+                            <option value="FIXED">Sort: Fixed Pos</option>
                             <option value="READY_THEN_UNLOCK">Sort: Ready First</option>
-                            <option value="UNLOCK_SOONEST">Sort: Unlock Soonest</option>
-                            <option value="RECENT_TXN">Sort: Latest Payment</option>
+                            <option value="UNLOCK_SOONEST">Sort: Soonest</option>
+                            <option value="RECENT_TXN">Sort: Latest Pay</option>
                         </select>
                     </div>
                 </div>
 
-                <div id="mobile-tracker-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div id="mobile-tracker-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-4">
                     <div class="col-span-full py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                         Loading saved numbers &amp; banks...
                     </div>
@@ -638,7 +648,7 @@
         </div>
     </div>
 
-    <script type="module" src="upi-cash-tracker.js?v=336"></script>
+    <script type="module" src="upi-cash-tracker.js?v=338"></script>
 </body>
 
 </html>

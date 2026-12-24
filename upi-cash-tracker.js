@@ -862,7 +862,7 @@ function initApp() {
             const span = btn.querySelector(".tab-count");
             if (span) span.textContent = String(counts[key] ?? 0);
             const active = key === activeFilter;
-            btn.className = `filter-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+            btn.className = `filter-tab-btn px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                 active
                     ? "bg-emerald-500 text-white shadow-md shadow-emerald-500/20"
                     : "bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-800"
@@ -1027,29 +1027,30 @@ function initApp() {
                     `
                     : `<button type="button" class="pin-saved-acc-btn px-1.5 py-0.5 rounded text-[10px] font-semibold text-indigo-400 hover:bg-indigo-500/10" data-mobile="${group.mobile}" data-bank-id="${escapeHtml(acc.bankId || "")}" data-account-name="${escapeHtml(acc.accountName)}" data-holder="${escapeHtml(acc.holderName || group.holderName || "")}" data-app="${escapeHtml(acc.app || "PhonePe")}">Pin Save</button>`;
 
-                const bankLogo = renderBankLogoHtml(acc.bankId || acc.accountName, "w-9 h-9", "rounded-xl");
+                const bankLogo = renderBankLogoHtml(acc.bankId || acc.accountName, "w-7 h-7 sm:w-9 sm:h-9", "rounded-lg sm:rounded-xl");
                 const lastCycleTs = st.cyclePayments?.length ? Number(st.cyclePayments[st.cyclePayments.length - 1].timestampMs) : 0;
                 const barWindowAttrs = !st.isReady && st.unlockAtMs && lastCycleTs
                     ? `data-bar-start="${lastCycleTs}" data-bar-end="${st.unlockAtMs}"`
                     : "";
 
                 return `
-                    <div class="rounded-xl p-2.5 bg-slate-100/80 dark:bg-slate-950/75 border ${rowBorder} space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="min-w-0 flex-1 flex items-center gap-2.5 overflow-hidden">
+                    <div class="rounded-xl p-2 sm:p-2.5 bg-slate-100/80 dark:bg-slate-950/75 border ${rowBorder} space-y-1.5">
+                        <div class="flex items-center justify-between gap-1.5 flex-nowrap">
+                            <div class="min-w-0 flex-1 flex items-center gap-2 overflow-hidden">
                                 ${bankLogo}
                                 <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtml(acc.accountName)}</span>
-                                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-300 font-medium shrink-0">${escapeHtml(acc.app || "UPI")}</span>
+                                    <div class="flex items-center gap-1 min-w-0">
+                                        <span class="sm:hidden text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtml(acc.bankShort || acc.accountName)}</span>
+                                        <span class="hidden sm:inline text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtml(acc.accountName)}</span>
+                                        <span class="text-[9px] sm:text-[10px] px-1 sm:px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-300 font-medium shrink-0">${escapeHtml(acc.app || "UPI")}</span>
                                     </div>
-                                    <div class="mt-0.5">${timerHtml}</div>
+                                    <div class="mt-0.5 truncate text-[10px] sm:text-xs">${timerHtml}</div>
                                 </div>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
-                                ${pillHtml}
+                                <span class="hidden sm:inline-flex">${pillHtml}</span>
                                 ${manageBtns}
-                                <button type="button" class="quick-prefill-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${payBtnClass}"
+                                <button type="button" class="quick-prefill-btn px-2 sm:px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-colors whitespace-nowrap ${payBtnClass}"
                                     data-mobile="${group.mobile}"
                                     data-account-id="${escapeHtml(acc.savedId || "")}"
                                     data-bank-id="${escapeHtml(acc.bankId || "")}"
@@ -1068,31 +1069,28 @@ function initApp() {
             }).join("");
 
             return `
-                <article class="rounded-2xl p-4 bg-white/95 dark:bg-slate-900/90 border ${ms.status === "LOCKED_24H" ? "border-rose-500/40" : "border-slate-200 dark:border-slate-800"} shadow-lg flex flex-col gap-3">
-                    <div class="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-800">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <button type="button" class="copy-mobile-btn font-mono font-extrabold text-base tracking-tight text-slate-900 dark:text-white hover:text-emerald-400 transition-colors" data-mobile="${group.mobile}" title="Click to copy mobile">
+                <article class="rounded-xl sm:rounded-2xl p-2.5 sm:p-4 bg-white/95 dark:bg-slate-900/90 border ${ms.status === "LOCKED_24H" ? "border-rose-500/40" : "border-slate-200 dark:border-slate-800"} shadow-lg flex flex-col gap-2 sm:gap-3">
+                    <div class="flex flex-col gap-1 pb-2 border-b border-slate-200/70 dark:border-slate-800">
+                        <div class="flex items-center justify-between gap-1.5 flex-nowrap">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <button type="button" class="copy-mobile-btn font-mono font-extrabold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white hover:text-emerald-400 transition-colors shrink-0" data-mobile="${group.mobile}" title="Click to copy mobile">
                                     ${group.mobile}
                                 </button>
-                                <span class="material-symbols-outlined text-[13px] text-slate-400">content_copy</span>
-                                ${topStatusPill}
+                                <span class="hidden sm:inline material-symbols-outlined text-[13px] text-slate-400 shrink-0">content_copy</span>
+                                <span class="truncate shrink-0">${topStatusPill}</span>
                             </div>
-                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
-                                <span>${group.holderName ? escapeHtml(group.holderName) : "Saved Mobile"}</span>
-                                <span>&bull;</span>
-                                <span>${group.accounts.length} bank${group.accounts.length === 1 ? "" : "s"}</span>
-                                <span>&bull;</span>
-                                <span class="font-mono font-semibold text-emerald-500">Today ${formatINR(group.todayTotal)}</span>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" class="add-acc-for-mobile-btn px-2 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-indigo-500/15 text-indigo-400 hover:bg-indigo-500/25 border border-indigo-500/25 transition-colors whitespace-nowrap" data-mobile="${group.mobile}" data-holder="${escapeHtml(group.holderName || "")}">
+                                    + Bank
+                                </button>
+                                <button type="button" class="filter-history-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap" data-mobile="${group.mobile}">
+                                    Logs (${group.totalCount})
+                                </button>
                             </div>
                         </div>
-                        <div class="flex items-center gap-1.5">
-                            <button type="button" class="add-acc-for-mobile-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-500/15 text-indigo-400 hover:bg-indigo-500/25 border border-indigo-500/25 transition-colors" data-mobile="${group.mobile}" data-holder="${escapeHtml(group.holderName || "")}">
-                                + Bank
-                            </button>
-                            <button type="button" class="filter-history-btn px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors" data-mobile="${group.mobile}">
-                                Logs (${group.totalCount})
-                            </button>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2 flex-nowrap">
+                            <span class="truncate">${group.holderName ? escapeHtml(group.holderName) : "Saved Mobile"} &bull; ${group.accounts.length} bank${group.accounts.length === 1 ? "" : "s"}</span>
+                            <span class="font-mono font-semibold text-emerald-500 shrink-0 whitespace-nowrap">Today ${formatINR(group.todayTotal)}</span>
                         </div>
                     </div>
 
