@@ -266,12 +266,33 @@ window.authRemove = function(key) {
         return;
     }
 
-    // Hide settings nav links for non-admin users after DOM loads
+    // Hide admin-only nav links for non-admin users, or inject Admin-only UPI Cash Limit sidebar link for admins
     if (isLoggedIn && role !== 'admin') {
         document.addEventListener('DOMContentLoaded', () => {
-            document.querySelectorAll('a[href="settings-code.html"]').forEach(el => {
+            document.querySelectorAll('a[href="settings-code.html"], a[href="upi-cash-tracker.html"]').forEach(el => {
                 el.style.display = 'none';
             });
+        });
+    } else if (isLoggedIn && role === 'admin') {
+        document.addEventListener('DOMContentLoaded', () => {
+            const nav = document.querySelector('aside nav');
+            const settingsLink = nav ? nav.querySelector('a[href="settings-code.html"]') : null;
+            if (!nav || !settingsLink || nav.querySelector('a[href="upi-cash-tracker.html"]')) return;
+
+            const templateLink = (!path.endsWith('quick-note-code.html') && nav.querySelector('a[href="quick-note-code.html"]'))
+                || (!path.endsWith('manage-mab.html') && nav.querySelector('a[href="manage-mab.html"]'))
+                || nav.querySelector('a.nav-link:not([href="settings-code.html"])');
+            if (!templateLink) return;
+
+            const upiLink = templateLink.cloneNode(true);
+            upiLink.href = 'upi-cash-tracker.html';
+            upiLink.setAttribute('data-page', 'upi-cash-tracker.html');
+            upiLink.setAttribute('title', 'UPI Cash Limit');
+            const iconSpan = upiLink.querySelector('.material-symbols-outlined');
+            if (iconSpan) iconSpan.textContent = 'qr_code_2';
+            const textSpan = upiLink.querySelector('.nav-text');
+            if (textSpan) textSpan.textContent = 'UPI Cash Limit';
+            nav.insertBefore(upiLink, settingsLink);
         });
     }
 
@@ -383,7 +404,10 @@ function initUnifiedMobileNav() {
         { href: 'bank-withdrawals-code.html', icon: 'account_balance', label: 'Bank Cashout' },
         { href: 'manage-mab.html', icon: 'assured_workload', label: 'Manage MAB' },
         { href: 'quick-note-code.html', icon: 'sticky_note_2', label: 'Quick Note', match: ['quick-note-code.html', 'quick-note.html'] },
-        ...(isAdmin ? [{ href: 'settings-code.html', icon: 'settings', label: 'App Settings' }] : [])
+        ...(isAdmin ? [
+            { href: 'upi-cash-tracker.html', icon: 'qr_code_2', label: 'UPI Limit' },
+            { href: 'settings-code.html', icon: 'settings', label: 'App Settings' }
+        ] : [])
     ];
 
     const isItemActive = (item) => {

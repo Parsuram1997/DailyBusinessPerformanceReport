@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v336'; // Restore sidebar menu and mobile navigation on UPI Cash Limit Tracker page
+const CACHE_NAME = 'biz-report-v337'; // Dynamically inject Admin-only UPI Cash Limit sidebar link in auth.js
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
