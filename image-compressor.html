@@ -56,6 +56,9 @@
         }
     </style>
     <link rel="icon" type="image/png" href="favicon.png"/>
+    <link rel="icon" type="image/x-icon" href="favicon.ico"/>
+    <link rel="apple-touch-icon" href="favicon.png"/>
+    <link rel="manifest" href="manifest.json"/>
 
     <style>
         /* Prevent double-tap to zoom */
@@ -74,188 +77,176 @@
         }, { passive: false });
     </script>
 </head>
-<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 min-h-screen pb-24">
-    <!-- Header -->
-    <header class="bg-white/80 dark:bg-background-dark/80 backdrop-blur-xl border-b border-primary/10 sticky top-0 z-50">
-        <div class="max-w-full mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
+    <!-- Compact Header -->
+    <header class="bg-white/80 dark:bg-background-dark/80 backdrop-blur-xl border-b border-primary/10 sticky top-0 z-50 flex-shrink-0">
+        <div class="max-w-full mx-auto px-4 md:px-6 h-13 py-2 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <a href="index.html" class="flex items-center justify-center size-10 rounded-xl bg-primary/10 text-primary hover:bg-primary/20 transition-colors">
-                    <span class="material-symbols-outlined">arrow_back</span>
+                <a href="index.html" class="flex items-center justify-center size-9 rounded-xl bg-primary/10 text-primary hover:bg-primary/20 transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">arrow_back</span>
                 </a>
                 <div>
-                    <h1 class="font-bold text-lg leading-tight">Image Compressor</h1>
-                    <p class="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Professional Resizer Tool</p>
+                    <h1 class="font-bold text-base leading-tight">Image compressor</h1>
+                    <p class="text-[11px] text-slate-500 font-medium">Professional resizer &amp; size optimizer</p>
                 </div>
             </div>
             
-            <a href="index.html" class="flex items-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl text-sm font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition">
-                <span class="material-symbols-outlined text-[20px]">home</span>
+            <a href="index.html" class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+                <span class="material-symbols-outlined text-[18px]">home</span>
                 <span class="hidden sm:inline">Home</span>
             </a>
         </div>
     </header>
 
-    <main class="max-w-full mx-auto p-4 md:p-8 mt-6">
+    <main class="max-w-full w-full mx-auto p-3 md:p-4 flex-1 min-h-0 flex flex-col justify-center">
         
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 md:p-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch h-full max-h-[680px]">
             
-            <!-- Left Column: Controls -->
-            <div class="space-y-6">
-                
-                <!-- Upload Area -->
-                <div class="bg-white dark:bg-slate-900 rounded-xl md:rounded-2xl shadow-sm border border-primary/10 overflow-hidden">
-                    <div class="p-3 md:p-4 border-b border-primary/10 bg-slate-50 dark:bg-slate-800/50">
-                        <h2 class="font-bold text-sm uppercase tracking-wider text-primary">1. Select Image</h2>
-                    </div>
-                    <div class="p-4 md:p-6">
-                        <label id="drop-zone" class="relative flex flex-col items-center justify-center w-full h-40 border-2 border-dashed rounded-xl cursor-pointer hover:bg-primary/5 border-primary/30 transition-all group overflow-hidden">
-                            <input type="file" id="image-upload" class="hidden" accept="image/png, image/jpeg, image/webp" />
-                            
-                            <div id="upload-placeholder" class="flex flex-col items-center justify-center pt-5 pb-6">
-                                <span class="material-symbols-outlined text-4xl text-primary/50 mb-3 group-hover:scale-110 transition-transform">cloud_upload</span>
-                                <p class="mb-2 text-sm text-slate-500 font-semibold"><span class="text-primary font-bold">Click to upload</span> or drag and drop</p>
-                                <p class="text-xs text-slate-400">JPG, PNG, WEBP (Max: 50MB)</p>
-                            </div>
-                            
-                            <img id="image-preview" class="hidden absolute inset-0 w-full h-full object-contain bg-black/5" />
-                        </label>
+            <!-- Column 1: Select Image -->
+            <div class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-xl md:rounded-2xl shadow-sm border border-primary/10 overflow-hidden flex flex-col">
+                <div class="px-4 py-2.5 border-b border-primary/10 bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between">
+                    <h2 class="font-bold text-xs text-primary">1. Select image</h2>
+                </div>
+                <div class="p-4 flex-1 flex flex-col gap-3 min-h-0">
+                    <label id="drop-zone" class="relative flex flex-col items-center justify-center w-full flex-1 min-h-[210px] border-2 border-dashed rounded-xl cursor-pointer hover:bg-primary/5 border-primary/30 transition-all group overflow-hidden">
+                        <input type="file" id="image-upload" class="hidden" accept="image/png, image/jpeg, image/webp" />
+                        
+                        <div id="upload-placeholder" class="flex flex-col items-center justify-center p-4 text-center">
+                            <span class="material-symbols-outlined text-4xl text-primary/50 mb-2 group-hover:scale-110 transition-transform">cloud_upload</span>
+                            <p class="mb-1 text-sm text-slate-600 font-semibold"><span class="text-primary font-bold">Click to upload</span> or drag and drop</p>
+                            <p class="text-xs text-slate-400">JPG, PNG, WEBP (max: 50 MB)</p>
+                        </div>
+                        
+                        <img id="image-preview" class="hidden absolute inset-0 w-full h-full object-contain bg-black/5 p-1.5" />
+                    </label>
 
-                        <div id="original-info" class="hidden mt-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl p-3 border border-blue-100 dark:border-blue-800/50">
-                            <p class="text-xs font-semibold text-blue-700 dark:text-blue-400 flex items-center justify-between">
-                                <span>Original Size:</span>
-                                <span id="orig-size-val" class="font-black text-sm">-- KB</span>
-                            </p>
-                            <p class="text-xs font-semibold text-blue-700 dark:text-blue-400 flex items-center justify-between mt-1">
-                                <span>Dimensions:</span>
-                                <span id="orig-dim-val" class="font-black text-sm">-- x --</span>
-                            </p>
+                    <div id="original-info" class="hidden bg-blue-50 dark:bg-blue-900/20 rounded-xl p-2.5 border border-blue-100 dark:border-blue-800/50 grid grid-cols-2 gap-2">
+                        <div class="text-xs font-semibold text-blue-700 dark:text-blue-400">
+                            <span class="block text-[10px] opacity-80">Original size</span>
+                            <span id="orig-size-val" class="font-black text-sm">-- KB</span>
+                        </div>
+                        <div class="text-xs font-semibold text-blue-700 dark:text-blue-400 text-right">
+                            <span class="block text-[10px] opacity-80">Dimensions</span>
+                            <span id="orig-dim-val" class="font-black text-sm">-- x --</span>
                         </div>
                     </div>
                 </div>
+            </div>
 
+            <!-- Column 2: Resize & Compression Settings -->
+            <div class="lg:col-span-4 flex flex-col gap-3 min-h-0">
                 <!-- Resize Options -->
                 <div class="bg-white dark:bg-slate-900 rounded-xl md:rounded-2xl shadow-sm border border-primary/10 overflow-hidden">
-                    <div class="p-3 md:p-4 border-b border-primary/10 bg-slate-50 dark:bg-slate-800/50">
-                        <h2 class="font-bold text-sm uppercase tracking-wider text-primary">2. Resize Options</h2>
+                    <div class="px-4 py-2.5 border-b border-primary/10 bg-slate-50 dark:bg-slate-800/50">
+                        <h2 class="font-bold text-xs text-primary">2. Resize options</h2>
                     </div>
-                    <div class="p-4 md:p-4 md:p-6 space-y-4 md:space-y-5">
-                        
-                        <div class="grid grid-cols-2 gap-4">
+                    <div class="p-3.5 space-y-3">
+                        <div class="grid grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-xs font-bold text-slate-500 mb-1">Width (px)</label>
-                                <input type="number" id="input-width" placeholder="e.g. 850" class="w-full rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-sm font-semibold p-2 md:p-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none">
+                                <input type="number" id="input-width" placeholder="e.g. 850" class="w-full rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-sm font-semibold px-3 py-2 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-500 mb-1">Height (px)</label>
-                                <input type="number" id="input-height" placeholder="e.g. 350" class="w-full rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-sm font-semibold p-2 md:p-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none">
+                                <input type="number" id="input-height" placeholder="e.g. 350" class="w-full rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-sm font-semibold px-3 py-2 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none">
                             </div>
                         </div>
 
-                        <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                        <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
                             <div class="flex items-center gap-2">
                                 <span class="material-symbols-outlined text-slate-400 text-lg">aspect_ratio</span>
-                                <span class="text-sm font-semibold text-slate-700 dark:text-slate-300">Maintain Aspect Ratio</span>
+                                <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Maintain aspect ratio</span>
                             </div>
-                            <div class="relative inline-block w-12 mr-2 align-middle select-none transition duration-200 ease-in">
+                            <div class="relative inline-block w-12 mr-1 align-middle select-none transition duration-200 ease-in">
                                 <input type="checkbox" name="toggle" id="aspect-toggle" checked class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer"/>
                                 <label for="aspect-toggle" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-300 cursor-pointer"></label>
                             </div>
                         </div>
-
                     </div>
                 </div>
 
                 <!-- Compression Control -->
-                <div class="bg-white dark:bg-slate-900 rounded-xl md:rounded-2xl shadow-sm border border-primary/10 overflow-hidden">
-                    <div class="p-3 md:p-4 border-b border-primary/10 bg-slate-50 dark:bg-slate-800/50">
-                        <h2 class="font-bold text-sm uppercase tracking-wider text-primary">3. Target Compression</h2>
+                <div class="bg-white dark:bg-slate-900 rounded-xl md:rounded-2xl shadow-sm border border-primary/10 overflow-hidden flex-1 flex flex-col">
+                    <div class="px-4 py-2.5 border-b border-primary/10 bg-slate-50 dark:bg-slate-800/50">
+                        <h2 class="font-bold text-xs text-primary">3. Target compression</h2>
                     </div>
-                    <div class="p-4 md:p-4 md:p-6 space-y-4 md:space-y-5">
-                        
+                    <div class="p-3.5 space-y-3 flex-1 flex flex-col justify-between">
                         <div>
-                            <label class="block text-xs font-bold text-slate-500 mb-1 text-rose-500">Target File Size (KB) *</label>
+                            <label class="block text-xs font-bold text-rose-500 mb-1">Target file size (KB) *</label>
                             <div class="relative w-full">
-                                <input type="number" id="input-size" placeholder="50" class="w-full rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-lg font-black text-rose-600 dark:text-rose-400 p-3 md:p-4 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none">
-                                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">KB</span>
+                                <input type="number" id="input-size" placeholder="50" class="w-full rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-base font-black text-rose-600 dark:text-rose-400 px-3 py-2.5 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none">
+                                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">KB</span>
                             </div>
-                            <p class="text-[10px] text-slate-400 mt-2">The system will compress optimally within a tolerance.</p>
+                            <p class="text-[11px] text-slate-400 mt-1.5">Compresses optimally within tolerance.</p>
                         </div>
                         
                         <div>
-                            <label class="block text-xs font-bold text-slate-500 mb-1">Output Format</label>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5">Output format</label>
                             <div class="grid grid-cols-3 gap-2">
                                 <label class="cursor-pointer">
                                     <input type="radio" name="format" value="jpeg" checked class="peer sr-only">
-                                    <div class="text-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 text-sm font-semibold peer-checked:bg-primary peer-checked:text-white peer-checked:border-primary transition-all">JPG</div>
+                                    <div class="text-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 text-xs font-bold peer-checked:bg-primary peer-checked:text-white peer-checked:border-primary transition-all">JPG</div>
                                 </label>
                                 <label class="cursor-pointer">
                                     <input type="radio" name="format" value="webp" class="peer sr-only">
-                                    <div class="text-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 text-sm font-semibold peer-checked:bg-primary peer-checked:text-white peer-checked:border-primary transition-all">WEBP</div>
+                                    <div class="text-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 text-xs font-bold peer-checked:bg-primary peer-checked:text-white peer-checked:border-primary transition-all">WEBP</div>
                                 </label>
                                 <label class="cursor-pointer">
                                     <input type="radio" name="format" value="png" class="peer sr-only">
-                                    <div class="text-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 text-sm font-semibold peer-checked:bg-primary peer-checked:text-white peer-checked:border-primary transition-all">PNG</div>
+                                    <div class="text-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 text-xs font-bold peer-checked:bg-primary peer-checked:text-white peer-checked:border-primary transition-all">PNG</div>
                                 </label>
                             </div>
                         </div>
-
                     </div>
                 </div>
-
             </div>
 
-            <!-- Right Column: Result & Processing -->
-            <div class="space-y-6">
-                
-                <div class="bg-white dark:bg-slate-900 rounded-xl md:rounded-2xl shadow-lg shadow-primary/5 border border-primary/20 overflow-hidden sticky top-24">
-                    <div class="p-4 md:p-6 bg-gradient-to-br from-primary to-blue-600 text-white text-center">
-                        <span class="material-symbols-outlined text-4xl mb-2 opacity-80">compress</span>
-                        <h2 class="text-2xl font-black">Process Image</h2>
-                        <p class="text-sm font-medium text-white/70">Execute precise binary compression</p>
+            <!-- Column 3: Process & Result -->
+            <div class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-xl md:rounded-2xl shadow-lg shadow-primary/5 border border-primary/20 overflow-hidden flex flex-col min-h-0">
+                <div class="px-4 py-3 bg-gradient-to-br from-primary to-blue-600 text-white flex items-center justify-between flex-shrink-0">
+                    <div>
+                        <h2 class="text-base font-black leading-tight">Process image</h2>
+                        <p class="text-[11px] font-medium text-white/80">Execute precise binary compression</p>
                     </div>
+                    <span class="material-symbols-outlined text-2xl opacity-90">compress</span>
+                </div>
+                
+                <div class="p-3.5 flex-1 flex flex-col gap-3 min-h-0">
+                    <button id="btn-compress" class="w-full bg-primary hover:bg-primary/90 text-white font-bold text-sm py-3 rounded-xl shadow-lg shadow-primary/30 transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 flex-shrink-0">
+                        <span class="material-symbols-outlined text-[20px]" id="compress-icon">bolt</span>
+                        <span id="compress-text">Compress now</span>
+                    </button>
                     
-                    <div class="p-4 md:p-6 space-y-6">
-                        
-                        <button id="btn-compress" class="w-full bg-primary hover:bg-primary/90 text-white font-bold text-lg py-4 rounded-xl shadow-xl shadow-primary/30 transition-all hover:-translate-y-1 active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
-                            <span class="material-symbols-outlined" id="compress-icon">bolt</span>
-                            <span id="compress-text">Compress Now</span>
-                        </button>
-                        
-                        <!-- Result Area -->
-                        <div id="result-area" class="hidden space-y-4">
-                            <div class="border-t border-slate-200 dark:border-slate-700 pt-4">
-                                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 text-center">Final Result</h3>
-                                
-                                <div id="warning-msg" class="hidden mb-4 bg-amber-50 text-amber-700 border border-amber-200 rounded-xl p-3 text-xs font-semibold flex gap-2">
-                                    <span class="material-symbols-outlined text-[16px] flex-shrink-0">warning</span>
-                                    <span id="warning-text"></span>
-                                </div>
+                    <!-- Result Area -->
+                    <div id="result-area" class="hidden flex-1 flex flex-col justify-between gap-2.5 min-h-0 border-t border-slate-200 dark:border-slate-700 pt-3">
+                        <div class="space-y-2.5 flex-1 flex flex-col min-h-0">
+                            <div id="warning-msg" class="hidden bg-amber-50 text-amber-700 border border-amber-200 rounded-xl p-2 text-[11px] font-semibold flex gap-1.5">
+                                <span class="material-symbols-outlined text-[15px] flex-shrink-0">warning</span>
+                                <span id="warning-text"></span>
+                            </div>
 
-                                <div class="grid grid-cols-2 gap-3 mb-4">
-                                    <div class="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/50 rounded-xl p-3 text-center">
-                                        <p class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase">Final Size</p>
-                                        <p id="res-size" class="text-xl font-black text-emerald-700 dark:text-emerald-300 leading-none mt-1">--</p>
-                                    </div>
-                                    <div class="bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl p-3 text-center">
-                                        <p class="text-[10px] text-slate-500 font-bold uppercase">Dimensions</p>
-                                        <p id="res-dim" class="text-lg font-black text-slate-800 dark:text-slate-200 leading-none mt-1">--</p>
-                                    </div>
+                            <div class="grid grid-cols-2 gap-2.5 flex-shrink-0">
+                                <div class="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/50 rounded-xl p-2 text-center">
+                                    <p class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">Final size</p>
+                                    <p id="res-size" class="text-base font-black text-emerald-700 dark:text-emerald-300 leading-tight mt-0.5">--</p>
                                 </div>
-
-                                <div class="relative w-full aspect-video bg-black/5 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
-                                    <img id="final-preview" class="w-full h-full object-contain" />
+                                <div class="bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl p-2 text-center">
+                                    <p class="text-[10px] text-slate-500 font-bold">Dimensions</p>
+                                    <p id="res-dim" class="text-base font-black text-slate-800 dark:text-slate-200 leading-tight mt-0.5">--</p>
                                 </div>
                             </div>
-                            
-                            <a id="btn-download" class="w-full flex items-center justify-center gap-2 bg-slate-900 dark:bg-slate-100 hover:bg-black dark:hover:bg-white text-white dark:text-slate-900 font-bold py-3.5 rounded-xl shadow-lg transition-all cursor-pointer">
-                                <span class="material-symbols-outlined">download</span>
-                                Download Compressed Image
-                            </a>
-                        </div>
 
+                            <div class="relative w-full flex-1 min-h-[120px] max-h-[210px] bg-black/5 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
+                                <img id="final-preview" class="w-full h-full object-contain p-1" />
+                            </div>
+                        </div>
+                        
+                        <a id="btn-download" class="w-full flex items-center justify-center gap-2 bg-slate-900 dark:bg-slate-100 hover:bg-black dark:hover:bg-white text-white dark:text-slate-900 font-bold text-xs py-2.5 rounded-xl shadow-md transition-all cursor-pointer flex-shrink-0">
+                            <span class="material-symbols-outlined text-[18px]">download</span>
+                            Download compressed image
+                        </a>
                     </div>
                 </div>
-
             </div>
 
         </div>
@@ -451,7 +442,7 @@
                 alert("Error connecting to compressor server.");
             } finally {
                 btnCompress.disabled = false;
-                compressText.textContent = "Compress Now";
+                compressText.textContent = "Compress now";
                 compressIcon.textContent = "bolt";
                 compressIcon.classList.remove("animate-spin");
             }

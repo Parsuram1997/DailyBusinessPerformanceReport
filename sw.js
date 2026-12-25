@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v355'; // Add multi-size favicon.ico and favicon links across utility HTML pages
+const CACHE_NAME = 'biz-report-v356'; // Compact 3-column single-screen layout for image-compressor.html
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
