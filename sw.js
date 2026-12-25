@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v376'; // Split Deposit, Withdrawal, and Online Work into separate rows in Account Filter ledger
+const CACHE_NAME = 'biz-report-v377'; // Remove Shop/Dealer Payout autofill so accidental Approve cannot submit unreviewed payout
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

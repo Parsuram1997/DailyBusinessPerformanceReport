@@ -1033,14 +1033,20 @@ export async function createFinanceAccount(params) {
     // Dealer / Shop Payout (Debit Finance Amount from Daily Cash / Online Account)
     const rawDealer = params.dealerPayout || {};
     const dealerEnabled = Boolean(rawDealer.enabled);
-    const dealerAmount = round2(rawDealer.amount !== undefined && rawDealer.amount !== '' ? rawDealer.amount : basePrincipal);
-    const rawDealerMode = String(rawDealer.mode || 'CASH').toUpperCase();
-    const dealerMode = ['CASH', 'ONLINE'].includes(rawDealerMode) ? rawDealerMode : 'CASH';
+    const dealerAmount = dealerEnabled ? round2(rawDealer.amount || 0) : 0;
+    const rawDealerMode = String(rawDealer.mode || '').toUpperCase();
+    const dealerMode = ['CASH', 'ONLINE'].includes(rawDealerMode) ? rawDealerMode : '';
     const dealerOnlineAccount = dealerMode === 'ONLINE' ? String(rawDealer.onlineAccount || '').trim() : '';
     const dealerName = String(rawDealer.dealerName || '').trim();
     const dealerRef = String(rawDealer.referenceNo || '').trim();
 
-    if (dealerEnabled && dealerAmount > 0) {
+    if (dealerEnabled) {
+        if (dealerAmount <= 0) {
+            throw new Error('Please enter Finance Payout Amount for Shop/Dealer payout.');
+        }
+        if (!['CASH', 'ONLINE'].includes(dealerMode)) {
+            throw new Error('Please select Paid To Shop Via (Cash or Online) for Shop/Dealer payout.');
+        }
         if (dealerMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(dealerOnlineAccount)) {
             throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for Shop/Dealer payout.');
         }
@@ -1383,14 +1389,20 @@ export async function updateFinanceAccount(accountDocId, params) {
     // Dealer / Shop Payout
     const rawDealer = params.dealerPayout || {};
     const dealerEnabled = Boolean(rawDealer.enabled);
-    const dealerAmount = round2(rawDealer.amount !== undefined && rawDealer.amount !== '' ? rawDealer.amount : basePrincipal);
-    const rawDealerMode = String(rawDealer.mode || 'CASH').toUpperCase();
-    const dealerMode = ['CASH', 'ONLINE'].includes(rawDealerMode) ? rawDealerMode : 'CASH';
+    const dealerAmount = dealerEnabled ? round2(rawDealer.amount || 0) : 0;
+    const rawDealerMode = String(rawDealer.mode || '').toUpperCase();
+    const dealerMode = ['CASH', 'ONLINE'].includes(rawDealerMode) ? rawDealerMode : '';
     const dealerOnlineAccount = dealerMode === 'ONLINE' ? String(rawDealer.onlineAccount || '').trim() : '';
     const dealerName = String(rawDealer.dealerName || '').trim();
     const dealerRef = String(rawDealer.referenceNo || '').trim();
 
-    if (dealerEnabled && dealerAmount > 0) {
+    if (dealerEnabled) {
+        if (dealerAmount <= 0) {
+            throw new Error('Please enter Finance Payout Amount for Shop/Dealer payout.');
+        }
+        if (!['CASH', 'ONLINE'].includes(dealerMode)) {
+            throw new Error('Please select Paid To Shop Via (Cash or Online) for Shop/Dealer payout.');
+        }
         if (dealerMode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(dealerOnlineAccount)) {
             throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for Shop/Dealer payout.');
         }

@@ -1213,11 +1213,12 @@ export function renderAddCustomerView(container, ctx) {
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                     <div>
                                         <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Finance Payout Amount (₹) <span class="text-rose-500 font-black">*</span></label>
-                                        <input id="fin-dealer-pay-amt" type="number" min="0" step="0.01" placeholder="Price - Down Payment" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono font-black text-rose-400">
+                                        <input id="fin-dealer-pay-amt" type="number" min="1" step="0.01" placeholder="Enter payout amount" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-mono font-black text-rose-400">
                                     </div>
                                     <div>
                                         <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Paid To Shop Via <span class="text-rose-500 font-black">*</span></label>
                                         <select id="fin-dealer-pay-mode" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                            <option value="">-- Select Mode --</option>
                                             <option value="CASH">Cash (Debit Daily Cash)</option>
                                             <option value="ONLINE">Online (Select Account)</option>
                                         </select>
@@ -1225,6 +1226,7 @@ export function renderAddCustomerView(container, ctx) {
                                     <div id="fin-dealer-online-wrap" class="hidden">
                                         <label class="block text-[9px] font-black uppercase text-slate-500 mb-0.5">Online Account (Debit) <span class="text-rose-500 font-black">*</span></label>
                                         <select id="fin-dealer-online-account" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px] font-bold">
+                                            <option value="">-- Select Online Account --</option>
                                             ${EMI_ONLINE_ACCOUNTS.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
                                         </select>
                                     </div>
@@ -1606,7 +1608,7 @@ export function renderAddCustomerView(container, ctx) {
     });
 
     const getDealerPayoutValues = () => {
-        const modeVal = dealerModeSel?.value || 'CASH';
+        const modeVal = dealerModeSel?.value || '';
         return {
             enabled: Boolean(dealerChk?.checked),
             amount: round2(dealerAmtInp?.value || 0),
@@ -1638,18 +1640,27 @@ export function renderAddCustomerView(container, ctx) {
                 if (imei) lockerDevInp.value = imei;
             }
         }
-        // Refresh Dealer payout note
+        // Refresh Dealer payout note & strict required constraints (no accidental Approve with unreviewed/autofilled values)
         if (dealerNoteEl && dealerAmtInp && dealerModeSel) {
             const dAmt = round2(dealerAmtInp.value || 0);
-            const dMode = dealerModeSel.value || 'CASH';
+            const dMode = dealerModeSel.value || '';
             const isOnline = dMode === 'ONLINE';
+            const payoutActive = Boolean(createFinanceEnabled && dealerChk?.checked);
             if (dealerOnlineWrap) dealerOnlineWrap.classList.toggle('hidden', !isOnline);
             if (dealerRefWrap) dealerRefWrap.classList.toggle('hidden', !isOnline);
-            if (dealerOnlineSel) dealerOnlineSel.required = Boolean(createFinanceEnabled && dealerChk?.checked && isOnline && dAmt > 0);
-            const acctLabel = isOnline ? (dealerOnlineSel?.value || 'Online Account') : 'Daily Cash';
-            dealerNoteEl.textContent = isOnline
-                ? `Debits ${formatINR(dAmt)} from ${acctLabel} and logs an EMI Disbursement entry in Daily Transactions (Daily Cash remains unchanged).`
-                : `Debits ${formatINR(dAmt)} from Daily Cash and logs an EMI Disbursement entry in Daily Transactions.`;
+            dealerAmtInp.required = payoutActive;
+            dealerModeSel.required = payoutActive;
+            if (dealerOnlineSel) dealerOnlineSel.required = Boolean(payoutActive && isOnline);
+            const acctLabel = dealerOnlineSel?.value || '';
+            if (dAmt <= 0 || !dMode) {
+                dealerNoteEl.textContent = 'Enter Finance Payout Amount & Paid To Shop Via manually before clicking Approve (or uncheck Shop / Dealer Payout).';
+            } else if (isOnline && !acctLabel) {
+                dealerNoteEl.textContent = `Select Online Account (Debit) before clicking Approve to debit ${formatINR(dAmt)}.`;
+            } else {
+                dealerNoteEl.textContent = isOnline
+                    ? `Debits ${formatINR(dAmt)} from ${acctLabel} and logs an EMI Disbursement entry in Daily Transactions (Daily Cash remains unchanged).`
+                    : `Debits ${formatINR(dAmt)} from Daily Cash and logs an EMI Disbursement entry in Daily Transactions.`;
+            }
         }
     };
 
@@ -1972,9 +1983,6 @@ export function renderAddCustomerView(container, ctx) {
         const basePrincipal = round2(Math.max(0, price - dp));
         const principal = fees.feeTreatment === 'FINANCE' ? round2(basePrincipal + fees.totalFees) : basePrincipal;
         prinInp.value = principal > 0 ? principal : '';
-        if (dealerAmtInp && !dealerAmtTouched) {
-            dealerAmtInp.value = basePrincipal > 0 ? basePrincipal : '';
-        }
         syncAuxiliaryFields();
 
         const wrap = document.getElementById('fin-preview-table-wrap');
@@ -2529,9 +2537,9 @@ export function renderAddCustomerView(container, ctx) {
         // Dealer Payout
         const dpObj = editingAcc.dealerPayout || {};
         if (dealerChk) dealerChk.checked = Boolean(dpObj.enabled);
-        if (dealerAmtInp) dealerAmtInp.value = dpObj.enabled ? (dpObj.amount ?? '') : (editingAcc.basePrincipal ?? '');
-        if (dealerModeSel && dpObj.mode) dealerModeSel.value = dpObj.mode;
-        if (dealerOnlineSel && dpObj.onlineAccount) dealerOnlineSel.value = dpObj.onlineAccount;
+        if (dealerAmtInp) dealerAmtInp.value = dpObj.enabled ? (dpObj.amount ?? '') : '';
+        if (dealerModeSel) dealerModeSel.value = dpObj.enabled ? (dpObj.mode || '') : '';
+        if (dealerOnlineSel) dealerOnlineSel.value = (dpObj.enabled && dpObj.mode === 'ONLINE') ? (dpObj.onlineAccount || '') : '';
         const dealerRefInp = document.getElementById('fin-dealer-ref');
         if (dealerRefInp) dealerRefInp.value = dpObj.referenceNo || '';
         const dealerNameInp = document.getElementById('fin-dealer-name');
@@ -2993,8 +3001,16 @@ export function renderAddCustomerView(container, ctx) {
                         throw new Error('Valid Bank Account Number is required when AutoPay is enabled.');
                     }
                 }
-                if (dealerPayload.enabled && dealerPayload.amount > 0 && dealerPayload.mode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(dealerPayload.onlineAccount)) {
-                    throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for Shop/Dealer payout.');
+                if (dealerPayload.enabled) {
+                    if (!dealerPayload.amount || dealerPayload.amount <= 0) {
+                        throw new Error('Please enter Finance Payout Amount for Shop / Dealer Payout (or uncheck Shop / Dealer Payout).');
+                    }
+                    if (!['CASH', 'ONLINE'].includes(dealerPayload.mode)) {
+                        throw new Error('Please select Paid To Shop Via (Cash or Online) for Shop / Dealer Payout.');
+                    }
+                    if (dealerPayload.mode === 'ONLINE' && !EMI_ONLINE_ACCOUNTS.includes(dealerPayload.onlineAccount)) {
+                        throw new Error('Please select a valid Online account (online(parsu), online(dalai), online(shop)) for Shop/Dealer payout.');
+                    }
                 }
                 const calcPrincipal = financeFees.feeTreatment === 'FINANCE'
                     ? round2(finPrice - finDp + financeFees.totalFees)
