@@ -9,6 +9,7 @@ import {
     addFrequencyDate,
     calculateEmiSchedule,
     calculateEarlySettlement,
+    calculateBorrowerRiskScore,
     formatDateISO
 } from './emi-calc.js';
 import {
@@ -349,6 +350,7 @@ export function renderAddCustomerView(container, ctx) {
     const editingAcc = c
         ? (custAccounts.find(a => a.id === ctx.editingAccountId) || custAccounts.find(a => a.status === 'ACTIVE') || custAccounts[0] || null)
         : null;
+    const savedCredit = editingAcc?.creditProfile || c?.creditProfile || {};
     const defaultAuthPerson = (() => {
         const savedAuth = String(editingAcc?.authorizedPerson || '').trim();
         if (savedAuth) return savedAuth;
@@ -1002,7 +1004,52 @@ export function renderAddCustomerView(container, ctx) {
                             </h3>
                             <div id="fin-preview-summary" class="flex flex-wrap gap-2 text-xs sm:text-sm font-mono"></div>
                         </div>
-                        <div id="fin-preview-table-wrap" class="overflow-x-auto flex-1 max-h-[580px] overflow-y-auto"></div>
+                        <div id="fin-preview-table-wrap" class="overflow-x-auto flex-1 max-h-[380px] overflow-y-auto"></div>
+
+                        <!-- Credit Profile & Live Borrower Risk Assessment -->
+                        <div class="p-3.5 rounded-xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-base text-purple-500">shield_person</span>
+                                    <h4 class="text-xs font-black text-slate-900 dark:text-white tracking-tight">Credit Profile &amp; Risk Assessment</h4>
+                                </div>
+                                <span id="risk-internal-history-badge" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-500">Shop History: Checking...</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                                <div>
+                                    <label class="block text-[9.5px] font-black uppercase text-slate-500 mb-1">CIBIL Score</label>
+                                    <input id="risk-cibil-score" type="number" min="300" max="900" step="1" value="${esc(savedCredit?.cibilScore ?? '')}" placeholder="300-900 / NTC" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono font-bold">
+                                </div>
+                                <div>
+                                    <label class="block text-[9.5px] font-black uppercase text-slate-500 mb-1">Active Loans</label>
+                                    <input id="risk-active-loans" type="number" min="0" max="50" step="1" value="${esc(savedCredit?.activeLoans ?? '')}" placeholder="0" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono font-bold">
+                                </div>
+                                <div>
+                                    <label class="block text-[9.5px] font-black uppercase text-slate-500 mb-1">Loan Amount (₹)</label>
+                                    <input id="risk-active-amount" type="number" min="0" step="500" value="${esc(savedCredit?.activeLoanAmount ?? '')}" placeholder="0" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono font-bold">
+                                </div>
+                                <div>
+                                    <label class="block text-[9.5px] font-black uppercase text-slate-500 mb-1">Existing EMI (₹/mo)</label>
+                                    <input id="risk-existing-emi" type="number" min="0" step="100" value="${esc(savedCredit?.existingMonthlyEmi ?? '')}" placeholder="0" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono font-bold">
+                                </div>
+                            </div>
+
+                            <!-- Live Risk Meter -->
+                            <div id="risk-meter-card" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <span id="risk-level-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">Low Risk</span>
+                                        <span id="risk-score-text" class="text-xs font-mono font-black text-slate-700 dark:text-slate-200">0 / 100</span>
+                                    </div>
+                                    <span id="risk-foir-text" class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">FOIR: --</span>
+                                </div>
+                                <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                                    <div id="risk-progress-bar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 15%"></div>
+                                </div>
+                                <div id="risk-factors-wrap" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -1190,7 +1237,7 @@ export function renderAddCustomerView(container, ctx) {
             </div>
         `;
     };
-    custExistSel?.addEventListener('change', renderExistingCustSummary);
+    custExistSel?.addEventListener('change', () => { renderExistingCustSummary(); refreshRiskAssessment(); });
 
     if (!window.previewKycZoom) {
         window.previewKycZoom = (src, title = 'Document Preview') => {
@@ -1242,6 +1289,7 @@ export function renderAddCustomerView(container, ctx) {
                 }
             }
             checkDuplicateAadhaarSides();
+            refreshRiskAssessment();
             document.getElementById('emi-unified-form')?.dispatchEvent(new Event('input', { bubbles: true }));
         });
     };
@@ -1829,6 +1877,7 @@ export function renderAddCustomerView(container, ctx) {
             lastPreview = null;
             sumEl.innerHTML = '';
             wrap.innerHTML = `<div class="py-12 text-center text-sm text-slate-400 font-bold">Enter Product Price in Finance Section 5 to preview complete EMI schedule.</div>`;
+            refreshRiskAssessment();
             return;
         }
 
@@ -1928,6 +1977,7 @@ export function renderAddCustomerView(container, ctx) {
                     };
                 });
             }
+            refreshRiskAssessment();
         } catch (err) {
             lastPreview = null;
             sumEl.innerHTML = '';
@@ -1940,6 +1990,173 @@ export function renderAddCustomerView(container, ctx) {
         if (!btn) return;
         btn.className = `px-3 py-1.5 rounded-lg text-[11px] font-black transition-all cursor-pointer ${custBtnCls(active)}`;
     }
+
+    function getCreditProfileValues() {
+        const rawCibil = String(document.getElementById('risk-cibil-score')?.value ?? '').trim();
+        return {
+            cibilScore: rawCibil === '' ? null : Math.round(Number(rawCibil)),
+            activeLoans: Math.max(0, Math.floor(Number(document.getElementById('risk-active-loans')?.value || 0) || 0)),
+            activeLoanAmount: round2(Math.max(0, Number(document.getElementById('risk-active-amount')?.value || 0) || 0)),
+            existingMonthlyEmi: round2(Math.max(0, Number(document.getElementById('risk-existing-emi')?.value || 0) || 0))
+        };
+    }
+
+    function getInternalCreditHistory() {
+        let matchedCust = null;
+        if (custMode === 'EXISTING') {
+            matchedCust = state.customers.find(x => x.id === custExistSel?.value) || null;
+        } else if (c) {
+            matchedCust = c;
+        } else {
+            const typedMob = (document.getElementById('cust-mobile')?.value || '').replace(/\D/g, '');
+            if (typedMob.length === 10) {
+                matchedCust = state.customers.find(x => String(x.mobile || '').replace(/\D/g, '') === typedMob) || null;
+            }
+        }
+        if (!matchedCust) {
+            return { matchedCustomerId: null, activeLoans: 0, closedLoans: 0, overdueCount: 0, outstanding: 0 };
+        }
+        const custAccList = (state.accounts || []).filter(a => a.customerId === matchedCust.id && (!editingAcc || a.id !== editingAcc.id));
+        const activeAccs = custAccList.filter(a => ['ACTIVE', 'APPROVED', 'PENDING'].includes(String(a.status || '').toUpperCase()));
+        const closedAccs = custAccList.filter(a => ['CLOSED', 'SETTLED'].includes(String(a.status || '').toUpperCase()));
+        const todayIso = formatDateISO(new Date());
+        const activeIds = new Set(activeAccs.map(a => a.id));
+        const overdueCount = (state.installments || []).filter(i =>
+            activeIds.has(i.accountId) &&
+            Number(i.remainingAmount || 0) > 0.01 &&
+            (String(i.status || '').toUpperCase() === 'OVERDUE' || (i.dueDate && i.dueDate < todayIso))
+        ).length;
+        const outstanding = round2(activeAccs.reduce((s, a) => s + Number(a.outstandingTotal || a.outstandingPrincipal || 0), 0));
+        return {
+            matchedCustomerId: matchedCust.id,
+            activeLoans: activeAccs.length,
+            closedLoans: closedAccs.length,
+            overdueCount,
+            outstanding
+        };
+    }
+
+    function evaluateCurrentFormRisk() {
+        const cp = getCreditProfileValues();
+        const hist = getInternalCreditHistory();
+        const existingCust = custMode === 'EXISTING' ? state.customers.find(x => x.id === custExistSel?.value) : null;
+        const monthlyIncome = existingCust
+            ? round2(existingCust.monthlyIncome || 0)
+            : round2(document.getElementById('cust-income')?.value || 0);
+        const hasAadhaar = existingCust
+            ? Boolean(existingCust.maskedAadhaar || addressDocBase64 || addressDocBackBase64)
+            : Boolean(
+                (document.getElementById('cust-aadhaar')?.value || '').replace(/\D/g, '').length === 12 ||
+                c?.maskedAadhaar || addressDocBase64 || addressDocBackBase64
+            );
+        const hasPan = existingCust
+            ? Boolean(existingCust.maskedPan || idDocBase64)
+            : Boolean((document.getElementById('cust-pan')?.value || '').trim().length === 10 || c?.maskedPan || idDocBase64);
+        const hasPassbook = existingCust ? true : Boolean(passbookDocBase64 || c?.kycVerified);
+        const hasAltMobile = existingCust
+            ? Boolean(existingCust.altMobile)
+            : Boolean((document.getElementById('cust-alt-mobile')?.value || '').replace(/\D/g, '').length >= 10);
+        const hasGuarantorOrCoBorrower = existingCust
+            ? Boolean(existingCust.coBorrower1?.name || existingCust.coBorrower2?.name || existingCust.guarantor?.name)
+            : Boolean(
+                document.getElementById('cust-cb1-name')?.value?.trim() ||
+                document.getElementById('cust-cb2-name')?.value?.trim() ||
+                document.getElementById('cust-guar-name')?.value?.trim()
+            );
+
+        return calculateBorrowerRiskScore({
+            cibilScore: cp.cibilScore,
+            externalActiveLoans: cp.activeLoans,
+            externalLoanAmount: cp.activeLoanAmount,
+            externalMonthlyEmi: cp.existingMonthlyEmi,
+            internalActiveLoans: hist.activeLoans,
+            internalClosedLoans: hist.closedLoans,
+            internalOverdueCount: hist.overdueCount,
+            internalOutstanding: hist.outstanding,
+            monthlyIncome,
+            productPrice: priceInp?.value || 0,
+            downPayment: dpInp?.value || 0,
+            installmentAmount: lastPreview?.installmentAmount || 0,
+            frequency: freqSel?.value || 'MONTHLY',
+            tenure: tenureInp?.value || 0,
+            hasFinancePlan: createFinanceEnabled,
+            hasAadhaar,
+            hasPan,
+            hasPassbook,
+            hasAltMobile,
+            hasGuarantorOrCoBorrower,
+            autoPayEnabled: Boolean(apEnabledChk?.checked),
+            lockerEnabled: Boolean(lockerEnabledChk?.checked)
+        });
+    }
+
+    function refreshRiskAssessment() {
+        const badgeEl = document.getElementById('risk-level-badge');
+        const scoreEl = document.getElementById('risk-score-text');
+        const foirEl = document.getElementById('risk-foir-text');
+        const barEl = document.getElementById('risk-progress-bar');
+        const factorsEl = document.getElementById('risk-factors-wrap');
+        const histEl = document.getElementById('risk-internal-history-badge');
+        if (!badgeEl || !scoreEl || !barEl || !factorsEl) return null;
+
+        const r = evaluateCurrentFormRisk();
+        if (histEl) {
+            if (r.internalOverdueCount > 0) {
+                histEl.className = 'px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 text-[10px] font-black text-rose-500';
+                histEl.textContent = `Shop History: ${r.internalActiveLoans} Active · ${r.internalOverdueCount} Overdue!`;
+            } else if (r.internalActiveLoans > 0 || r.internalClosedLoans > 0) {
+                histEl.className = 'px-2 py-0.5 rounded-md bg-blue-500/15 border border-blue-500/30 text-[10px] font-bold text-blue-500';
+                histEl.textContent = `Shop History: ${r.internalActiveLoans} Active · ${r.internalClosedLoans} Closed`;
+            } else {
+                histEl.className = 'px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-500';
+                histEl.textContent = 'Shop History: Fresh Customer';
+            }
+        }
+
+        const levelTone = r.level === 'HIGH'
+            ? {
+                badge: 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/15 text-rose-500 border border-rose-500/30',
+                bar: 'h-full rounded-full bg-rose-500 transition-all duration-300'
+            }
+            : (r.level === 'MEDIUM'
+                ? {
+                    badge: 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-500 border border-amber-500/30',
+                    bar: 'h-full rounded-full bg-amber-500 transition-all duration-300'
+                }
+                : {
+                    badge: 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/30',
+                    bar: 'h-full rounded-full bg-emerald-500 transition-all duration-300'
+                });
+
+        badgeEl.className = levelTone.badge;
+        badgeEl.textContent = r.label;
+        scoreEl.textContent = `${r.score} / 100`;
+        barEl.className = levelTone.bar;
+        barEl.style.width = `${Math.max(4, r.score)}%`;
+
+        if (foirEl) {
+            foirEl.textContent = r.monthlyIncome > 0
+                ? `Total EMI ${formatINR(r.totalMonthlyEmi)} / ${formatINR(r.monthlyIncome)} (${r.foirPercent}% FOIR)`
+                : `Total EMI: ${formatINR(r.totalMonthlyEmi)} (Income blank)`;
+        }
+
+        factorsEl.innerHTML = r.factors.map(f => {
+            const cls = f.tone === 'good'
+                ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/25'
+                : (f.tone === 'risk'
+                    ? 'bg-rose-500/10 text-rose-400 border-rose-500/25'
+                    : 'bg-amber-500/10 text-amber-500 border-amber-500/25');
+            const deltaStr = f.delta === 0 ? '0' : (f.delta > 0 ? `+${f.delta}` : `${f.delta}`);
+            return `<span class="px-2 py-0.5 rounded-md border text-[10px] font-bold ${cls}">${deltaStr} ${esc(f.label)}</span>`;
+        }).join('');
+        return r;
+    }
+
+    ['risk-cibil-score', 'risk-active-loans', 'risk-active-amount', 'risk-existing-emi', 'cust-income', 'cust-mobile', 'cust-alt-mobile', 'cust-pan', 'cust-aadhaar', 'cust-cb1-name', 'cust-cb2-name', 'cust-guar-name'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', () => refreshRiskAssessment());
+    });
+    apEnabledChk?.addEventListener('change', () => refreshRiskAssessment());
+    lockerEnabledChk?.addEventListener('change', () => refreshRiskAssessment());
 
     function syncSectionVisibility() {
         // Sections 1, 2 & 3: Customer, KYC Vault & Parties
@@ -2021,7 +2238,7 @@ export function renderAddCustomerView(container, ctx) {
         }
 
         if (createFinanceEnabled) refreshPreview(false);
-        else syncUpfrontCollectBarAndGate();
+        else { syncUpfrontCollectBarAndGate(); refreshRiskAssessment(); }
     }
 
     custModeNewBtn?.addEventListener('click', () => { custMode = 'NEW'; syncSectionVisibility(); });
@@ -2623,6 +2840,10 @@ export function renderAddCustomerView(container, ctx) {
             let lockerPayload = null;
             let dealerPayload = null;
             let previewCalc = null;
+            const creditProfilePayload = getCreditProfileValues();
+            if (creditProfilePayload.cibilScore !== null && (creditProfilePayload.cibilScore < 300 || creditProfilePayload.cibilScore > 900 || isNaN(creditProfilePayload.cibilScore))) {
+                throw new Error('CIBIL Score must be between 300 and 900 (or leave blank for NTC).');
+            }
             if (createFinanceEnabled) {
                 const finPrice = round2(priceInp.value || 0);
                 const finDp = round2(dpInp.value || 0);
@@ -2685,6 +2906,22 @@ export function renderAddCustomerView(container, ctx) {
             const dealerChannel = dealerPayload?.enabled
                 ? (dealerPayload.mode === 'ONLINE' ? dealerPayload.onlineAccount : 'Daily Cash')
                 : 'Not Disbursed';
+            const evaluatedRisk = evaluateCurrentFormRisk();
+            const riskSummaryObj = {
+                score: evaluatedRisk.score,
+                level: evaluatedRisk.level,
+                label: evaluatedRisk.label,
+                foirPercent: evaluatedRisk.foirPercent,
+                totalMonthlyEmi: evaluatedRisk.totalMonthlyEmi,
+                totalActiveLoans: evaluatedRisk.totalActiveLoans,
+                reasons: evaluatedRisk.factors.slice(0, 6).map(f => `${f.delta >= 0 ? `+${f.delta}` : f.delta} ${f.label}`),
+                evaluatedAt: new Date().toISOString()
+            };
+            if (custPayload) {
+                custPayload.creditProfile = creditProfilePayload;
+                custPayload.riskAssessment = riskSummaryObj;
+            }
+            const confRiskColor = evaluatedRisk.level === 'HIGH' ? 'text-rose-500 bg-rose-500/15 border-rose-500/30' : (evaluatedRisk.level === 'MEDIUM' ? 'text-amber-500 bg-amber-500/15 border-amber-500/30' : 'text-emerald-500 bg-emerald-500/15 border-emerald-500/30');
 
             const confSave = await Swal.fire({
                 width: 540,
@@ -2731,7 +2968,17 @@ export function renderAddCustomerView(container, ctx) {
                                     <span class="truncate">${esc(cleanPrdLabel)}</span>
                                 </div>
                             </div>
+                            <span class="px-2.5 py-1 rounded-xl border text-[10px] font-black uppercase tracking-wide shrink-0 ${confRiskColor}">${esc(evaluatedRisk.label)} · ${evaluatedRisk.score}/100</span>
                         </div>
+                        ${evaluatedRisk.level === 'HIGH' ? `
+                            <div class="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-500 text-[11px] font-bold flex items-start gap-2">
+                                <span class="material-symbols-outlined text-base shrink-0 mt-0.5">gpp_maybe</span>
+                                <div>
+                                    <div class="font-black">High Risk Alert (${evaluatedRisk.score}/100${evaluatedRisk.foirPercent !== null ? ` · FOIR ${evaluatedRisk.foirPercent}%` : ''})</div>
+                                    <div class="text-[10px] opacity-90">${evaluatedRisk.factors.filter(f => f.delta > 0).slice(0, 3).map(f => esc(f.label)).join(' · ')}</div>
+                                </div>
+                            </div>
+                        ` : ''}
 
                         ${previewCalc ? `
                             <!-- Structured 3-Metric Strip -->
@@ -2822,6 +3069,8 @@ export function renderAddCustomerView(container, ctx) {
                         autoPay: autoPayPayload,
                         locker: lockerPayload,
                         dealerPayout: dealerPayload,
+                        creditProfile: creditProfilePayload,
+                        riskAssessment: riskSummaryObj,
                         interestType: intTypeSel.value,
                         rateMode: rateModeSel.value,
                         interestRate: rateInp.value,
@@ -3088,7 +3337,15 @@ export function renderAllCustomersView(container, ctx) {
                                 ? `<img src="${esc(c.photoData)}" class="size-9 rounded-xl object-cover border border-blue-500/20 shrink-0">`
                                 : `<div class="size-9 rounded-xl bg-blue-600/15 text-blue-500 font-black flex items-center justify-center shrink-0">${esc((c.name || '?').slice(0, 1).toUpperCase())}</div>`}
                             <div>
-                                <div class="font-black text-slate-900 dark:text-white leading-tight">${esc(c.name)}</div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-black text-slate-900 dark:text-white leading-tight">${esc(c.name)}</span>
+                                    ${(() => {
+                                        const rObj = custAccs[0]?.riskAssessment || c.riskAssessment;
+                                        if (!rObj || rObj.score === undefined) return '';
+                                        const rCls = rObj.level === 'HIGH' ? 'bg-rose-500/15 text-rose-500 border-rose-500/30' : (rObj.level === 'MEDIUM' ? 'bg-amber-500/15 text-amber-500 border-amber-500/30' : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30');
+                                        return `<span class="px-1.5 py-0.5 rounded border text-[9px] font-black uppercase ${rCls}">${esc(rObj.level || 'LOW')} ${rObj.score}</span>`;
+                                    })()}
+                                </div>
                                 <div class="text-[10px] font-mono text-blue-500 font-bold leading-tight mt-0.5">${esc(c.customerId)}</div>
                             </div>
                         </div>

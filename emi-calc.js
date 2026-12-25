@@ -549,3 +549,129 @@ export function allocatePaymentToInstallments(paymentAmount, installments) {
         totalAllocatedInterest: round2(allocations.reduce((s, a) => s + a.allocatedInterest, 0))
     };
 }
+
+/**
+ * Compute deterministic borrower risk score (0..100, lower is safer) from external credit bureau inputs,
+ * internal shop loan/overdue history, true monthly FOIR burden, down payment, KYC depth, and controls.
+ */
+export function calculateBorrowerRiskScore(input = {}) {
+    const factors = [];
+    let score = 15; // baseline risk before bonuses & penalties
+
+    const rawCibil = String(input.cibilScore ?? '').trim();
+    const cibilNum = rawCibil === '' ? null : Number(rawCibil);
+    const extLoans = Math.max(0, Math.floor(Number(input.externalActiveLoans || 0) || 0));
+    const extLoanAmt = round2(Math.max(0, Number(input.externalLoanAmount || 0) || 0));
+    const extEmi = round2(Math.max(0, Number(input.externalMonthlyEmi || 0) || 0));
+
+    const intActiveLoans = Math.max(0, Math.floor(Number(input.internalActiveLoans || 0) || 0));
+    const intClosedLoans = Math.max(0, Math.floor(Number(input.internalClosedLoans || 0) || 0));
+    const intOverdueCount = Math.max(0, Math.floor(Number(input.internalOverdueCount || 0) || 0));
+    const intOutstanding = round2(Math.max(0, Number(input.internalOutstanding || 0) || 0));
+
+    const addFactor = (label, delta, tone) => {
+        score += delta;
+        factors.push({ label, delta, tone: tone || (delta < 0 ? 'good' : (delta >= 20 ? 'risk' : 'warn')) });
+    };
+
+    // 1. CIBIL Score
+    if (cibilNum !== null && Number.isFinite(cibilNum) && cibilNum > 0) {
+        if (cibilNum >= 750) addFactor(`Strong CIBIL (${cibilNum})`, -15, 'good');
+        else if (cibilNum >= 700) addFactor(`Good CIBIL (${cibilNum})`, 0, 'good');
+        else if (cibilNum >= 650) addFactor(`Fair CIBIL (${cibilNum})`, 12, 'warn');
+        else addFactor(`Low CIBIL (${cibilNum})`, 30, 'risk');
+    } else {
+        addFactor('CIBIL Not Checked / NTC', 6, 'warn');
+    }
+
+    // 2. Active Loans & Internal Track Record
+    const totalActiveLoans = extLoans + intActiveLoans;
+    const totalExposure = round2(extLoanAmt + intOutstanding);
+    if (totalActiveLoans === 1) addFactor('1 Active Loan', 8, 'warn');
+    else if (totalActiveLoans === 2) addFactor('2 Active Loans', 18, 'warn');
+    else if (totalActiveLoans >= 3) addFactor(`${totalActiveLoans} Active Loans`, 30, 'risk');
+
+    if (totalExposure > 200000) addFactor(`High Loan Debt (${formatINR(totalExposure)})`, 10, 'risk');
+    else if (totalExposure > 75000) addFactor(`Moderate Debt (${formatINR(totalExposure)})`, 5, 'warn');
+
+    if (intOverdueCount > 0) {
+        addFactor(`${intOverdueCount} Shop Overdue EMI(s)`, 35, 'risk');
+    } else if (intClosedLoans > 0 && totalActiveLoans === 0) {
+        addFactor(`${intClosedLoans} Clean Closed Loan(s)`, -10, 'good');
+    } else if (intClosedLoans > 0) {
+        addFactor(`${intClosedLoans} Past Loan Closed`, -5, 'good');
+    }
+
+    // 3. True Monthly EMI Burden (FOIR)
+    const rawInstAmt = round2(Math.max(0, Number(input.installmentAmount || 0) || 0));
+    const freq = String(input.frequency || 'MONTHLY').toUpperCase();
+    const newMonthlyEmi = freq === 'WEEKLY'
+        ? round2(rawInstAmt * 4.33)
+        : (freq === 'BIWEEKLY' ? round2(rawInstAmt * 2.167) : (freq === 'QUARTERLY' ? round2(rawInstAmt / 3) : rawInstAmt));
+    const totalMonthlyEmi = round2(extEmi + newMonthlyEmi);
+    const monthlyIncome = round2(Math.max(0, Number(input.monthlyIncome || 0) || 0));
+    const foirPercent = monthlyIncome > 0 ? round2((totalMonthlyEmi / monthlyIncome) * 100) : null;
+
+    if (monthlyIncome <= 0) {
+        addFactor('Monthly Income Blank', 10, 'warn');
+    } else if (foirPercent > 60) {
+        addFactor(`Critical EMI Burden (${foirPercent}% FOIR)`, 35, 'risk');
+    } else if (foirPercent > 45) {
+        addFactor(`Heavy EMI Burden (${foirPercent}% FOIR)`, 25, 'risk');
+    } else if (foirPercent > 30) {
+        addFactor(`Moderate EMI Burden (${foirPercent}% FOIR)`, 12, 'warn');
+    } else {
+        addFactor(`Healthy EMI Burden (${foirPercent}% FOIR)`, 0, 'good');
+    }
+
+    // 4. Down Payment %
+    const price = round2(Math.max(0, Number(input.productPrice || 0) || 0));
+    const dp = round2(Math.max(0, Number(input.downPayment || 0) || 0));
+    const dpPercent = price > 0 ? round2((dp / price) * 100) : 0;
+    if (price > 0) {
+        if (dpPercent >= 50) addFactor(`High DP (${dpPercent}%)`, -5, 'good');
+        else if (dpPercent >= 40) addFactor(`Good DP (${dpPercent}%)`, 3, 'good');
+        else addFactor(`Minimum Tier DP (${dpPercent}%)`, 10, 'warn');
+    }
+
+    // 5. KYC Completeness & Co-Borrower/Guarantor
+    if (!input.hasAadhaar) addFactor('Aadhaar Missing', 8, 'warn');
+    if (!input.hasPan) addFactor('PAN Missing', 5, 'warn');
+    if (!input.hasPassbook) addFactor('Bank Passbook Missing', 4, 'warn');
+    if (!input.hasAltMobile) addFactor('Alt Mobile Missing', 4, 'warn');
+    if (input.hasGuarantorOrCoBorrower) addFactor('Guarantor / Co-Borrower', -8, 'good');
+
+    // 6. Security Controls & Tenure
+    if (input.hasFinancePlan !== false) {
+        if (input.autoPayEnabled === false) addFactor('AutoPay Disabled', 10, 'risk');
+        if (input.lockerEnabled === false) addFactor('EMI Locker Disabled', 10, 'risk');
+        const tenure = Number(input.tenure || 0) || 0;
+        if (tenure > 9) addFactor(`Long Tenure (${tenure} EMIs)`, 6, 'warn');
+    }
+
+    const finalScore = Math.max(0, Math.min(100, Math.round(score)));
+    const level = finalScore >= 61 ? 'HIGH' : (finalScore >= 31 ? 'MEDIUM' : 'LOW');
+    const label = level === 'HIGH' ? 'High Risk' : (level === 'MEDIUM' ? 'Medium Risk' : 'Low Risk');
+
+    return {
+        score: finalScore,
+        level,
+        label,
+        cibilScore: cibilNum,
+        externalActiveLoans: extLoans,
+        externalLoanAmount: extLoanAmt,
+        externalMonthlyEmi: extEmi,
+        internalActiveLoans: intActiveLoans,
+        internalClosedLoans: intClosedLoans,
+        internalOverdueCount: intOverdueCount,
+        internalOutstanding: intOutstanding,
+        totalActiveLoans,
+        totalExposure,
+        newMonthlyEmi,
+        totalMonthlyEmi,
+        monthlyIncome,
+        foirPercent,
+        dpPercent,
+        factors
+    };
+}

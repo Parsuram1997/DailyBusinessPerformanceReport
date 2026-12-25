@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v361'; // Normalize Section 5 Finance Calculator input text-xs sizing
+const CACHE_NAME = 'biz-report-v362'; // Add Credit Profile inputs and Live Borrower Risk Assessment across EMI onboarding and DB
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
