@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v357'; // Auto-select and highlight matching crop preset in img-to-pdf cropper modal
+const CACHE_NAME = 'biz-report-v358'; // Highlight all compulsory field star marks in rose across EMI form
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
