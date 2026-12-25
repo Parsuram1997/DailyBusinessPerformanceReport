@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v374'; // Keep pre-entered advance transactions at bottom with distinct amber row highlight
+const CACHE_NAME = 'biz-report-v375'; // Strengthen amber row background tint for pre-entered advance transactions
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

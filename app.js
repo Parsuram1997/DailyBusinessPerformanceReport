@@ -14790,7 +14790,7 @@ async function initDailyTxn() {
                 ? `${preEntryDateRaw.slice(8, 10)}/${preEntryDateRaw.slice(5, 7)}`
                 : 'Prev Day';
             const preEntryHighlightCls = isPreEntry
-                ? 'bg-amber-50/75 dark:bg-amber-500/[0.08] border-l-4 border-l-amber-500'
+                ? 'bg-amber-100/80 dark:bg-amber-500/[0.18] border-l-4 border-l-amber-500'
                 : '';
 
             // Split 2-account Online Work (Online debit -> Online receive) into separate Debit & Credit rows when viewing All Accounts
