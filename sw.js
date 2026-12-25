@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v369'; // Standardize sidebar brand logo and borderRadius across all portal pages
+const CACHE_NAME = 'biz-report-v370'; // Add Temporary Unlock and Lock Back option on Daily Txn finalized-entry banner
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
