@@ -663,6 +663,7 @@ export async function saveCustomerWithKyc(payload, existingId = null) {
         customerId: customerCode,
         name,
         mobile,
+        cannotSign: Boolean(payload.cannotSign),
         altMobile,
         email: String(payload.email || '').trim(),
         address,

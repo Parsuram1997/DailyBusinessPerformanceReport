@@ -428,12 +428,17 @@ export function renderAddCustomerView(container, ctx) {
             ${renderPartyPhotoBox(prefix, label, data)}
         </div>
     `;
-    const renderWitnessCard = (prefix, label, data = {}) => `
-        <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 space-y-2">
-            <div class="text-[10px] font-black uppercase tracking-wider text-indigo-400">${label}</div>
+    const renderWitnessCard = (prefix, label, data = {}, isMandatory = false) => {
+        const star = isMandatory ? ' <span class="text-rose-500 font-black">*</span>' : '';
+        return `
+        <div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border ${isMandatory ? 'border-amber-500/35' : 'border-slate-200 dark:border-white/10'} space-y-2">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-black uppercase tracking-wider text-indigo-400">${label}</span>
+                ${isMandatory ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/25 text-[9px] font-black uppercase">Required</span>' : ''}
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Full Name</label>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Full Name${star}</label>
                     <input id="${prefix}-name" type="text" value="${esc(data?.name || '')}" placeholder="Witness name" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
                 </div>
                 <div>
@@ -441,7 +446,7 @@ export function renderAddCustomerView(container, ctx) {
                     <input id="${prefix}-father" type="text" value="${esc(data?.fatherName || '')}" placeholder="Father / Husband name" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
                 </div>
                 <div>
-                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Mobile</label>
+                    <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Mobile${star}</label>
                     <input id="${prefix}-mobile" type="tel" maxlength="10" value="${esc(data?.mobile || '')}" placeholder="10-digit mobile" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
                 </div>
                 <div>
@@ -450,12 +455,14 @@ export function renderAddCustomerView(container, ctx) {
                 </div>
             </div>
             <div>
-                <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Full Address</label>
+                <label class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Full Address${star}</label>
                 <input id="${prefix}-addr" type="text" value="${esc(data?.address || '')}" placeholder="Village / Post / Dist" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold">
             </div>
             ${renderPartyPhotoBox(prefix, label, data)}
         </div>
     `;
+    };
+    const hasExistingWitness = Boolean(c?.cannotSign || c?.witness1?.name || c?.witness2?.name);
 
     container.innerHTML = `
         <form id="emi-unified-form" class="w-full space-y-5">
@@ -650,7 +657,7 @@ export function renderAddCustomerView(container, ctx) {
 
             <!-- SECTION 3: CO-BORROWERS, GUARANTOR & WITNESSES -->
             <section id="sec-parties-card" class="${custMode === 'NEW' ? '' : 'hidden'} p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-purple-500/25 shadow-sm space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-white/10 pb-3">
                     <div class="flex items-start gap-2.5 min-w-0">
                         <span class="size-7 shrink-0 rounded-lg bg-purple-600 text-white text-xs font-black flex items-center justify-center mt-0.5">3</span>
                         <div class="min-w-0 flex-1">
@@ -659,9 +666,13 @@ export function renderAddCustomerView(container, ctx) {
                                 <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-tight">Co-Borrowers, Guarantor &amp; Witnesses</h2>
                                 <span class="px-2 py-0.5 rounded-[4px] bg-amber-500/15 text-amber-400 border border-amber-500/25 text-[10px] font-black uppercase">Optional</span>
                             </div>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Filled details &amp; optional photos auto-print on Agreement PDF.</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Filled details &amp; optional photos auto-print on Agreement PDF. Enable Witness if customer cannot sign.</p>
                         </div>
                     </div>
+                    <label class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-black text-amber-400 cursor-pointer shrink-0">
+                        <input id="cust-cannot-sign-chk" type="checkbox" ${hasExistingWitness ? 'checked' : ''} class="rounded text-amber-500">
+                        <span>Customer Cannot Sign (Add Witness)</span>
+                    </label>
                 </div>
                 <div id="cust-parties-details" class="space-y-3">
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -669,9 +680,17 @@ export function renderAddCustomerView(container, ctx) {
                         ${renderMiniPartyCard('cust-cb2', 'Co-Borrower 2 (Opt.)', c?.coBorrower2)}
                         ${renderMiniPartyCard('cust-guar', 'Guarantor / Signatory (Opt.)', c?.guarantor)}
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        ${renderWitnessCard('cust-wit1', 'Witness 1 Details (Opt.)', c?.witness1)}
-                        ${renderWitnessCard('cust-wit2', 'Witness 2 Details (Opt.)', c?.witness2)}
+                    <div id="cust-witness-wrap" class="${hasExistingWitness ? '' : 'hidden'} space-y-2.5 pt-2.5 border-t border-slate-200/70 dark:border-white/10">
+                        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] font-bold text-amber-400">
+                            <span class="flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-sm shrink-0">fingerprint</span>
+                                <span>Thumbprint / Cannot-Sign Mode: Witness 1 details (Full Name, Mobile &amp; Address) are compulsory.</span>
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            ${renderWitnessCard('cust-wit1', 'Witness 1 Details', c?.witness1, true)}
+                            ${renderWitnessCard('cust-wit2', 'Witness 2 Details (Opt.)', c?.witness2, false)}
+                        </div>
                     </div>
                 </div>
             </section>
@@ -1931,10 +1950,16 @@ export function renderAddCustomerView(container, ctx) {
         setBtnToggle(custModeNewBtn, custMode === 'NEW');
         setBtnToggle(custModeExistBtn, custMode === 'EXISTING');
         const setReq = (id, req) => { const el = document.getElementById(id); if (el) el.required = Boolean(req); };
+        const cannotSignChecked = Boolean(document.getElementById('cust-cannot-sign-chk')?.checked);
+        const witReq = custMode === 'NEW' && cannotSignChecked;
+        document.getElementById('cust-witness-wrap')?.classList.toggle('hidden', !cannotSignChecked);
         setReq('cust-name', custMode === 'NEW');
         setReq('cust-mobile', custMode === 'NEW');
         setReq('cust-address', custMode === 'NEW');
         setReq('cust-photo-file', custMode === 'NEW' && !photoBase64);
+        setReq('cust-wit1-name', witReq);
+        setReq('cust-wit1-mobile', witReq);
+        setReq('cust-wit1-addr', witReq);
         setReq('cust-existing-select', custMode === 'EXISTING');
         if (custMode === 'EXISTING') renderExistingCustSummary();
 
@@ -2001,6 +2026,7 @@ export function renderAddCustomerView(container, ctx) {
 
     custModeNewBtn?.addEventListener('click', () => { custMode = 'NEW'; syncSectionVisibility(); });
     custModeExistBtn?.addEventListener('click', () => { custMode = 'EXISTING'; syncSectionVisibility(); });
+    document.getElementById('cust-cannot-sign-chk')?.addEventListener('change', () => { syncSectionVisibility(); });
     prdModeNewBtn?.addEventListener('click', () => { prdMode = 'NEW'; syncSectionVisibility(); });
     prdModeExistBtn?.addEventListener('click', () => { prdMode = 'EXISTING'; syncSectionVisibility(); syncPriceFromProduct(); });
     prdEnableChk?.addEventListener('change', () => {
@@ -2493,11 +2519,21 @@ export function renderAddCustomerView(container, ctx) {
                 if (!photoBase64 || !String(photoBase64).startsWith('data:image/')) {
                     throw new Error('Customer Photograph is mandatory. Please upload a photo.');
                 }
+                const cannotSign = Boolean(document.getElementById('cust-cannot-sign-chk')?.checked);
+                const w1Name = document.getElementById('cust-wit1-name')?.value?.trim() || '';
+                const w1Mobile = (document.getElementById('cust-wit1-mobile')?.value || '').replace(/\D/g, '');
+                const w1Addr = document.getElementById('cust-wit1-addr')?.value?.trim() || '';
+                if (cannotSign) {
+                    if (!w1Name || w1Name.length < 2) throw new Error('Witness 1 Full Name is required when customer cannot sign.');
+                    if (!validateMobile(w1Mobile)) throw new Error('Valid 10-digit Mobile Number for Witness 1 is required.');
+                    if (!w1Addr) throw new Error('Witness 1 Full Address is required when customer cannot sign.');
+                }
                 if (pan && !validatePAN(pan)) throw new Error('Invalid PAN format (expected e.g. ABCDE1234F).');
                 if (aadhaar && !validateAadhaar(aadhaar)) throw new Error('Invalid Aadhaar format (must be 12 digits).');
                 custPayload = {
                     name,
                     mobile,
+                    cannotSign,
                     altMobile: document.getElementById('cust-alt-mobile').value,
                     guardianName: document.getElementById('cust-guardian').value,
                     occupation: document.getElementById('cust-occupation').value,
@@ -2517,22 +2553,22 @@ export function renderAddCustomerView(container, ctx) {
                         mobile: document.getElementById('cust-guar-mobile')?.value || '',
                         photoData: partyPhotos['cust-guar'] || ''
                     },
-                    witness1: {
-                        name: document.getElementById('cust-wit1-name')?.value || '',
+                    witness1: cannotSign ? {
+                        name: w1Name,
                         fatherName: document.getElementById('cust-wit1-father')?.value || '',
-                        mobile: document.getElementById('cust-wit1-mobile')?.value || '',
+                        mobile: w1Mobile,
                         pin: document.getElementById('cust-wit1-pin')?.value || '',
-                        address: document.getElementById('cust-wit1-addr')?.value || '',
+                        address: w1Addr,
                         photoData: partyPhotos['cust-wit1'] || ''
-                    },
-                    witness2: {
+                    } : {},
+                    witness2: cannotSign ? {
                         name: document.getElementById('cust-wit2-name')?.value || '',
                         fatherName: document.getElementById('cust-wit2-father')?.value || '',
                         mobile: document.getElementById('cust-wit2-mobile')?.value || '',
                         pin: document.getElementById('cust-wit2-pin')?.value || '',
                         address: document.getElementById('cust-wit2-addr')?.value || '',
                         photoData: partyPhotos['cust-wit2'] || ''
-                    },
+                    } : {},
                     address,
                     city: document.getElementById('cust-city').value,
                     pincode: document.getElementById('cust-pincode').value,

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v358'; // Highlight all compulsory field star marks in rose across EMI form
+const CACHE_NAME = 'biz-report-v359'; // Gate Section 3 Witness fields behind Customer Cannot Sign toggle
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
