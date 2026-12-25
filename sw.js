@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v373'; // Preserve exact transaction timestamp when editing non-time fields on Daily Txn
+const CACHE_NAME = 'biz-report-v374'; // Keep pre-entered advance transactions at bottom with distinct amber row highlight
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

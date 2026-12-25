@@ -11216,10 +11216,31 @@ async function initDailyTxn() {
         return d;
     };
 
+    const getTxnTsDateIso = (ts) => {
+        const sec = (ts && ts.seconds) ? ts.seconds : (ts && typeof ts.toDate === 'function' ? Math.floor(ts.toDate().getTime() / 1000) : 0);
+        if (!sec) return '';
+        const dt = new Date(sec * 1000);
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    };
+
+    const isPreEnteredTxn = (t) => {
+        if (!t || !t.date) return false;
+        const entered = String(t.enteredDate || '').trim();
+        if (entered && /^\d{4}-\d{2}-\d{2}$/.test(entered) && entered < t.date) return true;
+        const tsDate = getTxnTsDateIso(t.timestamp);
+        if (tsDate && tsDate < t.date) return true;
+        return false;
+    };
+    window.__isPreEnteredTxn = isPreEnteredTxn;
+    window.__getTxnTsDateIso = getTxnTsDateIso;
+
     const sortTxnsChrono = (list) => [...(list || [])].sort((a, b) => {
         const dA = String(a?.date || '');
         const dB = String(b?.date || '');
         if (dA !== dB) return dA.localeCompare(dB);
+        const preA = isPreEnteredTxn(a);
+        const preB = isPreEnteredTxn(b);
+        if (preA !== preB) return preA ? -1 : 1;
         return (a?.timestamp?.seconds || 0) - (b?.timestamp?.seconds || 0);
     });
 
@@ -13062,6 +13083,16 @@ async function initDailyTxn() {
                     updatedRole: (((window.authGet && window.authGet('userRole')) || sessionStorage.getItem('userRole') || 'user').toLowerCase() === 'admin') ? 'admin' : 'user'
                 } : {}),
                 date: (editingTxnId && txnEditDate && txnEditDate.value) ? txnEditDate.value : currentSelectedDate,
+                enteredDate: (() => {
+                    const now = new Date();
+                    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                    if (editingTxnId) {
+                        if (existingTxn?.enteredDate) return existingTxn.enteredDate;
+                        if (existingTxn?.date && todayIso < existingTxn.date) return todayIso;
+                        return existingTxn?.date || currentSelectedDate;
+                    }
+                    return todayIso;
+                })(),
                 timestamp: (() => {
                     const now = new Date();
                     if (editingTxnId) {
@@ -13078,7 +13109,8 @@ async function initDailyTxn() {
                         if (editingTxnTimestamp) return editingTxnTimestamp;
                     }
                     const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-                    if (currentSelectedDate && currentSelectedDate !== todayIso && /^\d{4}-\d{2}-\d{2}$/.test(currentSelectedDate)) {
+                    // Anchor timestamp only for backdated entries (past dates); advance entries keep real creation time so they never jump ahead of tomorrow's entries
+                    if (currentSelectedDate && currentSelectedDate < todayIso && /^\d{4}-\d{2}-\d{2}$/.test(currentSelectedDate)) {
                         const [y, m, d] = currentSelectedDate.split('-').map(Number);
                         const anchored = new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds());
                         return { seconds: Math.floor(anchored.getTime() / 1000), nanoseconds: 0 };
@@ -13837,6 +13869,9 @@ async function initDailyTxn() {
                 const dA = String(a.date || '');
                 const dB = String(b.date || '');
                 if (dA !== dB) return dA.localeCompare(dB);
+                const preA = isPreEnteredTxn(a);
+                const preB = isPreEnteredTxn(b);
+                if (preA !== preB) return preA ? -1 : 1;
                 return (a.timestamp?.seconds || 0) - (b.timestamp?.seconds || 0);
             });
 
@@ -14445,6 +14480,9 @@ async function initDailyTxn() {
                 const dB = String(b.date || '');
                 if (dA !== dB) return dB.localeCompare(dA);
             }
+            const preA = isPreEnteredTxn(a);
+            const preB = isPreEnteredTxn(b);
+            if (preA !== preB) return preA ? 1 : -1;
             return getTsSec(b.timestamp) - getTsSec(a.timestamp);
         });
 
@@ -14746,6 +14784,14 @@ async function initDailyTxn() {
 
             const { accName, accNumber, bankDisplay, typeDisplay } = parseBankUrn(txn);
             const isAdvance = txn.date && txn.date > todayStr;
+            const isPreEntry = isPreEnteredTxn(txn);
+            const preEntryDateRaw = isPreEntry ? (String(txn.enteredDate || '').trim() || getTxnTsDateIso(txn.timestamp)) : '';
+            const preEntryShort = preEntryDateRaw && /^\d{4}-\d{2}-\d{2}$/.test(preEntryDateRaw)
+                ? `${preEntryDateRaw.slice(8, 10)}/${preEntryDateRaw.slice(5, 7)}`
+                : 'Prev Day';
+            const preEntryHighlightCls = isPreEntry
+                ? 'bg-amber-50/75 dark:bg-amber-500/[0.08] border-l-4 border-l-amber-500'
+                : '';
 
             // Split 2-account Online Work (Online debit -> Online receive) into separate Debit & Credit rows when viewing All Accounts
             const isSplitOnlineWork = !isAccFilter
@@ -14795,7 +14841,7 @@ async function initDailyTxn() {
                     const rowTr = document.createElement('tr');
                     rowTr.dataset.id = txn.id;
                     rowTr.dataset.splitLeg = legType;
-                    rowTr.className = `hover:bg-primary/5 transition-colors group ${window.isCheckingMode && isLegChecked ? 'bg-emerald-50/50 dark:bg-emerald-500/5 border-l-2 border-emerald-500' : ''}`;
+                    rowTr.className = `hover:bg-primary/5 transition-colors group ${window.isCheckingMode && isLegChecked ? 'bg-emerald-50/50 dark:bg-emerald-500/5 border-l-2 border-emerald-500' : preEntryHighlightCls}`;
 
                     const rowCash = isRecvLeg ? leg2Cash : leg1Cash;
                     const rowCashDiff = isRecvLeg ? leg2CashDiff : leg1CashDiff;
@@ -14821,9 +14867,10 @@ async function initDailyTxn() {
                                 <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
                                     <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 tracking-wide">${time || 'NA'}</span>
                                 </div>
-                                <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${isAdvance ? 'bg-amber-100 dark:bg-amber-500/20 border-amber-300 dark:border-amber-500/30' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/50'} border w-full h-[22px]">
-                                    <span class="text-[9px] font-bold ${isAdvance ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'} tracking-wide">${txn.date || 'NA'}</span>
+                                <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${(isAdvance || isPreEntry) ? 'bg-amber-100 dark:bg-amber-500/20 border-amber-300 dark:border-amber-500/40' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/50'} border w-full h-[22px]" ${isPreEntry ? `title="Pre-entered on ${preEntryDateRaw}"` : (isAdvance ? 'title="Advance Transaction"' : '')}>
+                                    <span class="text-[9px] font-bold ${(isAdvance || isPreEntry) ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'} tracking-wide">${txn.date || 'NA'}</span>
                                 </div>
+                                ${isPreEntry ? `<div class="flex items-center justify-center px-1 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 w-full h-[18px]" title="Entered in advance on ${preEntryDateRaw}"><span class="text-[8px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 leading-none">Pre ${preEntryShort}</span></div>` : ''}
                             </div>
                         </td>
                         <td class="px-1.5 py-1">
@@ -14925,7 +14972,7 @@ async function initDailyTxn() {
 
             const tr = document.createElement('tr');
             tr.dataset.id = txn.id;
-            tr.className = `hover:bg-primary/5 transition-colors group ${window.isCheckingMode && txn.checked ? 'bg-emerald-50/50 dark:bg-emerald-500/5 border-l-2 border-emerald-500' : ''}`;
+            tr.className = `hover:bg-primary/5 transition-colors group ${window.isCheckingMode && txn.checked ? 'bg-emerald-50/50 dark:bg-emerald-500/5 border-l-2 border-emerald-500' : preEntryHighlightCls}`;
 
             tr.innerHTML = `
                 <td class="checking-col-cell ${window.isCheckingMode ? '' : 'hidden'} px-1 py-1 text-center align-middle" data-txn-id="${txn.id}">
@@ -14945,9 +14992,10 @@ async function initDailyTxn() {
                         <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
                             <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 tracking-wide">${time || 'NA'}</span>
                         </div>
-                        <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${isAdvance ? 'bg-amber-100 dark:bg-amber-500/20 border-amber-300 dark:border-amber-500/30' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/50'} border w-full h-[22px]" ${isAdvance ? 'title="Advance Transaction"' : ''}>
-                            <span class="text-[9px] font-bold ${isAdvance ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'} tracking-wide">${txn.date || 'NA'}</span>
+                        <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${(isAdvance || isPreEntry) ? 'bg-amber-100 dark:bg-amber-500/20 border-amber-300 dark:border-amber-500/40' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/50'} border w-full h-[22px]" ${isPreEntry ? `title="Pre-entered on ${preEntryDateRaw}"` : (isAdvance ? 'title="Advance Transaction"' : '')}>
+                            <span class="text-[9px] font-bold ${(isAdvance || isPreEntry) ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'} tracking-wide">${txn.date || 'NA'}</span>
                         </div>
+                        ${isPreEntry ? `<div class="flex items-center justify-center px-1 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 w-full h-[18px]" title="Entered in advance on ${preEntryDateRaw}"><span class="text-[8px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 leading-none">Pre ${preEntryShort}</span></div>` : ''}
                     </div>
                 </td>
 
