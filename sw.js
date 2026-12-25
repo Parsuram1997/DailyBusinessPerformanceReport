@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v349'; // Compact img-to-pdf header and document slot layout to fit without vertical scroll
+const CACHE_NAME = 'biz-report-v350'; // Add Center of A4 placement option in img-to-pdf.html
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

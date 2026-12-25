@@ -305,6 +305,10 @@
                                         <span class="material-symbols-outlined text-sm">${block.layout === 'a4_top' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
                                         Top Half of A4 (ऊपरी हिस्सा)
                                     </button>
+                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_center')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a4_center' ? 'active' : ''}">
+                                        <span class="material-symbols-outlined text-sm">${block.layout === 'a4_center' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
+                                        Center of A4 (बीच का हिस्सा)
+                                    </button>
                                     <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_bottom')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a4_bottom' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-sm">${block.layout === 'a4_bottom' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
                                         Bottom Half of A4 (निचला हिस्सा)
@@ -462,7 +466,11 @@
                         drawH = 54.0 * mmToPx;
                         const gapPx = 10 * mmToPx;
                         x = (w - drawW) / 2;
-                        const targetY = (block.layout === 'a4_bottom') ? ((pageH / 2) + 14) * mmToPx : 16 * mmToPx;
+                        const hasOnlyFrontImg = Boolean(block.front && !block.back);
+                        const stackH = hasOnlyFrontImg ? drawH : (drawH * 2 + gapPx);
+                        const targetY = block.layout === 'a4_center'
+                            ? (h - stackH) / 2
+                            : (block.layout === 'a4_bottom' ? ((pageH / 2) + 14) * mmToPx : 16 * mmToPx);
                         const yBack = targetY + drawH + gapPx;
 
                         const drawCardSlot = (src, slotY, label) => {
@@ -521,17 +529,23 @@
                                 }
                                 const dx = (w - dW) / 2;
                                 let dy = 12 * mmToPx;
-                                if (block.layout === 'a4_bottom') dy = ((pageH / 2) + 4) * mmToPx;
-                                
-                                drawBlockItem(dx, dy, dW, dH, block.layout === 'a4_bottom' ? 'Half Page (Bot)' : 'Half Page (Top)');
-                                
-                                ctx.strokeStyle = '#fda4af';
-                                ctx.lineWidth = 1;
-                                ctx.setLineDash([3, 1.5]);
-                                ctx.beginPath();
-                                ctx.moveTo(0, h / 2);
-                                ctx.lineTo(w, h / 2);
-                                ctx.stroke();
+                                if (block.layout === 'a4_center') dy = (h - dH) / 2;
+                                else if (block.layout === 'a4_bottom') dy = ((pageH / 2) + 4) * mmToPx;
+
+                                const halfLabel = block.layout === 'a4_center'
+                                    ? 'Center of A4'
+                                    : (block.layout === 'a4_bottom' ? 'Half Page (Bot)' : 'Half Page (Top)');
+                                drawBlockItem(dx, dy, dW, dH, halfLabel);
+
+                                if (block.layout !== 'a4_center') {
+                                    ctx.strokeStyle = '#fda4af';
+                                    ctx.lineWidth = 1;
+                                    ctx.setLineDash([3, 1.5]);
+                                    ctx.beginPath();
+                                    ctx.moveTo(0, h / 2);
+                                    ctx.lineTo(w, h / 2);
+                                    ctx.stroke();
+                                }
                             };
                             if (block.front) {
                                 const img = new Image();
@@ -588,12 +602,23 @@
         function groupBlocksIntoPages(blocks) {
             const pages = [];
             let currentA4Top = null;
+            const flushTop = () => {
+                if (currentA4Top) {
+                    pages.push({ type: 'shared', top: currentA4Top, bottom: null });
+                    currentA4Top = null;
+                }
+            };
 
             for (const block of blocks) {
                 if (block.size === 'full') {
+                    flushTop();
                     pages.push({ type: 'full', items: [block] });
                 } else if (block.size === 'half' && block.layout === 'a5') {
+                    flushTop();
                     pages.push({ type: 'a5_full', items: [block] });
+                } else if (block.layout === 'a4_center') {
+                    flushTop();
+                    pages.push({ type: 'center', items: [block] });
                 } else {
                     if (block.layout === 'a4_top') {
                         if (!currentA4Top) {
@@ -612,9 +637,7 @@
                     }
                 }
             }
-            if (currentA4Top) {
-                pages.push({ type: 'shared', top: currentA4Top, bottom: null });
-            }
+            flushTop();
             return pages;
         }
 
@@ -679,7 +702,9 @@
                             drawW = 85.6;
                             drawH = (imgProps.height * drawW) / imgProps.width;
                             x = (pageW - drawW) / 2;
-                            y = (position === 'bottom') ? ((pageH / 2) + 14) : 16;
+                            y = position === 'center'
+                                ? (pageH - drawH) / 2
+                                : ((position === 'bottom') ? ((pageH / 2) + 14) : 16);
                         } else if (block.size === 'half') {
                             if (isA5) {
                                 drawW = pageW - 24;
@@ -699,7 +724,9 @@
                                     drawW = (imgProps.width * drawH) / imgProps.height;
                                 }
                                 x = (pageW - drawW) / 2;
-                                y = (position === 'bottom') ? ((pageH / 2) + 4) : 12;
+                                y = position === 'center'
+                                    ? (pageH - drawH) / 2
+                                    : ((position === 'bottom') ? ((pageH / 2) + 4) : 12);
                             }
                         } else { 
                             drawW = pageW - 24;
@@ -717,6 +744,8 @@
 
                     if (page.type === 'full' || page.type === 'a5_full') {
                         await drawBlockOnPDF(page.items[0], 'top');
+                    } else if (page.type === 'center') {
+                        await drawBlockOnPDF(page.items[0], 'center');
                     } else if (page.type === 'shared') {
                         if (page.top) await drawBlockOnPDF(page.top, 'top');
                         if (page.bottom) await drawBlockOnPDF(page.bottom, 'bottom');
