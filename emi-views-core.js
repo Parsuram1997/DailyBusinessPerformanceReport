@@ -327,6 +327,26 @@ export function renderAddCustomerView(container, ctx) {
     const partner2Label = String(settings?.partner2Name || 'Ramesh Kumar Dalai').trim();
     const partnerChoices = [partner1Label, partner2Label].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
     const c = editingCustomer || null;
+    const occupationOptions = (() => {
+        const defaults = [
+            'Business / Shopkeeper',
+            'Farmer / Agriculture',
+            'Government Job',
+            'Private Job',
+            'Self-Employed',
+            'Daily Wage / Labour',
+            'Driver / Transport',
+            'Student',
+            'Homemaker',
+            'Retired / Pensioner',
+            'Other'
+        ];
+        const cur = String(c?.occupation || '').trim();
+        if (cur && !defaults.some(o => o.toLowerCase() === cur.toLowerCase())) {
+            defaults.unshift(cur);
+        }
+        return defaults;
+    })();
     const defaultDistrictVal = c ? (c.city || 'Sukma') : 'Sukma';
     const defaultStateVal = c
         ? (matchIndiaStateName(c.state) || findStateByDistrict(defaultDistrictVal) || 'Chhattisgarh')
@@ -557,7 +577,10 @@ export function renderAddCustomerView(container, ctx) {
                         </div>
                         <div>
                             <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Occupation</label>
-                            <input id="cust-occupation" type="text" value="${esc(c?.occupation || '')}" placeholder="e.g. Business, Farmer, Job" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                            <select id="cust-occupation" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                                <option value="">-- Select Occupation --</option>
+                                ${occupationOptions.map(occ => `<option value="${esc(occ)}" ${(c?.occupation || '').trim().toLowerCase() === occ.toLowerCase() ? 'selected' : ''}>${esc(occ)}</option>`).join('')}
+                            </select>
                         </div>
                         <div>
                             <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Monthly Income (₹)</label>

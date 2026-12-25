@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v365'; // Fix variable initialization order for c in renderAddCustomerView
+const CACHE_NAME = 'biz-report-v366'; // Convert Customer Occupation field to dropdown select in EMI Section 1
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
