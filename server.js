@@ -249,6 +249,95 @@ app.post('/api/bulk', (req, res) => {
     });
 });
 
+// --- Exact-byte Image Compression Helpers ---
+const PNG_CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[n] = c >>> 0;
+    }
+    return t;
+})();
+
+function pngCrc32(buf) {
+    let c = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) c = PNG_CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+}
+
+function canPadToExact(bufLen, targetBytes, format) {
+    const diff = targetBytes - bufLen;
+    if (diff === 0) return true;
+    if (diff < 0) return false;
+    if (format === 'jpeg') return diff >= 4;
+    if (format === 'png') return diff >= 12;
+    if (format === 'webp') return diff >= 8 && diff % 2 === 0;
+    return false;
+}
+
+function padImageToExactBytes(buf, targetBytes, format) {
+    let diff = targetBytes - buf.length;
+    if (diff <= 0) return buf;
+
+    if (format === 'jpeg' && diff >= 4) {
+        const segments = [];
+        while (diff > 0) {
+            let segTotal = Math.min(diff, 65537);
+            if (diff - segTotal > 0 && diff - segTotal < 4) segTotal = diff - 4;
+            const payloadLen = segTotal - 4;
+            const seg = Buffer.alloc(segTotal, 0x20);
+            seg[0] = 0xFF;
+            seg[1] = 0xFE;
+            seg.writeUInt16BE(payloadLen + 2, 2);
+            segments.push(seg);
+            diff -= segTotal;
+        }
+        return Buffer.concat([buf.subarray(0, 2), ...segments, buf.subarray(2)]);
+    }
+
+    if (format === 'png' && diff >= 12) {
+        const iendStart = buf.length - 12;
+        const dataLen = diff - 12;
+        const chunkType = Buffer.from('tEXt');
+        const keyword = Buffer.from('Comment\0');
+        const data = dataLen >= keyword.length
+            ? Buffer.concat([keyword, Buffer.alloc(dataLen - keyword.length, 0x20)])
+            : Buffer.alloc(dataLen, 0x20);
+        const lenBuf = Buffer.alloc(4);
+        lenBuf.writeUInt32BE(dataLen, 0);
+        const crcBuf = Buffer.alloc(4);
+        crcBuf.writeUInt32BE(pngCrc32(Buffer.concat([chunkType, data])), 0);
+        return Buffer.concat([buf.subarray(0, iendStart), lenBuf, chunkType, data, crcBuf, buf.subarray(iendStart)]);
+    }
+
+    if (format === 'webp' && diff >= 8 && diff % 2 === 0) {
+        const payloadSize = diff - 8;
+        const chunkHeader = Buffer.alloc(8);
+        chunkHeader.write('JUNK', 0, 4, 'ascii');
+        chunkHeader.writeUInt32LE(payloadSize, 4);
+        const out = Buffer.concat([buf, chunkHeader, Buffer.alloc(payloadSize, 0x00)]);
+        out.writeUInt32LE(out.length - 8, 4);
+        return out;
+    }
+
+    return buf;
+}
+
+async function encodeImageAt(sourceBuf, targetW, targetH, quality, outFormat) {
+    let pipeline = sharp(sourceBuf);
+    if (targetW && targetH) {
+        pipeline = pipeline.resize(targetW, targetH, { fit: 'fill' });
+    }
+    if (outFormat === 'png') {
+        return pipeline.png({ quality, effort: 4, palette: true, compressionLevel: 9 }).toBuffer();
+    }
+    if (outFormat === 'webp') {
+        return pipeline.webp({ quality }).toBuffer();
+    }
+    return pipeline.jpeg({ quality, mozjpeg: true }).toBuffer();
+}
+
 // --- Image Compression Endpoint ---
 app.post('/api/compress-image', async (req, res) => {
     try {
@@ -257,12 +346,12 @@ app.post('/api/compress-image', async (req, res) => {
 
         const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, '');
         const imageBuffer = Buffer.from(base64Data, 'base64');
-        
+
         // 1. Initial Resizing
         let img = sharp(imageBuffer);
         const parsedWidth = width ? parseInt(width) : null;
         const parsedHeight = height ? parseInt(height) : null;
-        
+
         if (parsedWidth || parsedHeight) {
             const resizeOpts = {
                 fit: maintainAspectRatio ? 'inside' : 'fill'
@@ -272,15 +361,12 @@ app.post('/api/compress-image', async (req, res) => {
             img = img.resize(resizeOpts);
         }
 
-        // We pre-render the resized image so we don't recalculate scaling repeatedly
         const resizedBuffer = await img.toBuffer();
-        
-        // 2. Compression Logic if targetSizeKb is provided
+        const baseMeta = await sharp(resizedBuffer).metadata();
         const outFormat = (format && ['jpeg', 'png', 'webp'].includes(format.toLowerCase())) ? format.toLowerCase() : 'jpeg';
-        
+
         if (!targetSizeKb || isNaN(targetSizeKb)) {
-            // No compression target, just convert formats
-            const finalBuf = await sharp(resizedBuffer).toFormat(outFormat).toBuffer();
+            const finalBuf = await encodeImageAt(resizedBuffer, null, null, 92, outFormat);
             const finalMeta = await sharp(finalBuf).metadata();
             return res.json({
                 base64: `data:image/${outFormat};base64,${finalBuf.toString('base64')}`,
@@ -290,77 +376,88 @@ app.post('/api/compress-image', async (req, res) => {
             });
         }
 
-        const targetBytes = targetSizeKb * 1024;
-        const tolerance = 2 * 1024; // +/- 2KB
-        
-        let minQ = 1;
-        let maxQ = 100;
-        let bestBuffer = null;
-        let bestSize = Infinity;
-        let attempts = 0;
-        let bestQuality = 100;
-
-        // Binary search for optimal quality
-        while (minQ <= maxQ && attempts < 10) {
-            let quality = Math.floor((minQ + maxQ) / 2);
-            let currentBuffer;
-
-            // Generate buffer with current quality
-            if (outFormat === 'png') {
-                currentBuffer = await sharp(resizedBuffer).png({ quality, effort: 1, palette: true }).toBuffer();
-            } else if (outFormat === 'webp') {
-                currentBuffer = await sharp(resizedBuffer).webp({ quality }).toBuffer();
-            } else {
-                currentBuffer = await sharp(resizedBuffer).jpeg({ quality }).toBuffer();
-            }
-
-            let size = currentBuffer.length;
-            
-            // Prefer tracking the best match so far
-            if (Math.abs(size - targetBytes) < Math.abs(bestSize - targetBytes)) {
-                bestBuffer = currentBuffer;
-                bestSize = size;
-                bestQuality = quality;
-            }
-
-            if (size > targetBytes) {
-                maxQ = quality - 1; // Too large -> lower quality
-            } else if (size < targetBytes - tolerance) {
-                minQ = quality + 1; // Too small -> increase quality
-            } else {
-                // Hit the exact target within tolerance
-                break;
-            }
-            attempts++;
-        }
-
-        // 3. Smart Handling: Resolving impossibly strict sizes by dynamic scaling
+        const targetBytes = Math.max(1024, Math.round(parseFloat(targetSizeKb) * 1024));
+        const minGoodQ = outFormat === 'png' ? 1 : 28;
+        let workW = baseMeta.width;
+        let workH = baseMeta.height;
         let warning = null;
-        if (bestSize > targetBytes + tolerance) {
-            warning = "Target size too strict for given dimensions. Image dimensions were reduced automatically perfectly fit target KB limit.";
-            let scale = 0.9;
-            let fallbackAttempts = 0;
-            const originalMeta = await sharp(bestBuffer).metadata();
-            
-            while (bestSize > targetBytes + tolerance && fallbackAttempts < 6 && scale > 0.1) {
-                const newWidth = Math.max(10, Math.floor(originalMeta.width * scale));
-                const currentBuffer = await sharp(bestBuffer)
-                    .resize({ width: newWidth })
-                    // retain the lowest possible quality
-                    .toFormat(outFormat, outFormat === 'png' ? { quality: 1, palette: true } : { quality: 1 })
-                    .toBuffer();
-                
-                let size = currentBuffer.length;
-                if (Math.abs(size - targetBytes) < Math.abs(bestSize - targetBytes) || size < bestSize) {
-                    bestBuffer = currentBuffer;
-                    bestSize = size;
+
+        // 2. Binary search quality at full requested dimensions first (preserving clarity)
+        const findBestQuality = async (w, h, qLow, qHigh) => {
+            let lo = qLow;
+            let hi = qHigh;
+            let pCandidate = null;
+            let pSize = 0;
+            let pQ = lo;
+            let smallestBuf = null;
+
+            while (lo <= hi) {
+                const q = Math.floor((lo + hi) / 2);
+                const buf = await encodeImageAt(resizedBuffer, w, h, q, outFormat);
+                if (!smallestBuf || buf.length < smallestBuf.length) smallestBuf = buf;
+
+                if (canPadToExact(buf.length, targetBytes, outFormat)) {
+                    if (buf.length >= pSize) {
+                        pCandidate = buf;
+                        pSize = buf.length;
+                        pQ = q;
+                    }
+                    lo = q + 1;
+                } else if (buf.length <= targetBytes) {
+                    // Too close to targetBytes to pad cleanly (e.g. odd diff for WebP or < 4/12 bytes) -> try slightly lower quality
+                    hi = q - 1;
+                } else {
+                    hi = q - 1;
                 }
-                if (size <= targetBytes + tolerance) break;
-                scale -= 0.15;
-                fallbackAttempts++;
+            }
+            return { candidate: pCandidate, quality: pQ, smallest: smallestBuf };
+        };
+
+        let result = await findBestQuality(workW, workH, minGoodQ, 100);
+
+        // 3. If requested dimensions exceed target even at minGoodQ, cleanly binary-search scale from crisp source
+        if (!result.candidate) {
+            warning = "Dimensions were scaled down automatically to keep image sharp at your exact target size.";
+            const scaleQuality = outFormat === 'png' ? 50 : 68;
+            let sLo = 0.05;
+            let sHi = 0.98;
+            let bestScaleW = workW;
+            let bestScaleH = workH;
+            let scaledCandidate = null;
+
+            for (let i = 0; i < 10; i++) {
+                const s = (sLo + sHi) / 2;
+                const tw = Math.max(16, Math.round(baseMeta.width * s));
+                const th = Math.max(16, Math.round(baseMeta.height * s));
+                const buf = await encodeImageAt(resizedBuffer, tw, th, scaleQuality, outFormat);
+
+                if (buf.length <= targetBytes - 16 || canPadToExact(buf.length, targetBytes, outFormat)) {
+                    bestScaleW = tw;
+                    bestScaleH = th;
+                    scaledCandidate = buf;
+                    sLo = s;
+                } else {
+                    sHi = s;
+                }
+            }
+
+            if (scaledCandidate) {
+                workW = bestScaleW;
+                workH = bestScaleH;
+                result = await findBestQuality(workW, workH, 20, 95);
+                if (!result.candidate) {
+                    result = { candidate: scaledCandidate, quality: scaleQuality, smallest: scaledCandidate };
+                }
+            } else {
+                // Extreme small KB fallback
+                const tinyW = Math.max(16, Math.round(baseMeta.width * 0.08));
+                const tinyH = Math.max(16, Math.round(baseMeta.height * 0.08));
+                result = await findBestQuality(tinyW, tinyH, 1, 60);
             }
         }
 
+        let bestBuffer = result.candidate || result.smallest;
+        bestBuffer = padImageToExactBytes(bestBuffer, targetBytes, outFormat);
         const finalMeta = await sharp(bestBuffer).metadata();
 
         res.json({
@@ -368,10 +465,10 @@ app.post('/api/compress-image', async (req, res) => {
             sizeKb: (bestBuffer.length / 1024).toFixed(2),
             width: finalMeta.width,
             height: finalMeta.height,
-            qualityAchieved: bestQuality,
+            qualityAchieved: result.quality,
             warning: warning
         });
-        
+
     } catch (err) {
         console.error("Compression Error:", err);
         res.status(500).json({ error: 'Failed to process image: ' + err.message });
