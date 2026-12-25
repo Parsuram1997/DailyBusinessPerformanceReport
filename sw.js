@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v351'; // Enlarge ID card to 95x60mm and add subtle hairline border on output PDF
+const CACHE_NAME = 'biz-report-v352'; // Enforce Portrait/Landscape image rotation cleanly for Half & Full page modes
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
