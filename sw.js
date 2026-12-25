@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v347'; // Keep A4/A5 PDF sheet Portrait while uploaded doc rotates/renders Landscape in img-to-pdf.html
+const CACHE_NAME = 'biz-report-v348'; // Lock Front & Back ID card output and preview to fixed uniform CR80 size
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

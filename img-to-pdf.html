@@ -332,8 +332,8 @@
                                 </div>
                                 <div>
                                     ${block.front ? `
-                                        <div class="${block.size === 'id' ? 'aspect-[1.58/1]' : (block.orientation === 'p' ? 'aspect-[1/1.41]' : 'aspect-[1.41/1]')} max-h-[300px] rounded-2xl border-4 border-success bg-white flex flex-col items-center justify-center overflow-hidden transition-all relative group">
-                                            <img src="${block.front}" class="w-full h-full object-contain p-2">
+                                        <div class="${block.size === 'id' ? 'aspect-[1.585/1]' : (block.orientation === 'p' ? 'aspect-[1/1.41]' : 'aspect-[1.41/1]')} max-h-[300px] rounded-2xl border-4 border-success bg-white flex flex-col items-center justify-center overflow-hidden transition-all relative group">
+                                            <img src="${block.front}" class="w-full h-full ${block.size === 'id' ? 'object-fill' : 'object-contain p-2'}">
                                             <div class="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <div class="flex items-center gap-2">
                                                     <button onclick="openCropperModal(${block.id}, 'front')" class="bg-white text-slate-900 px-4 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-100 transition-all">Crop / Edit</button>
@@ -370,8 +370,8 @@
                                 </div>
                                 <div>
                                     ${block.back ? `
-                                        <div class="aspect-[1.58/1] max-h-[300px] rounded-2xl border-4 border-success bg-white flex flex-col items-center justify-center overflow-hidden transition-all relative group">
-                                            <img src="${block.back}" class="w-full h-full object-contain p-2">
+                                        <div class="aspect-[1.585/1] max-h-[300px] rounded-2xl border-4 border-success bg-white flex flex-col items-center justify-center overflow-hidden transition-all relative group">
+                                            <img src="${block.back}" class="w-full h-full object-fill">
                                             <div class="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <button onclick="openCropperModal(${block.id}, 'back')" class="bg-white text-slate-900 px-4 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-100 transition-all">Crop / Edit</button>
                                                 <label class="cursor-pointer bg-slate-800 text-white px-4 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-700 transition-all">
@@ -459,51 +459,38 @@
                     let drawW, drawH, x, y;
                     
                     if (block.size === 'id') {
+                        // Lock BOTH Front & Back to exact Standard CR80 ID size (85.6mm x 54.0mm) regardless of uploaded image resolution
                         drawW = 85.6 * mmToPx;
-                        drawH = (54.0 * drawW) / 85.6;
+                        drawH = 54.0 * mmToPx;
+                        const gapPx = 10 * mmToPx;
                         x = (w - drawW) / 2;
-                        const targetY = (block.layout === 'a4_bottom') ? ((pageH / 2) + 4) * mmToPx : 20 * mmToPx;
-                        
-                        if (block.front) {
-                            const img = new Image();
-                            img.onload = () => {
-                                drawH = (img.height * drawW) / img.width;
-                                ctx.drawImage(img, x, targetY, drawW, drawH);
-                                drawBackSide();
-                            };
-                            img.src = block.front;
-                        } else {
-                            ctx.fillStyle = '#f8fafc';
-                            ctx.fillRect(x, targetY, drawW, drawH);
-                            ctx.strokeStyle = '#cbd5e1';
-                            ctx.strokeRect(x, targetY, drawW, drawH);
-                            ctx.fillStyle = '#94a3b8';
-                            ctx.font = `bold ${6 * scale}px Inter`;
-                            ctx.textAlign = 'center';
-                            ctx.fillText('Front Side', x + drawW/2, targetY + drawH/2 + 2 * scale);
-                            drawBackSide();
-                        }
-                        
-                        function drawBackSide() {
-                            const yBack = targetY + drawH + (15 * mmToPx);
-                            if (block.back) {
+                        const targetY = (block.layout === 'a4_bottom') ? ((pageH / 2) + 14) * mmToPx : 16 * mmToPx;
+                        const yBack = targetY + drawH + gapPx;
+
+                        const drawCardSlot = (src, slotY, label) => {
+                            if (src) {
                                 const img = new Image();
                                 img.onload = () => {
-                                    const bdH = (img.height * drawW) / img.width;
-                                    ctx.drawImage(img, x, yBack, drawW, bdH);
+                                    ctx.drawImage(img, x, slotY, drawW, drawH);
+                                    ctx.strokeStyle = '#cbd5e1';
+                                    ctx.lineWidth = 1;
+                                    ctx.strokeRect(x, slotY, drawW, drawH);
                                 };
-                                img.src = block.back;
+                                img.src = src;
                             } else {
                                 ctx.fillStyle = '#f8fafc';
-                                ctx.fillRect(x, yBack, drawW, drawH);
+                                ctx.fillRect(x, slotY, drawW, drawH);
                                 ctx.strokeStyle = '#cbd5e1';
-                                ctx.strokeRect(x, yBack, drawW, drawH);
+                                ctx.strokeRect(x, slotY, drawW, drawH);
                                 ctx.fillStyle = '#94a3b8';
                                 ctx.font = `bold ${6 * scale}px Inter`;
                                 ctx.textAlign = 'center';
-                                ctx.fillText('Back Side', x + drawW/2, yBack + drawH/2 + 2 * scale);
+                                ctx.fillText(label, x + drawW / 2, slotY + drawH / 2 + 2 * scale);
                             }
-                        }
+                        };
+
+                        drawCardSlot(block.front, targetY, 'Front Side');
+                        drawCardSlot(block.back, yBack, 'Back Side');
                     } else if (block.size === 'half') {
                         if (block.layout === 'a5') {
                             const drawA5Full = (imgWidth, imgHeight) => {
@@ -691,10 +678,10 @@
                         let drawW, drawH, x, y;
 
                         if (block.size === 'id') {
-                            drawW = 85.6; 
+                            drawW = 85.6;
                             drawH = (imgProps.height * drawW) / imgProps.width;
                             x = (pageW - drawW) / 2;
-                            y = (position === 'bottom') ? ((pageH / 2) + 4) : 20;
+                            y = (position === 'bottom') ? ((pageH / 2) + 14) : 16;
                         } else if (block.size === 'half') {
                             if (isA5) {
                                 drawW = pageW - 24;
@@ -755,29 +742,25 @@
 
         function processDoc(block) {
             return new Promise((resolve) => {
-                const ratio = 1.585; // Precise ID ratio
-                const gap = 15;
+                // Fixed 300-DPI CR80 dimensions (85.6mm x 54.0mm + 10mm gap) so BOTH Front & Back are always exact identical size
+                const TARGET_W = 1011;
+                const TARGET_H = 638;
+                const GAP_PX = Math.round(TARGET_W * (10 / 85.6));
                 const normalize = (src) => {
                     return new Promise(res => {
                         const img = new Image();
                         img.onload = () => {
                             const c = document.createElement('canvas');
-                            let w, h;
                             if (block.size === 'id') {
-                                w = img.width; h = img.width / ratio;
-                                c.width = w; c.height = h;
+                                c.width = TARGET_W;
+                                c.height = TARGET_H;
                                 const ctx = c.getContext('2d');
-                                ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0,0,w,h);
-                                const ir = img.width / img.height;
-                                let dw, dh, ow, oh;
-                                if (ir > ratio) {
-                                    dh = h; dw = h * ir; ow = (w - dw) / 2; oh = 0;
-                                } else {
-                                    dw = w; dh = w / ir; ow = 0; oh = (h - dh) / 2;
-                                }
-                                ctx.drawImage(img, ow, oh, dw, dh);
+                                ctx.fillStyle = "#FFFFFF";
+                                ctx.fillRect(0, 0, TARGET_W, TARGET_H);
+                                // Fill the exact 85.6mm x 54.0mm frame uniformly regardless of upload pixel dimensions
+                                ctx.drawImage(img, 0, 0, TARGET_W, TARGET_H);
                             } else {
-                                c.width = img.width; 
+                                c.width = img.width;
                                 c.height = img.height;
                                 const ctx = c.getContext('2d');
                                 ctx.drawImage(img, 0, 0);
@@ -790,17 +773,18 @@
                 const exec = async () => {
                     const fc = await normalize(block.front);
                     if (!block.back) {
-                        resolve(fc.toDataURL('image/jpeg', 0.9));
+                        resolve(fc.toDataURL('image/jpeg', 0.92));
                     } else {
                         const bc = await normalize(block.back);
                         const mc = document.createElement('canvas');
-                        mc.width = fc.width;
-                        mc.height = fc.height + bc.height + gap;
+                        mc.width = TARGET_W;
+                        mc.height = TARGET_H + GAP_PX + TARGET_H;
                         const mctx = mc.getContext('2d');
-                        mctx.fillStyle = "#FFFFFF"; mctx.fillRect(0,0,mc.width, mc.height);
-                        mctx.drawImage(fc, 0, 0);
-                        mctx.drawImage(bc, 0, fc.height + gap);
-                        resolve(mc.toDataURL('image/jpeg', 0.9));
+                        mctx.fillStyle = "#FFFFFF";
+                        mctx.fillRect(0, 0, mc.width, mc.height);
+                        mctx.drawImage(fc, 0, 0, TARGET_W, TARGET_H);
+                        mctx.drawImage(bc, 0, TARGET_H + GAP_PX, TARGET_W, TARGET_H);
+                        resolve(mc.toDataURL('image/jpeg', 0.92));
                     }
                 };
                 exec();
