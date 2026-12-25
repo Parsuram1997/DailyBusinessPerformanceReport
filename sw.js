@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v367'; // Factor Shop Distance (km) and Occupation stability into EMI risk calculation
+const CACHE_NAME = 'biz-report-v368'; // Make EMI bottom action bar buttons equal full width on mobile
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
