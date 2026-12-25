@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v375'; // Strengthen amber row background tint for pre-entered advance transactions
+const CACHE_NAME = 'biz-report-v376'; // Split Deposit, Withdrawal, and Online Work into separate rows in Account Filter ledger
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

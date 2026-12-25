@@ -13884,14 +13884,28 @@ async function initDailyTxn() {
                 const prevOnlineBreakdown = { ...onlineBreakdown };
                 const prevRoinetBreakdown = { ...roinetBreakdown };
                 const prevCgbBreakdown = { ...cgbBreakdown };
+                const rawAccLegs = {};
+                const addRawAccLeg = (accKey, kind, deltaVal, title, subTitle, checkField) => {
+                    if (!accKey || !deltaVal) return;
+                    if (!rawAccLegs[accKey]) rawAccLegs[accKey] = [];
+                    rawAccLegs[accKey].push({
+                        key: accKey,
+                        kind,
+                        delta: deltaVal,
+                        title,
+                        subTitle,
+                        checkField: checkField || 'checked'
+                    });
+                };
 
+                let chgOnlineDest = null;
                 if (['CSP_COMMISSION', 'CSP_SUBSCRIPTION'].includes(t.type)) {
                     // Commission/Subscription: wallet only, skip global cash/online charge update
                 } else {
                     if (t.chargesType === 'Online') {
                         balances.online += chg;
-                        const dest = getOnlineDest(t.chargesAccount || t.receivedIn || t.depositBy || provider);
-                        onlineBreakdown[dest] += chg;
+                        chgOnlineDest = getOnlineDest(t.chargesAccount || t.receivedIn || t.depositBy || provider);
+                        onlineBreakdown[chgOnlineDest] += chg;
                     }
                     else balances.cash += chg;
                 }
@@ -13906,7 +13920,17 @@ async function initDailyTxn() {
                     else if (provider.includes('jio')) balances.jio += amt;
                     else {
                         balances.online += amt;
-                        onlineBreakdown[getOnlineDest(t.depositBy)] += amt;
+                        const wdrlAcc = getOnlineDest(t.depositBy || t.paymentApp);
+                        onlineBreakdown[wdrlAcc] += amt;
+                        if (['WITHDRAWAL', 'QR_WITHDRAWAL'].includes(t.type)) {
+                            const wTitle = t.type === 'QR_WITHDRAWAL' ? 'QR Wdrl (Amt)' : 'Withdrawal (Amt)';
+                            const wSrc = String(t.depositBy || t.paymentApp || wdrlAcc);
+                            addRawAccLeg(wdrlAcc, 'PRINCIPAL', amt, wTitle, `Recv in ${wSrc}`, 'checked');
+                        }
+                    }
+                    if (['WITHDRAWAL', 'QR_WITHDRAWAL'].includes(t.type) && chgOnlineDest && chg > 0) {
+                        const wcTitle = t.type === 'QR_WITHDRAWAL' ? 'QR Wdrl (Charge)' : 'Withdrawal (Charge)';
+                        addRawAccLeg(chgOnlineDest, 'CHARGES', chg, wcTitle, 'Online Charge Received', 'checkedLeg2');
                     }
                 } else if (t.type === 'AADHAAR_PAY') {
                     const provCharge = parseFloat(t.providerCharge || 0);
@@ -13936,7 +13960,17 @@ async function initDailyTxn() {
                     else if (provider.includes('jio')) balances.jio -= amt;
                     else {
                         balances.online -= amt;
-                        onlineBreakdown[getOnlineDest(t.depositBy)] -= amt;
+                        const depAcc = getOnlineDest(t.depositBy);
+                        onlineBreakdown[depAcc] -= amt;
+                        if (['DEPOSIT', 'AADHAAR_DEPOSIT'].includes(t.type)) {
+                            const dTitle = t.type === 'AADHAAR_DEPOSIT' ? 'Aadhaar Dep (Amt)' : 'Deposit (Amt)';
+                            const dSrc = String(t.depositBy || depAcc);
+                            addRawAccLeg(depAcc, 'PRINCIPAL', -amt, dTitle, `Paid from ${dSrc}`, 'checked');
+                        }
+                    }
+                    if (['DEPOSIT', 'AADHAAR_DEPOSIT'].includes(t.type) && chgOnlineDest && chg > 0) {
+                        const dcTitle = t.type === 'AADHAAR_DEPOSIT' ? 'Aadhaar Dep (Charge)' : 'Deposit (Charge)';
+                        addRawAccLeg(chgOnlineDest, 'CHARGES', chg, dcTitle, 'Online Charge Received', 'checkedLeg2');
                     }
                 } else if (['DISHTV_RECHARGE', 'MOBILE_RECHARGE', 'ELECTRICITY_BILL', 'PAN_CARD', 'LOAN_REPAYMENT'].includes(t.type)) {
                     if (provider.includes('roinet') || provider.includes('airtel') || provider.includes('spicemoney')) {
@@ -14134,6 +14168,7 @@ async function initDailyTxn() {
                     balances.online -= amt;
                     const debitedDest = getOnlineDest(t.depositBy);
                     onlineBreakdown[debitedDest] -= amt;
+                    addRawAccLeg(debitedDest, 'DEBIT', -amt, 'Online Work (Out)', `Paid from ${String(t.depositBy || debitedDest)}`, 'checked');
 
                     if (provider === 'cash') {
                         balances.cash += amt;
@@ -14141,6 +14176,10 @@ async function initDailyTxn() {
                         balances.online += amt;
                         const receivedDest = getOnlineDest(t.receivedIn);
                         onlineBreakdown[receivedDest] += amt;
+                        addRawAccLeg(receivedDest, 'RECV', amt, 'Online Work (In)', `Received in ${String(t.receivedIn || receivedDest)}`, 'checkedLeg2');
+                    }
+                    if (chgOnlineDest && chg > 0) {
+                        addRawAccLeg(chgOnlineDest, 'CHARGES', chg, 'Online Work (Charge)', 'Online Charge Received', 'checkedLeg2');
                     }
 
                     // Handle charges (already handled globally at the top of the loop)
@@ -14258,6 +14297,23 @@ async function initDailyTxn() {
                     cgb_1: opCgbFinal1 + cgbBreakdown.cgb_1,
                     cgb_2: opCgbFinal2 + cgbBreakdown.cgb_2
                 };
+
+                t.subAccountLegs = {};
+                Object.keys(rawAccLegs).forEach(accKey => {
+                    const legs = rawAccLegs[accKey];
+                    if (Array.isArray(legs) && legs.length >= 2) {
+                        let stepBal = parseFloat(opValues[accKey] || 0) + (prevOnlineBreakdown[accKey] || 0);
+                        t.subAccountLegs[accKey] = legs.map((leg, legIdx) => {
+                            stepBal += leg.delta;
+                            return {
+                                ...leg,
+                                legNum: legIdx + 1,
+                                totalLegs: legs.length,
+                                runningBal: stepBal
+                            };
+                        });
+                    }
+                });
 
                 const hasOnlineMovement = 
                     (balances.online !== prevBals.online) ||
@@ -14600,7 +14656,10 @@ async function initDailyTxn() {
 
         const isAccFilter = currentAccountFilter && currentAccountFilter !== 'ALL';
         if (isAccFilter) {
-            txnsToRender = txnsToRender.filter(t => t.subAccountDeltas && Math.abs(t.subAccountDeltas[currentAccountFilter] || 0) > 0);
+            txnsToRender = txnsToRender.filter(t =>
+                (t.subAccountLegs && Array.isArray(t.subAccountLegs[currentAccountFilter]) && t.subAccountLegs[currentAccountFilter].length >= 2)
+                || (t.subAccountDeltas && Math.abs(t.subAccountDeltas[currentAccountFilter] || 0) > 0)
+            );
         }
 
         if (!isAccFilter && window.showOnlyLast10 && !window.isAllTimeSearchMode) {
@@ -14773,6 +14832,10 @@ async function initDailyTxn() {
         const todayDateObj = new Date();
         const todayStr = `${todayDateObj.getFullYear()}-${String(todayDateObj.getMonth() + 1).padStart(2, '0')}-${String(todayDateObj.getDate()).padStart(2, '0')}`;
         const rowsFrag = document.createDocumentFragment();
+        const accTotalDisplayRows = isAccFilter
+            ? txnsToRender.reduce((sum, t) => sum + ((t.subAccountLegs?.[currentAccountFilter]?.length >= 2) ? t.subAccountLegs[currentAccountFilter].length : 1), 0)
+            : txnsToRender.length;
+        let accSerialCursor = accTotalDisplayRows;
 
         txnsToRender.forEach((txn, index) => {
             try {
@@ -14780,7 +14843,7 @@ async function initDailyTxn() {
             const tsSec = getTsSec(txn.timestamp);
             const time = tsSec ? new Date(tsSec * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--';
             const isExcluded = excludedTypes.includes(safeType);
-            const serialPos = isAccFilter ? (txnsToRender.length - index) : (isExcluded ? null : (countableIds.length - countableIds.indexOf(txn.id)));
+            const serialPos = isAccFilter ? accSerialCursor : (isExcluded ? null : (countableIds.length - countableIds.indexOf(txn.id)));
 
             const { accName, accNumber, bankDisplay, typeDisplay } = parseBankUrn(txn);
             const isAdvance = txn.date && txn.date > todayStr;
@@ -14790,7 +14853,7 @@ async function initDailyTxn() {
                 ? `${preEntryDateRaw.slice(8, 10)}/${preEntryDateRaw.slice(5, 7)}`
                 : 'Prev Day';
             const preEntryHighlightCls = isPreEntry
-                ? 'bg-amber-100/80 dark:bg-amber-500/[0.18] border-l-4 border-l-amber-500'
+                ? 'bg-amber-50/75 dark:bg-amber-500/[0.08] border-l-4 border-l-amber-500'
                 : '';
 
             // Split 2-account Online Work (Online debit -> Online receive) into separate Debit & Credit rows when viewing All Accounts
@@ -14969,6 +15032,175 @@ async function initDailyTxn() {
                 rowsFrag.appendChild(buildSplitLegRow('DEBIT'));
                 return;
             }
+
+            // Split multi-leg transactions on the SAME filtered online account (e.g. Deposit -Amt & +OnlineCharge, Withdrawal +Amt & +OnlineCharge)
+            const accSplitLegs = isAccFilter ? txn.subAccountLegs?.[currentAccountFilter] : null;
+            if (isAccFilter && Array.isArray(accSplitLegs) && accSplitLegs.length >= 2) {
+                const rawAmt = parseFloat(txn.amount || 0);
+                const chgVal = parseFloat(txn.charges || 0);
+                const chgAccRaw = txn.chargesType === 'Online'
+                    ? (txn.chargesAccount || txn.receivedIn || txn.depositBy || 'Online')
+                    : (txn.chargesType || 'Cash');
+                const chgAccFmt = String(chgAccRaw).replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+                const depAccFmt = String(txn.depositBy || txn.receivedIn || txn.provider || 'Online').replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+                const bankLine1 = bankDisplay ? (getShortBankName(bankDisplay) + (typeDisplay ? ' ' + typeDisplay : '')) : 'Online';
+                const detailPrimary = String(txn.remark || txn.note || txn.customerName || safeType.replace(/_/g, ' ')).replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+                const detailSubParts = [];
+                if (CUSTOMER_BANK_TXN_TYPES.includes(safeType) && bankDisplay) detailSubParts.push('Bank: ' + getShortBankName(bankDisplay));
+                if (txn.extraDetails) detailSubParts.push(txn.extraDetails);
+                if (txn.address) detailSubParts.push(txn.address);
+                const detailSecondaryBase = (detailSubParts.length > 0 ? detailSubParts.join(' | ') : 'NA').replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+
+                const rawUser = txn.enteredBy || (safeType === 'GOLD_SIP' ? 'Auto System' : 'NA');
+                const rawRole = String(txn.enteredRole || (safeType === 'GOLD_SIP' ? 'system' : '')).toLowerCase();
+                const roleDisplay = rawRole === 'admin' ? 'Admin' : (rawRole === 'user' ? 'User' : (rawRole === 'system' ? 'System' : 'NA'));
+                const roleClasses = rawRole === 'admin'
+                    ? 'bg-purple-50 dark:bg-purple-500/15 border-purple-200 dark:border-purple-500/30 text-purple-700 dark:text-purple-300'
+                    : (rawRole === 'user'
+                        ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300'
+                        : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/50 text-slate-400');
+                const userDisplay = rawUser === 'NA' ? 'NA' : String(rawUser).replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+                const safeUserTitle = String(userDisplay).replace(/"/g, '&quot;');
+
+                [...accSplitLegs].reverse().forEach((leg) => {
+                    const rowSerial = accSerialCursor--;
+                    const isLegChecked = leg.checkField === 'checkedLeg2' ? Boolean(txn.checkedLeg2) : Boolean(txn.checked);
+                    const isChargesLeg = leg.kind === 'CHARGES';
+                    const isCreditLeg = leg.delta > 0;
+                    const legTr = document.createElement('tr');
+                    legTr.dataset.id = txn.id;
+                    legTr.dataset.accSplitLeg = String(leg.legNum);
+                    legTr.className = `hover:bg-primary/5 transition-colors group ${window.isCheckingMode && isLegChecked ? 'bg-emerald-50/50 dark:bg-emerald-500/5 border-l-2 border-emerald-500' : preEntryHighlightCls}`;
+
+                    const pbTop = isChargesLeg ? 'Online Charges' : bankLine1;
+                    const pbBottom = isChargesLeg
+                        ? `Recv: ${chgAccFmt}`
+                        : `${txn.provider || 'Online'} | ${isCreditLeg ? 'Recv' : 'Dep'}: ${depAccFmt}`;
+                    const detBottom = isChargesLeg && rawAmt > 0
+                        ? `Txn Amt: ₹${rawAmt.toLocaleString('en-IN')}${detailSecondaryBase !== 'NA' ? ' | ' + detailSecondaryBase : ''}`
+                        : detailSecondaryBase;
+
+                    legTr.innerHTML = `
+                        <td class="checking-col-cell ${window.isCheckingMode ? '' : 'hidden'} px-1 py-1 text-center align-middle" data-txn-id="${txn.id}">
+                            <div class="flex justify-center">
+                                <button class="check-toggle-btn size-6 rounded border flex items-center justify-center transition-all ${isLegChecked ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm shadow-emerald-500/20' : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-transparent hover:border-emerald-500 hover:text-emerald-500/30'}" data-checked="${isLegChecked ? 'true' : 'false'}" data-id="${txn.id}" data-check-field="${leg.checkField}">
+                                    <span class="material-symbols-outlined text-[16px]">check</span>
+                                </button>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1 serial-cell" data-original="${rowSerial}" data-excluded="false">
+                            <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 min-w-[28px] h-[22px] mx-auto">
+                                <span class="serial-text text-[10px] font-bold text-slate-500 dark:text-slate-400">#${rowSerial}</span>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1 whitespace-nowrap">
+                            <div class="flex flex-col gap-0.5 w-[76px] mx-auto">
+                                <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
+                                    <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 tracking-wide">${time || 'NA'}</span>
+                                </div>
+                                <div class="flex items-center justify-center px-1 py-0.5 rounded-md ${(isAdvance || isPreEntry) ? 'bg-amber-100 dark:bg-amber-500/20 border-amber-300 dark:border-amber-500/40' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/50'} border w-full h-[22px]" ${isPreEntry ? `title="Pre-entered on ${preEntryDateRaw}"` : (isAdvance ? 'title="Advance Transaction"' : '')}>
+                                    <span class="text-[9px] font-bold ${(isAdvance || isPreEntry) ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'} tracking-wide">${txn.date || 'NA'}</span>
+                                </div>
+                                ${isPreEntry ? `<div class="flex items-center justify-center px-1 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 w-full h-[18px]" title="Entered in advance on ${preEntryDateRaw}"><span class="text-[8px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 leading-none">Pre ${preEntryShort}</span></div>` : ''}
+                            </div>
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <div class="flex flex-col items-center gap-0.5 mx-auto w-full max-w-[130px]">
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide flex items-center justify-center gap-1 w-full h-[22px] whitespace-nowrap ${getTxnTypeColorClass(safeType)}">${leg.title}</span>
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-black tracking-wide w-full h-[22px] flex items-center justify-center text-center whitespace-nowrap ${isCreditLeg ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30'}">${leg.legNum}/${leg.totalLegs} · ${isCreditLeg ? 'Credit (+)' : 'Debit (-)'}${txn.branch ? ` · ${txn.branch === 'Branch-2' ? 'B2' : 'B1'}` : ''}</span>
+                            </div>
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <div class="flex flex-col gap-0.5 w-full min-w-[125px] max-w-[170px] mx-auto">
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                    <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 truncate w-full text-center" title="${pbTop.replace(/"/g, '&quot;')}">${pbTop}</span>
+                                </div>
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                    <span class="text-[9px] font-bold text-slate-500 dark:text-slate-400 truncate w-full text-center" title="${pbBottom.replace(/"/g, '&quot;')}">${pbBottom}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <div class="flex flex-col gap-0.5 w-full min-w-[135px] max-w-[210px] mx-auto">
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                    <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 truncate w-full text-center" title="${detailPrimary.replace(/"/g, '&quot;')}">${detailPrimary}</span>
+                                </div>
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                    <span class="text-[9px] font-bold text-slate-500 dark:text-slate-400 truncate w-full text-center" title="${detBottom.replace(/"/g, '&quot;')}">${detBottom}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1 text-center">
+                            <div class="flex flex-col gap-0.5 w-full min-w-[98px] max-w-[126px] mx-auto">
+                                ${isCreditLeg ? `
+                                    <div class="flex items-center justify-center gap-0.5 px-1 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 w-full h-[22px]">
+                                        <span class="material-symbols-outlined text-[11px] shrink-0">arrow_downward</span>
+                                        <span class="text-[11px] font-black tracking-wide truncate">+₹${Math.abs(leg.delta).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                                    </div>
+                                ` : `
+                                    <div class="flex items-center justify-center gap-0.5 px-1 py-0.5 rounded-md bg-rose-50 dark:bg-rose-500/15 border border-rose-300 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 w-full h-[22px]">
+                                        <span class="material-symbols-outlined text-[11px] shrink-0">arrow_upward</span>
+                                        <span class="text-[11px] font-black tracking-wide truncate">-₹${Math.abs(leg.delta).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                                    </div>
+                                `}
+                                <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
+                                    <span class="text-[9px] font-bold text-slate-600 dark:text-slate-300 tracking-wide">${isChargesLeg ? 'Online Charge' : `Txn: ₹${rawAmt.toLocaleString('en-IN')}`}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1 text-center charges-col-cell">
+                            <div class="flex flex-col gap-0.5 w-full min-w-[65px] max-w-[85px] mx-auto">
+                                ${isChargesLeg && chgVal > 0 ? `
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 w-full h-[22px]">
+                                        <span class="text-[11px] font-black text-indigo-700 dark:text-indigo-400 tracking-wide">₹${chgVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                                    </div>
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400 border w-full h-[22px]">
+                                        <span class="text-[9px] font-black capitalize tracking-widest truncate max-w-full" title="${chgAccFmt}">${chgAccFmt}</span>
+                                    </div>
+                                ` : `
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full h-[22px]">
+                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
+                                    </div>
+                                    <div class="flex items-center justify-center px-1 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]">
+                                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">NA</span>
+                                    </div>
+                                `}
+                            </div>
+                        </td>
+                        <td class="px-1.5 py-1 balance-col-cell whitespace-nowrap">
+                            <div class="flex flex-col items-center justify-center gap-0.5 w-full min-w-[145px] max-w-[165px] mx-auto">
+                                <span class="text-xs font-black text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 px-2 py-0.5 rounded-md border border-blue-200 dark:border-blue-500/20 w-full flex justify-between items-center h-[22px]">
+                                    <span>Bal: ₹${leg.runningBal.toLocaleString('en-IN')}</span>
+                                    ${leg.delta !== 0 ? `<span class="text-[9px] font-bold ${leg.delta > 0 ? 'text-emerald-500' : 'text-rose-500'}">(${leg.delta > 0 ? '+' : ''}${leg.delta.toLocaleString('en-IN')})</span>` : '<span></span>'}
+                                </span>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1">
+                            <div class="flex flex-col gap-0.5 w-full min-w-[92px] max-w-[115px] mx-auto">
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 w-full h-[22px]" title="${safeUserTitle}">
+                                    <span class="text-[10px] font-bold ${rawUser === 'NA' ? 'text-slate-400' : 'text-slate-700 dark:text-slate-200'} truncate w-full text-center">${userDisplay}</span>
+                                </div>
+                                <div class="flex items-center justify-center px-1.5 py-0.5 rounded-md border w-full h-[22px] ${roleClasses}">
+                                    <span class="text-[9px] font-black uppercase tracking-wider truncate w-full text-center">${roleDisplay}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-1 py-1">
+                            <div class="flex flex-col gap-0.5 w-[66px] mx-auto opacity-100 lg:opacity-20 lg:group-hover:opacity-100 transition-opacity">
+                                <button class="edit-txn-btn flex items-center justify-center px-1 py-0.5 rounded-md bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400 w-full h-[22px] hover:bg-blue-500 hover:text-white dark:hover:bg-blue-500 dark:hover:text-white transition-colors" data-id="${txn.id}">
+                                    <span class="text-[9px] font-black uppercase tracking-widest flex items-center gap-1"><span class="material-symbols-outlined text-[10px]">edit</span> Edit</span>
+                                </button>
+                                <button class="delete-txn-btn flex items-center justify-center px-1 py-0.5 rounded-md bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400 w-full h-[22px] hover:bg-rose-500 hover:text-white dark:hover:bg-rose-500 dark:hover:text-white transition-colors" data-id="${txn.id}">
+                                    <span class="text-[9px] font-black uppercase tracking-widest flex items-center gap-1"><span class="material-symbols-outlined text-[10px]">delete</span> Delete</span>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    rowsFrag.appendChild(legTr);
+                });
+                return;
+            }
+            if (isAccFilter) accSerialCursor--;
 
             const tr = document.createElement('tr');
             tr.dataset.id = txn.id;
@@ -15436,9 +15668,25 @@ async function initDailyTxn() {
 
         if (accLedgerBar) {
             if (isAccFilter) {
-                const accDayTxns = txns.filter(t => t.subAccountDeltas && Math.abs(t.subAccountDeltas[currentAccountFilter] || 0) > 0);
-                const totalCredit = accDayTxns.reduce((sum, t) => sum + ((t.subAccountDeltas && t.subAccountDeltas[currentAccountFilter] > 0) ? t.subAccountDeltas[currentAccountFilter] : 0), 0);
-                const totalDebit = accDayTxns.reduce((sum, t) => sum + ((t.subAccountDeltas && t.subAccountDeltas[currentAccountFilter] < 0) ? Math.abs(t.subAccountDeltas[currentAccountFilter]) : 0), 0);
+                const accDayTxns = txns.filter(t =>
+                    (t.subAccountLegs?.[currentAccountFilter]?.length >= 2)
+                    || (t.subAccountDeltas && Math.abs(t.subAccountDeltas[currentAccountFilter] || 0) > 0)
+                );
+                let totalCredit = 0;
+                let totalDebit = 0;
+                accDayTxns.forEach(t => {
+                    const legs = t.subAccountLegs?.[currentAccountFilter];
+                    if (Array.isArray(legs) && legs.length >= 2) {
+                        legs.forEach(leg => {
+                            if (leg.delta > 0) totalCredit += leg.delta;
+                            else if (leg.delta < 0) totalDebit += Math.abs(leg.delta);
+                        });
+                    } else {
+                        const d = (t.subAccountDeltas && t.subAccountDeltas[currentAccountFilter]) || 0;
+                        if (d > 0) totalCredit += d;
+                        else if (d < 0) totalDebit += Math.abs(d);
+                    }
+                });
                 const opBal = (window._onlineBreakdown && window._onlineBreakdown.opening && window._onlineBreakdown.opening[currentAccountFilter] !== undefined ? window._onlineBreakdown.opening[currentAccountFilter] : null) ??
                               (window._roinetBreakdown && window._roinetBreakdown.opening && window._roinetBreakdown.opening[currentAccountFilter] !== undefined ? window._roinetBreakdown.opening[currentAccountFilter] : null) ??
                               (window._cgbBreakdown && window._cgbBreakdown.opening && window._cgbBreakdown.opening[currentAccountFilter] !== undefined ? window._cgbBreakdown.opening[currentAccountFilter] : null) ??
@@ -15451,7 +15699,7 @@ async function initDailyTxn() {
 
                 const accName = accDisplayNames[currentAccountFilter] || currentAccountFilter;
                 if (accLedgerTitle) accLedgerTitle.textContent = `${accName} Ledger`;
-                if (accLedgerCount) accLedgerCount.textContent = `${txnsToRender.length} rows`;
+                if (accLedgerCount) accLedgerCount.textContent = `${accTotalDisplayRows} rows`;
                 if (accLedgerOpening) accLedgerOpening.textContent = `₹ ${opBal.toLocaleString('en-IN')}`;
                 if (accLedgerCredit) accLedgerCredit.textContent = `+₹ ${totalCredit.toLocaleString('en-IN')}`;
                 if (accLedgerDebit) accLedgerDebit.textContent = `-₹ ${totalDebit.toLocaleString('en-IN')}`;
@@ -17362,13 +17610,13 @@ async function initDailyTxn() {
         return { line1: d1Formatted, line2: d2Formatted, display: d2Formatted !== 'NA' ? (d1Formatted + '\n' + d2Formatted) : d1Formatted };
     };
 
-    const formatAmountHelper = (txn, isAccExp, filterKey) => {
+    const formatAmountHelper = (txn, isAccExp, filterKey, splitLegObj = null) => {
         const isAmtNA = ['CSP_COMMISSION', 'PHOTOCOPY', 'PRINTOUT', 'PASSPORT', 'LAMINATION'].includes(txn.type);
         const amt = isAmtNA ? null : parseFloat(txn.amount || 0);
         const rem = txn.remainingAmount ? parseFloat(txn.remainingAmount) : null;
 
         if (isAccExp) {
-            const delta = (txn.subAccountDeltas && txn.subAccountDeltas[filterKey]) || 0;
+            const delta = splitLegObj ? splitLegObj.delta : ((txn.subAccountDeltas && txn.subAccountDeltas[filterKey]) || 0);
             const subParts = [];
             if (amt !== null && amt > 0) subParts.push('T: Rs. ' + amt.toLocaleString('en-IN'));
             if (rem !== null && rem > 0) subParts.push('R: Rs. ' + rem.toLocaleString('en-IN'));
@@ -17456,10 +17704,10 @@ async function initDailyTxn() {
         };
     };
 
-    const formatBalanceHelper = (txn, isAccExp, filterKey) => {
+    const formatBalanceHelper = (txn, isAccExp, filterKey, splitLegObj = null) => {
         if (isAccExp) {
-            const delta = (txn.subAccountDeltas && txn.subAccountDeltas[filterKey]) || 0;
-            const accBal = (txn.subAccountBalances && txn.subAccountBalances[filterKey]) !== undefined ? txn.subAccountBalances[filterKey] : 0;
+            const delta = splitLegObj ? splitLegObj.delta : ((txn.subAccountDeltas && txn.subAccountDeltas[filterKey]) || 0);
+            const accBal = splitLegObj ? splitLegObj.runningBal : ((txn.subAccountBalances && txn.subAccountBalances[filterKey]) !== undefined ? txn.subAccountBalances[filterKey] : 0);
             const diffStr = delta !== 0 ? (' (' + (delta > 0 ? '+' : '') + delta.toLocaleString('en-IN') + ')') : '';
             return {
                 pdfDisplay: 'Bal: Rs. ' + accBal.toLocaleString('en-IN') + diffStr,
@@ -17496,9 +17744,13 @@ async function initDailyTxn() {
             const id = String(r.dataset.id);
             const txn = (window.allTxnsForDate || allTxnsForDate || []).find(t => String(t.id) === id) || 
                         (window.currentTxnsForDownload || currentTxnsForDownload || []).find(t => String(t.id) === id) || { id };
+            const splitLegNum = r.dataset.accSplitLeg ? Number(r.dataset.accSplitLeg) : null;
+            const splitLegObj = (isAccExp && splitLegNum && Array.isArray(txn.subAccountLegs?.[currentAccountFilter]))
+                ? txn.subAccountLegs[currentAccountFilter].find(l => l.legNum === splitLegNum) || null
+                : null;
             
             const serialText = r.querySelector('.serial-text')?.textContent.trim() || r.dataset.original || (isAccExp ? ('#' + (rows.length - idx)) : '-');
-            return { rowElem: r, txn, serialText };
+            return { rowElem: r, txn, serialText, splitLegObj };
         });
 
         const isChargesHidden = window.getAppSetting ? !window.getAppSetting('dtxn_showCharges', true) : (document.getElementById('charges-col-header')?.style.display === 'none');
@@ -17545,9 +17797,25 @@ async function initDailyTxn() {
 
                 // Summary Banner
                 if (isAccExp) {
-                    const accDayTxns = (window.allTxnsForDate || allTxnsForDate || []).filter(t => t.subAccountDeltas && Math.abs(t.subAccountDeltas[currentAccountFilter] || 0) > 0);
-                    const totalCredit = accDayTxns.reduce((sum, t) => sum + ((t.subAccountDeltas && t.subAccountDeltas[currentAccountFilter] > 0) ? t.subAccountDeltas[currentAccountFilter] : 0), 0);
-                    const totalDebit = accDayTxns.reduce((sum, t) => sum + ((t.subAccountDeltas && t.subAccountDeltas[currentAccountFilter] < 0) ? Math.abs(t.subAccountDeltas[currentAccountFilter]) : 0), 0);
+                    const accDayTxns = (window.allTxnsForDate || allTxnsForDate || []).filter(t =>
+                        (t.subAccountLegs?.[currentAccountFilter]?.length >= 2)
+                        || (t.subAccountDeltas && Math.abs(t.subAccountDeltas[currentAccountFilter] || 0) > 0)
+                    );
+                    let totalCredit = 0;
+                    let totalDebit = 0;
+                    accDayTxns.forEach(t => {
+                        const legs = t.subAccountLegs?.[currentAccountFilter];
+                        if (Array.isArray(legs) && legs.length >= 2) {
+                            legs.forEach(leg => {
+                                if (leg.delta > 0) totalCredit += leg.delta;
+                                else if (leg.delta < 0) totalDebit += Math.abs(leg.delta);
+                            });
+                        } else {
+                            const d = (t.subAccountDeltas && t.subAccountDeltas[currentAccountFilter]) || 0;
+                            if (d > 0) totalCredit += d;
+                            else if (d < 0) totalDebit += Math.abs(d);
+                        }
+                    });
                     const accOp = (window._onlineBreakdown && window._onlineBreakdown.opening && window._onlineBreakdown.opening[currentAccountFilter] !== undefined ? window._onlineBreakdown.opening[currentAccountFilter] : null) ??
                                   (window._roinetBreakdown && window._roinetBreakdown.opening && window._roinetBreakdown.opening[currentAccountFilter] !== undefined ? window._roinetBreakdown.opening[currentAccountFilter] : null) ??
                                   (window._cgbBreakdown && window._cgbBreakdown.opening && window._cgbBreakdown.opening[currentAccountFilter] !== undefined ? window._cgbBreakdown.opening[currentAccountFilter] : null) ??
@@ -17598,17 +17866,17 @@ async function initDailyTxn() {
                     columnStyles[colIdx++] = { halign: 'right', cellWidth: 50 };
                 }
 
-                const tableData = visibleData.map(({ rowElem, txn, serialText }) => {
+                const tableData = visibleData.map(({ rowElem, txn, serialText, splitLegObj }) => {
                     const timeStr = txn.time || (txn.timestamp ? new Date(txn.timestamp.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--');
                     const dateStr = txn.date || currentSelectedDate || '';
-                    const formattedType = txn.type === 'CASH_WITHDRAWAL' ? 'Cash Wdrl' :
-                                         (txn.type === 'CASH_DEPOSIT' ? 'Cash Dep' : (txn.type ? txn.type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : 'Unknown'));
+                    const formattedType = splitLegObj ? splitLegObj.title : (txn.type === 'CASH_WITHDRAWAL' ? 'Cash Wdrl' :
+                                         (txn.type === 'CASH_DEPOSIT' ? 'Cash Dep' : (txn.type ? txn.type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : 'Unknown')));
                     const typeDisplay = formattedType + (txn.branch ? ('\n' + txn.branch) : '');
                     const pb = formatProviderBankHelper(txn);
                     const det = formatDetailsHelper(txn);
-                    const amtInfo = formatAmountHelper(txn, isAccExp, currentAccountFilter);
-                    const chgInfo = formatChargesHelper(txn);
-                    const balInfo = formatBalanceHelper(txn, isAccExp, currentAccountFilter);
+                    const amtInfo = formatAmountHelper(txn, isAccExp, currentAccountFilter, splitLegObj);
+                    const chgInfo = (splitLegObj && splitLegObj.kind !== 'CHARGES') ? { pdfDisplay: 'NA', excelCharges: 0, excelMode: 'NA', display: 'NA' } : formatChargesHelper(txn);
+                    const balInfo = formatBalanceHelper(txn, isAccExp, currentAccountFilter, splitLegObj);
 
                     const r = [
                         serialText,
@@ -17697,16 +17965,16 @@ async function initDailyTxn() {
                     return;
                 }
 
-                const excelData = visibleData.map(({ rowElem, txn, serialText }) => {
+                const excelData = visibleData.map(({ rowElem, txn, serialText, splitLegObj }) => {
                     const timeStr = txn.time || (txn.timestamp ? new Date(txn.timestamp.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--');
                     const dateStr = txn.date || currentSelectedDate || '';
-                    const formattedType = txn.type === 'CASH_WITHDRAWAL' ? 'Cash Wdrl' :
-                                         (txn.type === 'CASH_DEPOSIT' ? 'Cash Dep' : (txn.type ? txn.type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : 'Unknown'));
+                    const formattedType = splitLegObj ? splitLegObj.title : (txn.type === 'CASH_WITHDRAWAL' ? 'Cash Wdrl' :
+                                         (txn.type === 'CASH_DEPOSIT' ? 'Cash Dep' : (txn.type ? txn.type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : 'Unknown')));
                     const pb = formatProviderBankHelper(txn);
                     const det = formatDetailsHelper(txn);
-                    const amtInfo = formatAmountHelper(txn, isAccExp, currentAccountFilter);
-                    const chgInfo = formatChargesHelper(txn);
-                    const balInfo = formatBalanceHelper(txn, isAccExp, currentAccountFilter);
+                    const amtInfo = formatAmountHelper(txn, isAccExp, currentAccountFilter, splitLegObj);
+                    const chgInfo = (splitLegObj && splitLegObj.kind !== 'CHARGES') ? { pdfDisplay: 'NA', excelCharges: 0, excelMode: 'NA', display: 'NA' } : formatChargesHelper(txn);
+                    const balInfo = formatBalanceHelper(txn, isAccExp, currentAccountFilter, splitLegObj);
 
                     if (isAccExp) {
                         const rowObj = {
