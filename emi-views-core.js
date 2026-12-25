@@ -1199,9 +1199,9 @@ export function renderAddCustomerView(container, ctx) {
             <div class="p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-blue-500/20 shadow-sm flex flex-wrap items-center justify-between gap-3">
                 <p id="unified-flow-hint" class="text-xs font-semibold text-slate-500 dark:text-slate-400">All 6 sections save cleanly in one click: Customer → KYC → Parties → Product → EMI → Controls.</p>
                 <div class="flex flex-wrap items-center gap-2.5 ml-auto">
-                    <button type="button" id="unified-cancel-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer">Cancel</button>
-                    ${!c ? `<button type="button" id="emi-clear-draft-btn" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/25 text-rose-400 text-xs font-black items-center gap-1 cursor-pointer transition-all"><span class="material-symbols-outlined text-sm">delete_sweep</span><span>Clear Draft</span></button><button type="button" id="unified-save-draft-btn" class="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all"><span class="material-symbols-outlined text-sm">bookmark_added</span><span>Save Draft</span></button>` : ''}
-                    <button type="submit" id="unified-submit-btn" class="relative overflow-hidden px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-90 disabled:cursor-wait text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer transition-all">
+                    <button type="button" id="unified-cancel-btn" class="px-4 py-2.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer">Cancel</button>
+                    ${!c ? `<button type="button" id="emi-clear-draft-btn" class="hidden px-3.5 py-2.5 rounded-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/25 text-rose-400 text-xs font-black items-center gap-1 cursor-pointer transition-all"><span class="material-symbols-outlined text-sm">delete_sweep</span><span>Clear Draft</span></button><button type="button" id="unified-save-draft-btn" class="px-4 py-2.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all"><span class="material-symbols-outlined text-sm">bookmark_added</span><span>Save Draft</span></button>` : ''}
+                    <button type="submit" id="unified-submit-btn" class="relative overflow-hidden px-6 py-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-90 disabled:cursor-wait text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer transition-all">
                         <span id="unified-submit-progress" class="absolute inset-y-0 left-0 w-0 bg-white/25 transition-all duration-300 pointer-events-none"></span>
                         <span id="unified-submit-icon" class="material-symbols-outlined text-base relative z-10">check_circle</span>
                         <span id="unified-submit-label" class="relative z-10">Approve</span>
@@ -1636,12 +1636,12 @@ export function renderAddCustomerView(container, ctx) {
         if (submitBtn && !isUnifiedSubmitting) {
             if (needsUpfrontCollect) {
                 submitBtn.disabled = true;
-                submitBtn.className = 'relative overflow-hidden px-6 py-2.5 rounded-xl bg-slate-300 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-white/10 text-xs font-black flex items-center gap-2 cursor-not-allowed transition-all';
+                submitBtn.className = 'relative overflow-hidden px-6 py-2.5 rounded-md bg-slate-300 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-white/10 text-xs font-black flex items-center gap-2 cursor-not-allowed transition-all';
                 submitBtn.title = `Please collect ${formatINR(fees.totalFees)} Upfront Fees first`;
                 if (hintEl) hintEl.textContent = `Step Required: Click "Collect Fees (${formatINR(fees.totalFees)})" in Processing & Setup Fees above before saving.`;
             } else {
                 submitBtn.disabled = false;
-                submitBtn.className = 'relative overflow-hidden px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-90 disabled:cursor-wait text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer transition-all';
+                submitBtn.className = 'relative overflow-hidden px-6 py-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-90 disabled:cursor-wait text-white text-xs font-black shadow-lg shadow-emerald-600/25 flex items-center gap-2 cursor-pointer transition-all';
                 submitBtn.title = '';
             }
         }

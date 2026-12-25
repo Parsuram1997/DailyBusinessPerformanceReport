@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v362'; // Add Credit Profile inputs and Live Borrower Risk Assessment across EMI onboarding and DB
+const CACHE_NAME = 'biz-report-v363'; // Make EMI bottom action bar buttons crisp rectangular rounded-md
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
