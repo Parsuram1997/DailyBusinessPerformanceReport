@@ -650,6 +650,15 @@
                     </div>
                 </label>
 
+                <!-- Toggle Post-Add-Entry Txn Block -->
+                <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 cursor-pointer select-none" title="Block new Daily Txns once Add Entry is saved for a date">
+                    <span class="text-[10.5px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">Post-Entry Txn Lock</span>
+                    <div class="relative inline-flex items-center">
+                        <input type="checkbox" id="toggle-dtxn-post-entry-lock" class="sr-only peer" checked>
+                        <div class="w-8 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                    </div>
+                </label>
+
                 <!-- Unlock Specific Date -->
                 <div class="inline-flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 rounded-lg p-1">
                     <input type="date" id="input-daily-unlock-date" class="px-2 py-1 text-[11px] font-mono font-bold rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-100 outline-none">
@@ -1939,6 +1948,7 @@ const goldSipPreviewBadge = document.getElementById('gold-sip-preview-badge');
 // Admin Daily Record 10:00 PM Auto-Lock Elements
 const adminDailyLockCard = document.getElementById('admin-daily-lock-card');
 const toggleDailyRecordAutolock = document.getElementById('toggle-daily-record-autolock');
+const toggleDtxnPostEntryLock = document.getElementById('toggle-dtxn-post-entry-lock');
 const inputDailyUnlockDate = document.getElementById('input-daily-unlock-date');
 const btnUnlockDailyDate = document.getElementById('btn-unlock-daily-date');
 const btnToggleDailyUnlockAll = document.getElementById('btn-toggle-daily-unlock-all');
@@ -1989,8 +1999,9 @@ function updateDailyLockAdminUI() {
     const unlockedDate = localStorage.getItem('daily_record_unlocked_date') || '';
 
     if (toggleDailyRecordAutolock) toggleDailyRecordAutolock.checked = autoEnabled;
+    if (toggleDtxnPostEntryLock) toggleDtxnPostEntryLock.checked = localStorage.getItem('dtxn_block_after_add_entry') !== 'false';
     if (inputDailyUnlockDate && !inputDailyUnlockDate.value) {
-        inputDailyUnlockDate.value = unlockedDate || getLocalISODate(-1);
+        inputDailyUnlockDate.value = unlockedDate || getLocalISODate(0);
     }
 
     if (!autoEnabled) {
@@ -2053,6 +2064,10 @@ async function persistDailyRecordLockSettings(patch, toastMsg) {
         localStorage.setItem('daily_record_unlocked_date', String(patch.daily_record_unlocked_date));
     }
     updateDailyLockAdminUI();
+    if (patch.dtxn_block_after_add_entry !== undefined) {
+        localStorage.setItem('dtxn_block_after_add_entry', String(patch.dtxn_block_after_add_entry));
+        updateDailyLockAdminUI();
+    }
     window.dispatchEvent(new Event('appSettingsUpdated'));
     if (window.saveAppSettings) {
         await window.saveAppSettings({
@@ -2556,6 +2571,15 @@ if (toggleDailyRecordAutolock) {
         );
     });
 }
+if (toggleDtxnPostEntryLock) {
+    toggleDtxnPostEntryLock.addEventListener('change', () => {
+        const enabled = toggleDtxnPostEntryLock.checked;
+        persistDailyRecordLockSettings(
+            { dtxn_block_after_add_entry: enabled },
+            enabled ? 'Post-Entry Daily Txn Lock Enabled' : 'Post-Entry Daily Txn Lock Disabled (Open)'
+        );
+    });
+}
 if (btnUnlockDailyDate) {
     btnUnlockDailyDate.addEventListener('click', () => {
         const dt = inputDailyUnlockDate?.value;
@@ -2893,7 +2917,7 @@ function initCacheOptimizer() {
             'user_dtxn_showBalance', 'user_dtxn_showBalanceDiff',
             'user_dtxn_showDelete', 'user_dtxn_showCharges',
             'gold_sip_enabled', 'gold_sip_amount', 'gold_sip_account',
-            'daily_record_auto_lock_enabled', 'daily_record_unlock_mode', 'daily_record_unlocked_date',
+            'daily_record_auto_lock_enabled', 'dtxn_block_after_add_entry', 'daily_record_unlock_mode', 'daily_record_unlocked_date',
             'partner_wa_enabled', 'partner_wa_campaign', 'partner_wa_api_key', 'partner_wa_partners',
             'user_CREDIT_LEDGER_SHOW_ACTIONS', 'user_DEPOSIT_SHOW_ACTIONS', 'user_dtxn_openInNewTab',
         ]);

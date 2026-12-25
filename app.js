@@ -542,6 +542,7 @@ function initGlobalSettings() {
             checkAndSet('gold_sip_amount', data.gold_sip_amount !== undefined ? String(data.gold_sip_amount) : '206');
             checkAndSet('gold_sip_account', data.gold_sip_account !== undefined ? String(data.gold_sip_account) : 'online(shop)');
             checkAndSet('daily_record_auto_lock_enabled', data.daily_record_auto_lock_enabled !== undefined ? String(data.daily_record_auto_lock_enabled) : 'true');
+            checkAndSet('dtxn_block_after_add_entry', data.dtxn_block_after_add_entry !== undefined ? String(data.dtxn_block_after_add_entry) : 'true');
             checkAndSet('daily_record_unlock_mode', data.daily_record_unlock_mode !== undefined ? String(data.daily_record_unlock_mode) : 'LOCKED');
             checkAndSet('daily_record_unlocked_date', data.daily_record_unlocked_date !== undefined ? String(data.daily_record_unlocked_date) : '');
             checkAndSet('daily_record_unlocked_by', data.daily_record_unlocked_by !== undefined ? String(data.daily_record_unlocked_by) : '');
@@ -12317,56 +12318,53 @@ async function initDailyTxn() {
         return (window._entriesCache || []).some(entry => entry && formats.includes(entry.date));
     };
 
-    const tempUnlockedDates = new Set();
-    const isTempUnlockedForDate = (dateStr) => {
+    const isAddEntryOverrideUnlocked = (dateStr) => {
         if (!dateStr) return false;
-        const formats = typeof getPossibleDateFormats === 'function' ? getPossibleDateFormats(dateStr) : [dateStr];
-        return formats.some(f => tempUnlockedDates.has(f));
+        if (localStorage.getItem('dtxn_block_after_add_entry') === 'false') return true;
+        const unlockMode = localStorage.getItem('daily_record_unlock_mode') || 'LOCKED';
+        if (unlockMode === 'UNLOCK_ALL') return true;
+        if (unlockMode === 'UNLOCK_DATE') {
+            const unlockedDate = localStorage.getItem('daily_record_unlocked_date') || '';
+            const formats = typeof getPossibleDateFormats === 'function' ? getPossibleDateFormats(dateStr) : [dateStr];
+            return Boolean(unlockedDate && formats.includes(unlockedDate));
+        }
+        return false;
     };
 
     const applyDailyTxnAddEntryLock = (dateStr) => {
         const targetDate = dateStr || (txnViewDate ? txnViewDate.value : currentSelectedDate);
         const hasEntry = hasAddEntryForDate(targetDate);
-        const tempUnlocked = Boolean(hasEntry && !editingTxnId && isTempUnlockedForDate(targetDate));
-        const shouldBlockNew = Boolean(hasEntry && !editingTxnId && !tempUnlocked);
+        const adminOverrideUnlocked = Boolean(hasEntry && !editingTxnId && isAddEntryOverrideUnlocked(targetDate));
+        const shouldBlockNew = Boolean(hasEntry && !editingTxnId && !adminOverrideUnlocked);
         const banner = document.getElementById('dtxn-entry-locked-banner');
         const bannerIcon = document.getElementById('dtxn-entry-locked-icon');
         const bannerTxt = document.getElementById('dtxn-entry-locked-text');
         const bannerBadge = document.getElementById('dtxn-entry-locked-badge');
-        const unlockBtn = document.getElementById('dtxn-temp-unlock-btn');
         const parts = String(targetDate || '').split('-');
         const niceDate = parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : targetDate;
 
         if (banner) {
-            banner.classList.toggle('hidden', !(shouldBlockNew || tempUnlocked));
-            if (tempUnlocked) {
+            banner.classList.toggle('hidden', !(shouldBlockNew || adminOverrideUnlocked));
+            if (adminOverrideUnlocked) {
                 banner.className = 'mb-4 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-amber-400 flex flex-wrap items-center justify-between gap-2 text-xs font-bold';
             } else {
                 banner.className = `${shouldBlockNew ? '' : 'hidden '}mb-4 px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 flex flex-wrap items-center justify-between gap-2 text-xs font-bold`;
             }
         }
         if (bannerIcon) {
-            bannerIcon.textContent = tempUnlocked ? 'lock_open' : 'lock';
-            bannerIcon.className = `material-symbols-outlined text-base shrink-0 ${tempUnlocked ? 'text-amber-500' : 'text-rose-500'}`;
+            bannerIcon.textContent = adminOverrideUnlocked ? 'lock_open' : 'lock';
+            bannerIcon.className = `material-symbols-outlined text-base shrink-0 ${adminOverrideUnlocked ? 'text-amber-500' : 'text-rose-500'}`;
         }
         if (bannerTxt && targetDate) {
-            bannerTxt.textContent = tempUnlocked
-                ? `Temporarily unlocked for ${niceDate} — you can add missed transactions (auto-locks on refresh).`
-                : `Daily entry for ${niceDate} has already been saved on the Add Entry page — new transaction entry is blocked.`;
+            bannerTxt.textContent = adminOverrideUnlocked
+                ? `Unlocked by Admin (App Settings) for ${niceDate} — missed transactions allowed.`
+                : `Daily entry for ${niceDate} has already been saved on the Add Entry page — new transaction entry is blocked. Unlock from Admin → App Settings.`;
         }
         if (bannerBadge) {
-            bannerBadge.textContent = tempUnlocked ? 'Temporary Unlock Active' : 'Add Entry Finalized';
-            bannerBadge.className = tempUnlocked
+            bannerBadge.textContent = adminOverrideUnlocked ? 'Admin Unlocked' : 'Add Entry Finalized';
+            bannerBadge.className = adminOverrideUnlocked
                 ? 'px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-[10px] font-black uppercase tracking-wider text-amber-400 shrink-0'
                 : 'px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/25 text-[10px] font-black uppercase tracking-wider text-rose-400 shrink-0';
-        }
-        if (unlockBtn) {
-            unlockBtn.innerHTML = tempUnlocked
-                ? '<span class="material-symbols-outlined text-sm">lock</span><span>Lock Back</span>'
-                : '<span class="material-symbols-outlined text-sm">lock_open</span><span>Temporary Unlock</span>';
-            unlockBtn.className = tempUnlocked
-                ? 'px-3 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-400 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer transition-all'
-                : 'px-3 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-400 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer transition-all';
         }
         if (form) {
             const wasBlocked = form.dataset.entryBlocked === '1';
@@ -12400,45 +12398,14 @@ async function initDailyTxn() {
         return shouldBlockNew;
     };
 
-    const dtxnUnlockBtn = document.getElementById('dtxn-temp-unlock-btn');
-    if (dtxnUnlockBtn && !dtxnUnlockBtn.dataset.bound) {
-        dtxnUnlockBtn.dataset.bound = '1';
-        dtxnUnlockBtn.addEventListener('click', async () => {
-            const activeDate = (txnViewDate ? txnViewDate.value : currentSelectedDate) || currentSelectedDate;
-            if (!activeDate) return;
-            const formats = typeof getPossibleDateFormats === 'function' ? getPossibleDateFormats(activeDate) : [activeDate];
-            if (isTempUnlockedForDate(activeDate)) {
-                formats.forEach(f => tempUnlockedDates.delete(f));
-                applyDailyTxnAddEntryLock(activeDate);
-                return;
-            }
-            const parts = String(activeDate).split('-');
-            const niceDate = parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : activeDate;
-            let confirmed = false;
-            if (typeof Swal !== 'undefined') {
-                const res = await Swal.fire({
-                    icon: 'warning',
-                    title: 'Temporary Unlock?',
-                    text: `Daily entry for ${niceDate} is already saved on Add Entry. Unlock temporarily to add a missed transaction? (Auto-locks again on refresh or Lock Back.)`,
-                    showCancelButton: true,
-                    confirmButtonText: 'Yes, Temporary Unlock',
-                    cancelButtonText: 'Cancel',
-                    confirmButtonColor: '#d97706'
-                });
-                confirmed = Boolean(res.isConfirmed);
-            } else {
-                confirmed = confirm(`Temporarily unlock ${niceDate} for new transaction entry?`);
-            }
-            if (confirmed) {
-                formats.forEach(f => tempUnlockedDates.add(f));
-                applyDailyTxnAddEntryLock(activeDate);
-            }
-        });
-    }
-
     window.addEventListener('entriesCacheUpdated', () => {
         if (document.body.contains(form)) {
             applyDailyTxnAddEntryLock(currentSelectedDate);
+        }
+    });
+    window.addEventListener('appSettingsUpdated', () => {
+        if (document.body.contains(form)) {
+            applyDailyTxnAddEntryLock(txnViewDate ? txnViewDate.value : currentSelectedDate);
         }
     });
 
@@ -12450,7 +12417,7 @@ async function initDailyTxn() {
         const submitBtn = form.querySelector('button[type="submit"]');
         const activeTxnDate = (txnViewDate ? txnViewDate.value : currentSelectedDate) || currentSelectedDate;
 
-        if (!editingTxnId && !isTempUnlockedForDate(activeTxnDate)) {
+        if (!editingTxnId && !isAddEntryOverrideUnlocked(activeTxnDate)) {
             let entryExists = hasAddEntryForDate(activeTxnDate);
             if (!entryExists && db) {
                 try {

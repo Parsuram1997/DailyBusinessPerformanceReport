@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v370'; // Add Temporary Unlock and Lock Back option on Daily Txn finalized-entry banner
+const CACHE_NAME = 'biz-report-v371'; // Move Daily Txn finalized unlock & lock controls exclusively to Admin Settings
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
