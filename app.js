@@ -10929,6 +10929,8 @@ async function initDailyTxn() {
 
     let editingTxnId = null;
     let editingTxnTimestamp = null;
+    let editingTxnOrigDateStr = '';
+    let editingTxnOrigTimeStr = '';
     let deletingTxnId = null;
     let unsubscribe = null;
     let currentSelectedDate = new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0');
@@ -11431,6 +11433,8 @@ async function initDailyTxn() {
     const resetFormState = () => {
         editingTxnId = null;
         editingTxnTimestamp = null;
+        editingTxnOrigDateStr = '';
+        editingTxnOrigTimeStr = '';
         form.reset();
         if (txnType) {
             txnType.disabled = false;
@@ -13058,7 +13062,29 @@ async function initDailyTxn() {
                     updatedRole: (((window.authGet && window.authGet('userRole')) || sessionStorage.getItem('userRole') || 'user').toLowerCase() === 'admin') ? 'admin' : 'user'
                 } : {}),
                 date: (editingTxnId && txnEditDate && txnEditDate.value) ? txnEditDate.value : currentSelectedDate,
-                timestamp: (editingTxnId && txnEditDate && txnEditDate.value && txnEditTime && txnEditTime.value) ? { seconds: Math.floor(new Date(`${txnEditDate.value}T${txnEditTime.value}`).getTime() / 1000), nanoseconds: 0 } : (editingTxnId && editingTxnTimestamp ? editingTxnTimestamp : { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 })
+                timestamp: (() => {
+                    const now = new Date();
+                    if (editingTxnId) {
+                        const dateUnchanged = !txnEditDate || txnEditDate.value === editingTxnOrigDateStr;
+                        const timeUnchanged = !txnEditTime || txnEditTime.value === editingTxnOrigTimeStr;
+                        if (dateUnchanged && timeUnchanged && editingTxnTimestamp) {
+                            return editingTxnTimestamp;
+                        }
+                        if (txnEditDate && txnEditDate.value && txnEditTime && txnEditTime.value) {
+                            const origSec = editingTxnTimestamp?.seconds ? new Date(editingTxnTimestamp.seconds * 1000).getSeconds() : 0;
+                            const secStr = String(origSec).padStart(2, '0');
+                            return { seconds: Math.floor(new Date(`${txnEditDate.value}T${txnEditTime.value}:${secStr}`).getTime() / 1000), nanoseconds: 0 };
+                        }
+                        if (editingTxnTimestamp) return editingTxnTimestamp;
+                    }
+                    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                    if (currentSelectedDate && currentSelectedDate !== todayIso && /^\d{4}-\d{2}-\d{2}$/.test(currentSelectedDate)) {
+                        const [y, m, d] = currentSelectedDate.split('-').map(Number);
+                        const anchored = new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds());
+                        return { seconds: Math.floor(anchored.getTime() / 1000), nanoseconds: 0 };
+                    }
+                    return { seconds: Math.floor(now.getTime() / 1000), nanoseconds: 0 };
+                })()
             };
 
             // Sanitize newTxn against any undefined fields to prevent Firestore addDoc/updateDoc failures
@@ -15413,6 +15439,7 @@ async function initDailyTxn() {
 
                     editingTxnId = txn.id;
                     editingTxnTimestamp = txn.timestamp || null;
+                    editingTxnOrigDateStr = txn.date || '';
                     if (txnEditDate && editDateContainer) {
                         txnEditDate.value = txn.date || '';
                         editDateContainer.classList.remove('hidden');
@@ -15426,7 +15453,10 @@ async function initDailyTxn() {
                         } else {
                             txnEditTime.value = '';
                         }
+                        editingTxnOrigTimeStr = txnEditTime.value;
                         editTimeContainer.classList.remove('hidden');
+                    } else {
+                        editingTxnOrigTimeStr = '';
                     }
                     const isEmiEditRow = ['EMI_COLLECTION', 'INTEREST_INCOME', 'PROCESSING_FEE', 'EMI_DISBURSEMENT', 'EMI_REVERSAL'].includes(txn.type);
                     if (txnType) {

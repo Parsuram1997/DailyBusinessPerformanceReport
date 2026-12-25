@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v372'; // Enforce chronological running-balance guard on Daily Txn Add, Edit, and Delete
+const CACHE_NAME = 'biz-report-v373'; // Preserve exact transaction timestamp when editing non-time fields on Daily Txn
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
