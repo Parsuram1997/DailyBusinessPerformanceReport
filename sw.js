@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v360'; // Enlarge party/witness photo upload buttons and preview boxes in Section 3
+const CACHE_NAME = 'biz-report-v361'; // Normalize Section 5 Finance Calculator input text-xs sizing
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

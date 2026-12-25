@@ -836,18 +836,18 @@ export function renderAddCustomerView(container, ctx) {
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Product Price (₹) <span class="text-rose-500 font-black">*</span></label>
-                                <input id="fin-price" type="number" min="1" step="0.01" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
+                                <input id="fin-price" type="number" min="1" step="0.01" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono font-bold">
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Down Payment (₹) <span class="text-rose-500 font-black">*</span></label>
                                 <div class="relative">
-                                    <input id="fin-dp" type="number" min="0" step="0.01" value="0" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 pl-2.5 pr-16 py-2 font-mono font-bold">
+                                    <input id="fin-dp" type="number" min="0" step="0.01" value="0" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 pl-2.5 pr-16 py-1.5 text-xs font-mono font-bold">
                                     <span id="fin-dp-hint" title="Minimum ${MIN_DOWN_PAYMENT_PERCENT}% of Product Price required" class="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-900/90 text-[9.5px] font-black text-slate-400 whitespace-nowrap">Min ${MIN_DOWN_PAYMENT_PERCENT}%</span>
                                 </div>
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Finance Principal</label>
-                                <input id="fin-principal" type="number" readonly class="w-full rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2.5 py-2 font-mono font-black">
+                                <input id="fin-principal" type="number" readonly class="w-full rounded-lg border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2.5 py-1.5 text-xs font-mono font-black">
                             </div>
                         </div>
 
@@ -932,7 +932,7 @@ export function renderAddCustomerView(container, ctx) {
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Interest Method <span class="text-rose-500 font-black">*</span></label>
-                                <select id="fin-int-type" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+                                <select id="fin-int-type" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold">
                                     <option value="REDUCING" ${settings.defaultInterestType === 'REDUCING' ? 'selected' : ''}>Reducing Balance</option>
                                     <option value="FLAT" ${settings.defaultInterestType === 'FLAT' ? 'selected' : ''}>Flat Interest</option>
                                 </select>
@@ -940,11 +940,11 @@ export function renderAddCustomerView(container, ctx) {
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Rate Mode & Interest % <span class="text-rose-500 font-black">*</span></label>
                                 <div class="flex gap-1.5">
-                                    <select id="fin-rate-mode" class="w-28 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-2 font-semibold">
+                                    <select id="fin-rate-mode" class="w-30 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 text-xs font-semibold">
                                         <option value="ANNUAL" ${settings.defaultRateMode === 'ANNUAL' ? 'selected' : ''}>Annual %</option>
                                         <option value="MONTHLY" ${settings.defaultRateMode === 'MONTHLY' ? 'selected' : ''}>Monthly %</option>
                                     </select>
-                                    <input id="fin-rate" type="number" min="0" step="0.01" value="${esc(settings.defaultInterestRate)}" class="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
+                                    <input id="fin-rate" type="number" min="0" step="0.01" value="${esc(settings.defaultInterestRate)}" class="flex-1 min-w-0 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono font-bold">
                                 </div>
                             </div>
                         </div>
@@ -952,11 +952,11 @@ export function renderAddCustomerView(container, ctx) {
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Installments <span class="text-rose-500 font-black">*</span></label>
-                                <input id="fin-tenure" type="number" min="1" max="360" value="${esc(settings.defaultTenure)}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
+                                <input id="fin-tenure" type="number" min="1" max="360" value="${esc(settings.defaultTenure)}" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono font-bold">
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Frequency <span class="text-rose-500 font-black">*</span></label>
-                                <select id="fin-freq" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-2 font-semibold">
+                                <select id="fin-freq" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 text-xs font-semibold">
                                     <option value="MONTHLY">Monthly</option>
                                     <option value="WEEKLY">Weekly</option>
                                     <option value="BIWEEKLY">Bi-Weekly</option>
@@ -966,30 +966,30 @@ export function renderAddCustomerView(container, ctx) {
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Due Day (1-31)</label>
-                                <input id="fin-due-day" type="number" min="1" max="31" placeholder="Auto" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-mono font-bold">
+                                <input id="fin-due-day" type="number" min="1" max="31" placeholder="Auto" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono font-bold">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Agreement Date <span class="text-rose-500 font-black">*</span></label>
-                                <input id="fin-start-date" type="date" value="${today}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-semibold">
+                                <input id="fin-start-date" type="date" value="${today}" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 text-xs font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">First EMI Due Date <span class="text-rose-500 font-black">*</span></label>
-                                <input id="fin-first-due" type="date" value="${defaultFirstDue}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-semibold">
+                                <input id="fin-first-due" type="date" value="${defaultFirstDue}" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 text-xs font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Authorized Signatory <span class="text-rose-500 font-black">*</span></label>
-                                <select id="fin-authorized-person" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-semibold">
+                                <select id="fin-authorized-person" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold">
                                     ${partnerChoices.map(pName => `<option value="${esc(pName)}" ${defaultAuthPerson === pName ? 'selected' : ''}>${esc(pName)}</option>`).join('')}
                                 </select>
                             </div>
                         </div>
 
-                        <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 cursor-pointer">
+                        <label class="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 cursor-pointer">
                             <input id="fin-variable-toggle" type="checkbox" class="rounded text-blue-600">
-                            <span class="font-bold text-slate-700 dark:text-slate-200">Enable Custom Due Dates & Variable Installment Amounts</span>
+                            <span class="text-[11px] font-bold text-slate-700 dark:text-slate-200">Enable Custom Due Dates & Variable Installment Amounts</span>
                         </label>
                     </div>
 
