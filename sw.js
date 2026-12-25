@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v359'; // Gate Section 3 Witness fields behind Customer Cannot Sign toggle
+const CACHE_NAME = 'biz-report-v360'; // Enlarge party/witness photo upload buttons and preview boxes in Section 3
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -397,19 +397,19 @@ export function renderAddCustomerView(container, ctx) {
     const renderPartyPhotoBox = (prefix, label, data = {}) => {
         const photoSrc = String(data?.photoData || '').trim();
         return `
-            <div class="pt-1.5 border-t border-slate-200/70 dark:border-white/10">
-                <div class="flex items-center justify-between gap-2">
-                    <label for="${prefix}-photo" class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-slate-900 border border-slate-300/70 dark:border-white/10 text-[10px] font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-600/15 hover:text-blue-400 transition">
-                        <span class="material-symbols-outlined text-[13px]">add_a_photo</span>
-                        <span>Photo (Opt.)</span>
-                    </label>
-                    <input id="${prefix}-photo" data-party-photo="${prefix}" type="file" accept="image/*" class="hidden">
-                    <div id="${prefix}-photo-wrap" class="${photoSrc ? 'flex' : 'hidden'} items-center gap-1.5">
-                        <img id="${prefix}-photo-preview" src="${esc(photoSrc)}" onclick="window.previewKycZoom && window.previewKycZoom(this.src, '${esc(label)} Photograph')" class="size-8 rounded-lg object-cover border border-blue-500/40 cursor-zoom-in bg-white" title="Click to Zoom">
-                        <button type="button" data-party-photo-clear="${prefix}" class="size-6 rounded-md bg-rose-500/15 text-rose-400 hover:bg-rose-500 hover:text-white flex items-center justify-center transition" title="Remove photo">
-                            <span class="material-symbols-outlined text-[13px]">close</span>
-                        </button>
-                    </div>
+            <div class="pt-2 border-t border-slate-200/70 dark:border-white/10 space-y-2">
+                <label class="block text-[9px] font-bold uppercase text-slate-400">Photograph (Opt.)</label>
+                <label for="${prefix}-photo" class="cursor-pointer w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/35 text-xs font-bold text-blue-400 transition">
+                    <span class="material-symbols-outlined text-base">add_a_photo</span>
+                    <span>${photoSrc ? 'Change Photo' : 'Upload Photo (Opt.)'}</span>
+                </label>
+                <input id="${prefix}-photo" data-party-photo="${prefix}" type="file" accept="image/*" class="hidden">
+                <div id="${prefix}-photo-wrap" class="${photoSrc ? 'block' : 'hidden'} relative group rounded-xl border border-blue-500/35 bg-white dark:bg-slate-950 p-1.5">
+                    <img id="${prefix}-photo-preview" src="${esc(photoSrc)}" onclick="window.previewKycZoom && window.previewKycZoom(this.src, '${esc(label)} Photograph')" class="w-full h-36 sm:h-40 rounded-lg object-contain cursor-zoom-in" title="Click to Zoom">
+                    <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none"><span class="material-symbols-outlined text-[13px]">zoom_in</span> Click to Zoom</span>
+                    <button type="button" data-party-photo-clear="${prefix}" class="absolute top-2.5 right-2.5 size-7 rounded-lg bg-rose-600/90 text-white hover:bg-rose-600 flex items-center justify-center shadow transition cursor-pointer" title="Remove photo">
+                        <span class="material-symbols-outlined text-sm">close</span>
+                    </button>
                 </div>
             </div>
         `;
@@ -1256,12 +1256,12 @@ export function renderAddCustomerView(container, ctx) {
             const prefix = inp.getAttribute('data-party-photo');
             const f = e.target.files?.[0];
             if (!prefix || !f) return;
-            const encoded = await compressImageFile(f, 320, 0.7);
+            const encoded = await compressImageFile(f, 480, 0.78);
             partyPhotos[prefix] = encoded;
             const prev = document.getElementById(`${prefix}-photo-preview`);
             const wrap = document.getElementById(`${prefix}-photo-wrap`);
             if (prev) prev.src = encoded;
-            if (wrap) { wrap.classList.remove('hidden'); wrap.classList.add('flex'); }
+            if (wrap) { wrap.classList.remove('hidden'); wrap.classList.add('block'); }
             document.getElementById('emi-unified-form')?.dispatchEvent(new Event('input', { bubbles: true }));
         });
     });
@@ -1275,7 +1275,7 @@ export function renderAddCustomerView(container, ctx) {
             const wrap = document.getElementById(`${prefix}-photo-wrap`);
             if (inp) inp.value = '';
             if (prev) prev.removeAttribute('src');
-            if (wrap) { wrap.classList.add('hidden'); wrap.classList.remove('flex'); }
+            if (wrap) { wrap.classList.add('hidden'); wrap.classList.remove('block'); }
         });
     });
 
@@ -2416,7 +2416,7 @@ export function renderAddCustomerView(container, ctx) {
                     const wrap = document.getElementById(`${prefix}-photo-wrap`);
                     const prev = document.getElementById(`${prefix}-photo-preview`);
                     if (prev) prev.src = dataUrl;
-                    if (wrap) { wrap.classList.remove('hidden'); wrap.classList.add('flex'); }
+                    if (wrap) { wrap.classList.remove('hidden'); wrap.classList.add('block'); }
                 });
             }
 
