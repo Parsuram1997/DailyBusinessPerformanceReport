@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v352'; // Enforce Portrait/Landscape image rotation cleanly for Half & Full page modes
+const CACHE_NAME = 'biz-report-v353'; // Add Top + Bottom 2-pic upload option for Half Page A4 mode
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
