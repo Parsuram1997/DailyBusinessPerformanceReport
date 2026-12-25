@@ -67,43 +67,41 @@
         }, { passive: false });
     </script>
 </head>
-<body class="min-h-screen pb-12">
+<body class="min-h-screen pb-3">
     
-    <div class="max-w-full mx-auto px-2 sm:px-6 pb-10">
+    <div class="max-w-full mx-auto px-2 sm:px-5 pb-3">
         
-        <!-- Header -->
-        <header class="sticky top-0 z-50 bg-[#f8fafc]/95 backdrop-blur-xl -mx-2 sm:-mx-6 px-4 sm:px-6 pt-4 pb-4 md:pt-6 md:pb-6 border-b border-slate-200 mb-10 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-all">
-            <div class="flex items-center gap-4 md:gap-5">
-                <a href="index.html" class="bg-slate-900 border-2 border-slate-900 size-10 md:size-12 rounded-xl flex items-center justify-center hover:bg-slate-800 transition-colors shadow-lg shadow-black/10 text-white flex-shrink-0">
-                    <span class="material-symbols-outlined text-xl md:text-2xl font-bold">arrow_back</span>
+        <!-- Compact Single-Line Header -->
+        <header class="sticky top-0 z-50 bg-[#f8fafc]/95 backdrop-blur-xl -mx-2 sm:-mx-5 px-3 sm:px-5 py-2 border-b border-slate-200 mb-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-all">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="bg-slate-900 border border-slate-900 size-9 rounded-xl flex items-center justify-center hover:bg-slate-800 transition-colors shadow-sm text-white flex-shrink-0">
+                    <span class="material-symbols-outlined text-lg font-bold">arrow_back</span>
                 </a>
                 <div>
-                    <h1 class="text-2xl md:text-3xl font-black tracking-tighter uppercase leading-none">Img to PDF Pro</h1>
-                    <p class="text-slate-500 font-bold text-[10px] md:text-xs mt-1">Multi-Size & Orientation Generator</p>
+                    <h1 class="text-lg md:text-xl font-black tracking-tight uppercase leading-none">Img to PDF Pro</h1>
+                    <p class="text-slate-500 font-bold text-[10px] mt-0.5">Multi-Size &amp; Orientation Generator</p>
                 </div>
             </div>
             
             <!-- Action Buttons Group in Header -->
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <div class="flex flex-row items-center gap-2">
-                    <button onclick="addDocumentBlock()" class="flex-1 sm:flex-none bg-indigo-50 border border-indigo-150 text-indigo-600 px-4 py-2.5 rounded-xl font-bold text-[11px] md:text-xs uppercase tracking-wider shadow-sm hover:bg-indigo-100 transition-all flex items-center justify-center gap-2">
-                        <span class="material-symbols-outlined text-md font-bold">add</span>
-                        Add Page
-                    </button>
-                    <button onclick="clearAllBlocks()" class="flex-1 sm:flex-none bg-rose-50 border border-rose-150 text-rose-600 px-4 py-2.5 rounded-xl font-bold text-[11px] md:text-xs uppercase tracking-wider shadow-sm hover:bg-rose-100 transition-all flex items-center justify-center gap-2">
-                        <span class="material-symbols-outlined text-md font-bold">delete_sweep</span>
-                        Clear All
-                    </button>
-                </div>
-                <button onclick="generatePDF()" id="btn-generate" class="bg-primary text-white px-5 py-2.5 rounded-xl font-bold text-[11px] md:text-xs uppercase tracking-wider shadow-md hover:shadow-primary/30 hover:bg-indigo-600 transition-all flex items-center justify-center gap-2">
-                    <span class="material-symbols-outlined text-md font-bold">print</span>
-                    Generate & Print PDF
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="addDocumentBlock()" class="bg-indigo-50 border border-indigo-200 text-indigo-600 px-3 py-1.5 rounded-xl font-bold text-[11px] uppercase tracking-wider shadow-sm hover:bg-indigo-100 transition-all flex items-center justify-center gap-1.5">
+                    <span class="material-symbols-outlined text-sm font-bold">add</span>
+                    Add Page
+                </button>
+                <button onclick="clearAllBlocks()" class="bg-rose-50 border border-rose-200 text-rose-600 px-3 py-1.5 rounded-xl font-bold text-[11px] uppercase tracking-wider shadow-sm hover:bg-rose-100 transition-all flex items-center justify-center gap-1.5">
+                    <span class="material-symbols-outlined text-sm font-bold">delete_sweep</span>
+                    Clear All
+                </button>
+                <button onclick="generatePDF()" id="btn-generate" class="bg-primary text-white px-4 py-1.5 rounded-xl font-bold text-[11px] uppercase tracking-wider shadow-md hover:shadow-primary/30 hover:bg-indigo-600 transition-all flex items-center justify-center gap-1.5">
+                    <span class="material-symbols-outlined text-sm font-bold">print</span>
+                    Generate &amp; Print PDF
                 </button>
             </div>
         </header>
 
         <!-- Dynamic Content -->
-        <div id="doc-blocks-container" class="space-y-12">
+        <div id="doc-blocks-container" class="space-y-4">
             <!-- Cards injected here -->
         </div>
 
@@ -245,38 +243,38 @@
 
         function renderBlockHTML(block, index) {
             return `
-                <div class="animate-card bg-white border-2 border-slate-200 rounded-xl md:rounded-3xl p-4 md:p-6 step-shadow relative" id="block-container-${block.id}">
-                    <!-- Card Header -->
-                    <div class="flex items-center justify-between mb-8 pb-6 border-b-2 border-slate-100">
-                        <div class="flex items-center gap-4">
-                            <div class="bg-primary text-white size-10 rounded-xl flex items-center justify-center font-black text-lg shadow-md">#${index + 1}</div>
-                            <h3 class="text-xl font-black text-slate-800 uppercase tracking-tight">Document Slot</h3>
+                <div class="animate-card bg-white border-2 border-slate-200 rounded-xl md:rounded-2xl p-3 md:p-4 step-shadow relative" id="block-container-${block.id}">
+                    <!-- Compact Card Header -->
+                    <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100">
+                        <div class="flex items-center gap-2.5">
+                            <div class="bg-primary text-white size-8 rounded-lg flex items-center justify-center font-black text-sm shadow-sm">#${index + 1}</div>
+                            <h3 class="text-sm md:text-base font-black text-slate-800 uppercase tracking-tight">Document Slot</h3>
                         </div>
-                        <button onclick="removeBlock(${block.id})" class="flex items-center gap-1 text-rose-600 font-black text-[10px] uppercase bg-rose-50 px-3 py-2 rounded-xl hover:bg-rose-100 transition-colors">
-                            <span class="material-symbols-outlined text-xl font-bold">cancel</span>
+                        <button onclick="removeBlock(${block.id})" class="flex items-center gap-1 text-rose-600 font-black text-[10px] uppercase bg-rose-50 px-2.5 py-1.5 rounded-lg hover:bg-rose-100 transition-colors">
+                            <span class="material-symbols-outlined text-sm font-bold">cancel</span>
                             Remove
                         </button>
                     </div>
 
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                         <!-- Left: Settings -->
-                        <div class="lg:col-span-3 space-y-6 bg-slate-50 p-4 rounded-xl border border-slate-100">
-                            <h4 class="text-xs font-black text-slate-500 uppercase tracking-widest border-b border-slate-200 pb-3">Print Settings</h4>
+                        <div class="lg:col-span-3 space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                            <h4 class="text-[11px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200 pb-2">Print Settings</h4>
                             
                             <!-- Size Options -->
-                            <div class="space-y-3">
+                            <div class="space-y-1.5">
                                 <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Output Size</label>
-                                <div class="flex flex-col gap-2">
-                                    <button onclick="updateBlockOption(${block.id}, 'size', 'id')" class="toggle-btn px-4 py-3 rounded-xl text-left font-black text-xs flex items-center gap-3 ${block.size === 'id' ? 'active' : ''}">
-                                        <span class="material-symbols-outlined text-lg">${block.size === 'id' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
+                                <div class="flex flex-col gap-1.5">
+                                    <button onclick="updateBlockOption(${block.id}, 'size', 'id')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[11px] flex items-center gap-2 ${block.size === 'id' ? 'active' : ''}">
+                                        <span class="material-symbols-outlined text-base">${block.size === 'id' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
                                         Standard ID (85.6mm)
                                     </button>
-                                    <button onclick="updateBlockOption(${block.id}, 'size', 'half')" class="toggle-btn px-4 py-3 rounded-xl text-left font-black text-xs flex items-center gap-3 ${block.size === 'half' ? 'active' : ''}">
-                                        <span class="material-symbols-outlined text-lg">${block.size === 'half' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
+                                    <button onclick="updateBlockOption(${block.id}, 'size', 'half')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[11px] flex items-center gap-2 ${block.size === 'half' ? 'active' : ''}">
+                                        <span class="material-symbols-outlined text-base">${block.size === 'half' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
                                         Half Page (A4/2)
                                     </button>
-                                    <button onclick="updateBlockOption(${block.id}, 'size', 'full')" class="toggle-btn px-4 py-3 rounded-xl text-left font-black text-xs flex items-center gap-3 ${block.size === 'full' ? 'active' : ''}">
-                                        <span class="material-symbols-outlined text-lg">${block.size === 'full' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
+                                    <button onclick="updateBlockOption(${block.id}, 'size', 'full')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[11px] flex items-center gap-2 ${block.size === 'full' ? 'active' : ''}">
+                                        <span class="material-symbols-outlined text-base">${block.size === 'full' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
                                         Full Page (A4 Full)
                                     </button>
                                 </div>
@@ -284,13 +282,13 @@
 
                             <!-- Document Orientation (Always keeps A4 Page Portrait; rotates uploaded document!) -->
                             ${block.size !== 'id' ? `
-                            <div class="space-y-2 pt-4 border-t border-slate-200">
+                            <div class="space-y-1.5 pt-2.5 border-t border-slate-200">
                                 <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Document Orientation</label>
-                                <div class="flex gap-2">
-                                    <button onclick="updateBlockOption(${block.id}, 'orientation', 'p')" class="flex-1 toggle-btn py-2.5 rounded-xl font-black text-[10px] ${block.orientation === 'p' ? 'active' : ''}">
+                                <div class="flex gap-1.5">
+                                    <button onclick="updateBlockOption(${block.id}, 'orientation', 'p')" class="flex-1 toggle-btn py-2 rounded-xl font-black text-[10px] ${block.orientation === 'p' ? 'active' : ''}">
                                         Portrait
                                     </button>
-                                    <button onclick="updateBlockOption(${block.id}, 'orientation', 'l')" class="flex-1 toggle-btn py-2.5 rounded-xl font-black text-[10px] ${block.orientation === 'l' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'orientation', 'l')" class="flex-1 toggle-btn py-2 rounded-xl font-black text-[10px] ${block.orientation === 'l' ? 'active' : ''}">
                                         Landscape
                                     </button>
                                 </div>
@@ -300,19 +298,19 @@
 
                             <!-- Layout Position Settings (Only for ID Card or Half Page) -->
                             ${block.size === 'id' || block.size === 'half' ? `
-                            <div class="space-y-2 pt-4 border-t border-slate-200">
+                            <div class="space-y-1.5 pt-2.5 border-t border-slate-200">
                                 <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Position on Page</label>
-                                <div class="flex flex-col gap-2">
-                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_top')" class="toggle-btn px-4 py-2.5 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a4_top' ? 'active' : ''}">
+                                <div class="flex flex-col gap-1.5">
+                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_top')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a4_top' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-sm">${block.layout === 'a4_top' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
                                         Top Half of A4 (ऊपरी हिस्सा)
                                     </button>
-                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_bottom')" class="toggle-btn px-4 py-2.5 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a4_bottom' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_bottom')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a4_bottom' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-sm">${block.layout === 'a4_bottom' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
                                         Bottom Half of A4 (निचला हिस्सा)
                                     </button>
                                     ${block.size === 'half' ? `
-                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a5')" class="toggle-btn px-4 py-2.5 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a5' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a5')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a5' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-sm">${block.layout === 'a5' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
                                         A5 Sheet Full (ए5 पूरा पेज)
                                     </button>
@@ -323,25 +321,25 @@
                         </div>
 
                         <!-- Middle: Uploads -->
-                        <div class="lg:col-span-6 grid ${block.size === 'id' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'} gap-4">
+                        <div class="lg:col-span-6 grid ${block.size === 'id' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'} gap-3">
                             <!-- FRONT -->
-                            <div class="space-y-3">
+                            <div class="space-y-2">
                                 <div class="flex items-center justify-between">
-                                    <span class="bg-indigo-950 text-white px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest">${block.size === 'id' ? 'FRONT SIDE' : 'SINGLE DOCUMENT'}</span>
+                                    <span class="bg-indigo-950 text-white px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-widest">${block.size === 'id' ? 'FRONT SIDE' : 'SINGLE DOCUMENT'}</span>
                                     ${block.front ? '<span class="text-[10px] font-black text-emerald-600 flex items-center gap-1"><span class="material-symbols-outlined text-sm">check_circle</span> READY</span>' : ''}
                                 </div>
                                 <div>
                                     ${block.front ? `
-                                        <div class="${block.size === 'id' ? 'aspect-[1.585/1]' : (block.orientation === 'p' ? 'aspect-[1/1.41]' : 'aspect-[1.41/1]')} max-h-[300px] rounded-2xl border-4 border-success bg-white flex flex-col items-center justify-center overflow-hidden transition-all relative group">
+                                        <div class="${block.size === 'id' ? 'aspect-[1.585/1]' : (block.orientation === 'p' ? 'aspect-[1/1.41]' : 'aspect-[1.41/1]')} max-h-[250px] rounded-xl border-4 border-success bg-white flex flex-col items-center justify-center overflow-hidden transition-all relative group">
                                             <img src="${block.front}" class="w-full h-full ${block.size === 'id' ? 'object-fill' : 'object-contain p-2'}">
                                             <div class="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <div class="flex items-center gap-2">
-                                                    <button onclick="openCropperModal(${block.id}, 'front')" class="bg-white text-slate-900 px-4 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-100 transition-all">Crop / Edit</button>
-                                                    <button onclick="rotateBlockImage(${block.id}, 'front')" class="bg-indigo-600 text-white px-3 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-indigo-500 transition-all flex items-center gap-1" title="Rotate 90°">
+                                                    <button onclick="openCropperModal(${block.id}, 'front')" class="bg-white text-slate-900 px-3 py-1.5 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-100 transition-all">Crop / Edit</button>
+                                                    <button onclick="rotateBlockImage(${block.id}, 'front')" class="bg-indigo-600 text-white px-2.5 py-1.5 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-indigo-500 transition-all flex items-center gap-1" title="Rotate 90°">
                                                         <span class="material-symbols-outlined text-xs">rotate_right</span> 90&deg;
                                                     </button>
                                                 </div>
-                                                <label class="cursor-pointer bg-slate-800 text-white px-4 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-700 transition-all">
+                                                <label class="cursor-pointer bg-slate-800 text-white px-3 py-1.5 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-700 transition-all">
                                                     Change Photo
                                                     <input type="file" accept="image/png, image/jpeg" class="hidden" onchange="handleFileUpload(${block.id}, 'front', this.files[0])">
                                                 </label>
@@ -350,9 +348,9 @@
                                     ` : `
                                         <label class="cursor-pointer block relative">
                                             <input type="file" accept="image/png, image/jpeg" class="hidden" onchange="handleFileUpload(${block.id}, 'front', this.files[0])">
-                                            <div class="${block.size === 'id' ? 'aspect-[1.58/1]' : (block.orientation === 'p' ? 'aspect-[1/1.41]' : 'aspect-[1.41/1]')} max-h-[300px] rounded-2xl border-4 border-slate-300 bg-white flex flex-col items-center justify-center overflow-hidden transition-all hover:border-primary">
+                                            <div class="${block.size === 'id' ? 'aspect-[1.58/1]' : (block.orientation === 'p' ? 'aspect-[1/1.41]' : 'aspect-[1.41/1]')} max-h-[250px] rounded-xl border-4 border-slate-300 bg-white flex flex-col items-center justify-center overflow-hidden transition-all hover:border-primary">
                                                 <div class="text-center">
-                                                    <span class="material-symbols-outlined text-4xl text-slate-400 mb-2 block">add_a_photo</span>
+                                                    <span class="material-symbols-outlined text-3xl text-slate-400 mb-1.5 block">add_a_photo</span>
                                                     <p class="text-[10px] font-black text-slate-500 uppercase">${block.size === 'id' ? 'Upload Front Side' : 'Upload Document'}</p>
                                                 </div>
                                             </div>
@@ -363,18 +361,18 @@
 
                             <!-- BACK (Only for ID Card) -->
                             ${block.size === 'id' ? `
-                            <div class="space-y-3">
+                            <div class="space-y-2">
                                 <div class="flex items-center justify-between">
-                                    <span class="bg-slate-400 text-white px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest italic">BACK SIDE</span>
+                                    <span class="bg-slate-400 text-white px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-widest italic">BACK SIDE</span>
                                     ${block.back ? '<span class="text-[10px] font-black text-emerald-600 flex items-center gap-1"><span class="material-symbols-outlined text-sm">check_circle</span> READY</span>' : ''}
                                 </div>
                                 <div>
                                     ${block.back ? `
-                                        <div class="aspect-[1.585/1] max-h-[300px] rounded-2xl border-4 border-success bg-white flex flex-col items-center justify-center overflow-hidden transition-all relative group">
+                                        <div class="aspect-[1.585/1] max-h-[250px] rounded-xl border-4 border-success bg-white flex flex-col items-center justify-center overflow-hidden transition-all relative group">
                                             <img src="${block.back}" class="w-full h-full object-fill">
                                             <div class="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button onclick="openCropperModal(${block.id}, 'back')" class="bg-white text-slate-900 px-4 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-100 transition-all">Crop / Edit</button>
-                                                <label class="cursor-pointer bg-slate-800 text-white px-4 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-700 transition-all">
+                                                <button onclick="openCropperModal(${block.id}, 'back')" class="bg-white text-slate-900 px-3 py-1.5 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-100 transition-all">Crop / Edit</button>
+                                                <label class="cursor-pointer bg-slate-800 text-white px-3 py-1.5 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-700 transition-all">
                                                     Change Photo
                                                     <input type="file" accept="image/png, image/jpeg" class="hidden" onchange="handleFileUpload(${block.id}, 'back', this.files[0])">
                                                 </label>
@@ -383,9 +381,9 @@
                                     ` : `
                                         <label class="cursor-pointer block relative">
                                             <input type="file" accept="image/png, image/jpeg" class="hidden" onchange="handleFileUpload(${block.id}, 'back', this.files[0])">
-                                            <div class="aspect-[1.58/1] max-h-[300px] rounded-2xl border-4 border-slate-300 bg-white flex flex-col items-center justify-center overflow-hidden transition-all hover:border-primary">
+                                            <div class="aspect-[1.58/1] max-h-[250px] rounded-xl border-4 border-slate-300 bg-white flex flex-col items-center justify-center overflow-hidden transition-all hover:border-primary">
                                                 <div class="text-center">
-                                                    <span class="material-symbols-outlined text-4xl text-slate-400 mb-2 block">add_a_photo</span>
+                                                    <span class="material-symbols-outlined text-3xl text-slate-400 mb-1.5 block">add_a_photo</span>
                                                     <p class="text-[10px] font-black text-slate-500 uppercase">Upload Back Side</p>
                                                 </div>
                                             </div>
@@ -397,14 +395,14 @@
                         </div>
 
                         <!-- Right: A4 Print Preview (Always A4 Portrait Sheet) -->
-                        <div class="lg:col-span-3 bg-slate-100 p-4 rounded-xl border border-slate-200 flex flex-col items-center justify-center min-h-[250px]">
-                            <h4 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5 self-start">
+                        <div class="lg:col-span-3 bg-slate-100 p-3 rounded-xl border border-slate-200 flex flex-col items-center justify-center">
+                            <h4 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5 self-start">
                                 <span class="material-symbols-outlined text-sm">visibility</span> A4 Print Preview
                             </h4>
-                            <div class="bg-white rounded-lg shadow-md border border-slate-200 overflow-hidden w-full max-w-[220px] aspect-[1/1.414] relative">
+                            <div class="bg-white rounded-lg shadow-md border border-slate-200 overflow-hidden w-full max-w-[175px] aspect-[1/1.414] relative">
                                 <canvas id="preview-canvas-${block.id}" class="w-full h-full block"></canvas>
                             </div>
-                            <span class="text-[9px] font-semibold text-slate-400 mt-2 text-center uppercase tracking-wide">${block.size === 'half' && block.layout === 'a5' ? 'A5 Portrait Sheet' : 'A4 Portrait Sheet'}</span>
+                            <span class="text-[9px] font-semibold text-slate-400 mt-1.5 text-center uppercase tracking-wide">${block.size === 'half' && block.layout === 'a5' ? 'A5 Portrait Sheet' : 'A4 Portrait Sheet'}</span>
                         </div>
                     </div>
                 </div>

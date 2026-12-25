@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v348'; // Lock Front & Back ID card output and preview to fixed uniform CR80 size
+const CACHE_NAME = 'biz-report-v349'; // Compact img-to-pdf header and document slot layout to fit without vertical scroll
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
