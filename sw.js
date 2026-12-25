@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v346'; // Move status pill into right header stack to prevent Logs overlap
+const CACHE_NAME = 'biz-report-v347'; // Keep A4/A5 PDF sheet Portrait while uploaded doc rotates/renders Landscape in img-to-pdf.html
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

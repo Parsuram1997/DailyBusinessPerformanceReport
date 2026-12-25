@@ -152,6 +152,20 @@
                 if (key === 'size' && value === 'id' && block.layout === 'a5') {
                     block.layout = 'a4_top';
                 }
+                // Auto-rotate an uploaded portrait image to landscape (or back) when Document Orientation changes
+                if (key === 'orientation' && block.front) {
+                    ensureImageMatchesOrientation(block, 'front', value).then(() => {
+                        const index = docBlocks.findIndex(b => b.id === id);
+                        const blockContainer = document.getElementById('block-container-' + id);
+                        if (blockContainer) {
+                            blockContainer.outerHTML = renderBlockHTML(block, index);
+                            drawPreviews();
+                        } else {
+                            renderBlocks();
+                        }
+                    });
+                    return;
+                }
                 const index = docBlocks.findIndex(b => b.id === id);
                 const blockContainer = document.getElementById('block-container-' + id);
                 if (blockContainer) {
@@ -161,6 +175,55 @@
                     renderBlocks();
                 }
             }
+        }
+
+        function rotateDataUrl90(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const c = document.createElement('canvas');
+                    c.width = img.height;
+                    c.height = img.width;
+                    const ctx = c.getContext('2d');
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, c.width, c.height);
+                    ctx.translate(c.width / 2, c.height / 2);
+                    ctx.rotate(Math.PI / 2);
+                    ctx.drawImage(img, -img.width / 2, -img.height / 2);
+                    resolve(c.toDataURL('image/jpeg', 0.92));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+
+        function ensureImageMatchesOrientation(block, side, targetOrientation) {
+            const src = block[side];
+            if (!src) return Promise.resolve();
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = async () => {
+                    const needsLandscape = targetOrientation === 'l' && img.height > img.width;
+                    const needsPortrait = targetOrientation === 'p' && img.width > img.height && block._autoRotatedFromPortrait;
+                    if (needsLandscape) {
+                        block[side] = await rotateDataUrl90(src);
+                        block._autoRotatedFromPortrait = true;
+                    } else if (needsPortrait) {
+                        block[side] = await rotateDataUrl90(src);
+                        block._autoRotatedFromPortrait = false;
+                    }
+                    resolve();
+                };
+                img.onerror = () => resolve();
+                img.src = src;
+            });
+        }
+
+        async function rotateBlockImage(id, side) {
+            const block = docBlocks.find(b => b.id === id);
+            if (!block || !block[side]) return;
+            block[side] = await rotateDataUrl90(block[side]);
+            renderBlocks();
         }
 
         function handleFileUpload(id, side, file) {
@@ -219,10 +282,10 @@
                                 </div>
                             </div>
 
-                            <!-- Page Orientation (Only for Half/Full) -->
+                            <!-- Document Orientation (Always keeps A4 Page Portrait; rotates uploaded document!) -->
                             ${block.size !== 'id' ? `
                             <div class="space-y-2 pt-4 border-t border-slate-200">
-                                <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Page Orientation</label>
+                                <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Document Orientation</label>
                                 <div class="flex gap-2">
                                     <button onclick="updateBlockOption(${block.id}, 'orientation', 'p')" class="flex-1 toggle-btn py-2.5 rounded-xl font-black text-[10px] ${block.orientation === 'p' ? 'active' : ''}">
                                         Portrait
@@ -231,6 +294,7 @@
                                         Landscape
                                     </button>
                                 </div>
+                                <p class="text-[9px] text-slate-400 font-semibold">A4 Sheet stays Portrait (210&times;297mm)</p>
                             </div>
                             ` : ''}
 
@@ -271,7 +335,12 @@
                                         <div class="${block.size === 'id' ? 'aspect-[1.58/1]' : (block.orientation === 'p' ? 'aspect-[1/1.41]' : 'aspect-[1.41/1]')} max-h-[300px] rounded-2xl border-4 border-success bg-white flex flex-col items-center justify-center overflow-hidden transition-all relative group">
                                             <img src="${block.front}" class="w-full h-full object-contain p-2">
                                             <div class="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button onclick="openCropperModal(${block.id}, 'front')" class="bg-white text-slate-900 px-4 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-100 transition-all">Crop / Edit</button>
+                                                <div class="flex items-center gap-2">
+                                                    <button onclick="openCropperModal(${block.id}, 'front')" class="bg-white text-slate-900 px-4 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-100 transition-all">Crop / Edit</button>
+                                                    <button onclick="rotateBlockImage(${block.id}, 'front')" class="bg-indigo-600 text-white px-3 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-indigo-500 transition-all flex items-center gap-1" title="Rotate 90°">
+                                                        <span class="material-symbols-outlined text-xs">rotate_right</span> 90&deg;
+                                                    </button>
+                                                </div>
                                                 <label class="cursor-pointer bg-slate-800 text-white px-4 py-2 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-700 transition-all">
                                                     Change Photo
                                                     <input type="file" accept="image/png, image/jpeg" class="hidden" onchange="handleFileUpload(${block.id}, 'front', this.files[0])">
@@ -327,15 +396,15 @@
                             ` : ''}
                         </div>
 
-                        <!-- Right: A4 Print Preview -->
+                        <!-- Right: A4 Print Preview (Always A4 Portrait Sheet) -->
                         <div class="lg:col-span-3 bg-slate-100 p-4 rounded-xl border border-slate-200 flex flex-col items-center justify-center min-h-[250px]">
                             <h4 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5 self-start">
                                 <span class="material-symbols-outlined text-sm">visibility</span> A4 Print Preview
                             </h4>
-                            <div class="bg-white rounded-lg shadow-md border border-slate-200 overflow-hidden w-full max-w-[220px] ${block.orientation === 'p' ? 'aspect-[1/1.414]' : 'aspect-[1.414/1]'} relative">
+                            <div class="bg-white rounded-lg shadow-md border border-slate-200 overflow-hidden w-full max-w-[220px] aspect-[1/1.414] relative">
                                 <canvas id="preview-canvas-${block.id}" class="w-full h-full block"></canvas>
                             </div>
-                            <span class="text-[9px] font-semibold text-slate-400 mt-2 text-center uppercase tracking-wide">A4 Sheet Position</span>
+                            <span class="text-[9px] font-semibold text-slate-400 mt-2 text-center uppercase tracking-wide">${block.size === 'half' && block.layout === 'a5' ? 'A5 Portrait Sheet' : 'A4 Portrait Sheet'}</span>
                         </div>
                     </div>
                 </div>
@@ -358,21 +427,15 @@
                 const a5W = 148.5;
                 const a5H = 210;
                 
-                const isLandscape = block.orientation === 'l';
+                const isLandscapeDoc = block.orientation === 'l';
                 const isA5 = (block.size === 'half' && block.layout === 'a5');
                 
+                // Keep A4 / A5 Sheet ALWAYS in Portrait orientation
                 const scale = 3;
-                let w = 140 * scale;
-                let h = 140 * 1.414 * scale;
-                
-                if (isLandscape) {
-                    canvas.width = h;
-                    canvas.height = w;
-                    let temp = w; w = h; h = temp;
-                } else {
-                    canvas.width = w;
-                    canvas.height = h;
-                }
+                const w = 140 * scale;
+                const h = 140 * 1.414 * scale;
+                canvas.width = w;
+                canvas.height = h;
                 
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, w, h);
@@ -383,12 +446,14 @@
                 ctx.strokeRect(10 * scale, 10 * scale, w - 20 * scale, h - 20 * scale);
                 ctx.setLineDash([]); 
                 
-                const sheetW = isA5 ? (isLandscape ? a5H : a5W) : (isLandscape ? a4H : a4W);
-                const sheetH = isA5 ? (isLandscape ? a5W : a5H) : (isLandscape ? a4W : a4H);
+                const sheetW = isA5 ? a5W : a4W;
+                const sheetH = isA5 ? a5H : a4H;
                 
                 const pageW = sheetW;
                 const pageH = sheetH;
                 const mmToPx = w / pageW;
+                const placeholderW = isLandscapeDoc ? 140 : 100;
+                const placeholderH = isLandscapeDoc ? 100 : 140;
                 
                 const drawDocOnCanvas = () => {
                     let drawW, drawH, x, y;
@@ -458,7 +523,7 @@
                                 img.onload = () => { drawA5Full(img.width, img.height); };
                                 img.src = block.front;
                             } else {
-                                drawA5Full(100, 140);
+                                drawA5Full(placeholderW, placeholderH);
                             }
                         } else {
                             const limitH = (pageH / 2) - 16;
@@ -488,7 +553,7 @@
                                 img.onload = () => { drawHalf(img.width, img.height); };
                                 img.src = block.front;
                             } else {
-                                drawHalf(100, 140);
+                                drawHalf(placeholderW, placeholderH);
                             }
                         }
                     } else {
@@ -509,7 +574,7 @@
                             img.onload = () => { drawFull(img.width, img.height); };
                             img.src = block.front;
                         } else {
-                            drawFull(100, 140);
+                            drawFull(placeholderW, placeholderH);
                         }
                     }
                 };
@@ -593,20 +658,15 @@
                 let isFirst = true;
 
                 for (const page of pages) {
-                    let pageOrientation = 'p';
-                    if (page.type === 'full' || page.type === 'a5_full') {
-                        pageOrientation = page.items[0].orientation;
-                    } else if (page.type === 'shared') {
-                        if (page.top && page.top.orientation === 'l') pageOrientation = 'l';
-                        else if (page.bottom && page.bottom.orientation === 'l') pageOrientation = 'l';
-                    }
+                    // Always keep printed A4 / A5 sheet Portrait ('p'); uploaded document holds landscape/portrait orientation
+                    const pageOrientation = 'p';
 
                     if (!isFirst) {
                         doc.addPage(page.type === 'a5_full' ? 'a5' : 'a4', pageOrientation);
                     } else {
-                        if (pageOrientation === 'l' || page.type === 'a5_full') {
+                        if (page.type === 'a5_full') {
                             doc.deletePage(1);
-                            doc.addPage(page.type === 'a5_full' ? 'a5' : 'a4', pageOrientation);
+                            doc.addPage('a5', pageOrientation);
                         }
                     }
                     isFirst = false;
@@ -760,10 +820,8 @@
             let aspectRatio = NaN; // default free crop
             if (block.size === 'id') {
                 aspectRatio = 85.6 / 54.0; // 1.585
-            } else if (block.size === 'half') {
-                aspectRatio = block.orientation === 'p' ? 1.414 : 1 / 1.414;
-            } else if (block.size === 'full') {
-                aspectRatio = block.orientation === 'p' ? 1 / 1.414 : 1.414;
+            } else if (block.size === 'half' || block.size === 'full') {
+                aspectRatio = block.orientation === 'p' ? (1 / 1.414) : 1.414;
             }
 
             const modal = document.getElementById('cropper-modal');
@@ -818,11 +876,15 @@
             closeCropperModal();
         }
 
-        function applyFullImage() {
+        async function applyFullImage() {
             const { id, side } = currentCropperTarget;
             const block = docBlocks.find(b => b.id === id);
             if (block && block[side + 'Original']) {
                 block[side] = block[side + 'Original'];
+                block._autoRotatedFromPortrait = false;
+                if (block.size !== 'id' && block.orientation === 'l') {
+                    await ensureImageMatchesOrientation(block, side, 'l');
+                }
                 renderBlocks();
             }
             closeCropperModal();
