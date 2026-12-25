@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v366'; // Convert Customer Occupation field to dropdown select in EMI Section 1
+const CACHE_NAME = 'biz-report-v367'; // Factor Shop Distance (km) and Occupation stability into EMI risk calculation
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

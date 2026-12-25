@@ -649,6 +649,37 @@ export function calculateBorrowerRiskScore(input = {}) {
         if (tenure > 9) addFactor(`Long Tenure (${tenure} EMIs)`, 6, 'warn');
     }
 
+    // 7. Occupation Income Stability
+    const occRaw = String(input.occupation || '').trim();
+    const occLow = occRaw.toLowerCase();
+    if (!occLow) {
+        addFactor('Occupation Missing', 5, 'warn');
+    } else if (occLow.includes('government') || occLow.includes('govt') || occLow.includes('retired') || occLow.includes('pension')) {
+        addFactor(`Stable Income (${occRaw})`, -10, 'good');
+    } else if (occLow.includes('private') || occLow.includes('business') || occLow.includes('shopkeeper') || occLow.includes('job')) {
+        addFactor(`Regular Occupation (${occRaw})`, -4, 'good');
+    } else if (occLow.includes('farmer') || occLow.includes('agri') || occLow.includes('self')) {
+        addFactor(`Seasonal / Self Income (${occRaw})`, 4, 'warn');
+    } else if (occLow.includes('labour') || occLow.includes('wage') || occLow.includes('driver') || occLow.includes('transport')) {
+        addFactor(`Variable Cash Income (${occRaw})`, 10, 'warn');
+    } else if (occLow.includes('student') || occLow.includes('homemaker') || occLow.includes('housewife')) {
+        addFactor(`Dependent Profile (${occRaw})`, 14, 'risk');
+    } else {
+        addFactor(`Occupation: ${occRaw}`, 2, 'warn');
+    }
+
+    // 8. Distance from Shop (km)
+    const rawDist = String(input.shopDistanceKm ?? '').trim();
+    const distKm = rawDist === '' ? null : round2(Math.max(0, Number(rawDist) || 0));
+    if (distKm !== null && Number.isFinite(distKm)) {
+        if (distKm <= 10) addFactor(`Local Area (${distKm} km)`, -5, 'good');
+        else if (distKm <= 25) addFactor(`Nearby Area (${distKm} km)`, 4, 'warn');
+        else if (distKm <= 50) addFactor(`Far from Shop (${distKm} km)`, 12, 'warn');
+        else addFactor(`High Distance (${distKm} km)`, 22, 'risk');
+    } else {
+        addFactor('Shop Distance Blank', 3, 'warn');
+    }
+
     const finalScore = Math.max(0, Math.min(100, Math.round(score)));
     const level = finalScore >= 61 ? 'HIGH' : (finalScore >= 31 ? 'MEDIUM' : 'LOW');
     const label = level === 'HIGH' ? 'High Risk' : (level === 'MEDIUM' ? 'Medium Risk' : 'Low Risk');
@@ -661,6 +692,8 @@ export function calculateBorrowerRiskScore(input = {}) {
         externalActiveLoans: extLoans,
         externalLoanAmount: extLoanAmt,
         externalMonthlyEmi: extEmi,
+        shopDistanceKm: distKm,
+        occupation: occRaw,
         internalActiveLoans: intActiveLoans,
         internalClosedLoans: intClosedLoans,
         internalOverdueCount: intOverdueCount,

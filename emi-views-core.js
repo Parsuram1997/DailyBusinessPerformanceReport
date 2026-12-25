@@ -1062,7 +1062,7 @@ export function renderAddCustomerView(container, ctx) {
                                 <span id="risk-internal-history-badge" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-500">Shop History: Checking...</span>
                             </div>
 
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
                                 <div>
                                     <label class="block text-[9.5px] font-black uppercase text-slate-500 mb-1">CIBIL Score</label>
                                     <input id="risk-cibil-score" type="number" min="300" max="900" step="1" value="${esc(savedCredit?.cibilScore ?? '')}" placeholder="300-900 / NTC" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono font-bold">
@@ -1078,6 +1078,10 @@ export function renderAddCustomerView(container, ctx) {
                                 <div>
                                     <label class="block text-[9.5px] font-black uppercase text-slate-500 mb-1">Existing EMI (₹/mo)</label>
                                     <input id="risk-existing-emi" type="number" min="0" step="100" value="${esc(savedCredit?.existingMonthlyEmi ?? '')}" placeholder="0" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono font-bold">
+                                </div>
+                                <div class="col-span-2 sm:col-span-1">
+                                    <label class="block text-[9.5px] font-black uppercase text-slate-500 mb-1">Shop Dist (km)</label>
+                                    <input id="risk-shop-distance" type="number" min="0" max="2000" step="0.5" value="${esc(savedCredit?.shopDistanceKm ?? '')}" placeholder="e.g. 5" class="w-full rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono font-bold">
                                 </div>
                             </div>
 
@@ -2095,11 +2099,13 @@ export function renderAddCustomerView(container, ctx) {
 
     function getCreditProfileValues() {
         const rawCibil = String(document.getElementById('risk-cibil-score')?.value ?? '').trim();
+        const rawDist = String(document.getElementById('risk-shop-distance')?.value ?? '').trim();
         return {
             cibilScore: rawCibil === '' ? null : Math.round(Number(rawCibil)),
             activeLoans: Math.max(0, Math.floor(Number(document.getElementById('risk-active-loans')?.value || 0) || 0)),
             activeLoanAmount: round2(Math.max(0, Number(document.getElementById('risk-active-amount')?.value || 0) || 0)),
-            existingMonthlyEmi: round2(Math.max(0, Number(document.getElementById('risk-existing-emi')?.value || 0) || 0))
+            existingMonthlyEmi: round2(Math.max(0, Number(document.getElementById('risk-existing-emi')?.value || 0) || 0)),
+            shopDistanceKm: rawDist === '' ? null : round2(Math.max(0, Number(rawDist) || 0))
         };
     }
 
@@ -2145,6 +2151,9 @@ export function renderAddCustomerView(container, ctx) {
         const monthlyIncome = existingCust
             ? round2(existingCust.monthlyIncome || 0)
             : round2(document.getElementById('cust-income')?.value || 0);
+        const occupation = existingCust
+            ? String(existingCust.occupation || '').trim()
+            : String(document.getElementById('cust-occupation')?.value || '').trim();
         const hasAadhaar = existingCust
             ? Boolean(existingCust.maskedAadhaar || addressDocBase64 || addressDocBackBase64)
             : Boolean(
@@ -2171,6 +2180,8 @@ export function renderAddCustomerView(container, ctx) {
             externalActiveLoans: cp.activeLoans,
             externalLoanAmount: cp.activeLoanAmount,
             externalMonthlyEmi: cp.existingMonthlyEmi,
+            shopDistanceKm: cp.shopDistanceKm,
+            occupation,
             internalActiveLoans: hist.activeLoans,
             internalClosedLoans: hist.closedLoans,
             internalOverdueCount: hist.overdueCount,
@@ -2254,9 +2265,10 @@ export function renderAddCustomerView(container, ctx) {
         return r;
     }
 
-    ['risk-cibil-score', 'risk-active-loans', 'risk-active-amount', 'risk-existing-emi', 'cust-income', 'cust-mobile', 'cust-alt-mobile', 'cust-pan', 'cust-aadhaar', 'cust-cb1-name', 'cust-cb2-name', 'cust-guar-name'].forEach(id => {
+    ['risk-cibil-score', 'risk-active-loans', 'risk-active-amount', 'risk-existing-emi', 'risk-shop-distance', 'cust-income', 'cust-mobile', 'cust-alt-mobile', 'cust-pan', 'cust-aadhaar', 'cust-cb1-name', 'cust-cb2-name', 'cust-guar-name'].forEach(id => {
         document.getElementById(id)?.addEventListener('input', () => refreshRiskAssessment());
     });
+    document.getElementById('cust-occupation')?.addEventListener('change', () => refreshRiskAssessment());
     apEnabledChk?.addEventListener('change', () => refreshRiskAssessment());
     lockerEnabledChk?.addEventListener('change', () => refreshRiskAssessment());
 
