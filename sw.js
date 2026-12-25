@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v364'; // Add India State & District cascading dropdowns + PIN lookup in EMI Section 1
+const CACHE_NAME = 'biz-report-v365'; // Fix variable initialization order for c in renderAddCustomerView
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

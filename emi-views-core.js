@@ -323,6 +323,10 @@ export function renderAddCustomerView(container, ctx) {
     const { state, settings, editingCustomer, navigate, reloadAll } = ctx;
     const userCtxNow = getCurrentUserContext();
     const isAdmin = userCtxNow.isAdmin;
+    const partner1Label = String(settings?.partner1Name || 'Parsuram Naik').trim();
+    const partner2Label = String(settings?.partner2Name || 'Ramesh Kumar Dalai').trim();
+    const partnerChoices = [partner1Label, partner2Label].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+    const c = editingCustomer || null;
     const defaultDistrictVal = c ? (c.city || 'Sukma') : 'Sukma';
     const defaultStateVal = c
         ? (matchIndiaStateName(c.state) || findStateByDistrict(defaultDistrictVal) || 'Chhattisgarh')
@@ -334,10 +338,6 @@ export function renderAddCustomerView(container, ctx) {
         }
         return list;
     })();
-    const partner1Label = String(settings?.partner1Name || 'Parsuram Naik').trim();
-    const partner2Label = String(settings?.partner2Name || 'Ramesh Kumar Dalai').trim();
-    const partnerChoices = [partner1Label, partner2Label].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
-    const c = editingCustomer || null;
     const nextCustCode = c ? c.customerId : `EMI-C-${String(state.customers.length + 1).padStart(4, '0')}`;
     const availableProducts = state.products.filter(p => p.status === 'AVAILABLE');
     const today = formatDateISO(new Date());
