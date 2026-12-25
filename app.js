@@ -11036,6 +11036,265 @@ async function initDailyTxn() {
         }, 4000);
     };
 
+    const TRACKED_WALLET_KEYS = [
+        'cash', 'online_p1', 'online_p2', 'online_p3',
+        'roinet_1', 'roinet_2', 'airtel_1', 'airtel_2', 'spicemoney',
+        'cgb_1', 'cgb_2', 'jio'
+    ];
+    const TRACKED_WALLET_LABELS = {
+        cash: 'Cash',
+        online_p1: 'Online(Parsu)',
+        online_p2: 'Online(Shop)',
+        online_p3: 'Online(Dalai)',
+        roinet_1: 'Roinet(Parsu)',
+        roinet_2: 'Roinet(Dalai)',
+        airtel_1: 'Airtel(Parsu)',
+        airtel_2: 'Airtel(Dalai)',
+        spicemoney: 'SpiceMoney',
+        cgb_1: 'CGB(Parsu)',
+        cgb_2: 'CGB(Dalai)',
+        jio: 'Jio'
+    };
+
+    const computeTxnAccountDeltas = (t) => {
+        const d = {};
+        TRACKED_WALLET_KEYS.forEach(k => { d[k] = 0; });
+        if (!t) return d;
+
+        const amt = parseFloat(t.amount || 0) || 0;
+        const chg = parseFloat(t.charges || 0) || 0;
+        const provider = String(t.provider || '').trim().toLowerCase();
+
+        const getOnlineKey = (prov) => {
+            const lower = String(prov || '').toLowerCase();
+            if (lower.includes('parsu')) return 'online_p1';
+            if (lower.includes('shop')) return 'online_p2';
+            if (lower.includes('dalai')) return 'online_p3';
+            return null;
+        };
+        const getCspKey = (prov) => {
+            if (!prov) return null;
+            const p = String(prov).trim().toLowerCase().replace(/[\s\-_]+/g, '');
+            if (p.includes('roinet(parsu)') || p.includes('roinetparsu') || p === 'roinet1') return 'roinet_1';
+            if (p.includes('roinet(dalai)') || p.includes('roinetdalai') || p === 'roinet2') return 'roinet_2';
+            if (p.includes('airtel(parsu)') || p.includes('airtelparsu') || p === 'airtel1') return 'airtel_1';
+            if (p.includes('airtel(dalai)') || p.includes('airteldalai') || p === 'airtel2') return 'airtel_2';
+            if (p.includes('spicemoney') || p.includes('spice')) return 'spicemoney';
+            if (p.includes('airtel')) return 'airtel_1';
+            if (p.includes('roinet')) return 'roinet_1';
+            return null;
+        };
+        const getCgbKey = (prov) => {
+            if (!prov) return 'cgb_1';
+            const p = String(prov).trim().toLowerCase().replace(/[\s\-_()]+/g, '');
+            if (p.includes('dalai') || p.includes('cgb2') || p.includes('crgb2')) return 'cgb_2';
+            return 'cgb_1';
+        };
+        const addOnline = (prov, val) => { const k = getOnlineKey(prov); if (k) d[k] += val; };
+        const addCsp = (prov, val) => { const k = getCspKey(prov); if (k) d[k] += val; };
+        const addCgb = (prov, val) => { const k = getCgbKey(prov); if (k) d[k] += val; };
+
+        if (!['CSP_COMMISSION', 'CSP_SUBSCRIPTION'].includes(t.type)) {
+            if (t.chargesType === 'Online') addOnline(t.chargesAccount || t.receivedIn || t.depositBy || provider, chg);
+            else d.cash += chg;
+        }
+
+        if (['AEPS', 'MATM', 'WITHDRAWAL', 'QR_WITHDRAWAL', 'FREE_WITHDRAWAL', 'ADMIN_WITHDRAWAL'].includes(t.type)) {
+            d.cash -= amt;
+            if (provider.includes('roinet') || provider.includes('airtel') || provider.includes('spicemoney')) addCsp(provider, amt);
+            else if (provider.includes('crgb') || provider.includes('cgb')) addCgb(t.provider, amt);
+            else if (provider.includes('jio')) d.jio += amt;
+            else addOnline(t.depositBy, amt);
+        } else if (t.type === 'AADHAAR_PAY') {
+            const provCharge = parseFloat(t.providerCharge || 0) || 0;
+            d.cash -= amt;
+            const walletCredit = amt - provCharge;
+            if (provider.includes('roinet') || provider.includes('airtel') || provider.includes('spicemoney')) addCsp(provider, walletCredit);
+            else if (provider.includes('crgb') || provider.includes('cgb')) addCgb(t.provider, walletCredit);
+            else if (provider.includes('jio')) d.jio += walletCredit;
+            else addOnline(t.depositBy, walletCredit);
+        } else if (['DEPOSIT', 'AADHAAR_DEPOSIT', 'FREE_DEPOSIT', 'ADMIN_DEPOSIT'].includes(t.type)) {
+            d.cash += amt;
+            if (provider.includes('roinet') || provider.includes('airtel') || provider.includes('spicemoney')) addCsp(provider, -amt);
+            else if (provider.includes('crgb') || provider.includes('cgb')) addCgb(t.provider, -amt);
+            else if (provider.includes('jio')) d.jio -= amt;
+            else addOnline(t.depositBy, -amt);
+        } else if (['DISHTV_RECHARGE', 'MOBILE_RECHARGE', 'ELECTRICITY_BILL', 'PAN_CARD', 'LOAN_REPAYMENT'].includes(t.type)) {
+            if (provider.includes('roinet') || provider.includes('airtel') || provider.includes('spicemoney')) addCsp(provider, -amt);
+            else if (provider.includes('crgb') || provider.includes('cgb')) addCgb(t.provider, -amt);
+            else if (provider.includes('online')) addOnline(provider, -amt);
+            if (t.chargesType === 'Online') addOnline(t.chargesAccount || t.depositBy, amt);
+            else d.cash += amt;
+        } else if (t.type === 'OPEN_ACCOUNT') {
+            if (provider.includes('airtel') || provider.includes('roinet') || provider.includes('spicemoney')) {
+                addCsp(provider, -amt);
+                if (t.chargesType === 'Online') addOnline(t.chargesAccount || t.depositBy, amt);
+                else d.cash += amt;
+            } else if ((provider.includes('crgb') || provider.includes('cgb')) && amt > 0) {
+                if (t.chargesType === 'Online') addOnline(t.chargesAccount || t.depositBy, amt);
+                else d.cash += amt;
+            }
+        } else if (t.type === 'JIO_RECHARGE') {
+            d.jio -= amt;
+            if (provider === 'cash') d.cash += amt;
+            else addOnline(t.receivedIn || t.depositBy, amt);
+        } else if (t.type === 'JIO_TOPUP') {
+            d.jio += (amt + chg);
+            addOnline(t.depositBy, -amt);
+            if (t.chargesType === 'Online') addOnline(t.chargesAccount || t.depositBy, -chg);
+            else d.cash -= chg;
+        } else if (t.type === 'CSP_COMMISSION') {
+            if (provider.includes('crgb') || provider.includes('cgb')) addCgb(t.provider, chg);
+            else if (provider.includes('jio')) d.jio += chg;
+            else addCsp(provider, chg);
+        } else if (t.type === 'GOLD_SIP') {
+            addOnline(t.depositBy || 'shop', -amt);
+        } else if (t.type === 'CREDIT_GIVEN' || t.type === 'CUST_MONEY_OUT' || t.type === 'DAILY_EXPENSE' || t.type === 'SHARE_WITHDRAWN') {
+            if (provider === 'cash') d.cash -= amt;
+            else addOnline(t.depositBy, -amt);
+        } else if (t.type === 'CREDIT_RECEIVED' || t.type === 'CUST_MONEY_IN' || t.type === 'OTHER_INCOME' || t.type === 'ADD_CAPITAL') {
+            if (provider === 'cash') d.cash += amt;
+            else addOnline(t.depositBy, amt);
+        } else if (t.type === 'CSP_SUBSCRIPTION') {
+            if (provider.includes('roinet') || provider.includes('airtel') || provider.includes('spicemoney')) addCsp(t.provider, -amt);
+            else if (provider.includes('crgb') || provider.includes('cgb')) addCgb(t.provider, -amt);
+            else addOnline(t.depositBy, -amt);
+        } else if (t.type === 'DAMAGED_CURRENCY') {
+            d.cash -= amt;
+        } else if (t.type === 'DAMAGED_RECOVERY') {
+            if (provider === 'cash') d.cash += amt;
+            else {
+                addOnline(t.depositBy || provider, amt);
+                if (provider.includes('crgb') || provider.includes('cgb')) addCgb(t.provider, amt);
+                else if (provider.includes('jio')) d.jio += amt;
+            }
+        } else if (t.type === 'CASH_WITHDRAWAL') {
+            addOnline(t.depositBy, -amt);
+            d.cash += amt;
+        } else if (t.type === 'CASH_DEPOSIT') {
+            d.cash -= amt;
+            addOnline(t.depositBy, amt);
+        } else if (t.type === 'EMI_COLLECTION' || t.type === 'INTEREST_INCOME' || t.type === 'PROCESSING_FEE') {
+            if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) d.cash += amt;
+            else addOnline(t.depositBy || provider, amt);
+        } else if (t.type === 'EMI_REVERSAL' || t.type === 'EMI_DISBURSEMENT') {
+            if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) d.cash -= amt;
+            else addOnline(t.depositBy || provider, -amt);
+        } else if (t.type === 'SETTLEMENT') {
+            if (t.depositBy || provider) addOnline(t.depositBy || provider, amt);
+            if (t.chargesType === 'Online') {
+                if (t.chargesAccount || t.depositBy || provider) addOnline(t.chargesAccount || t.depositBy || provider, -chg);
+            } else {
+                d.cash -= chg;
+            }
+            const totalDeduction = amt + chg;
+            if (provider.includes('roinet') || provider.includes('airtel') || provider.includes('spicemoney')) addCsp(provider, -totalDeduction);
+            else if (provider.includes('crgb') || provider.includes('cgb')) addCgb(t.provider, -totalDeduction);
+            else if (provider.includes('jio')) d.jio -= totalDeduction;
+            else addOnline(t.depositBy, -totalDeduction);
+        } else if (t.type === 'ONLINE_WORK') {
+            addOnline(t.depositBy, -amt);
+            if (provider === 'cash') d.cash += amt;
+            else addOnline(t.receivedIn, amt);
+        } else if (t.type === 'PENDING_ADD') {
+            if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) d.cash -= amt;
+            else addOnline(t.depositBy, -amt);
+        } else if (t.type === 'PENDING_REMOVE') {
+            if (provider === 'cash' || (t.depositBy && t.depositBy.trim().toLowerCase() === 'cash')) d.cash += amt;
+            else addOnline(t.depositBy, amt);
+        } else if (t.type === 'ONLINE_EXCHANGE') {
+            addOnline(t.paymentApp, -amt);
+            addOnline(t.provider, amt);
+        } else if (t.type === 'CSP_WALLET_LOAD') {
+            addOnline(t.paymentApp || t.depositBy, -amt);
+            const walletProv = String(t.provider || t.receivedIn || '').trim().toLowerCase();
+            if (walletProv.includes('crgb') || walletProv.includes('cgb')) addCgb(t.provider || walletProv, amt);
+            else addCsp(t.provider || walletProv, amt);
+        }
+        return d;
+    };
+
+    const sortTxnsChrono = (list) => [...(list || [])].sort((a, b) => {
+        const dA = String(a?.date || '');
+        const dB = String(b?.date || '');
+        if (dA !== dB) return dA.localeCompare(dB);
+        return (a?.timestamp?.seconds || 0) - (b?.timestamp?.seconds || 0);
+    });
+
+    const formatTxnClockTime = (t) => {
+        const sec = t?.timestamp?.seconds;
+        if (!sec) return '';
+        try {
+            return new Date(sec * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } catch { return ''; }
+    };
+
+    const validateDailyTxnTimeline = ({ mode, candidateTxn, targetTxnId, opening, txns }) => {
+        if (!opening) return { valid: true };
+        const baseList = Array.isArray(txns) ? txns : [];
+
+        // Per-row baseline running balance across untouched day (keeps past negative records untouched while strictly guarding all >= 0 rows and blocking any worsening)
+        const baseRun = {};
+        const baseAfterById = {};
+        TRACKED_WALLET_KEYS.forEach(k => {
+            baseRun[k] = parseFloat(opening[k] || 0) || 0;
+        });
+        for (const t of sortTxnsChrono(baseList)) {
+            const deltas = computeTxnAccountDeltas(t);
+            const snap = {};
+            TRACKED_WALLET_KEYS.forEach(k => {
+                baseRun[k] += (deltas[k] || 0);
+                snap[k] = baseRun[k];
+            });
+            if (t?.id) baseAfterById[String(t.id)] = snap;
+        }
+
+        let projectedList;
+        if (mode === 'DELETE') {
+            projectedList = baseList.filter(t => String(t.id) !== String(targetTxnId));
+        } else if (mode === 'UPDATE') {
+            const matchId = String(targetTxnId || candidateTxn?.id || '');
+            let replaced = false;
+            projectedList = baseList.map(t => {
+                if (String(t.id) === matchId) { replaced = true; return candidateTxn; }
+                return t;
+            });
+            if (!replaced && candidateTxn) projectedList.push(candidateTxn);
+        } else {
+            projectedList = [...baseList, candidateTxn];
+        }
+
+        const run = {};
+        TRACKED_WALLET_KEYS.forEach(k => { run[k] = parseFloat(opening[k] || 0) || 0; });
+
+        for (const t of sortTxnsChrono(projectedList)) {
+            const before = { ...run };
+            const deltas = computeTxnAccountDeltas(t);
+            const rowBaseline = (t?.id && baseAfterById[String(t.id)]) ? baseAfterById[String(t.id)] : null;
+            for (const k of TRACKED_WALLET_KEYS) {
+                const delta = deltas[k] || 0;
+                run[k] += delta;
+                const rowFloor = rowBaseline ? Math.min(0, rowBaseline[k]) - 0.005 : -0.005;
+                if (delta < 0 && run[k] < rowFloor) {
+                    const accLabel = TRACKED_WALLET_LABELS[k] || k;
+                    const tClock = formatTxnClockTime(t);
+                    const labelDetail = t.note ? `${t.type} (${t.note})` : t.type;
+                    const availStr = `₹${Math.round(before[k]).toLocaleString('en-IN')}`;
+                    const dedStr = `₹${Math.round(Math.abs(delta)).toLocaleString('en-IN')}`;
+                    const resStr = `-₹${Math.round(Math.abs(run[k])).toLocaleString('en-IN')}`;
+                    const msg = mode === 'DELETE'
+                        ? `Cannot delete because later txn${tClock ? ` at ${tClock}` : ''} [${labelDetail}] needs ${dedStr} from ${accLabel}, where only ${availStr} would remain (drops to ${resStr}).`
+                        : `At ${tClock || 'txn time'} [${labelDetail}], ${accLabel} only has ${availStr}. Deducting ${dedStr} would drop balance to ${resStr}.`;
+                    return { valid: false, account: k, message: msg, available: before[k], projected: run[k] };
+                }
+            }
+        }
+        return { valid: true };
+    };
+
+    window.__computeDailyTxnDeltas = computeTxnAccountDeltas;
+    window.__validateDailyTxnTimeline = validateDailyTxnTimeline;
+
     if (cancelDeleteBtn) cancelDeleteBtn.onclick = hideDeleteModal;
     if (confirmDeleteBtn) {
         confirmDeleteBtn.onclick = async () => {
@@ -11043,7 +11302,28 @@ async function initDailyTxn() {
             const targetTxnId = deletingTxnId;
 
             // 1. Immediately find the target txn data from in-memory cache
-            const targetData = (window.allTxnsForDate || allTxnsForDate || []).find(d => String(d.id) === String(targetTxnId));
+            const currentDayList = window.allTxnsForDate || allTxnsForDate || [];
+            const targetData = currentDayList.find(d => String(d.id) === String(targetTxnId));
+
+            // 1b. Chronological running-balance guard before deleting: ensure no subsequent txn goes negative
+            if (targetData && window._dailyOpeningSnapshot && window._dailyOpeningSnapshot.date === (txnViewDate ? txnViewDate.value : currentSelectedDate)) {
+                const delCheck = validateDailyTxnTimeline({
+                    mode: 'DELETE',
+                    targetTxnId,
+                    opening: window._dailyOpeningSnapshot,
+                    txns: currentDayList
+                });
+                if (!delCheck.valid) {
+                    hideDeleteModal();
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Cannot Delete — Negative Balance',
+                        text: delCheck.message,
+                        confirmButtonColor: '#e11d48'
+                    });
+                    return;
+                }
+            }
 
             // 2. Hide delete modal instantly (zero waiting for network)
             hideDeleteModal();
@@ -12999,6 +13279,33 @@ async function initDailyTxn() {
                 }
             }
 
+            // Chronological Point-in-Time & Full-Day Running Balance Validation (prevents Add/Edit from driving any point in day negative)
+            const snapDate = (editingTxnId && txnEditDate && txnEditDate.value) ? txnEditDate.value : currentSelectedDate;
+            if (window._dailyOpeningSnapshot && window._dailyOpeningSnapshot.date === currentSelectedDate && snapDate === currentSelectedDate) {
+                const timelineCheck = validateDailyTxnTimeline({
+                    mode: editingTxnId ? 'UPDATE' : 'ADD',
+                    candidateTxn: { ...newTxn, id: editingTxnId || '__pending_new__' },
+                    targetTxnId: editingTxnId || null,
+                    opening: window._dailyOpeningSnapshot,
+                    txns: window.allTxnsForDate || allTxnsForDate || []
+                });
+                if (!timelineCheck.valid) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Insufficient Balance at Txn Time',
+                        text: timelineCheck.message,
+                        confirmButtonColor: '#7c3aed'
+                    });
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = editingTxnId
+                            ? '<span class="material-symbols-outlined">save</span> Update Transaction'
+                            : '<span class="material-symbols-outlined">add_circle</span> Save Transaction';
+                    }
+                    return;
+                }
+            }
+
 
             // --- Summary Confirmation Popup for specific types ---
             if (['AEPS', 'MATM', 'DEPOSIT', 'AADHAAR_DEPOSIT', 'WITHDRAWAL', 'QR_WITHDRAWAL', 'AADHAAR_PAY'].includes(newTxn.type)) {
@@ -14077,6 +14384,21 @@ async function initDailyTxn() {
             
             window._expenseBreakdown = expenseBreakdown;
             window._custDepositBreakdown = custDepositBreakdown;
+            window._dailyOpeningSnapshot = !balOpts.isDateRange ? {
+                date,
+                cash: parseFloat(opValues.cash || 0),
+                online_p1: opOnlineP1,
+                online_p2: opOnlineP2,
+                online_p3: opOnlineP3,
+                roinet_1: totalSplitOpening > 0 ? opRoinet1 : roinetOpeningFallback,
+                roinet_2: opRoinet2,
+                airtel_1: opAirtel1,
+                airtel_2: opAirtel2,
+                spicemoney: opSpiceMoney,
+                cgb_1: opCgbFinal1,
+                cgb_2: opCgbFinal2,
+                jio: parseFloat(opValues.jio || 0)
+            } : null;
             renderBadgesAndTable();
         } catch (err) {
             console.error('Error updating daily balances:', err);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v371'; // Move Daily Txn finalized unlock & lock controls exclusively to Admin Settings
+const CACHE_NAME = 'biz-report-v372'; // Enforce chronological running-balance guard on Daily Txn Add, Edit, and Delete
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
