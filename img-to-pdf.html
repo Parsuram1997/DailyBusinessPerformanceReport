@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
-    <title>Img to PDF Pro - Flexible Print Generator</title>
+    <title>Image to PDF pro - Flexible print generator</title>
     <script src="auth.js"></script>
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
@@ -78,24 +78,24 @@
                     <span class="material-symbols-outlined text-lg font-bold">arrow_back</span>
                 </a>
                 <div>
-                    <h1 class="text-lg md:text-xl font-black tracking-tight uppercase leading-none">Img to PDF Pro</h1>
-                    <p class="text-slate-500 font-bold text-[10px] mt-0.5">Multi-Size &amp; Orientation Generator</p>
+                    <h1 class="text-lg md:text-xl font-black tracking-tight leading-none">Image to PDF pro</h1>
+                    <p class="text-slate-500 font-bold text-[10px] mt-0.5">Multi-size and orientation generator</p>
                 </div>
             </div>
             
             <!-- Action Buttons Group in Header -->
             <div class="flex flex-wrap items-center gap-2">
-                <button onclick="addDocumentBlock()" class="bg-indigo-50 border border-indigo-200 text-indigo-600 px-3 py-1.5 rounded-xl font-bold text-[11px] uppercase tracking-wider shadow-sm hover:bg-indigo-100 transition-all flex items-center justify-center gap-1.5">
+                <button onclick="addDocumentBlock()" class="bg-indigo-50 border border-indigo-200 text-indigo-600 px-3 py-1.5 rounded-xl font-bold text-xs shadow-sm hover:bg-indigo-100 transition-all flex items-center justify-center gap-1.5">
                     <span class="material-symbols-outlined text-sm font-bold">add</span>
-                    Add Page
+                    Add page
                 </button>
-                <button onclick="clearAllBlocks()" class="bg-rose-50 border border-rose-200 text-rose-600 px-3 py-1.5 rounded-xl font-bold text-[11px] uppercase tracking-wider shadow-sm hover:bg-rose-100 transition-all flex items-center justify-center gap-1.5">
+                <button onclick="clearAllBlocks()" class="bg-rose-50 border border-rose-200 text-rose-600 px-3 py-1.5 rounded-xl font-bold text-xs shadow-sm hover:bg-rose-100 transition-all flex items-center justify-center gap-1.5">
                     <span class="material-symbols-outlined text-sm font-bold">delete_sweep</span>
-                    Clear All
+                    Clear all
                 </button>
-                <button onclick="generatePDF()" id="btn-generate" class="bg-primary text-white px-4 py-1.5 rounded-xl font-bold text-[11px] uppercase tracking-wider shadow-md hover:shadow-primary/30 hover:bg-indigo-600 transition-all flex items-center justify-center gap-1.5">
+                <button onclick="generatePDF()" id="btn-generate" class="bg-primary text-white px-4 py-1.5 rounded-xl font-bold text-xs shadow-md hover:shadow-primary/30 hover:bg-indigo-600 transition-all flex items-center justify-center gap-1.5">
                     <span class="material-symbols-outlined text-sm font-bold">print</span>
-                    Generate &amp; Print PDF
+                    Generate &amp; print PDF
                 </button>
             </div>
         </header>
@@ -251,9 +251,9 @@
                     <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100">
                         <div class="flex items-center gap-2.5">
                             <div class="bg-primary text-white size-8 rounded-lg flex items-center justify-center font-black text-sm shadow-sm">#${index + 1}</div>
-                            <h3 class="text-sm md:text-base font-black text-slate-800 uppercase tracking-tight">Document Slot</h3>
+                            <h3 class="text-sm md:text-base font-black text-slate-800 tracking-tight">Document slot</h3>
                         </div>
-                        <button onclick="removeBlock(${block.id})" class="flex items-center gap-1 text-rose-600 font-black text-[10px] uppercase bg-rose-50 px-2.5 py-1.5 rounded-lg hover:bg-rose-100 transition-colors">
+                        <button onclick="removeBlock(${block.id})" class="flex items-center gap-1 text-rose-600 font-bold text-xs bg-rose-50 px-2.5 py-1.5 rounded-lg hover:bg-rose-100 transition-colors">
                             <span class="material-symbols-outlined text-sm font-bold">cancel</span>
                             Remove
                         </button>
@@ -262,23 +262,23 @@
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                         <!-- Left: Settings -->
                         <div class="lg:col-span-3 space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                            <h4 class="text-[11px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-200 pb-2">Print Settings</h4>
+                            <h4 class="text-xs font-bold text-slate-600 border-b border-slate-200 pb-2">Print settings</h4>
                             
                             <!-- Size Options -->
                             <div class="space-y-1.5">
-                                <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Output Size</label>
+                                <label class="text-[11px] font-bold text-slate-500 block">Output size</label>
                                 <div class="flex flex-col gap-1.5">
-                                    <button onclick="updateBlockOption(${block.id}, 'size', 'id')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[11px] flex items-center gap-2 ${block.size === 'id' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'size', 'id')" class="toggle-btn px-3 py-2 rounded-xl text-left font-bold text-xs flex items-center gap-2 ${block.size === 'id' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-base">${block.size === 'id' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
-                                        ID Card (95&times;60mm)
+                                        ID card (95&times;60 mm)
                                     </button>
-                                    <button onclick="updateBlockOption(${block.id}, 'size', 'half')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[11px] flex items-center gap-2 ${block.size === 'half' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'size', 'half')" class="toggle-btn px-3 py-2 rounded-xl text-left font-bold text-xs flex items-center gap-2 ${block.size === 'half' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-base">${block.size === 'half' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
-                                        Half Page (A4/2)
+                                        Half page (A4/2)
                                     </button>
-                                    <button onclick="updateBlockOption(${block.id}, 'size', 'full')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[11px] flex items-center gap-2 ${block.size === 'full' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'size', 'full')" class="toggle-btn px-3 py-2 rounded-xl text-left font-bold text-xs flex items-center gap-2 ${block.size === 'full' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-base">${block.size === 'full' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
-                                        Full Page (A4 Full)
+                                        Full page (A4 full)
                                     </button>
                                 </div>
                             </div>
@@ -286,40 +286,40 @@
                             <!-- Document Orientation (Always keeps A4 Page Portrait; rotates uploaded document!) -->
                             ${block.size !== 'id' ? `
                             <div class="space-y-1.5 pt-2.5 border-t border-slate-200">
-                                <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Document Orientation</label>
+                                <label class="text-[11px] font-bold text-slate-500 block">Document orientation</label>
                                 <div class="flex gap-1.5">
-                                    <button onclick="updateBlockOption(${block.id}, 'orientation', 'p')" class="flex-1 toggle-btn py-2 rounded-xl font-black text-[10px] ${block.orientation === 'p' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'orientation', 'p')" class="flex-1 toggle-btn py-2 rounded-xl font-bold text-xs ${block.orientation === 'p' ? 'active' : ''}">
                                         Portrait
                                     </button>
-                                    <button onclick="updateBlockOption(${block.id}, 'orientation', 'l')" class="flex-1 toggle-btn py-2 rounded-xl font-black text-[10px] ${block.orientation === 'l' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'orientation', 'l')" class="flex-1 toggle-btn py-2 rounded-xl font-bold text-xs ${block.orientation === 'l' ? 'active' : ''}">
                                         Landscape
                                     </button>
                                 </div>
-                                <p class="text-[9px] text-slate-400 font-semibold">A4 Sheet stays Portrait (210&times;297mm)</p>
+                                <p class="text-[10px] text-slate-500 font-medium">A4 sheet stays portrait (210&times;297 mm)</p>
                             </div>
                             ` : ''}
 
                             <!-- Layout Position Settings (Only for ID Card or Half Page) -->
                             ${block.size === 'id' || block.size === 'half' ? `
                             <div class="space-y-1.5 pt-2.5 border-t border-slate-200">
-                                <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Position on Page</label>
+                                <label class="text-[11px] font-bold text-slate-500 block">Position on page</label>
                                 <div class="flex flex-col gap-1.5">
-                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_top')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a4_top' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_top')" class="toggle-btn px-3 py-2 rounded-xl text-left font-bold text-xs flex items-center gap-2 ${block.layout === 'a4_top' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-sm">${block.layout === 'a4_top' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
-                                        Top Half of A4 (ऊपरी हिस्सा)
+                                        Top half of A4
                                     </button>
-                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_center')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a4_center' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_center')" class="toggle-btn px-3 py-2 rounded-xl text-left font-bold text-xs flex items-center gap-2 ${block.layout === 'a4_center' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-sm">${block.layout === 'a4_center' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
-                                        Center of A4 (बीच का हिस्सा)
+                                        Center of A4
                                     </button>
-                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_bottom')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a4_bottom' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a4_bottom')" class="toggle-btn px-3 py-2 rounded-xl text-left font-bold text-xs flex items-center gap-2 ${block.layout === 'a4_bottom' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-sm">${block.layout === 'a4_bottom' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
-                                        Bottom Half of A4 (निचला हिस्सा)
+                                        Bottom half of A4
                                     </button>
                                     ${block.size === 'half' ? `
-                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a5')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[10px] flex items-center gap-2 ${block.layout === 'a5' ? 'active' : ''}">
+                                    <button onclick="updateBlockOption(${block.id}, 'layout', 'a5')" class="toggle-btn px-3 py-2 rounded-xl text-left font-bold text-xs flex items-center gap-2 ${block.layout === 'a5' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-sm">${block.layout === 'a5' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
-                                        A5 Sheet Full (ए5 पूरा पेज)
+                                        A5 sheet full
                                     </button>
                                     ` : ''}
                                 </div>
@@ -332,8 +332,8 @@
                             <!-- FRONT / TOP -->
                             <div class="space-y-2">
                                 <div class="flex items-center justify-between">
-                                    <span class="bg-indigo-950 text-white px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-widest">${block.size === 'id' ? 'FRONT SIDE' : (block.size === 'half' && block.layout !== 'a5' ? 'TOP HALF (ऊपरी हिस्सा)' : 'SINGLE DOCUMENT')}</span>
-                                    ${block.front ? '<span class="text-[10px] font-black text-emerald-600 flex items-center gap-1"><span class="material-symbols-outlined text-sm">check_circle</span> READY</span>' : ''}
+                                    <span class="bg-indigo-950 text-white px-2.5 py-0.5 rounded-md text-[11px] font-bold">${block.size === 'id' ? 'Front side' : (block.size === 'half' && block.layout !== 'a5' ? 'Top half' : 'Single document')}</span>
+                                    ${block.front ? '<span class="text-[11px] font-bold text-emerald-600 flex items-center gap-1"><span class="material-symbols-outlined text-sm">check_circle</span> Ready</span>' : ''}
                                 </div>
                                 <div>
                                     ${block.front ? `
@@ -341,13 +341,13 @@
                                             <img src="${block.front}" class="w-full h-full ${block.size === 'id' ? 'object-fill' : 'object-contain p-2'}">
                                             <div class="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <div class="flex items-center gap-2">
-                                                    <button onclick="openCropperModal(${block.id}, 'front')" class="bg-white text-slate-900 px-3 py-1.5 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-100 transition-all">Crop / Edit</button>
-                                                    <button onclick="rotateBlockImage(${block.id}, 'front')" class="bg-indigo-600 text-white px-2.5 py-1.5 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-indigo-500 transition-all flex items-center gap-1" title="Rotate 90°">
+                                                    <button onclick="openCropperModal(${block.id}, 'front')" class="bg-white text-slate-900 px-3 py-1.5 rounded-lg font-bold text-xs shadow-xl hover:bg-slate-100 transition-all">Crop / edit</button>
+                                                    <button onclick="rotateBlockImage(${block.id}, 'front')" class="bg-indigo-600 text-white px-2.5 py-1.5 rounded-lg font-bold text-xs shadow-xl hover:bg-indigo-500 transition-all flex items-center gap-1" title="Rotate 90°">
                                                         <span class="material-symbols-outlined text-xs">rotate_right</span> 90&deg;
                                                     </button>
                                                 </div>
-                                                <label class="cursor-pointer bg-slate-800 text-white px-3 py-1.5 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-700 transition-all">
-                                                    Change Photo
+                                                <label class="cursor-pointer bg-slate-800 text-white px-3 py-1.5 rounded-lg font-bold text-xs shadow-xl hover:bg-slate-700 transition-all">
+                                                    Change photo
                                                     <input type="file" accept="image/png, image/jpeg" class="hidden" onchange="handleFileUpload(${block.id}, 'front', this.files[0])">
                                                 </label>
                                             </div>
@@ -358,7 +358,7 @@
                                             <div class="${block.size === 'id' ? 'aspect-[1.58/1]' : (block.orientation === 'p' ? 'aspect-[1/1.41]' : 'aspect-[1.41/1]')} max-h-[250px] rounded-xl border-4 border-slate-300 bg-white flex flex-col items-center justify-center overflow-hidden transition-all hover:border-primary">
                                                 <div class="text-center">
                                                     <span class="material-symbols-outlined text-3xl text-slate-400 mb-1.5 block">add_a_photo</span>
-                                                    <p class="text-[10px] font-black text-slate-500 uppercase">${block.size === 'id' ? 'Upload Front Side' : (block.size === 'half' && block.layout !== 'a5' ? 'Upload Top Pic' : 'Upload Document')}</p>
+                                                    <p class="text-xs font-bold text-slate-500">${block.size === 'id' ? 'Upload front side' : (block.size === 'half' && block.layout !== 'a5' ? 'Upload top photo' : 'Upload document')}</p>
                                                 </div>
                                             </div>
                                         </label>
@@ -370,8 +370,8 @@
                             ${(block.size === 'id' || (block.size === 'half' && block.layout !== 'a5')) ? `
                             <div class="space-y-2">
                                 <div class="flex items-center justify-between">
-                                    <span class="bg-slate-500 text-white px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-widest">${block.size === 'id' ? 'BACK SIDE' : 'BOTTOM HALF (निचला हिस्सा • Opt)'}</span>
-                                    ${block.back ? '<span class="text-[10px] font-black text-emerald-600 flex items-center gap-1"><span class="material-symbols-outlined text-sm">check_circle</span> READY</span>' : ''}
+                                    <span class="bg-slate-500 text-white px-2.5 py-0.5 rounded-md text-[11px] font-bold">${block.size === 'id' ? 'Back side' : 'Bottom half (optional)'}</span>
+                                    ${block.back ? '<span class="text-[11px] font-bold text-emerald-600 flex items-center gap-1"><span class="material-symbols-outlined text-sm">check_circle</span> Ready</span>' : ''}
                                 </div>
                                 <div>
                                     ${block.back ? `
@@ -379,13 +379,13 @@
                                             <img src="${block.back}" class="w-full h-full ${block.size === 'id' ? 'object-fill' : 'object-contain p-2'}">
                                             <div class="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <div class="flex items-center gap-2">
-                                                    <button onclick="openCropperModal(${block.id}, 'back')" class="bg-white text-slate-900 px-3 py-1.5 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-100 transition-all">Crop / Edit</button>
-                                                    <button onclick="rotateBlockImage(${block.id}, 'back')" class="bg-indigo-600 text-white px-2.5 py-1.5 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-indigo-500 transition-all flex items-center gap-1" title="Rotate 90°">
+                                                    <button onclick="openCropperModal(${block.id}, 'back')" class="bg-white text-slate-900 px-3 py-1.5 rounded-lg font-bold text-xs shadow-xl hover:bg-slate-100 transition-all">Crop / edit</button>
+                                                    <button onclick="rotateBlockImage(${block.id}, 'back')" class="bg-indigo-600 text-white px-2.5 py-1.5 rounded-lg font-bold text-xs shadow-xl hover:bg-indigo-500 transition-all flex items-center gap-1" title="Rotate 90°">
                                                         <span class="material-symbols-outlined text-xs">rotate_right</span> 90&deg;
                                                     </button>
                                                 </div>
-                                                <label class="cursor-pointer bg-slate-800 text-white px-3 py-1.5 rounded-lg font-black text-[10px] shadow-xl uppercase hover:bg-slate-700 transition-all">
-                                                    Change Photo
+                                                <label class="cursor-pointer bg-slate-800 text-white px-3 py-1.5 rounded-lg font-bold text-xs shadow-xl hover:bg-slate-700 transition-all">
+                                                    Change photo
                                                     <input type="file" accept="image/png, image/jpeg" class="hidden" onchange="handleFileUpload(${block.id}, 'back', this.files[0])">
                                                 </label>
                                             </div>
@@ -396,7 +396,7 @@
                                             <div class="${block.size === 'id' ? 'aspect-[1.58/1]' : (block.orientation === 'p' ? 'aspect-[1/1.41]' : 'aspect-[1.41/1]')} max-h-[250px] rounded-xl border-4 border-slate-300 bg-white flex flex-col items-center justify-center overflow-hidden transition-all hover:border-primary">
                                                 <div class="text-center">
                                                     <span class="material-symbols-outlined text-3xl text-slate-400 mb-1.5 block">add_a_photo</span>
-                                                    <p class="text-[10px] font-black text-slate-500 uppercase">${block.size === 'id' ? 'Upload Back Side' : 'Upload Bottom Pic'}</p>
+                                                    <p class="text-xs font-bold text-slate-500">${block.size === 'id' ? 'Upload back side' : 'Upload bottom photo'}</p>
                                                 </div>
                                             </div>
                                         </label>
@@ -408,13 +408,13 @@
 
                         <!-- Right: A4 Print Preview (Always A4 Portrait Sheet) -->
                         <div class="lg:col-span-3 bg-slate-100 p-3 rounded-xl border border-slate-200 flex flex-col items-center justify-center">
-                            <h4 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5 self-start">
-                                <span class="material-symbols-outlined text-sm">visibility</span> A4 Print Preview
+                            <h4 class="text-xs font-bold text-slate-600 mb-2 flex items-center gap-1.5 self-start">
+                                <span class="material-symbols-outlined text-sm">visibility</span> A4 print preview
                             </h4>
                             <div class="bg-white rounded-lg shadow-md border border-slate-200 overflow-hidden w-full max-w-[175px] aspect-[1/1.414] relative">
                                 <canvas id="preview-canvas-${block.id}" class="w-full h-full block"></canvas>
                             </div>
-                            <span class="text-[9px] font-semibold text-slate-400 mt-1.5 text-center uppercase tracking-wide">${block.size === 'half' && block.layout === 'a5' ? 'A5 Portrait Sheet' : 'A4 Portrait Sheet'}</span>
+                            <span class="text-[10px] font-semibold text-slate-500 mt-1.5 text-center">${block.size === 'half' && block.layout === 'a5' ? 'A5 portrait sheet' : 'A4 portrait sheet'}</span>
                         </div>
                     </div>
                 </div>
@@ -503,8 +503,8 @@
                             }
                         };
 
-                        drawCardSlot(block.front, targetY, 'Front Side');
-                        drawCardSlot(block.back, yBack, 'Back Side');
+                        drawCardSlot(block.front, targetY, 'Front side');
+                        drawCardSlot(block.back, yBack, 'Back side');
                     } else if (block.size === 'half') {
                         if (block.layout === 'a5') {
                             const drawA5Full = (imgWidth, imgHeight) => {
@@ -516,7 +516,7 @@
                                 }
                                 const dx = (w - dW) / 2;
                                 const dy = (h - dH) / 2;
-                                drawBlockItem(dx, dy, dW, dH, 'A5 Sheet');
+                                drawBlockItem(dx, dy, dW, dH, 'A5 sheet');
                             };
                             
                             if (block.front) {
@@ -561,8 +561,8 @@
                             };
 
                             if (block.back) {
-                                drawHalfSlot(block.front, 'top', 'Top Half (#1)');
-                                drawHalfSlot(block.back, 'bottom', 'Bottom Half (#2)');
+                                drawHalfSlot(block.front, 'top', 'Top half (#1)');
+                                drawHalfSlot(block.back, 'bottom', 'Bottom half (#2)');
                                 drawMidline();
                             } else {
                                 const pos = block.layout === 'a4_center'
@@ -570,10 +570,10 @@
                                     : (block.layout === 'a4_bottom' ? 'bottom' : 'top');
                                 const halfLabel = block.layout === 'a4_center'
                                     ? 'Center of A4'
-                                    : (block.layout === 'a4_bottom' ? 'Half Page (Bot)' : 'Half Page (Top)');
+                                    : (block.layout === 'a4_bottom' ? 'Half page (bottom)' : 'Half page (top)');
                                 drawHalfSlot(block.front, pos, halfLabel);
                                 if (block.layout === 'a4_top') {
-                                    drawHalfSlot(null, 'bottom', 'Bottom Half (Opt)');
+                                    drawHalfSlot(null, 'bottom', 'Bottom half (optional)');
                                 }
                                 if (block.layout !== 'a4_center') drawMidline();
                             }
@@ -589,7 +589,7 @@
                             }
                             const dx = (w - dW) / 2;
                             const dy = (h - dH) / 2;
-                            drawBlockItem(dx, dy, dW, dH, 'Full Page');
+                            drawBlockItem(dx, dy, dW, dH, 'Full page');
                         };
                         if (block.front) {
                             const img = new Image();
@@ -682,9 +682,9 @@
             }
 
             try {
-                if (!window.jspdf) throw new Error("PDF Library failed to load. Please refresh.");
+                if (!window.jspdf) throw new Error("PDF library failed to load. Please refresh.");
                 btn.disabled = true;
-                btn.innerHTML = '<span class="material-symbols-outlined animate-spin shadow-none">sync</span> Creating Optimized PDF...';
+                btn.innerHTML = '<span class="material-symbols-outlined animate-spin shadow-none">sync</span> Creating optimized PDF...';
 
                 const { jsPDF } = window.jspdf;
                 const doc = new jsPDF('p', 'mm', 'a4');
@@ -950,8 +950,8 @@
             <!-- Modal Header -->
             <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                 <div>
-                    <h3 class="font-black text-slate-800 text-lg uppercase tracking-tight">Crop & Position Document</h3>
-                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">Select the exact print area of your document</p>
+                    <h3 class="font-black text-slate-800 text-lg tracking-tight">Crop and position document</h3>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5">Select the exact print area of your document</p>
                 </div>
                 <button onclick="closeCropperModal()" class="text-slate-400 hover:text-slate-600">
                     <span class="material-symbols-outlined">close</span>
@@ -961,10 +961,10 @@
             <!-- Modal Content (Cropper Canvas) -->
             <div class="flex-1 bg-slate-50 p-4 md:p-6 overflow-hidden flex flex-col min-h-[300px] max-h-[60vh]">
                 <div class="mb-4 flex flex-wrap gap-2 justify-center">
-                    <button onclick="setCropperRatio(NaN)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">Free Form</button>
-                    <button onclick="setCropperRatio(1.585)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">ID Card</button>
-                    <button onclick="setCropperRatio(1.414)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">A4 Half (1.41:1)</button>
-                    <button onclick="setCropperRatio(1/1.414)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">A4 Full (1:1.41)</button>
+                    <button onclick="setCropperRatio(NaN)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">Free form</button>
+                    <button onclick="setCropperRatio(1.585)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">ID card</button>
+                    <button onclick="setCropperRatio(1.414)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">A4 half (1.41:1)</button>
+                    <button onclick="setCropperRatio(1/1.414)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">A4 full (1:1.41)</button>
                 </div>
                 <div class="flex-1 h-full w-full overflow-hidden relative">
                     <img id="cropper-image" class="max-w-full max-h-full block">
@@ -975,15 +975,15 @@
             <div class="px-6 py-4 border-t border-slate-150 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <!-- Cropper controls -->
                 <div class="flex items-center gap-1.5 justify-center">
-                    <button class="bg-white border border-slate-200 p-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="modalCropper.zoom(0.1)" title="Zoom In"><span class="material-symbols-outlined text-md">zoom_in</span></button>
-                    <button class="bg-white border border-slate-200 p-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="modalCropper.zoom(-0.1)" title="Zoom Out"><span class="material-symbols-outlined text-md">zoom_out</span></button>
-                    <button class="bg-white border border-slate-200 p-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="modalCropper.rotate(-90)" title="Rotate Left"><span class="material-symbols-outlined text-md">rotate_left</span></button>
-                    <button class="bg-white border border-slate-200 p-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="modalCropper.rotate(90)" title="Rotate Right"><span class="material-symbols-outlined text-md">rotate_right</span></button>
+                    <button class="bg-white border border-slate-200 p-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="modalCropper.zoom(0.1)" title="Zoom in"><span class="material-symbols-outlined text-md">zoom_in</span></button>
+                    <button class="bg-white border border-slate-200 p-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="modalCropper.zoom(-0.1)" title="Zoom out"><span class="material-symbols-outlined text-md">zoom_out</span></button>
+                    <button class="bg-white border border-slate-200 p-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="modalCropper.rotate(-90)" title="Rotate left"><span class="material-symbols-outlined text-md">rotate_left</span></button>
+                    <button class="bg-white border border-slate-200 p-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="modalCropper.rotate(90)" title="Rotate right"><span class="material-symbols-outlined text-md">rotate_right</span></button>
                     <button class="bg-white border border-slate-200 p-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="modalCropper.reset()" title="Reset"><span class="material-symbols-outlined text-md">restart_alt</span></button>
                 </div>
                 <div class="flex gap-2 w-full sm:w-auto">
-                    <button onclick="applyFullImage()" class="border border-indigo-200 text-indigo-700 bg-indigo-50 px-5 py-2.5 rounded-xl font-bold text-xs uppercase hover:bg-indigo-100 transition-colors">Use Full Image</button>
-                    <button onclick="applyCroppedImage()" class="bg-primary text-white px-5 py-2.5 rounded-xl font-bold text-xs uppercase hover:bg-indigo-600 transition-all shadow-md">Apply Crop</button>
+                    <button onclick="applyFullImage()" class="border border-indigo-200 text-indigo-700 bg-indigo-50 px-5 py-2.5 rounded-xl font-bold text-xs hover:bg-indigo-100 transition-colors">Use full image</button>
+                    <button onclick="applyCroppedImage()" class="bg-primary text-white px-5 py-2.5 rounded-xl font-bold text-xs hover:bg-indigo-600 transition-all shadow-md">Apply crop</button>
                 </div>
             </div>
         </div>

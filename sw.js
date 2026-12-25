@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v353'; // Add Top + Bottom 2-pic upload option for Half Page A4 mode
+const CACHE_NAME = 'biz-report-v354'; // Use English sentence case across all UI labels on img-to-pdf.html
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
