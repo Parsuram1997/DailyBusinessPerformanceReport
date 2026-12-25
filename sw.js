@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v350'; // Add Center of A4 placement option in img-to-pdf.html
+const CACHE_NAME = 'biz-report-v351'; // Enlarge ID card to 95x60mm and add subtle hairline border on output PDF
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -267,7 +267,7 @@
                                 <div class="flex flex-col gap-1.5">
                                     <button onclick="updateBlockOption(${block.id}, 'size', 'id')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[11px] flex items-center gap-2 ${block.size === 'id' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-base">${block.size === 'id' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
-                                        Standard ID (85.6mm)
+                                        ID Card (95&times;60mm)
                                     </button>
                                     <button onclick="updateBlockOption(${block.id}, 'size', 'half')" class="toggle-btn px-3 py-2 rounded-xl text-left font-black text-[11px] flex items-center gap-2 ${block.size === 'half' ? 'active' : ''}">
                                         <span class="material-symbols-outlined text-base">${block.size === 'half' ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
@@ -461,16 +461,16 @@
                     let drawW, drawH, x, y;
                     
                     if (block.size === 'id') {
-                        // Lock BOTH Front & Back to exact Standard CR80 ID size (85.6mm x 54.0mm) regardless of uploaded image resolution
-                        drawW = 85.6 * mmToPx;
-                        drawH = 54.0 * mmToPx;
-                        const gapPx = 10 * mmToPx;
+                        // Larger 95mm x 60mm CR80-ratio ID cards (fits Top, Center, or Bottom Half cleanly with 8mm gap)
+                        drawW = 95.0 * mmToPx;
+                        drawH = 60.0 * mmToPx;
+                        const gapPx = 8 * mmToPx;
                         x = (w - drawW) / 2;
                         const hasOnlyFrontImg = Boolean(block.front && !block.back);
                         const stackH = hasOnlyFrontImg ? drawH : (drawH * 2 + gapPx);
                         const targetY = block.layout === 'a4_center'
                             ? (h - stackH) / 2
-                            : (block.layout === 'a4_bottom' ? ((pageH / 2) + 14) * mmToPx : 16 * mmToPx);
+                            : (block.layout === 'a4_bottom' ? ((pageH / 2) + 10.5) * mmToPx : 10 * mmToPx);
                         const yBack = targetY + drawH + gapPx;
 
                         const drawCardSlot = (src, slotY, label) => {
@@ -478,7 +478,7 @@
                                 const img = new Image();
                                 img.onload = () => {
                                     ctx.drawImage(img, x, slotY, drawW, drawH);
-                                    ctx.strokeStyle = '#cbd5e1';
+                                    ctx.strokeStyle = '#94a3b8';
                                     ctx.lineWidth = 1;
                                     ctx.strokeRect(x, slotY, drawW, drawH);
                                 };
@@ -581,7 +581,12 @@
                 function drawBlockItem(dx, dy, dW, dH, label) {
                     if (block.front) {
                         const img = new Image();
-                        img.onload = () => { ctx.drawImage(img, dx, dy, dW, dH); };
+                        img.onload = () => {
+                            ctx.drawImage(img, dx, dy, dW, dH);
+                            ctx.strokeStyle = '#94a3b8';
+                            ctx.lineWidth = 1;
+                            ctx.strokeRect(dx, dy, dW, dH);
+                        };
                         img.src = block.front;
                     } else {
                         ctx.fillStyle = '#f8fafc';
@@ -699,12 +704,12 @@
                         let drawW, drawH, x, y;
 
                         if (block.size === 'id') {
-                            drawW = 85.6;
+                            drawW = 95.0;
                             drawH = (imgProps.height * drawW) / imgProps.width;
                             x = (pageW - drawW) / 2;
                             y = position === 'center'
                                 ? (pageH - drawH) / 2
-                                : ((position === 'bottom') ? ((pageH / 2) + 14) : 16);
+                                : ((position === 'bottom') ? ((pageH / 2) + 10.5) : 10);
                         } else if (block.size === 'half') {
                             if (isA5) {
                                 drawW = pageW - 24;
@@ -740,6 +745,11 @@
                         }
 
                         doc.addImage(imgData, 'JPEG', x, y, drawW, drawH);
+                        if (block.size !== 'id') {
+                            doc.setDrawColor(175, 185, 200);
+                            doc.setLineWidth(0.35);
+                            doc.rect(x, y, drawW, drawH);
+                        }
                     };
 
                     if (page.type === 'full' || page.type === 'a5_full') {
@@ -769,10 +779,10 @@
 
         function processDoc(block) {
             return new Promise((resolve) => {
-                // Fixed 300-DPI CR80 dimensions (85.6mm x 54.0mm + 10mm gap) so BOTH Front & Back are always exact identical size
-                const TARGET_W = 1011;
-                const TARGET_H = 638;
-                const GAP_PX = Math.round(TARGET_W * (10 / 85.6));
+                // Larger 300-DPI ID card dimensions (95mm x 60mm + 8mm gap) with subtle light hairline border
+                const TARGET_W = 1122;
+                const TARGET_H = 709;
+                const GAP_PX = Math.round(TARGET_W * (8 / 95));
                 const normalize = (src) => {
                     return new Promise(res => {
                         const img = new Image();
@@ -784,8 +794,11 @@
                                 const ctx = c.getContext('2d');
                                 ctx.fillStyle = "#FFFFFF";
                                 ctx.fillRect(0, 0, TARGET_W, TARGET_H);
-                                // Fill the exact 85.6mm x 54.0mm frame uniformly regardless of upload pixel dimensions
                                 ctx.drawImage(img, 0, 0, TARGET_W, TARGET_H);
+                                // Subtle halka border line around printed card
+                                ctx.strokeStyle = "rgba(148, 163, 184, 0.85)";
+                                ctx.lineWidth = 3;
+                                ctx.strokeRect(1.5, 1.5, TARGET_W - 3, TARGET_H - 3);
                             } else {
                                 c.width = img.width;
                                 c.height = img.height;
