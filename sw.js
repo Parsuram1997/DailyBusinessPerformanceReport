@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v354'; // Use English sentence case across all UI labels on img-to-pdf.html
+const CACHE_NAME = 'biz-report-v355'; // Add multi-size favicon.ico and favicon links across utility HTML pages
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -39,6 +39,8 @@ const ASSETS_TO_CACHE = [
   './pdf-compressor.html',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './favicon.png',
+  './favicon.ico',
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap'
 ];
 
