@@ -869,22 +869,46 @@
 
         let modalCropper = null;
         let currentCropperTarget = { id: null, side: null };
+        let currentCropMode = 'free';
+
+        function getCropRatioForMode(mode, block) {
+            if (mode === 'id') return 95 / 60;
+            if (mode === 'half' || mode === 'full') {
+                return (block && block.orientation === 'l') ? 1.414 : (1 / 1.414);
+            }
+            return NaN;
+        }
+
+        function updateCropModeButtons(activeMode) {
+            currentCropMode = activeMode;
+            document.querySelectorAll('[data-crop-mode]').forEach((btn) => {
+                const isActive = btn.getAttribute('data-crop-mode') === activeMode;
+                btn.className = isActive
+                    ? 'px-3 py-1.5 text-xs font-bold rounded-lg bg-primary text-white border border-primary shadow-sm transition-all'
+                    : 'px-3 py-1.5 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition-all';
+            });
+        }
 
         function openCropperModal(id, side) {
             currentCropperTarget = { id, side };
             const block = docBlocks.find(b => b.id === id);
-            
-            // Calculate aspect ratio
-            let aspectRatio = NaN; // default free crop
-            if (block.size === 'id') {
-                aspectRatio = 85.6 / 54.0; // 1.585
-            } else if (block.size === 'half' || block.size === 'full') {
-                aspectRatio = block.orientation === 'p' ? (1 / 1.414) : 1.414;
+
+            // Auto-select crop preset matching the slot's output size & orientation
+            const autoMode = block && ['id', 'half', 'full'].includes(block.size) ? block.size : 'free';
+            const aspectRatio = getCropRatioForMode(autoMode, block);
+
+            const subtitleEl = document.getElementById('cropper-subtitle');
+            if (subtitleEl && block) {
+                const sizeLabel = block.size === 'id' ? 'ID card (95×60 mm)' : (block.size === 'half' ? `Half page (${block.orientation === 'l' ? 'Landscape' : 'Portrait'})` : `Full page (${block.orientation === 'l' ? 'Landscape' : 'Portrait'})`);
+                const sideLabel = block.size === 'id' ? (side === 'back' ? 'Back side' : 'Front side') : (block.size === 'half' && block.layout !== 'a5' ? (side === 'back' ? 'Bottom half' : 'Top half') : 'Single document');
+                subtitleEl.textContent = `Auto-selected for ${sizeLabel} • ${sideLabel}`;
             }
+
+            updateCropModeButtons(autoMode);
 
             const modal = document.getElementById('cropper-modal');
             const cropperImage = document.getElementById('cropper-image');
-            
+
             cropperImage.src = block[side + 'Original'] || block[side];
             modal.classList.remove('hidden');
 
@@ -909,6 +933,15 @@
             if (modalCropper) {
                 modalCropper.destroy();
                 modalCropper = null;
+            }
+        }
+
+        function setCropperPreset(mode) {
+            const block = docBlocks.find(b => b.id === currentCropperTarget.id);
+            const ratio = getCropRatioForMode(mode, block);
+            updateCropModeButtons(mode);
+            if (modalCropper) {
+                modalCropper.setAspectRatio(ratio);
             }
         }
 
@@ -955,7 +988,7 @@
             <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                 <div>
                     <h3 class="font-black text-slate-800 text-lg tracking-tight">Crop and position document</h3>
-                    <p class="text-xs text-slate-500 font-medium mt-0.5">Select the exact print area of your document</p>
+                    <p id="cropper-subtitle" class="text-xs text-slate-500 font-medium mt-0.5">Select the exact print area of your document</p>
                 </div>
                 <button onclick="closeCropperModal()" class="text-slate-400 hover:text-slate-600">
                     <span class="material-symbols-outlined">close</span>
@@ -965,10 +998,10 @@
             <!-- Modal Content (Cropper Canvas) -->
             <div class="flex-1 bg-slate-50 p-4 md:p-6 overflow-hidden flex flex-col min-h-[300px] max-h-[60vh]">
                 <div class="mb-4 flex flex-wrap gap-2 justify-center">
-                    <button onclick="setCropperRatio(NaN)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">Free form</button>
-                    <button onclick="setCropperRatio(1.585)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">ID card</button>
-                    <button onclick="setCropperRatio(1.414)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">A4 half (1.41:1)</button>
-                    <button onclick="setCropperRatio(1/1.414)" class="px-3 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">A4 full (1:1.41)</button>
+                    <button type="button" data-crop-mode="free" onclick="setCropperPreset('free')" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition-all">Free form</button>
+                    <button type="button" data-crop-mode="id" onclick="setCropperPreset('id')" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition-all">ID card (95&times;60)</button>
+                    <button type="button" data-crop-mode="half" onclick="setCropperPreset('half')" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition-all">Half page (A4/2)</button>
+                    <button type="button" data-crop-mode="full" onclick="setCropperPreset('full')" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition-all">Full page (A4)</button>
                 </div>
                 <div class="flex-1 h-full w-full overflow-hidden relative">
                     <img id="cropper-image" class="max-w-full max-h-full block">

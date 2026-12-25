@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v356'; // Compact 3-column single-screen layout for image-compressor.html
+const CACHE_NAME = 'biz-report-v357'; // Auto-select and highlight matching crop preset in img-to-pdf cropper modal
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
