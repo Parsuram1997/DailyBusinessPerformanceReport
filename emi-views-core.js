@@ -36,6 +36,12 @@ import {
     adminDeleteFinanceAccount
 } from './emi-db.js?v=318';
 import {
+    INDIA_STATES_DISTRICTS,
+    findStateByDistrict,
+    matchIndiaStateName,
+    matchDistrictInState
+} from './india-locations.js';
+import {
     triggerDataUriDownload,
     printPdfDataUri
 } from './emi-agreement.js?v=318';
@@ -317,6 +323,17 @@ export function renderAddCustomerView(container, ctx) {
     const { state, settings, editingCustomer, navigate, reloadAll } = ctx;
     const userCtxNow = getCurrentUserContext();
     const isAdmin = userCtxNow.isAdmin;
+    const defaultDistrictVal = c ? (c.city || 'Sukma') : 'Sukma';
+    const defaultStateVal = c
+        ? (matchIndiaStateName(c.state) || findStateByDistrict(defaultDistrictVal) || 'Chhattisgarh')
+        : 'Chhattisgarh';
+    const initialDistrictOptions = (() => {
+        const list = [...(INDIA_STATES_DISTRICTS[defaultStateVal] || [])];
+        if (defaultDistrictVal && !list.some(d => d.toLowerCase() === defaultDistrictVal.toLowerCase())) {
+            list.unshift(defaultDistrictVal);
+        }
+        return list;
+    })();
     const partner1Label = String(settings?.partner1Name || 'Parsuram Naik').trim();
     const partner2Label = String(settings?.partner2Name || 'Ramesh Kumar Dalai').trim();
     const partnerChoices = [partner1Label, partner2Label].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
@@ -548,20 +565,26 @@ export function renderAddCustomerView(container, ctx) {
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div class="md:col-span-2">
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                        <div class="md:col-span-5">
                             <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Full Residential Address <span class="text-rose-500 font-black">*</span></label>
                             <input id="cust-address" type="text" value="${esc(c?.address || '')}" placeholder="House No, Street / Village, Post" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">City / Town</label>
-                                <input id="cust-city" type="text" value="${esc(c ? (c.city || 'Sukma') : 'Sukma')}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
-                            </div>
-                            <div>
-                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">PIN Code</label>
-                                <input id="cust-pincode" type="text" maxlength="6" value="${esc(c ? (c.pincode || '494115') : '494115')}" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
-                            </div>
+                        <div class="md:col-span-3">
+                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">State (India)</label>
+                            <select id="cust-state" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                                ${Object.keys(INDIA_STATES_DISTRICTS).sort().map(st => `<option value="${esc(st)}" ${st === defaultStateVal ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">District</label>
+                            <select id="cust-city" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold">
+                                ${initialDistrictOptions.map(d => `<option value="${esc(d)}" ${d.toLowerCase() === defaultDistrictVal.toLowerCase() ? 'selected' : ''}>${esc(d)}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">PIN Code <span id="cust-pin-status" class="text-[9px] text-blue-400 normal-case font-bold"></span></label>
+                            <input id="cust-pincode" type="text" maxlength="6" value="${esc(c ? (c.pincode || '494115') : '494115')}" placeholder="6-digit PIN" class="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm font-semibold font-mono">
                         </div>
                     </div>
                 </div>
@@ -1238,6 +1261,62 @@ export function renderAddCustomerView(container, ctx) {
         `;
     };
     custExistSel?.addEventListener('change', () => { renderExistingCustSummary(); refreshRiskAssessment(); });
+
+    // ---------- Indian State <-> District Cascading Dropdowns & PIN Auto-Lookup ----------
+    const custStateSel = document.getElementById('cust-state');
+    const custCitySel = document.getElementById('cust-city');
+    const custPinInp = document.getElementById('cust-pincode');
+    const custPinStEl = document.getElementById('cust-pin-status');
+
+    function populateDistrictDropdown(stateName, preferredDistrict = '') {
+        if (!custCitySel) return;
+        const list = [...(INDIA_STATES_DISTRICTS[stateName] || [])];
+        const pref = String(preferredDistrict || '').trim();
+        const matched = pref ? (matchDistrictInState(stateName, pref) || pref) : '';
+        if (matched && !list.some(d => d.toLowerCase() === matched.toLowerCase())) {
+            list.unshift(matched);
+        }
+        custCitySel.innerHTML = list.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+        if (matched) custCitySel.value = matched;
+    }
+
+    custStateSel?.addEventListener('change', () => {
+        populateDistrictDropdown(custStateSel.value);
+    });
+
+    let pinLookupTimer = null;
+    custPinInp?.addEventListener('input', () => {
+        const pin = custPinInp.value.replace(/\D/g, '').slice(0, 6);
+        if (custPinInp.value !== pin) custPinInp.value = pin;
+        clearTimeout(pinLookupTimer);
+        if (pin.length !== 6) {
+            if (custPinStEl) custPinStEl.textContent = '';
+            return;
+        }
+        if (custPinStEl) custPinStEl.textContent = 'Checking...';
+        pinLookupTimer = setTimeout(async () => {
+            try {
+                const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+                if (!res.ok) throw new Error('Network error');
+                const json = await res.json();
+                const po = json?.[0]?.Status === 'Success' ? json[0]?.PostOffice?.[0] : null;
+                if (po && document.contains(custStateSel)) {
+                    const matchedState = matchIndiaStateName(po.State);
+                    if (matchedState) {
+                        custStateSel.value = matchedState;
+                        const matchedDist = matchDistrictInState(matchedState, po.District) || po.District;
+                        populateDistrictDropdown(matchedState, matchedDist);
+                        if (custPinStEl) custPinStEl.textContent = 'Auto-filled ✓';
+                        scheduleDraftSave();
+                        return;
+                    }
+                }
+                if (custPinStEl) custPinStEl.textContent = '';
+            } catch {
+                if (custPinStEl) custPinStEl.textContent = '';
+            }
+        }, 280);
+    });
 
     if (!window.previewKycZoom) {
         window.previewKycZoom = (src, title = 'Document Preview') => {
@@ -2606,6 +2685,10 @@ export function renderAddCustomerView(container, ctx) {
                 if (el.type === 'checkbox') el.checked = Boolean(entry.chk);
                 else if (typeof entry.val === 'string') el.value = entry.val;
             });
+            if (draft.fields['cust-state']?.val && custStateSel) {
+                custStateSel.value = draft.fields['cust-state'].val;
+                populateDistrictDropdown(custStateSel.value, draft.fields['cust-city']?.val || '');
+            }
 
             const m = draft.media || {};
             const setMediaPreview = (dataUrl, wrapId, imgId, statusId, label, cb) => {
@@ -2787,7 +2870,8 @@ export function renderAddCustomerView(container, ctx) {
                         photoData: partyPhotos['cust-wit2'] || ''
                     } : {},
                     address,
-                    city: document.getElementById('cust-city').value,
+                    state: document.getElementById('cust-state')?.value || '',
+                    city: document.getElementById('cust-city')?.value || '',
                     pincode: document.getElementById('cust-pincode').value,
                     pan,
                     aadhaar,

@@ -667,6 +667,7 @@ export async function saveCustomerWithKyc(payload, existingId = null) {
         altMobile,
         email: String(payload.email || '').trim(),
         address,
+        state: String(payload.state || '').trim(),
         city: String(payload.city || '').trim(),
         pincode: String(payload.pincode || '').trim(),
         occupation: String(payload.occupation || '').trim(),

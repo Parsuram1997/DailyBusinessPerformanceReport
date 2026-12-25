@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v363'; // Make EMI bottom action bar buttons crisp rectangular rounded-md
+const CACHE_NAME = 'biz-report-v364'; // Add India State & District cascading dropdowns + PIN lookup in EMI Section 1
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -32,6 +32,7 @@ const ASSETS_TO_CACHE = [
   './mab-db.js',
   './mab-app.js',
   './village-master.js',
+  './india-locations.js',
   './quick-note-code.html',
   './img-to-pdf.html',
   './passport-tool.html',
