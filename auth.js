@@ -627,7 +627,7 @@ function initUnifiedMobileNav() {
             <div style="width:100%;max-width:520px;max-height:85vh;overflow-y:auto;background:${panelBg};border-top:1px solid ${borderCol};border-radius:24px 24px 0 0;padding:18px 16px 24px;box-shadow:0 -12px 40px rgba(0,0,0,0.35);">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
                     <div style="display:flex;align-items:center;gap:10px;">
-                        <img src="favicon.png" alt="BizPerform" style="width:32px;height:32px;border-radius:10px;object-fit:cover;">
+                        <img src="assets/brand-logo.png" alt="BizPerform" style="width:32px;height:32px;border-radius:9999px;object-fit:cover;">
                         <div>
                             <div style="font-size:14px;font-weight:800;color:${textMain};line-height:1.1;">BizPerform Menu</div>
                             <div style="font-size:10px;font-weight:700;color:#7f13ec;text-transform:uppercase;letter-spacing:0.06em;">All Portal Modules (${NAV_ITEMS.length + 1})</div>

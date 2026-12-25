@@ -62,7 +62,7 @@ function applyPortalBrandLogo(settings) {
     const customLogo = String(settings?.financeLogoData || '').trim();
     const sidebarImg = document.getElementById('emi-sidebar-brand-img');
     if (sidebarImg) {
-        sidebarImg.src = customLogo.startsWith('data:image/') ? customLogo : 'favicon.png';
+        sidebarImg.src = customLogo.startsWith('data:image/') ? customLogo : 'assets/brand-logo.png';
     }
     const headerBox = document.getElementById('emi-portal-brand-box');
     if (headerBox) {

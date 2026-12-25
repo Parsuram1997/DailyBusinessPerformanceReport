@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biz-report-v368'; // Make EMI bottom action bar buttons equal full width on mobile
+const CACHE_NAME = 'biz-report-v369'; // Standardize sidebar brand logo and borderRadius across all portal pages
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -42,6 +42,7 @@ const ASSETS_TO_CACHE = [
   './icons/icon-512.png',
   './favicon.png',
   './favicon.ico',
+  './assets/brand-logo.png',
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap'
 ];
 
